@@ -20,6 +20,18 @@ const SOUNDS = {
         streak: { step: 0.025, max: 0.3, resetMs: 250 },
     },
     /**
+     * The same pop for what employees do (a fisherman's catch and unloading, a salesperson
+     * stocking up and restocking). A separate, quieter voice with its own throttle, so four
+     * fishermen unloading together stay a soft patter and never drown out the player's own.
+     */
+    workerPop: {
+        src: "/audio/deposit-pop.mp3",
+        volume: 0.08,
+        minIntervalMs: 120,
+        pitchJitter: 0.1,
+        maxVoices: 2,
+    },
+    /**
      * A customer pays: a soft two-note card-payment chime. It repeats a lot, so its tone stays gentle,
      * and a run of sales (each within 2.2 s of the last) climbs a little in pitch.
      */
@@ -66,10 +78,11 @@ export function connectGameSounds(game: Game): GameSounds {
 
     const subscriptions = [
         game.events.on("resourceGathered", ({ inventory }) => {
-            if (inventory === PLAYER_INVENTORY) player.play("pop");
+            player.play(inventory === PLAYER_INVENTORY ? "pop" : "workerPop");
         }),
         game.events.on("resourceTransferred", ({ from, to }) => {
-            if (from === PLAYER_INVENTORY || to === PLAYER_INVENTORY) player.play("pop");
+            const byPlayer = from === PLAYER_INVENTORY || to === PLAYER_INVENTORY;
+            player.play(byPlayer ? "pop" : "workerPop");
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         // One pop per step of the collection, so it runs and climbs like unloading fish.
