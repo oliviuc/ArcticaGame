@@ -9,10 +9,12 @@ export interface ResourceVisual {
     readonly flat: readonly [number, number, number];
     /** Height of one flat unit, for stacking. */
     readonly thickness: number;
+    /** Size of a displayed unit relative to its model, the same wherever it is stacked. */
+    readonly scale: number;
 }
 
 export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
-    fish: { icon: "🐟", prop: "fish", flat: [Math.PI / 2, 0, 0], thickness: 0.22 },
+    fish: { icon: "🐟", prop: "fish", flat: [Math.PI / 2, 0, 0], thickness: 0.22, scale: 4 / 3 },
 };
 
 /** How units are arranged in a stack, relative to its parent. */

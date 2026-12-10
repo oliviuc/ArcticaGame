@@ -35,7 +35,8 @@ export function ResourceStack({
             material: insideSeeThrough ? getSeeThroughContentsMaterial(material) : material,
             matrix,
             flat: visual.flat,
-            thickness: visual.thickness,
+            thickness: visual.thickness * visual.scale,
+            scale: visual.scale,
         }),
         [geometry, material, matrix, visual, insideSeeThrough],
     );

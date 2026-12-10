@@ -21,8 +21,10 @@ export interface StackUnit {
     readonly matrix?: Matrix4;
     /** Rotation (radians, XYZ) that lays one unit flat. */
     readonly flat: readonly [number, number, number];
-    /** Height of one flat unit. */
+    /** Height of one flat unit (already multiplied by `scale`). */
     readonly thickness: number;
+    /** Size of one unit relative to its model; 1 when omitted. */
+    readonly scale?: number;
 }
 
 interface UnitStackProps {
@@ -76,7 +78,7 @@ function placeUnit(
     const yaw = (layout.yaw ?? 0) + wobble(index) * (layout.yawJitter ?? 0);
     scratch.euler.set(unit.flat[0], unit.flat[1] + yaw, unit.flat[2]);
     scratch.rotation.setFromEuler(scratch.euler);
-    scratch.scale.setScalar(scale);
+    scratch.scale.setScalar(scale * (unit.scale ?? 1));
     scratch.matrix.compose(scratch.position, scratch.rotation, scratch.scale);
     if (unit.matrix) scratch.matrix.multiply(unit.matrix);
     mesh.setMatrixAt(index, scratch.matrix);

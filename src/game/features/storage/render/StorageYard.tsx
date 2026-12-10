@@ -19,8 +19,8 @@ const { center, dropPad, takePad, padRadius } = MAP.storage;
 const PILE_LAYOUT = {
     columns: 3,
     rows: 6,
-    spacingX: 0.76,
-    spacingZ: 0.44,
+    spacingX: 0.95,
+    spacingZ: 0.56,
     origin: [0, 0.32, -0.18] as const,
 };
 

@@ -23,12 +23,12 @@ import {
 } from "@/game/features/marketplace";
 import type { SceneProps } from "@/game/state/game";
 
-/** Fish on the counter: 3 x 4 per layer. */
+/** Fish on the counter are drawn larger (see RESOURCE_VISUALS): 2 x 2 per layer. */
 const DISPLAY_LAYOUT = {
-    columns: 3,
-    rows: 4,
-    spacingX: 0.74,
-    spacingZ: 0.42,
+    columns: 2,
+    rows: 2,
+    spacingX: 0.85,
+    spacingZ: 0.6,
     origin: [0, 1, -0.18] as const,
     yaw: 0,
 };
