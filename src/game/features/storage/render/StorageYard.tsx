@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { MAP } from "@/game/content/map";
+import { useTranslation } from "@/game/core/i18n/i18n";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
@@ -43,11 +44,12 @@ function StorageLabel({ game }: Pick<SceneProps, "game">) {
     );
 }
 
-function PadLabel({ icon, text }: { icon: string; text: string }) {
+function PadLabel({ icon, text }: { icon: string; text: "world.store" | "world.take" }) {
+    const { t } = useTranslation();
     return (
         <WorldLabel y={0.2}>
             <div className="pad-label">
-                <span aria-hidden>{icon}</span> {text}
+                <span aria-hidden>{icon}</span> {t(text)}
             </div>
         </WorldLabel>
     );
@@ -97,10 +99,10 @@ export function StorageYard({ game }: SceneProps) {
                 isActive={playerOn("take")}
             />
             <group position={[dropPad.x, 0, dropPad.z]}>
-                <PadLabel icon="⬇️" text="Store" />
+                <PadLabel icon="⬇️" text="world.store" />
             </group>
             <group position={[takePad.x, 0, takePad.z]}>
-                <PadLabel icon="⬆️" text="Take" />
+                <PadLabel icon="⬆️" text="world.take" />
             </group>
         </group>
     );

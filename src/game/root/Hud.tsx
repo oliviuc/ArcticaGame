@@ -9,14 +9,11 @@ import { LevelCompleteToast } from "@/game/features/progression/ui/LevelComplete
 import { TutorialHint } from "@/game/features/tutorial/ui/TutorialHint";
 import type { Game } from "@/game/state/game";
 
-interface HudProps {
-    readonly game: Game;
-    readonly muted: boolean;
-    readonly onToggleMuted: () => void;
-}
-
-/** Minimal DOM HUD over the canvas. The joystick zone sits under the HUD chips. */
-export function Hud({ game, muted, onToggleMuted }: HudProps) {
+/**
+ * Minimal DOM HUD over the canvas. The joystick zone sits under the HUD chips. The menu button
+ * in the top-right corner belongs to `GameMenu`, which layers above the HUD.
+ */
+export function Hud({ game }: { game: Game }) {
     useKeyboardMovement(game);
     return (
         <>
@@ -28,15 +25,6 @@ export function Hud({ game, muted, onToggleMuted }: HudProps) {
                         <CarriedResources game={game} />
                     </div>
                     <LevelBadge game={game} />
-                    <button
-                        type="button"
-                        className="hud-button"
-                        onClick={onToggleMuted}
-                        aria-label={muted ? "Turn sound on" : "Turn sound off"}
-                        aria-pressed={muted}
-                    >
-                        {muted ? "🔇" : "🔊"}
-                    </button>
                 </div>
                 <TutorialHint game={game} />
             </div>

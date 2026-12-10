@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "@/game/core/i18n/i18n";
 import type { Game } from "@/game/state/game";
 
 /** Celebrates finishing level 1. Its CSS animation fades it out; the game carries on. */
 export function LevelCompleteToast({ game }: { game: Game }) {
+    const { t } = useTranslation();
     const [shown, setShown] = useState(false);
 
     useEffect(() => game.events.on("levelCompleted", () => setShown(true)), [game]);
@@ -22,8 +24,8 @@ export function LevelCompleteToast({ game }: { game: Game }) {
             <span className="level-toast__icon" aria-hidden>
                 🏆
             </span>
-            <span className="level-toast__title">Fishing Business Established!</span>
-            <span className="level-toast__sub">Level 1 complete. Keep it running!</span>
+            <span className="level-toast__title">{t("levelComplete.title")}</span>
+            <span className="level-toast__sub">{t("levelComplete.subtitle", { level: 1 })}</span>
         </div>
     );
 }

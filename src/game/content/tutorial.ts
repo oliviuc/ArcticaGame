@@ -10,12 +10,5 @@ export const TUTORIAL_STEPS = [
 
 export type TutorialStepId = (typeof TUTORIAL_STEPS)[number];
 
-/** One short line shown at the top of the screen during a step. */
-export const TUTORIAL_HINTS: Readonly<Record<TutorialStepId, string | null>> = {
-    catch_fish: "Stand by the ice hole to fish",
-    sell_fish: "Bring fish to your booth and sell",
-    collect_cash: "Walk over the cash to collect it",
-    hire_fisherman: "Hire a fisherman",
-    hire_salesperson: "Hire a salesperson",
-    done: null,
-};
+/** Steps that show a hint line (text in `content/locales/`). The tutorial is over at `done`. */
+export type TutorialHintStep = Exclude<TutorialStepId, "done">;

@@ -56,7 +56,11 @@ Automatic: wallet, uncollected cash on every pile, inventories, booths, hires, p
 
 ### Presentation
 
-Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), level progress, sound toggle, floating joystick (WASD/arrows on desktop).
+Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), level progress, menu button (top right), floating joystick (WASD/arrows on desktop).
+
+**Menu**: the top-right button (a hamburger that folds into an X) opens a card that springs out of it over a blurred, dimmed game. The game is paused while it is open. It holds: a sound switch, a language picker (English / Русский) and "Restart game", which first unfolds a confirmation ("Start over? All progress will be lost." with Cancel / Restart). Confirming fades to the loading screen and starts a brand-new game. Resume, the X, a tap outside or Escape close it. Every control presses down visibly, plays a soft UI sound (the game's own sounds at other pitches) and gives a light vibration on phones that support it.
+
+**Languages**: English and Russian. The first visit follows the browser's language (Russian for `ru*`, else English); a choice in the menu is remembered on the device, separately from the save. Numbers use the language's digit grouping (1,250 / 1 250).
 
 **Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
 

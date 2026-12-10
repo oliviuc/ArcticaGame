@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { BALANCE } from "@/game/content/balance";
+import { useTranslation } from "@/game/core/i18n/i18n";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
 import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
 import type { CharacterAnimation } from "@/game/core/render/models";
@@ -24,6 +25,7 @@ const ANIMATIONS: Readonly<Record<PlayerActivity, CharacterAnimation>> = {
 
 /** Ring that fills while a fish is on the way, and a "FULL" tag when the bag is full. */
 function PlayerStatus({ game }: { game: Game }) {
+    const { t } = useTranslation();
     const ring = useRef<HTMLDivElement>(null);
     const full = useRef<HTMLDivElement>(null);
     useFrame(() => {
@@ -47,7 +49,7 @@ function PlayerStatus({ game }: { game: Game }) {
                     <span aria-hidden>🐟</span>
                 </div>
                 <div ref={full} className="full-tag" style={{ display: "none" }}>
-                    FULL
+                    {t("world.full")}
                 </div>
             </div>
         </WorldLabel>

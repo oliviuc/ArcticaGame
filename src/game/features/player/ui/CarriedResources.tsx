@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useStore } from "zustand";
 import { RESOURCES, type ResourceId } from "@/game/content/resources";
+import { useTranslation } from "@/game/core/i18n/i18n";
 import { keysOf } from "@/game/core/records";
 import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
 import { getCount, getInventory } from "@/game/features/inventory";
@@ -16,6 +17,7 @@ const RESOURCE_IDS = keysOf(RESOURCES);
  * full. Collapses away at zero (CSS transition) and keeps showing its last count while it does.
  */
 function CarriedResource({ game, resource }: { game: Game; resource: ResourceId }) {
+    const { t } = useTranslation();
     const count = useStore(game.store, (s) => getCount(s, PLAYER_INVENTORY, resource));
     const capacity = useStore(game.store, (s) => getInventory(s, PLAYER_INVENTORY).capacity);
     const [lastCarried, setLastCarried] = useState(count);
@@ -38,7 +40,7 @@ function CarriedResource({ game, resource }: { game: Game; resource: ResourceId 
                     <span>
                         {shown}/{capacity}
                     </span>
-                    {full && <span className="hud-carry__max">MAX</span>}
+                    {full && <span className="hud-carry__max">{t("hud.max")}</span>}
                 </div>
             </div>
         </div>

@@ -181,17 +181,130 @@ test("buying everything completes level 1", async ({ page }) => {
     expect(errors).toEqual([]);
 });
 
+const simTime = (page: Page) => page.evaluate(() => window.__arcticGame!.game.world.time);
+
+/** Waits for the menu's open/close transitions, so measurements see its final layout. */
+async function menuSettled(page: Page) {
+    await page
+        .locator(".game-menu")
+        .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+}
+
 test("HUD fits a 320px wide phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     const errors: string[] = [];
     await startNewGame(page, errors);
     const money = await page.getByTestId("money").boundingBox();
     const level = await page.getByTestId("level").boundingBox();
-    const sound = await page.getByRole("button", { name: /sound/i }).boundingBox();
-    expect(money && level && sound).toBeTruthy();
-    if (!money || !level || !sound) return;
+    const menu = await page.getByRole("button", { name: "Open menu" }).boundingBox();
+    expect(money && level && menu).toBeTruthy();
+    if (!money || !level || !menu) return;
     expect(money.x + money.width).toBeLessThanOrEqual(level.x);
-    expect(level.x + level.width).toBeLessThanOrEqual(sound.x);
-    expect(sound.width).toBeGreaterThanOrEqual(48);
+    expect(level.x + level.width).toBeLessThanOrEqual(menu.x);
+    expect(menu.x + menu.width).toBeLessThanOrEqual(320);
+    expect(menu.width).toBeGreaterThanOrEqual(48);
+    // The open menu fits too, and its controls are thumb-sized.
+    await page.getByTestId("menu-button").click();
+    await menuSettled(page);
+    const panel = await page.getByRole("dialog", { name: "Menu" }).boundingBox();
+    const resume = await page.getByTestId("menu-resume").boundingBox();
+    expect(panel && resume).toBeTruthy();
+    if (!panel || !resume) return;
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(320);
+    expect(resume.height).toBeGreaterThanOrEqual(48);
+    expect(errors).toEqual([]);
+});
+
+test("the menu pauses the game and closes with resume, the X or the backdrop", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    const toggle = page.getByTestId("menu-button");
+    await expect(menu).toBeHidden();
+
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAccessibleName("Close menu");
+    const pausedAt = await simTime(page);
+    await page.waitForTimeout(500);
+    expect(await simTime(page)).toBe(pausedAt);
+
+    await page.getByTestId("menu-resume").click();
+    await expect(menu).toBeHidden();
+    await expect.poll(() => simTime(page)).toBeGreaterThan(pausedAt);
+
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await toggle.click(); // the X
+    await expect(menu).toBeHidden();
+
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await page.mouse.click(30, 760); // outside the panel
+    await expect(menu).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await toggle.click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+
+    // Sound toggles from the menu and is remembered as a device setting.
+    await toggle.click();
+    await page.getByTestId("menu-sound").click();
+    await expect(page.getByTestId("menu-sound")).toHaveAttribute("aria-checked", "false");
+    expect(await page.evaluate(() => localStorage.getItem("arctic-typhoon:muted"))).toBe("1");
+    expect(errors).toEqual([]);
+});
+
+test("switching to Russian translates the game and is remembered", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => window.__arcticGame!.grantMoney(1250));
+    await page.getByTestId("menu-button").click();
+    await page.getByTestId("menu-language-ru").click();
+    await expect(page.getByTestId("menu-language-ru")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("dialog", { name: "Меню" })).toBeVisible();
+    await page.getByTestId("menu-resume").click();
+
+    // Money moved the tutorial on to hiring.
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Найми рыбака");
+    await expect(page.getByTestId("level")).toContainText("Уровень 1");
+    await expect(page.getByTestId("money")).toHaveText(/1\s250/);
+    expect(await page.evaluate(() => document.documentElement.lang)).toBe("ru");
+
+    await page.reload();
+    await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Найми рыбака");
+    await expect(page.getByRole("button", { name: "Открыть меню" })).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test("restart asks first, then starts a brand-new game", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => window.__arcticGame!.grantMoney(500));
+    const hasSave = () => page.evaluate(() => localStorage.getItem("arctic-typhoon:save") !== null);
+    await expect.poll(hasSave, { timeout: 10_000 }).toBe(true); // autosaved
+    await page.getByTestId("menu-button").click();
+    const confirm = page.getByTestId("menu-restart-confirm");
+    await expect(confirm).toBeHidden();
+    await page.getByTestId("menu-restart").click();
+    await expect(confirm).toBeVisible();
+    // Cancelling keeps everything.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(page.getByTestId("money")).toHaveAttribute("data-value", "500");
+
+    await page.getByTestId("menu-restart").click();
+    const reloaded = page.waitForEvent("load");
+    await confirm.click();
+    await reloaded;
+    await page.waitForFunction(() => window.__arcticGame !== undefined);
+    await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.getByTestId("money")).toHaveAttribute("data-value", "0");
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand by the ice hole to fish");
     expect(errors).toEqual([]);
 });

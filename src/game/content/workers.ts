@@ -5,7 +5,6 @@ import type { RouteId } from "./map";
 /** Gatherers collect a resource at a spot and carry it to central storage. */
 export interface GathererTypeDef {
     readonly kind: "gatherer";
-    readonly name: string;
     readonly gatherInterval: number;
     readonly capacity: number;
     readonly walkSpeed: number;
@@ -14,7 +13,6 @@ export interface GathererTypeDef {
 /** Sellers keep one booth stocked from central storage and serve its customers. */
 export interface SellerTypeDef {
     readonly kind: "seller";
-    readonly name: string;
     readonly capacity: number;
     /** Leave to restock once the booth holds this many units or fewer. */
     readonly restockThreshold: number;
@@ -24,14 +22,12 @@ export interface SellerTypeDef {
 export const WORKER_TYPES = {
     fisherman: {
         kind: "gatherer",
-        name: "Fisherman",
         gatherInterval: 2,
         capacity: 5,
         walkSpeed: 3.2,
     },
     salesperson: {
         kind: "seller",
-        name: "Salesperson",
         capacity: 20,
         restockThreshold: 3,
         walkSpeed: 3.4,

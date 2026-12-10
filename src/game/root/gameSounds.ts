@@ -59,8 +59,24 @@ const TUNING = {
     collectionGapMs: 400,
 } as const;
 
+/** Menu and button feedback, reusing the game's sounds at other pitches so it all matches. */
+const UI_SOUNDS = {
+    /** The menu pops open / closes. */
+    open: { sound: "gather", rate: 1.2 },
+    close: { sound: "gather", rate: 0.85 },
+    /** A switch or a choice (sound, language). */
+    toggle: { sound: "stack", rate: 1.15 },
+    select: { sound: "payment", rate: 1.25 },
+    /** The restart question appears / is confirmed. */
+    warn: { sound: "full", rate: 1.1 },
+    confirm: { sound: "build", rate: 1 },
+} as const satisfies Record<string, { sound: keyof typeof SOUNDS; rate: number }>;
+
+export type UiSoundId = keyof typeof UI_SOUNDS;
+
 export interface GameSounds {
     setMuted(muted: boolean): void;
+    playUi(id: UiSoundId): void;
     dispose(): void;
 }
 
@@ -114,6 +130,10 @@ export function connectGameSounds(game: Game): GameSounds {
     ];
     return {
         setMuted: (muted: boolean) => player.setMuted(muted),
+        playUi(id) {
+            const { sound, rate } = UI_SOUNDS[id];
+            player.play(sound, { rate });
+        },
         dispose() {
             for (const off of subscriptions) off();
             player.dispose();

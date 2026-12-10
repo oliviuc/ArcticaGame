@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
+import { i18n } from "@/game/core/i18n/i18n";
 import { keysOf } from "@/game/core/records";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
 import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
@@ -37,32 +38,36 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
     }
 }
 
-/** A short status shown only when a worker is stuck waiting on something. */
-function statusFor(game: Game, entity: WorkerEntity): string | null {
-    if (entity.phase === "waitingForSpace") return "Storage full";
-    if (entity.phase === "waitingAtStorage") return "No fish";
+type WorkerStatus = "world.storageFull" | "world.noFish";
+
+/** A short status (text key) shown only when a worker is stuck waiting on something. */
+function statusFor(game: Game, entity: WorkerEntity): WorkerStatus | null {
+    if (entity.phase === "waitingForSpace") return "world.storageFull";
+    if (entity.phase === "waitingAtStorage") return "world.noFish";
     if (entity.kind === "seller" && entity.phase === "selling") {
         const def = WORKERS[entity.id];
         if (def.type !== "salesperson") return null;
         const state = game.store.getState();
         const stock = getCount(state, `booth:${def.booth}`, "fish");
-        if (stock === 0 && getCount(state, STORAGE_INVENTORY, "fish") === 0) return "No fish";
+        if (stock === 0 && getCount(state, STORAGE_INVENTORY, "fish") === 0) return "world.noFish";
     }
     return null;
 }
 
 function StatusLabel({ game, worker }: { game: Game; worker: WorkerId }) {
     const text = useRef<HTMLSpanElement>(null);
-    const status = useRef<string | null>(null);
+    const status = useRef<WorkerStatus | null>(null);
+    const language = useRef("");
     const read = () => {
         const entity = getWorkerEntity(game, worker);
         return entity ? statusFor(game, entity) : null;
     };
     useFrame(() => {
         const next = read();
-        if (next === status.current) return;
+        if (next === status.current && i18n.language === language.current) return;
         status.current = next;
-        if (text.current) text.current.textContent = next ?? "";
+        language.current = i18n.language;
+        if (text.current) text.current.textContent = next ? i18n.t(next) : "";
     });
     return (
         <WorldLabel y={2.5} isVisible={() => status.current !== null}>

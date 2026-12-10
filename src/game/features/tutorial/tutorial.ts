@@ -3,7 +3,7 @@ import { CASH_PILE_IDS, CASH_PILES } from "@/game/content/cashPiles";
 import { GATHER_SPOTS, PLAYER_GATHER_SPOT } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
-import { TUTORIAL_HINTS, type TutorialStepId } from "@/game/content/tutorial";
+import type { TutorialHintStep, TutorialStepId } from "@/game/content/tutorial";
 import type { Point } from "@/game/core/math/vec2";
 import { getPileCash, getUncollectedCash } from "@/game/features/economy";
 import { getCount } from "@/game/features/inventory";
@@ -51,8 +51,10 @@ export function tutorialSystem(game: Game): void {
     }
 }
 
-export function getTutorialHint(state: GameState): string | null {
-    return TUTORIAL_HINTS[state.tutorial.step];
+/** The step whose hint line should show (text lives in the locale catalogs), or null when done. */
+export function getTutorialHintStep(state: GameState): TutorialHintStep | null {
+    const { step } = state.tutorial;
+    return step === "done" ? null : step;
 }
 
 /** Where to go to earn money right now: fish, fetch, or sell. */

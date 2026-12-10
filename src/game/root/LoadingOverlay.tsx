@@ -2,10 +2,22 @@
 
 import { useProgress } from "@react-three/drei";
 
+interface LoadingScreenProps {
+    readonly progress?: number;
+    /** Fade the screen in over the game (restart) and call this once it fully covers it. */
+    readonly onCovered?: () => void;
+}
+
 /** Shown while the game code downloads (as the dynamic import fallback) and while models load. */
-export function LoadingScreen({ progress }: { progress?: number }) {
+export function LoadingScreen({ progress, onCovered }: LoadingScreenProps) {
     return (
-        <div className="loading-screen" data-testid="loading">
+        <div
+            className={`loading-screen${onCovered ? " is-covering" : ""}`}
+            data-testid="loading"
+            onAnimationEnd={(event) => {
+                if (event.target === event.currentTarget) onCovered?.();
+            }}
+        >
             <div className="loading-screen__title">Arctic Typhoon</div>
             <div className="loading-screen__bar">
                 <div

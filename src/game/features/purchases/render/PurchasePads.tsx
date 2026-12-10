@@ -3,7 +3,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
-import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { PURCHASES, type PurchaseDef, type PurchaseId } from "@/game/content/purchases";
+import { WORKERS } from "@/game/content/workers";
+import { formatNumber, i18n, useTranslation } from "@/game/core/i18n/i18n";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { Prop } from "@/game/core/render/Prop";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
@@ -18,20 +20,37 @@ import {
 import type { Game, SceneProps } from "@/game/state/game";
 import { PAD_COLOR, PURCHASE_ICONS } from "./purchaseVisuals";
 
+/** Pad title: what the purchase gets you (a worker type or a booth). */
+function titleKey(def: PurchaseDef) {
+    return def.effect.kind === "hire"
+        ? (`workers.${WORKERS[def.effect.worker].type}` as const)
+        : "booth";
+}
+
 function PadLabel({ game, purchase }: { game: Game; purchase: PurchaseId }) {
+    const { t } = useTranslation();
     const def = PURCHASES[purchase];
     const price = useRef<HTMLSpanElement>(null);
     const bar = useRef<HTMLDivElement>(null);
     const card = useRef<HTMLDivElement>(null);
-    const last = useRef({ remaining: -1, affordable: false });
+    const last = useRef({ remaining: -1, affordable: false, language: "" });
 
     useFrame(() => {
         const state = game.store.getState();
         const remaining = getRemainingCost(state, purchase);
         const affordable = state.economy.money >= remaining;
-        if (remaining === last.current.remaining && affordable === last.current.affordable) return;
-        last.current = { remaining, affordable };
-        if (price.current) price.current.textContent = remaining.toLocaleString("en-US");
+        const { language } = i18n;
+        const previous = last.current;
+        if (
+            remaining === previous.remaining &&
+            affordable === previous.affordable &&
+            language === previous.language
+        )
+            return;
+        previous.remaining = remaining;
+        previous.affordable = affordable;
+        previous.language = language;
+        if (price.current) price.current.textContent = formatNumber(remaining);
         if (bar.current)
             bar.current.style.width = `${(getPaid(state, purchase) / def.cost) * 100}%`;
         card.current?.classList.toggle("is-affordable", affordable);
@@ -44,10 +63,10 @@ function PadLabel({ game, purchase }: { game: Game; purchase: PurchaseId }) {
                     {PURCHASE_ICONS[def.icon]}
                 </div>
                 <div className="purchase-card__body">
-                    <div className="purchase-card__name">{def.name}</div>
+                    <div className="purchase-card__name">{t(titleKey(def))}</div>
                     <div className="purchase-card__price">
                         <CashIcon />
-                        <span ref={price}>{def.cost.toLocaleString("en-US")}</span>
+                        <span ref={price} />
                     </div>
                     <div className="purchase-card__bar">
                         <div ref={bar} className="purchase-card__fill" />

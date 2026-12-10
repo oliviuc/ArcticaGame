@@ -1,6 +1,6 @@
 export {
     createTutorialState,
-    getTutorialHint,
+    getTutorialHintStep,
     getTutorialTarget,
     tutorialSystem,
 } from "./tutorial";

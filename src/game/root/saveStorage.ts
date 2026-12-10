@@ -1,7 +1,9 @@
+import { isLanguage, type Language } from "@/game/core/i18n/i18n";
 import { parseSave, type CurrentSave } from "@/game/features/persistence";
 
 const SAVE_KEY = "arctic-typhoon:save";
 const MUTED_KEY = "arctic-typhoon:muted";
+const LANGUAGE_KEY = "arctic-typhoon:language";
 
 export type LoadResult =
     | { readonly kind: "none" }
@@ -63,5 +65,24 @@ export function writeMutedSetting(muted: boolean): void {
         window.localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
     } catch (error) {
         console.warn("Could not save sound setting", error);
+    }
+}
+
+/** Language the player picked; a device setting. Null when never picked (or unreadable). */
+export function loadLanguageSetting(): Language | null {
+    try {
+        const value = window.localStorage.getItem(LANGUAGE_KEY);
+        return value !== null && isLanguage(value) ? value : null;
+    } catch (error) {
+        console.warn("Could not read language setting", error);
+        return null;
+    }
+}
+
+export function writeLanguageSetting(language: Language): void {
+    try {
+        window.localStorage.setItem(LANGUAGE_KEY, language);
+    } catch (error) {
+        console.warn("Could not save language setting", error);
     }
 }

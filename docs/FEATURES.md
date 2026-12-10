@@ -142,7 +142,7 @@ Depends on: economy, marketplace, player, progression, staff
 
 Responsibility: in-world guidance: catch fish → sell → collect the cash → hire a fisherman → hire a salesperson. The step is saved.
 
-- Queries: `getTutorialHint(state)`, `getTutorialTarget(state)` (where the guide arrow points)
+- Queries: `getTutorialHintStep(state)` (the step whose hint shows, null once done; the UI translates it), `getTutorialTarget(state)` (where the guide arrow points)
 - System: `tutorialSystem`
 - Render/UI: `GuideArrow`, `ui/TutorialHint`
 
@@ -164,5 +164,15 @@ Not a feature; composes them.
 - `createGame({ seed, save })`, `stepGame(game, dt)`, `SYSTEMS`, `createNewGameState()`
 - `simulate.ts`: `advanceSeconds(game, s)`, `placePlayer(game, point)` (tests and tools)
 - `gameRuntime.ts`: fixed-step loop, render clock and autosave (every 3 sim seconds, on page hide, and on unmount)
-- `saveStorage.ts`: localStorage access with typed results; `gameSounds.ts`: event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table
+- `saveStorage.ts`: localStorage access with typed results (save, plus the sound and language device settings); `gameSounds.ts`: event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table, and `playUi(id)` for menu feedback (`UI_SOUNDS`)
+- `GameMenu.tsx`: top-right menu (sound, language, restart with confirmation). The root pauses the canvas while it is open; restart stops saving, clears the save and reloads behind a fading loading screen
 - `debugHandle.ts`: dev-only `window.__arcticGame` (`advance`, `placePlayer`, `move`, `grantMoney`, `reset`) used by Playwright
+
+## Text and languages (`src/game/core/i18n/i18n.ts`)
+
+Not a feature; the i18next setup every UI and world label uses. Catalogs: `src/game/content/locales/en.ts` (reference, defines `Messages`) and `ru.ts` (must match it; a unit test also checks keys and `{{placeholders}}`).
+
+- `useTranslation()` (re-exported from react-i18next; importing it from here guarantees the instance is initialised), `i18n` (for `i18n.t` and `i18n.language` inside `useFrame`)
+- `LANGUAGES` / `LANGUAGE_IDS` / `Language`, `isLanguage`, `detectLanguage(navigator.languages)`, `getLanguage()`, `setLanguage(language)` (synchronous), `useLanguage()`
+- `formatNumber(value)`: whole number with the current language's grouping. Labels that write text in `useFrame` also compare `i18n.language`, so they rewrite on a language change
+- Adding a language: a catalog typed `Messages` plus an entry in `LANGUAGES`

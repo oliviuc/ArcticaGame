@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
+import { formatNumber, i18n } from "@/game/core/i18n/i18n";
 import { CASH_BUNDLE, getCashBundle } from "@/game/core/render/cashVisuals";
 import { UnitStack, type StackUnit } from "@/game/core/render/UnitStack";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
@@ -11,16 +12,17 @@ import type { Game, SceneProps } from "@/game/state/game";
 import { getPileCash } from "../cashPiles";
 import { bundlesFor, CASH_PILE_VISUAL, MAX_PILE_BUNDLES } from "./cashRenderConfig";
 
-const format = (value: number) => value.toLocaleString("en-US");
-
 function PileLabel({ game, pile }: { game: Game; pile: CashPileId }) {
     const text = useRef<HTMLSpanElement>(null);
-    const last = useRef(-1);
+    const last = useRef({ amount: -1, language: "" });
     useFrame(() => {
         const amount = getPileCash(game.store.getState(), pile);
-        if (amount === last.current || !text.current) return;
-        last.current = amount;
-        text.current.textContent = format(amount);
+        const { language } = i18n;
+        if (!text.current) return;
+        if (amount === last.current.amount && language === last.current.language) return;
+        last.current.amount = amount;
+        last.current.language = language;
+        text.current.textContent = formatNumber(amount);
     });
     return (
         <WorldLabel

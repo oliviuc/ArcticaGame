@@ -5,7 +5,7 @@ import { depositCash } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placePlayer } from "@/game/root/simulate";
-import { getTutorialHint, getTutorialTarget } from ".";
+import { getTutorialHintStep, getTutorialTarget } from ".";
 
 const AWAY = { x: 0, z: 0 };
 
@@ -21,7 +21,7 @@ describe("tutorial", () => {
         advanceSeconds(game, 0.05);
         let state = game.store.getState();
         expect(state.tutorial.step).toBe("collect_cash");
-        expect(getTutorialHint(state)).toBe("Walk over the cash to collect it");
+        expect(getTutorialHintStep(state)).toBe("collect_cash");
         expect(getTutorialTarget(state)).toEqual(CASH_PILES.booth_1.position);
 
         placePlayer(game, CASH_PILES.booth_1.position);
@@ -43,5 +43,13 @@ describe("tutorial", () => {
         placePlayer(game, CASH_PILES.booth_1.position);
         advanceSeconds(game, 1.5);
         expect(getTutorialTarget(game.store.getState())).toEqual(PURCHASES.fisherman_1.position);
+    });
+
+    it("shows a hint for every step until the tutorial is done", () => {
+        const game = createGame();
+        expect(getTutorialHintStep(game.store.getState())).toBe("catch_fish");
+        game.store.setState({ tutorial: { step: "done" } });
+        expect(getTutorialHintStep(game.store.getState())).toBeNull();
+        expect(getTutorialTarget(game.store.getState())).toBeNull();
     });
 });

@@ -15,7 +15,6 @@ export type PurchaseRequirement =
 export type PurchaseIcon = "fisherman" | "salesperson" | "booth";
 
 export interface PurchaseDef {
-    readonly name: string;
     readonly cost: number;
     readonly icon: PurchaseIcon;
     /** Centre of the pad the player stands on to pay. */
@@ -28,7 +27,6 @@ export interface PurchaseDef {
 
 const PURCHASE_DATA = {
     fisherman_1: {
-        name: "Fisherman",
         cost: 50,
         icon: "fisherman",
         position: { x: 2.5, z: -8.4 },
@@ -37,7 +35,6 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_1" },
     },
     salesperson_1: {
-        name: "Salesperson",
         cost: 100,
         icon: "salesperson",
         position: { x: -6, z: 3 },
@@ -46,7 +43,6 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "salesperson_1" },
     },
     fisherman_2: {
-        name: "Fisherman",
         cost: 125,
         icon: "fisherman",
         position: { x: -7.2, z: -8.4 },
@@ -55,7 +51,6 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_2" },
     },
     booth_2: {
-        name: "Fish Booth",
         cost: 150,
         icon: "booth",
         position: { x: 0, z: 6.6 },
@@ -64,7 +59,6 @@ const PURCHASE_DATA = {
         effect: { kind: "build", booth: "booth_2" },
     },
     salesperson_2: {
-        name: "Salesperson",
         cost: 200,
         icon: "salesperson",
         position: { x: 0, z: 3 },
@@ -73,7 +67,6 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "salesperson_2" },
     },
     fisherman_3: {
-        name: "Fisherman",
         cost: 250,
         icon: "fisherman",
         position: { x: 7.2, z: -8.4 },
@@ -82,7 +75,6 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_3" },
     },
     booth_3: {
-        name: "Fish Booth",
         cost: 300,
         icon: "booth",
         position: { x: 6, z: 6.6 },
@@ -91,7 +83,6 @@ const PURCHASE_DATA = {
         effect: { kind: "build", booth: "booth_3" },
     },
     salesperson_3: {
-        name: "Salesperson",
         cost: 400,
         icon: "salesperson",
         position: { x: 6, z: 3 },
