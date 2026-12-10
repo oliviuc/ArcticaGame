@@ -9,7 +9,7 @@ export const ru: Messages = {
         closeMenu: "Закрыть меню",
     },
     tutorial: {
-        catch_fish: "Встань у лунки, чтобы ловить рыбу",
+        catch_fish: "Встань на мостки, чтобы ловить рыбу",
         sell_fish: "Отнеси рыбу в лавку и продай",
         collect_cash: "Пройди по деньгам, чтобы собрать их",
         hire_fisherman: "Найми рыбака",

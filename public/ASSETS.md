@@ -24,6 +24,8 @@
 
 ## Procedural (no third-party asset)
 
+- **Fishing pond** (`src/game/features/terrain/render/Pond.tsx`): water, the ice wall and bands along the shore, and the hexagonal ice floes are simple generated meshes in flat palette colours. The fish swimming under the surface reuse the Survival Kit `fish` model as a flattened, tinted silhouette. The docks are built from Survival Kit pieces (`floor-old`, `box`, `barrel`); only the fishing rod is a plain cylinder (no Kenney pack has a rod).
+
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Sounds

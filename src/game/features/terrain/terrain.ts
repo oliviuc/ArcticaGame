@@ -1,7 +1,16 @@
 import { MAP } from "@/game/content/map";
+import { createConvexPolygon, pushCircleOut, signedDistance } from "@/game/core/math/convexPolygon";
 import type { Mover } from "@/game/core/movement/mover";
 import type { Game } from "@/game/state/game";
 import type { Box, TerrainWorld } from "@/game/state/gameWorld";
+
+/** The pond's open water, which nobody walks into. */
+const POND = createConvexPolygon(MAP.pond.shore);
+
+/** Metres from (x, z) to the pond's shore: negative over the water. */
+export function distanceFromPond(x: number, z: number): number {
+    return signedDistance(POND, x, z);
+}
 
 export function boxAround(x: number, z: number, halfWidth: number, halfDepth: number): Box {
     return { minX: x - halfWidth, maxX: x + halfWidth, minZ: z - halfDepth, maxZ: z + halfDepth };
@@ -48,9 +57,10 @@ function pushOutOfBox(mover: Mover, radius: number, box: Box): void {
     else mover.z = box.maxZ + radius;
 }
 
-/** Keeps a walking circle inside the map and out of solid buildings. */
+/** Keeps a walking circle inside the map, out of solid buildings and out of the pond. */
 export function constrainToTerrain(game: Game, mover: Mover, radius: number): void {
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
+    pushCircleOut(POND, mover, radius);
     const { bounds } = MAP;
     mover.x = Math.min(Math.max(mover.x, bounds.minX), bounds.maxX);
     mover.z = Math.min(Math.max(mover.z, bounds.minZ), bounds.maxZ);

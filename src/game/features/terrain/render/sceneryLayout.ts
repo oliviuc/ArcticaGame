@@ -1,6 +1,7 @@
 import { MAP } from "@/game/content/map";
 import type { PropPiece } from "@/game/core/render/MergedProps";
 import type { PropPlacement } from "@/game/core/render/Prop";
+import { distanceFromPond } from "@/game/features/terrain";
 
 /** Deterministic noise so decoration is identical on every load. */
 function hash(n: number): number {
@@ -9,8 +10,8 @@ function hash(n: number): number {
 }
 
 function isClear(x: number, z: number): boolean {
-    const { bounds, lake } = MAP;
-    // Keep the playable rectangle and the lake shore free.
+    const { bounds } = MAP;
+    // Keep the playable rectangle and the pond and its shore free.
     if (
         x > bounds.minX - 1.5 &&
         x < bounds.maxX + 1.5 &&
@@ -19,9 +20,7 @@ function isClear(x: number, z: number): boolean {
     ) {
         return false;
     }
-    const lx = (x - lake.center.x) / (lake.radiusX + 1.5);
-    const lz = (z - lake.center.z) / (lake.radiusZ + 1.5);
-    if (lx * lx + lz * lz < 1) return false;
+    if (distanceFromPond(x, z) < 2) return false;
     // Keep the customer road open.
     const road = MAP.customerRoad;
     if (z > road.enterLaneZ - 2.2 && z < road.exitLaneZ + 2.2) return false;
@@ -59,25 +58,25 @@ export const FOREST = forest();
 
 /** Hand-placed decoration inside the settlement (never on paths or pads). */
 export const DECOR: readonly PropPiece[] = [
-    { id: "rocks-large", x: -15.5, z: -12, rotation: 0.4 },
+    { id: "rocks-large", x: -27, z: -3.6, rotation: 0.4 },
     { id: "rocks-medium", x: 14.5, z: -9.5, rotation: 2.1 },
-    { id: "rocks-small", x: 12.5, z: -21, rotation: 1.2 },
-    { id: "rocks-small", x: -12.5, z: -22, rotation: 2.8 },
-    { id: "snow-pile", x: -13.5, z: 4, rotation: 0.3 },
+    { id: "rocks-small", x: -25.5, z: -5.5, rotation: 1.2 },
+    { id: "rocks-small", x: -6.5, z: -9.6, rotation: 2.8 },
+    { id: "snow-pile", x: -20.5, z: -6.5, rotation: 0.3 },
     { id: "snow-pile", x: 13.5, z: 1.5, rotation: 1.9 },
     { id: "snow-pile", x: 9.5, z: -5.5, rotation: 0.9 },
     { id: "snow-bunker", x: 12.5, z: 9.5, rotation: -0.4 },
     { id: "snowman", x: 5.2, z: -1.2, rotation: -0.5 },
     { id: "lantern", x: -3.4, z: 1.4 },
     { id: "lantern", x: 4.6, z: 1.4 },
-    { id: "lantern", x: -4.8, z: -8.6 },
-    { id: "lantern", x: 5, z: -8.6 },
+    { id: "lantern", x: -9.8, z: 5.6 },
+    { id: "lantern", x: -22.6, z: -2.6 },
     { id: "lantern", x: -9.5, z: 10.8 },
     { id: "lantern", x: 9.5, z: 10.8 },
     { id: "bench", x: 9.5, z: 2.5, rotation: -Math.PI / 2 },
-    { id: "signpost", x: -13.6, z: 13.4, rotation: 0.3 },
+    { id: "signpost", x: -9.4, z: 13.6, rotation: 0.3 },
     { id: "barrel", x: 4.6, z: -4.6 },
     { id: "box", x: 4.5, z: -3.6, rotation: 0.4 },
-    { id: "sled-long", x: -13.8, z: -4, rotation: 1.4 },
+    { id: "sled-long", x: -16.5, z: -5.5, rotation: 1.4 },
     { id: "campfire-pit", x: 9, z: -2.5 },
 ];

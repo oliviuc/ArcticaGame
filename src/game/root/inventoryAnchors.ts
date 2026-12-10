@@ -5,7 +5,6 @@ import { MAP } from "@/game/content/map";
 import { isKeyOf } from "@/game/core/records";
 import { lerp } from "@/game/core/render/interpolate";
 import { WORKERS } from "@/game/content/workers";
-import { SOURCE_OFFSET_Z } from "@/game/features/gathering";
 import { getWorkerEntity } from "@/game/features/staff";
 import type { Game, RenderClock } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
@@ -52,6 +51,6 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
 
 /** The water in a fishing hole, where caught fish jump out. */
 export function resolveSpotSource(spot: GatherSpotId, out: Vector3): void {
-    const { x, z } = GATHER_SPOTS[spot].position;
-    out.set(x, 0.2, z + SOURCE_OFFSET_Z);
+    const { x, z } = GATHER_SPOTS[spot].source;
+    out.set(x, 0, z);
 }

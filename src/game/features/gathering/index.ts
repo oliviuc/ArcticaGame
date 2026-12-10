@@ -1,8 +1,11 @@
 export {
     createGatheringWorld,
+    findFreeGatherSpot,
+    GATHER_SPOT_IDS,
     getPlayerCatchProgress,
+    getPlayerFishingSpot,
+    isGatherSpotFree,
     playerGatheringSystem,
-    SOURCE_OFFSET_Z,
     stepGathering,
 } from "./gathering";
 export type { GatherStepResult } from "./gathering";

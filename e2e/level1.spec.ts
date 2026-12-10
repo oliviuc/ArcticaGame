@@ -59,7 +59,7 @@ test("new game shows the HUD and the first tutorial step", async ({ page }) => {
     // Nothing carried yet, so no resource indicator.
     await expect(page.getByTestId("carry-fish")).toBeHidden();
     await expect(page.getByTestId("level")).toContainText("Level 1");
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand by the ice hole to fish");
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand on a dock to fish");
     expect(errors).toEqual([]);
 });
 
@@ -93,6 +93,8 @@ test("keyboard arrows walk the player", async ({ page }) => {
 
 /** Booth 1: behind the counter, and its cash pile beside it. */
 const BOOTH_1_OPERATOR = [-6, 5.15] as const;
+/** The dock nearest the market: free until the fourth fisherman is hired. */
+const DOCK_1 = [-12.4, 4.6] as const;
 const BOOTH_1_CASH = [-3.4, 5.3] as const;
 
 function economy(page: Page) {
@@ -107,7 +109,7 @@ test("the carry indicator appears with the first fish and hides when it's all dr
     const fish = page.getByTestId("carry-fish");
     await expect(fish).toBeHidden();
 
-    await standAt(page, -2.5, -12, 1.6); // the first catch
+    await standAt(page, ...DOCK_1, 1.6); // the first catch
     await expect(fish).toBeVisible();
     await expect(fish).toHaveText(/^🐟\s*[1-9]\/10$/);
 
@@ -121,7 +123,7 @@ test("sales pile up as cash that the player walks over to collect", async ({ pag
     const errors: string[] = [];
     await startNewGame(page, errors);
 
-    await standAt(page, -2.5, -12, 16); // the player's ice hole
+    await standAt(page, ...DOCK_1, 16);
     await expect(page.getByTestId("carry-fish")).toHaveText(/10\/10\s*MAX/);
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Bring fish to your booth and sell");
 
@@ -146,15 +148,15 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     const errors: string[] = [];
     await startNewGame(page, errors);
 
-    await standAt(page, -2.5, -12, 16);
+    await standAt(page, ...DOCK_1, 16);
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, ...BOOTH_1_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
-    await standAt(page, 2.5, -8.4, 3); // fisherman 1's hiring pad
+    await standAt(page, -18.9, -2.15, 3); // fisherman 1's hiring pad, behind dock 4
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a salesperson");
 
     // Sell more and leave the money on the pile.
-    await standAt(page, -2.5, -12, 16);
+    await standAt(page, ...DOCK_1, 16);
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, 0, 0, 0.1);
     const before = await economy(page);
@@ -181,17 +183,18 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
 test("buying everything completes level 1", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
-    await standAt(page, -2.5, -12, 3);
+    await standAt(page, ...DOCK_1, 3);
     await standAt(page, -6, 5.15, 12); // first sale unlocks hiring
-    await page.evaluate(() => window.__arcticGame!.grantMoney(1575));
+    await page.evaluate(() => window.__arcticGame!.grantMoney(1925));
     const pads: readonly (readonly [number, number])[] = [
-        [2.5, -8.4],
+        [-18.9, -2.15],
         [-6, 3],
-        [-7.2, -8.4],
+        [-16.3, -0.65],
         [0, 6.6],
         [0, 3],
-        [7.2, -8.4],
+        [-13.7, 0.85],
         [6, 6.6],
+        [-11.1, 2.35],
         [6, 3],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
@@ -327,6 +330,6 @@ test("restart asks first, then starts a brand-new game", async ({ page }) => {
     await page.waitForFunction(() => window.__arcticGame !== undefined);
     await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.getByTestId("money")).toHaveAttribute("data-value", "0");
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand by the ice hole to fish");
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand on a dock to fish");
     expect(errors).toEqual([]);
 });

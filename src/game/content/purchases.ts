@@ -29,7 +29,7 @@ const PURCHASE_DATA = {
     fisherman_1: {
         cost: 50,
         icon: "fisherman",
-        position: { x: 2.5, z: -8.4 },
+        position: { x: -18.9, z: -2.15 },
         radius: 1,
         requires: [{ milestone: "first_sale" }],
         effect: { kind: "hire", worker: "fisherman_1" },
@@ -45,7 +45,7 @@ const PURCHASE_DATA = {
     fisherman_2: {
         cost: 125,
         icon: "fisherman",
-        position: { x: -7.2, z: -8.4 },
+        position: { x: -16.3, z: -0.65 },
         radius: 1,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "fisherman_2" },
@@ -69,10 +69,18 @@ const PURCHASE_DATA = {
     fisherman_3: {
         cost: 250,
         icon: "fisherman",
-        position: { x: 7.2, z: -8.4 },
+        position: { x: -13.7, z: 0.85 },
         radius: 1,
         requires: [{ purchase: "fisherman_2" }],
         effect: { kind: "hire", worker: "fisherman_3" },
+    },
+    fisherman_4: {
+        cost: 350,
+        icon: "fisherman",
+        position: { x: -11.1, z: 2.35 },
+        radius: 1,
+        requires: [{ purchase: "fisherman_3" }],
+        effect: { kind: "hire", worker: "fisherman_4" },
     },
     booth_3: {
         cost: 300,

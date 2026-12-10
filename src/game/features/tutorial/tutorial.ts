@@ -1,11 +1,12 @@
 import { BOOTHS } from "@/game/content/buildings";
 import { CASH_PILE_IDS, CASH_PILES } from "@/game/content/cashPiles";
-import { GATHER_SPOTS, PLAYER_GATHER_SPOT } from "@/game/content/gatherSpots";
+import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import type { TutorialHintStep, TutorialStepId } from "@/game/content/tutorial";
 import type { Point } from "@/game/core/math/vec2";
 import { getPileCash, getUncollectedCash } from "@/game/features/economy";
+import { findFreeGatherSpot } from "@/game/features/gathering";
 import { getCount } from "@/game/features/inventory";
 import { boothInventoryId, getBoothPoints } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
@@ -57,13 +58,19 @@ export function getTutorialHintStep(state: GameState): TutorialHintStep | null {
     return step === "done" ? null : step;
 }
 
+/** The dock to fish at: the free one nearest the market (fishermen fill the far ones first). */
+function fishingTarget(state: GameState): Point {
+    const spot = findFreeGatherSpot(state);
+    return spot ? GATHER_SPOTS[spot].position : MAP.storage.takePad;
+}
+
 /** Where to go to earn money right now: fish, fetch, or sell. */
 function earningTarget(state: GameState): Point {
     const booth = getBoothPoints(FIRST_BOOTH).operator;
     if (getCount(state, PLAYER_INVENTORY, "fish") > 0) return booth;
     if (getCount(state, boothInventoryId(FIRST_BOOTH), "fish") > 0) return booth;
     if (getCount(state, STORAGE_INVENTORY, "fish") > 0) return MAP.storage.takePad;
-    return GATHER_SPOTS[PLAYER_GATHER_SPOT].position;
+    return fishingTarget(state);
 }
 
 /** The pile holding the most uncollected cash, if any has some. */
@@ -94,7 +101,7 @@ function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
 export function getTutorialTarget(state: GameState): Point | null {
     switch (state.tutorial.step) {
         case "catch_fish":
-            return GATHER_SPOTS[PLAYER_GATHER_SPOT].position;
+            return fishingTarget(state);
         case "sell_fish":
             return earningTarget(state);
         case "collect_cash":

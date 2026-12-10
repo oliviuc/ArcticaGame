@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS } from "@/game/content/buildings";
 import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
-import { GATHER_SPOTS, PLAYER_GATHER_SPOT } from "@/game/content/gatherSpots";
+import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import type { Point } from "@/game/core/math/vec2";
 import { getPileCash, getUncollectedCash } from "@/game/features/economy";
+import { findFreeGatherSpot } from "@/game/features/gathering";
 import { getCount, getFreeSpace } from "@/game/features/inventory";
 import { boothInventoryId, getBoothPoints, getBoothRuntime } from "@/game/features/marketplace";
 import { setMoveIntent } from "@/game/features/player";
@@ -23,10 +24,12 @@ type Plan =
     | { kind: "collect"; pile: CashPileId }
     | { kind: "buy"; purchase: (typeof PURCHASE_IDS)[number] };
 
-function targetOf(plan: Plan): Point {
+function targetOf(game: Game, plan: Plan): Point {
     switch (plan.kind) {
-        case "fish":
-            return GATHER_SPOTS[PLAYER_GATHER_SPOT].position;
+        case "fish": {
+            const spot = findFreeGatherSpot(game.store.getState());
+            return spot ? GATHER_SPOTS[spot].position : MAP.storage.takePad;
+        }
         case "sell":
             return getBoothPoints(plan.booth).operator;
         case "drop":
@@ -109,7 +112,7 @@ function fullestPile(game: Game): CashPileId | null {
 
 /**
  * A simple player: buys what it can afford, collects cash when that makes something
- * affordable, otherwise fishes and sells by hand (collecting on the way to the lake).
+ * affordable, otherwise fishes and sells by hand (collecting on the way to the pond).
  */
 function decide(game: Game): Plan {
     const state = game.store.getState();
@@ -167,7 +170,7 @@ describe("level 1 playthrough", () => {
         let plan = decide(game);
         const limit = 20 * 60;
         while (completedAt < 0 && game.world.time < limit) {
-            const target = targetOf(plan);
+            const target = targetOf(game, plan);
             const player = game.world.player;
             const waypoint = nextWaypoint(game, target);
             const dx = waypoint.x - player.x;

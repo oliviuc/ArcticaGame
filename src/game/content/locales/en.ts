@@ -16,7 +16,7 @@ export const en = {
     },
     /** One short line under the HUD for each tutorial step. */
     tutorial: {
-        catch_fish: "Stand by the ice hole to fish",
+        catch_fish: "Stand on a dock to fish",
         sell_fish: "Bring fish to your booth and sell",
         collect_cash: "Walk over the cash to collect it",
         hire_fisherman: "Hire a fisherman",

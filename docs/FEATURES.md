@@ -38,11 +38,11 @@ Depends on: player
 
 ### terrain (`src/game/features/terrain/`)
 
-Responsibility: walkable area. Buildings are axis-aligned obstacle boxes; movers are pushed out of them and kept inside the map bounds.
+Responsibility: walkable area. Buildings are axis-aligned obstacle boxes and the pond (`MAP.pond.shore`) is a convex polygon; movers are pushed out of both and kept inside the map bounds.
 
 - Commands: `addObstacle(game, box)`
-- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`
-- Render: `Terrain` (ground, lake, roads, forest, decor), `BaseCabin` (see-through around the player)
+- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `POND_WATER_Y` (render: height of the water surface)
+- Render: `Terrain` (snow with the pond cut out, roads, forest, decor), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
 
 Depends on: core, content
 
@@ -60,15 +60,15 @@ Depends on: terrain
 
 ### gathering (`src/game/features/gathering/`)
 
-Responsibility: the shared gathering mechanic (one unit per interval into an inventory, sources never run out) and the player's automatic fishing.
+Responsibility: the shared gathering mechanic (one unit per interval into an inventory, sources never run out) and the player's automatic fishing, which only runs while they stand still. Every spot (`content/gatherSpots.ts`: where the gatherer stands and the `source` they face) belongs to one fisherman; the player fishes at any spot whose fisherman isn't hired yet.
 
 - Commands: `stepGathering(game, spot, inventory, progress, dt, interval)` (used by the player and fishermen)
-- Queries: `getPlayerCatchProgress(game)`, `SOURCE_OFFSET_Z`
+- Queries: `GATHER_SPOT_IDS` (content order = nearest the market first), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`
 - System: `playerGatheringSystem`
 - Events: `resourceGathered { spot, inventory, resource }`, `inventoryFull { inventory }` (once per stay)
-- Render: `FishingSpots`
+- Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring under the player refills with their catch progress; dock layout in `render/dockLayout.ts`)
 
-Depends on: inventory, player
+Depends on: inventory, player, terrain (render only). Reads `state.staff.hired` directly to know which spots are taken, because staff depends on gathering.
 
 ### storage (`src/game/features/storage/`)
 
@@ -106,7 +106,7 @@ Depends on: marketplace, inventory, economy
 
 Responsibility: hired employees as explicit state machines.
 
-- Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full.
+- Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Four of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side.
 - Salesperson: `walkingToBooth → selling ⇄ restocking`, and when stock is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Waits instead of shuttling when storage is empty.
 - Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks in from the cabin door), `restoreWorkers(game)` (after loading)
 - Queries: `isWorkerHired(state, worker)`, `getWorkerEntity(game, worker)`, `workerInventoryId(worker)`
@@ -140,13 +140,13 @@ Depends on: economy, marketplace, player, progression, staff
 
 ### tutorial (`src/game/features/tutorial/`)
 
-Responsibility: in-world guidance: catch fish → sell → collect the cash → hire a fisherman → hire a salesperson. The step is saved.
+Responsibility: in-world guidance: catch fish → sell → collect the cash → hire a fisherman → hire a salesperson. The step is saved. "Fish" always points at the free dock nearest the market.
 
 - Queries: `getTutorialHintStep(state)` (the step whose hint shows, null once done; the UI translates it), `getTutorialTarget(state)` (where the guide arrow points)
 - System: `tutorialSystem`
 - Render/UI: `GuideArrow`, `ui/TutorialHint`
 
-Depends on: economy, inventory, marketplace, player, purchases, staff, storage
+Depends on: economy, gathering, inventory, marketplace, player, purchases, staff, storage
 
 ### persistence (`src/game/features/persistence/`)
 

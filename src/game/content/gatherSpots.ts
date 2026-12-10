@@ -3,21 +3,44 @@ import type { ResourceId } from "./resources";
 
 export interface GatherSpotDef {
     readonly resource: ResourceId;
-    /** Where the gatherer stands. The source (ice hole, tree, rock) is just north of it. */
+    /** Where the gatherer stands: the shore end of a dock. */
     readonly position: Point;
+    /** Where the line goes in (the ice hole off the end of the dock). Gatherers face it. */
+    readonly source: Point;
     /** The player gathers while standing within this radius. */
     readonly radius: number;
 }
 
-/** Fishing holes along the south shore of the lake. Fishing never depletes them. */
+/**
+ * Four docks along the pond's north-east shore, 3 m apart, nearest the market first. Each is
+ * a fisherman's place (workers.ts); until that fisherman is hired, the player can fish there
+ * too. Fishing never depletes them.
+ */
 export const GATHER_SPOTS = {
-    lake_1: { resource: "fish", position: { x: -2.5, z: -12 }, radius: 1.3 },
-    lake_2: { resource: "fish", position: { x: 2.5, z: -12 }, radius: 1.3 },
-    lake_3: { resource: "fish", position: { x: -7.2, z: -12 }, radius: 1.3 },
-    lake_4: { resource: "fish", position: { x: 7.2, z: -12 }, radius: 1.3 },
+    dock_1: {
+        resource: "fish",
+        position: { x: -12.4, z: 4.6 },
+        source: { x: -13.75, z: 6.94 },
+        radius: 1.3,
+    },
+    dock_2: {
+        resource: "fish",
+        position: { x: -15, z: 3.1 },
+        source: { x: -16.35, z: 5.44 },
+        radius: 1.3,
+    },
+    dock_3: {
+        resource: "fish",
+        position: { x: -17.6, z: 1.6 },
+        source: { x: -18.95, z: 3.94 },
+        radius: 1.3,
+    },
+    dock_4: {
+        resource: "fish",
+        position: { x: -20.2, z: 0.1 },
+        source: { x: -21.55, z: 2.44 },
+        radius: 1.3,
+    },
 } as const satisfies Record<string, GatherSpotDef>;
 
 export type GatherSpotId = keyof typeof GATHER_SPOTS;
-
-/** The spot reserved for the player. The others belong to fishermen (see workers.ts). */
-export const PLAYER_GATHER_SPOT: GatherSpotId = "lake_1";

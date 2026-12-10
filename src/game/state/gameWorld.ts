@@ -1,5 +1,6 @@
 import type { BoothId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
+import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { WorkerId } from "@/game/content/workers";
 import type { Mover, RouteWalker } from "@/game/core/movement/mover";
@@ -56,9 +57,11 @@ export interface EconomyWorld {
 }
 
 export interface GatheringWorld {
+    /** The free spot the player is standing at, if any. */
+    playerSpot: GatherSpotId | null;
     /** Seconds towards the player's next catch. */
     playerProgress: number;
-    /** True while the player stands at their spot with a full inventory. */
+    /** True while the player stands at a free spot with a full inventory. */
     playerBlockedFull: boolean;
 }
 

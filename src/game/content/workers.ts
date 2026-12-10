@@ -55,25 +55,34 @@ export interface SellerWorkerDef extends WorkerBase {
 
 export type WorkerDef = GathererWorkerDef | SellerWorkerDef;
 
-/** Every employee that can be hired. Each is permanent and has a fixed assignment. */
+/**
+ * Every employee that can be hired. Each is permanent and has a fixed assignment. Fishermen
+ * take the docks furthest from the market first, so the player keeps the closest free one.
+ */
 export const WORKERS = {
     fisherman_1: {
         type: "fisherman",
-        spot: "lake_2",
-        storageSlot: 1,
-        arrivalRoute: "doorToEastLake",
+        spot: "dock_4",
+        storageSlot: 0,
+        arrivalRoute: "doorToPond",
     },
     fisherman_2: {
         type: "fisherman",
-        spot: "lake_3",
-        storageSlot: 0,
-        arrivalRoute: "doorToWestLake",
+        spot: "dock_3",
+        storageSlot: 1,
+        arrivalRoute: "doorToPond",
     },
     fisherman_3: {
         type: "fisherman",
-        spot: "lake_4",
+        spot: "dock_2",
         storageSlot: 2,
-        arrivalRoute: "doorToEastLake",
+        arrivalRoute: "doorToPond",
+    },
+    fisherman_4: {
+        type: "fisherman",
+        spot: "dock_1",
+        storageSlot: 3,
+        arrivalRoute: "doorToPond",
     },
     salesperson_1: {
         type: "salesperson",

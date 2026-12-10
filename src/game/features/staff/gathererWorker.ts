@@ -3,7 +3,7 @@ import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { WORKER_TYPES, type GathererWorkerDef } from "@/game/content/workers";
 import { MAP } from "@/game/content/map";
 import { followRoute, headingTowards, setRoute } from "@/game/core/movement/mover";
-import { SOURCE_OFFSET_Z, stepGathering } from "@/game/features/gathering";
+import { stepGathering } from "@/game/features/gathering";
 import { countOf, getInventory, stepTransferStream } from "@/game/features/inventory";
 import { getStorageSlot, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
@@ -49,9 +49,10 @@ export function stepGatherer(
     switch (entity.phase) {
         case "walkingToSpot": {
             if (!followRoute(entity, type.walkSpeed, dt)) return;
+            const { source } = GATHER_SPOTS[def.spot];
             entity.phase = "gathering";
             entity.timer = 0;
-            entity.heading = Math.atan2(0, SOURCE_OFFSET_Z); // face the hole (-z)
+            entity.heading = headingTowards(entity.x, entity.z, source.x, source.z);
             return;
         }
         case "gathering": {

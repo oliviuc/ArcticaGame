@@ -2,45 +2,142 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Vector3, type Group, type Mesh, type MeshBasicMaterial } from "three";
-import { GATHER_SPOTS, PLAYER_GATHER_SPOT, type GatherSpotId } from "@/game/content/gatherSpots";
+import {
+    DoubleSide,
+    Quaternion,
+    Vector3,
+    type Group,
+    type Mesh,
+    type MeshBasicMaterial,
+    type MeshStandardMaterial,
+} from "three";
+import { BALANCE } from "@/game/content/balance";
+import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { WORKERS } from "@/game/content/workers";
-import { keysOf } from "@/game/core/records";
 import { GroundPad } from "@/game/core/render/GroundPad";
-import { lerp } from "@/game/core/render/interpolate";
-import { SOURCE_OFFSET_Z } from "@/game/features/gathering";
-import type { Mover } from "@/game/core/movement/mover";
+import { MergedProps } from "@/game/core/render/MergedProps";
+import {
+    GATHER_SPOT_IDS,
+    getPlayerCatchProgress,
+    getPlayerFishingSpot,
+    isGatherSpotFree,
+} from "@/game/features/gathering";
+import { POND_WATER_Y } from "@/game/features/terrain";
 import type { Game, SceneProps } from "@/game/state/game";
+import { DOCK_PIECES, dockPose } from "./dockLayout";
 
-const SPOT_IDS = keysOf(GATHER_SPOTS);
 const RIPPLE_SECONDS = 0.6;
+const ROD_COLOR = "#7a4a26";
+/** The ice ring around each hole. While the player fishes, it fades and refills with the catch. */
+const ICE_RING = { inner: 0.55, outer: 0.8, color: "#f4fbff", fadedOpacity: 0.3 } as const;
+const CATCH_SEGMENTS = 48;
+/** Catch progress gained per simulation step, to fill the ring smoothly between steps. */
+const PROGRESS_PER_STEP = 1 / (BALANCE.simulation.stepsPerSecond * BALANCE.player.fishingInterval);
 
-/** The character currently fishing at a spot, if any. */
-function fisherAt(game: Game, spot: GatherSpotId): Mover | null {
-    if (spot === PLAYER_GATHER_SPOT) {
-        return game.world.player.activity === "fishing" ? game.world.player : null;
-    }
+/** True while the player or the spot's fisherman is fishing there. */
+function isSomeoneFishing(game: Game, spot: GatherSpotId): boolean {
+    if (getPlayerFishingSpot(game) === spot) return true;
     for (const worker of game.world.staff.workers) {
         const def = WORKERS[worker.id];
         if (def.type === "fisherman" && def.spot === spot && worker.phase === "gathering") {
-            return worker;
+            return true;
         }
     }
-    return null;
+    return false;
 }
 
-function SpotVisual({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) {
-    const { position } = GATHER_SPOTS[spot];
-    const hole = useMemo(
-        () => new Vector3(position.x, 0.06, position.z + SOURCE_OFFSET_Z),
-        [position],
+/** The rod resting on the dock, as a thin cylinder from its butt to its tip. */
+function Rod({ spot }: { spot: GatherSpotId }) {
+    const { position, quaternion, length } = useMemo(() => {
+        const { rodButt, rodTip } = dockPose(spot);
+        const butt = new Vector3(rodButt.x, rodButt.y, rodButt.z);
+        const tip = new Vector3(rodTip.x, rodTip.y, rodTip.z);
+        const direction = tip.clone().sub(butt);
+        return {
+            position: butt.clone().add(tip).multiplyScalar(0.5),
+            quaternion: new Quaternion().setFromUnitVectors(
+                new Vector3(0, 1, 0),
+                direction.clone().normalize(),
+            ),
+            length: direction.length(),
+        };
+    }, [spot]);
+    return (
+        <mesh position={position} quaternion={quaternion} castShadow>
+            <cylinderGeometry args={[0.035, 0.06, length, 6]} />
+            <meshStandardMaterial color={ROD_COLOR} roughness={0.8} />
+        </mesh>
     );
+}
+
+/**
+ * The white ice ring floating around the hole. While the player fishes here it doubles as the
+ * catch timer: the ring fades, and a solid copy fills back in clockwise from the top (drawing
+ * only the first part of its triangles) until the fish is caught.
+ */
+function IceRing({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) {
+    const { source } = GATHER_SPOTS[spot];
+    const base = useRef<MeshStandardMaterial>(null);
+    const fill = useRef<Mesh>(null);
+    useFrame(() => {
+        const f = fill.current;
+        if (!f || !base.current) return;
+        const fishing = getPlayerFishingSpot(game) === spot;
+        base.current.opacity = fishing ? ICE_RING.fadedOpacity : 1;
+        f.visible = fishing;
+        if (!fishing) return;
+        const progress = getPlayerCatchProgress(game) + clock.alpha * PROGRESS_PER_STEP;
+        const segments = Math.round(Math.min(progress, 1) * CATCH_SEGMENTS);
+        f.geometry.setDrawRange(0, segments * 6); // two triangles per segment
+    });
+    return (
+        <group position={[source.x, 0, source.z]}>
+            <mesh position-y={POND_WATER_Y + 0.03} rotation-x={-Math.PI / 2} receiveShadow>
+                <ringGeometry args={[ICE_RING.inner, ICE_RING.outer, CATCH_SEGMENTS]} />
+                <meshStandardMaterial
+                    ref={base}
+                    color={ICE_RING.color}
+                    roughness={0.8}
+                    transparent
+                    depthWrite={false}
+                />
+            </mesh>
+            {/* Laid face-down (+PI/2) so increasing angles run clockwise on screen. */}
+            <mesh
+                ref={fill}
+                position-y={POND_WATER_Y + 0.035}
+                rotation-x={Math.PI / 2}
+                visible={false}
+                receiveShadow
+            >
+                <ringGeometry
+                    args={[
+                        ICE_RING.inner,
+                        ICE_RING.outer,
+                        CATCH_SEGMENTS,
+                        1,
+                        -Math.PI / 2,
+                        Math.PI * 2,
+                    ]}
+                />
+                <meshStandardMaterial color={ICE_RING.color} roughness={0.8} side={DoubleSide} />
+            </mesh>
+        </group>
+    );
+}
+
+function SpotVisual({ game, spot }: SceneProps & { spot: GatherSpotId }) {
+    const { source } = GATHER_SPOTS[spot];
+    const tip = useMemo(() => {
+        const { rodTip } = dockPose(spot);
+        return new Vector3(rodTip.x, rodTip.y, rodTip.z);
+    }, [spot]);
     const bobber = useRef<Group>(null);
     const line = useRef<Mesh>(null);
     const ripple = useRef<Mesh>(null);
     const rippleMaterial = useRef<MeshBasicMaterial>(null);
     const rippleAge = useRef(RIPPLE_SECONDS);
-    const hand = useMemo(() => new Vector3(), []);
+    const end = useMemo(() => new Vector3(), []);
 
     useEffect(
         () =>
@@ -51,22 +148,18 @@ function SpotVisual({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) 
     );
 
     useFrame(({ clock: time }, delta) => {
-        const fisher = fisherAt(game, spot);
         const b = bobber.current;
         const l = line.current;
         if (!b || !l) return;
-        b.visible = l.visible = fisher !== null;
-        if (fisher) {
-            const bob = Math.sin(time.elapsedTime * 5) * 0.04;
-            b.position.set(hole.x, 0.08 + bob, hole.z);
-            // Rod tip: ahead and to the right of the character's raised hand.
-            const x = lerp(fisher.prevX, fisher.x, clock.alpha);
-            const z = lerp(fisher.prevZ, fisher.z, clock.alpha);
-            hand.set(x - 0.55, 2.3, z - 0.9);
-            l.position.copy(hand).add(b.position).multiplyScalar(0.5);
-            l.lookAt(b.position);
-            l.scale.set(1, 1, hand.distanceTo(b.position));
-        }
+        // The line always hangs into the hole; the bobber floats while someone fishes.
+        const fishing = isSomeoneFishing(game, spot);
+        const bob = fishing ? Math.sin(time.elapsedTime * 5) * 0.04 : 0;
+        b.visible = fishing;
+        b.position.set(source.x, POND_WATER_Y + 0.05 + bob, source.z);
+        end.set(source.x, POND_WATER_Y + 0.08 + bob, source.z);
+        l.position.copy(tip).add(end).multiplyScalar(0.5);
+        l.lookAt(end);
+        l.scale.set(1, 1, tip.distanceTo(end));
         const r = ripple.current;
         if (r && rippleMaterial.current) {
             rippleAge.current = Math.min(rippleAge.current + delta, RIPPLE_SECONDS);
@@ -79,16 +172,17 @@ function SpotVisual({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) 
 
     return (
         <group>
-            {/* Ice hole */}
-            <mesh position={hole} rotation-x={-Math.PI / 2} receiveShadow>
-                <circleGeometry args={[0.55, 24]} />
-                <meshStandardMaterial color="#1d5f8a" roughness={0.25} />
+            <Rod spot={spot} />
+            {/* Darker water inside the ice ring */}
+            <mesh position={[source.x, POND_WATER_Y + 0.02, source.z]} rotation-x={-Math.PI / 2}>
+                <circleGeometry args={[ICE_RING.inner, 24]} />
+                <meshStandardMaterial color="#2a8cbf" roughness={0.25} />
             </mesh>
-            <mesh position={[hole.x, 0.05, hole.z]} rotation-x={-Math.PI / 2}>
-                <ringGeometry args={[0.55, 0.78, 24]} />
-                <meshStandardMaterial color="#f4fbff" roughness={0.9} />
-            </mesh>
-            <mesh ref={ripple} position={[hole.x, 0.08, hole.z]} rotation-x={-Math.PI / 2}>
+            <mesh
+                ref={ripple}
+                position={[source.x, POND_WATER_Y + 0.05, source.z]}
+                rotation-x={-Math.PI / 2}
+            >
                 <ringGeometry args={[0.32, 0.42, 24]} />
                 <meshBasicMaterial
                     ref={rippleMaterial}
@@ -111,21 +205,28 @@ function SpotVisual({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) 
     );
 }
 
-/** Ice holes on the lake, with a line and bobber while someone fishes there. */
+/**
+ * Docks on the pond, each with a rod, a barrel and an ice ring around its hole. Docks whose
+ * fisherman isn't hired yet show a pad: the player fishes there by standing on it.
+ */
 export function FishingSpots({ game, clock }: SceneProps) {
-    const spot = GATHER_SPOTS[PLAYER_GATHER_SPOT];
     return (
         <group>
-            {SPOT_IDS.map((id) => (
-                <SpotVisual key={id} game={game} clock={clock} spot={id} />
+            <MergedProps pieces={DOCK_PIECES} />
+            {GATHER_SPOT_IDS.map((id) => (
+                <group key={id}>
+                    <SpotVisual game={game} clock={clock} spot={id} />
+                    <IceRing game={game} clock={clock} spot={id} />
+                    <GroundPad
+                        x={GATHER_SPOTS[id].position.x}
+                        z={GATHER_SPOTS[id].position.z}
+                        radius={GATHER_SPOTS[id].radius}
+                        color="#3fb0ff"
+                        isVisible={() => isGatherSpotFree(game.store.getState(), id)}
+                        isActive={() => getPlayerFishingSpot(game) === id}
+                    />
+                </group>
             ))}
-            <GroundPad
-                x={spot.position.x}
-                z={spot.position.z}
-                radius={spot.radius}
-                color="#3fb0ff"
-                isActive={() => game.world.player.activity === "fishing"}
-            />
         </group>
     );
 }

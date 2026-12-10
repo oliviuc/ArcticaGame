@@ -1,5 +1,7 @@
 import { BALANCE } from "@/game/content/balance";
-import { GATHER_SPOTS, PLAYER_GATHER_SPOT, type GatherSpotId } from "@/game/content/gatherSpots";
+import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
+import { WORKERS, type WorkerId } from "@/game/content/workers";
+import { keysOf } from "@/game/core/records";
 import { addResource, getFreeSpace } from "@/game/features/inventory";
 import {
     facePlayerTowards,
@@ -8,14 +10,35 @@ import {
     PLAYER_INVENTORY,
 } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
-import type { InventoryId } from "@/game/state/gameState";
+import type { GameState, InventoryId } from "@/game/state/gameState";
 import type { GatheringWorld } from "@/game/state/gameWorld";
 
-/** The source (ice hole) sits this far north of where the gatherer stands. */
-export const SOURCE_OFFSET_Z = -1.5;
+/** Spots in content order, which is also the order the player is guided to them. */
+export const GATHER_SPOT_IDS = keysOf(GATHER_SPOTS);
+
+/** The worker each spot belongs to (content), if any. */
+const SPOT_OWNERS: Partial<Record<GatherSpotId, WorkerId>> = {};
+for (const worker of keysOf(WORKERS)) {
+    const def = WORKERS[worker];
+    if (def.type === "fisherman") SPOT_OWNERS[def.spot] = worker;
+}
 
 export function createGatheringWorld(): GatheringWorld {
-    return { playerProgress: 0, playerBlockedFull: false };
+    return { playerSpot: null, playerProgress: 0, playerBlockedFull: false };
+}
+
+/**
+ * A spot is free for the player until the worker it belongs to is hired. Reads the hired list
+ * directly: staff depends on gathering, so it can't use staff's queries.
+ */
+export function isGatherSpotFree(state: GameState, spot: GatherSpotId): boolean {
+    const owner = SPOT_OWNERS[spot];
+    return owner === undefined || !state.staff.hired.includes(owner);
+}
+
+/** The first free spot in content order (nearest the market), or null once all are taken. */
+export function findFreeGatherSpot(state: GameState): GatherSpotId | null {
+    return GATHER_SPOT_IDS.find((spot) => isGatherSpotFree(state, spot)) ?? null;
 }
 
 export interface GatherStepResult {
@@ -59,18 +82,34 @@ export function stepGathering(
     return stepResult;
 }
 
-/** The player fishes automatically while standing at their spot. */
+/** The free spot the player stands at, if any. Spots never overlap. */
+function spotUnderPlayer(game: Game): GatherSpotId | null {
+    const state = game.store.getState();
+    for (const spot of GATHER_SPOT_IDS) {
+        const { position, radius } = GATHER_SPOTS[spot];
+        if (isPlayerWithin(game, position, radius) && isGatherSpotFree(state, spot)) return spot;
+    }
+    return null;
+}
+
+/** The player fishes automatically while standing still at any free spot. */
 export function playerGatheringSystem(game: Game, dt: number): void {
     const state = game.world.gathering;
-    const spot = GATHER_SPOTS[PLAYER_GATHER_SPOT];
-    if (!isPlayerWithin(game, spot.position, spot.radius)) {
+    const spot = spotUnderPlayer(game);
+    if (spot !== state.playerSpot) {
+        state.playerSpot = spot;
         state.playerProgress = 0;
         state.playerBlockedFull = false;
+    }
+    if (!spot) return;
+    if (game.world.player.activity === "walking") {
+        // Fishing needs the player to stand still; moving restarts the catch.
+        state.playerProgress = 0;
         return;
     }
     const result = stepGathering(
         game,
-        PLAYER_GATHER_SPOT,
+        spot,
         PLAYER_INVENTORY,
         state.playerProgress,
         dt,
@@ -86,7 +125,12 @@ export function playerGatheringSystem(game: Game, dt: number): void {
     }
     state.playerBlockedFull = false;
     markPlayerBusy(game, "fishing");
-    facePlayerTowards(game, { x: spot.position.x, z: spot.position.z + SOURCE_OFFSET_Z });
+    facePlayerTowards(game, GATHER_SPOTS[spot].source);
+}
+
+/** The spot the player is fishing at right now, if any. */
+export function getPlayerFishingSpot(game: Game): GatherSpotId | null {
+    return game.world.player.activity === "fishing" ? game.world.gathering.playerSpot : null;
 }
 
 /** 0..1 progress of the player's current catch, for the progress ring. */

@@ -4,12 +4,12 @@ export type { Point };
 
 /**
  * Level 1 layout in metres. x grows to the right of the screen, z grows towards the camera
- * (down the screen). The lake is at the top, the base in the middle, the market at the bottom
- * and customers use a road along the bottom edge.
+ * (down the screen). The base is at the top, the storage to its west, the fishing pond in the
+ * bottom-left corner, the market at the bottom and customers use a road along the bottom edge.
  */
 export const MAP = {
-    /** The player is kept inside this rectangle. */
-    bounds: { minX: -15, maxX: 15, minZ: -24, maxZ: 17 },
+    /** The player is kept inside this rectangle (and out of the pond). */
+    bounds: { minX: -22, maxX: 15, minZ: -11, maxZ: 17 },
     /** In front of the base door. */
     playerSpawn: { x: 2.45, z: 0.3 },
 
@@ -21,9 +21,26 @@ export const MAP = {
         door: { x: 2.45, z: -0.8 },
     },
 
-    lake: { center: { x: 0, z: -17 }, radiusX: 12.5, radiusZ: 7.5 },
+    pond: {
+        /**
+         * Open water: a convex polygon nobody walks into. Its north-east edge is a straight shore
+         * 0.5 m beyond the docks (GATHER_SPOTS), so people fishing stand right at the water.
+         */
+        shore: [
+            { x: -23.475, z: -1.217 },
+            { x: -11.44, z: 5.73 },
+            { x: -10.5, z: 7.6 },
+            { x: -11, z: 10.6 },
+            { x: -13.5, z: 12.8 },
+            { x: -18, z: 13.4 },
+            { x: -23.5, z: 12.4 },
+            { x: -27, z: 8.5 },
+            { x: -27.5, z: 3 },
+            { x: -26, z: -0.5 },
+        ],
+    },
 
-    /** West of the base, off the direct lake-to-market path so walking past doesn't trigger it. */
+    /** West of the base and north-east of the docks, off the direct pond-to-market path. */
     storage: {
         center: { x: -10, z: -2.6 },
         halfWidth: 1.6,
@@ -32,11 +49,12 @@ export const MAP = {
         dropPad: { x: -7.4, z: -3.6 },
         takePad: { x: -7.4, z: -1.5 },
         padRadius: 0.95,
-        /** Where each fisherman stands to unload (north side, facing the lake). */
+        /** Where each fisherman stands to unload (west side, towards the docks). */
         gathererSlots: [
-            { x: -11.2, z: -4.6 },
-            { x: -10, z: -4.6 },
-            { x: -8.8, z: -4.6 },
+            { x: -12.4, z: -3.6 },
+            { x: -12.4, z: -2.8 },
+            { x: -12.4, z: -2 },
+            { x: -12.4, z: -1.2 },
         ],
         /** Where each salesperson stands to load up (south side, facing the market). */
         sellerSlots: [
@@ -61,7 +79,8 @@ export const MAP = {
     },
 
     customerRoad: {
-        entrance: { x: -17, z: 15.2 },
+        /** West of the pond, out of sight. */
+        entrance: { x: -29, z: 15.2 },
         /** Arriving customers walk along this line, leaving customers along `exitLaneZ`. */
         enterLaneZ: 15.2,
         exitLaneZ: 16.6,
@@ -71,8 +90,7 @@ export const MAP = {
 
 /** Arrival routes for new employees, from the base door to their workplace. */
 export const ROUTES = {
-    doorToWestLake: [MAP.base.door, { x: -2.2, z: -0.8 }, { x: -2.2, z: -7.2 }],
-    doorToEastLake: [MAP.base.door, { x: 4.6, z: -0.8 }, { x: 4.6, z: -7.2 }],
+    doorToPond: [MAP.base.door, { x: 2.45, z: 0.6 }],
     doorToMarket: [MAP.base.door, { x: 2.45, z: 1.8 }],
 } as const satisfies Record<string, readonly Point[]>;
 

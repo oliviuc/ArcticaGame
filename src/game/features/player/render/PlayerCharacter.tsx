@@ -10,7 +10,6 @@ import type { CharacterAnimation } from "@/game/core/render/models";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
-import { getPlayerCatchProgress } from "@/game/features/gathering";
 import { getFreeSpace, getCount } from "@/game/features/inventory";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game, SceneProps } from "@/game/state/game";
@@ -23,31 +22,22 @@ const ANIMATIONS: Readonly<Record<PlayerActivity, CharacterAnimation>> = {
     working: "interact-right",
 };
 
-/** Ring that fills while a fish is on the way, and a "FULL" tag when the bag is full. */
+/**
+ * A "FULL" tag while the player stands at a dock with a full bag. Catch progress is shown on
+ * the dock's ice ring (gathering's FishingSpots).
+ */
 function PlayerStatus({ game }: { game: Game }) {
     const { t } = useTranslation();
-    const ring = useRef<HTMLDivElement>(null);
     const full = useRef<HTMLDivElement>(null);
     useFrame(() => {
-        const fishing = game.world.player.activity === "fishing";
         const isFull =
             getFreeSpace(game.store.getState(), PLAYER_INVENTORY) === 0 &&
             game.world.gathering.playerBlockedFull;
-        if (ring.current) {
-            ring.current.style.display = fishing ? "" : "none";
-            if (fishing) {
-                const turn = Math.min(getPlayerCatchProgress(game), 1);
-                ring.current.style.setProperty("--progress", `${turn * 360}deg`);
-            }
-        }
         if (full.current) full.current.style.display = isFull ? "" : "none";
     });
     return (
         <WorldLabel y={2.55}>
             <div className="player-status">
-                <div ref={ring} className="catch-ring" style={{ display: "none" }}>
-                    <span aria-hidden>🐟</span>
-                </div>
                 <div ref={full} className="full-tag" style={{ display: "none" }}>
                     {t("world.full")}
                 </div>

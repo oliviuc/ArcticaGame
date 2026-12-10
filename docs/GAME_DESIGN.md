@@ -10,11 +10,13 @@ The player starts with no money, catches fish, sells them and reinvests in emplo
 
 ### World
 
-A central base cabin; a frozen lake to the north (3–5 s walk) with four ice holes (one for the player, three for fishermen); storage to the west; a market with three booth plots to the south; the customer road along the south edge.
+The base cabin at the top, with forest behind it; storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south; the customer road along the south edge.
+
+The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Four wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
 
 ### Loop
 
-1. **Fish**: stand at the player's ice hole. One fish every 1.5 s, carry up to 10, stacked on the back. A ring shows catch progress; "FULL" shows when the bag is full.
+1. **Fish**: stand still on any free dock (walking, even against the water's edge, restarts the catch). One fish every 1.5 s, carry up to 10, stacked on the back. The white ice ring around the dock's hole is the timer: it fades when the catch starts and fills back in clockwise until the fish is caught. "FULL" shows over the player when the bag is full.
 2. **Sell**: stand behind booth 1's counter. Carried fish restock the booth (max 20); queued customers buy while someone operates the booth. $5 per fish.
 3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the booth's own cash pile, beside the counter, and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and booths keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
 4. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
@@ -29,13 +31,14 @@ A central base cabin; a frozen lake to the north (3–5 s walk) with four ice ho
 | Salesperson 2 | $200 | Booth 2                                                        |
 | Fisherman 3   | $250 | Fisherman 2                                                    |
 | Booth 3       | $300 | Booth 2                                                        |
+| Fisherman 4   | $350 | Fisherman 3                                                    |
 | Salesperson 3 | $400 | Booth 3                                                        |
 
-Total $1,575 (315 fish).
+Total $1,925 (385 fish). Each fisherman's pad sits on the shore behind their dock.
 
 ### Employees
 
-- **Fisherman**: walks in from the cabin, fishes at an assigned hole (1 fish / 2 s, carries 5), delivers to storage, waits if storage is full. Permanent.
+- **Fisherman** (four): walks in from the cabin, fishes at an assigned dock (1 fish / 2 s, carries 5), delivers to storage, waits if storage is full. Permanent.
 - **Salesperson**: runs an assigned booth (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
 
 ### Customers

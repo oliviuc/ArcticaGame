@@ -3,17 +3,17 @@ import { keysOf } from "@/game/core/records";
 import { BALANCE } from "./balance";
 import { BOOTHS } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
-import { GATHER_SPOTS, PLAYER_GATHER_SPOT } from "./gatherSpots";
+import { GATHER_SPOTS } from "./gatherSpots";
 import { MAP } from "./map";
 import { PURCHASES } from "./purchases";
 import { RESOURCES } from "./resources";
 import { WORKERS } from "./workers";
 
 describe("level 1 content", () => {
-    it("costs $1,575 in total to complete, i.e. 315 fish", () => {
+    it("costs $1,925 in total to complete, i.e. 385 fish", () => {
         const total = keysOf(PURCHASES).reduce((sum, id) => sum + PURCHASES[id].cost, 0);
-        expect(total).toBe(1575);
-        expect(total / RESOURCES.fish.sellPrice).toBe(315);
+        expect(total).toBe(1925);
+        expect(total / RESOURCES.fish.sellPrice).toBe(385);
     });
 
     it("has a purchase for every employee and every booth that isn't free", () => {
@@ -27,14 +27,35 @@ describe("level 1 content", () => {
         }
     });
 
-    it("gives every fisherman its own spot, separate from the player's", () => {
-        const spots = keysOf(WORKERS).flatMap((id) => {
+    it("gives every fisherman its own dock and storage slot, one per dock", () => {
+        const fishermen = keysOf(WORKERS).flatMap((id) => {
             const def = WORKERS[id];
-            return def.type === "fisherman" ? [def.spot] : [];
+            return def.type === "fisherman" ? [def] : [];
         });
+        const spots = fishermen.map((f) => f.spot);
         expect(new Set(spots).size).toBe(spots.length);
-        expect(spots).not.toContain(PLAYER_GATHER_SPOT);
-        for (const spot of spots) expect(GATHER_SPOTS[spot]).toBeDefined();
+        expect([...spots].sort()).toEqual(keysOf(GATHER_SPOTS).sort());
+        expect(new Set(fishermen.map((f) => f.storageSlot)).size).toBe(fishermen.length);
+        for (const f of fishermen) expect(MAP.storage.gathererSlots[f.storageSlot]).toBeDefined();
+    });
+
+    it("keeps fishing spots, their hiring pads and other pads apart", () => {
+        const spots = keysOf(GATHER_SPOTS).map((id) => GATHER_SPOTS[id]);
+        for (const [i, a] of spots.entries()) {
+            for (const b of spots.slice(i + 1)) {
+                const gap = Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
+                expect(gap).toBeGreaterThan(a.radius + b.radius);
+            }
+            // Standing on a pad must not also fish, and fishing must not also pay.
+            for (const id of keysOf(PURCHASES)) {
+                const pad = PURCHASES[id];
+                const gap = Math.hypot(
+                    pad.position.x - a.position.x,
+                    pad.position.z - a.position.z,
+                );
+                expect(gap).toBeGreaterThan(a.radius + pad.radius);
+            }
+        }
     });
 
     it("gives every salesperson its own booth and storage slot", () => {
@@ -58,15 +79,25 @@ describe("level 1 content", () => {
         }
     });
 
-    it("places fishing spots on the lake and pads inside the map", () => {
-        const { center, radiusX, radiusZ } = MAP.lake;
+    it("has a convex pond", () => {
+        const shore = MAP.pond.shore;
+        const turns = shore.map((a, i) => {
+            const b = shore[(i + 1) % shore.length] ?? a;
+            const c = shore[(i + 2) % shore.length] ?? a;
+            return Math.sign((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x));
+        });
+        expect(new Set(turns).size).toBe(1);
+    });
+
+    it("places fishing spots and pads inside the map", () => {
+        const { bounds } = MAP;
         for (const id of keysOf(GATHER_SPOTS)) {
             const { x, z } = GATHER_SPOTS[id].position;
-            expect(((x - center.x) / radiusX) ** 2 + ((z - center.z) / radiusZ) ** 2).toBeLessThan(
-                1,
-            );
+            expect(x).toBeGreaterThan(bounds.minX);
+            expect(x).toBeLessThan(bounds.maxX);
+            expect(z).toBeGreaterThan(bounds.minZ);
+            expect(z).toBeLessThan(bounds.maxZ);
         }
-        const { bounds } = MAP;
         for (const id of keysOf(PURCHASES)) {
             const { x, z } = PURCHASES[id].position;
             expect(x).toBeGreaterThan(bounds.minX);

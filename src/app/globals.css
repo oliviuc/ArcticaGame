@@ -964,22 +964,6 @@ body {
     gap: 4px;
 }
 
-/* Beside the head rather than above it, so the ice hole in front stays visible. */
-.catch-ring {
-    --progress: 0deg;
-    translate: 30px 22px;
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background:
-        radial-gradient(circle, var(--chip-bg) 58%, transparent 60%),
-        conic-gradient(var(--good) var(--progress), rgb(16 50 74 / 0.2) 0);
-    font-size: 14px;
-    box-shadow: 0 2px 6px rgb(16 50 74 / 0.25);
-}
-
 .full-tag {
     background: var(--bad);
     color: #fff;
