@@ -32,7 +32,7 @@ Responsibility: all money. The wallet (the only spendable money) and cash piles,
 - Queries: `getMoney(state)` (wallet), `getPileCash(state, pile)`, `getUncollectedCash(state)`
 - System: `cashCollectionSystem` (walking within `BALANCE.cash.collectRadius` of a pile collects everything it held at that moment, a steady amount per step over 0.35–1.2 s, finishing even if the player walks on)
 - Events: `cashDeposited { pile, amount }`, `cashCollected { pile, amount, remaining }`
-- Render/UI: `CashPiles` (bundle stack + amount per pile), `CashFx` (bills dropping onto piles, flying to the player, flying into pads), `MoneyPopups` (+10 over booths, ✓ on pads), `ui/MoneyCounter`. Visual limits and speeds: `render/cashRenderConfig.ts`
+- Render/UI: `CashPiles` (bundle stack + amount per pile), `CashFx` (a cascade of bills, one per $5 sold, thrown from the counter onto piles, flying to the player, flying into pads), `MoneyPopups` (+10 over booths, ✓ on pads), `ui/MoneyCounter`. Visual limits and speeds: `render/cashRenderConfig.ts`
 
 Depends on: player
 

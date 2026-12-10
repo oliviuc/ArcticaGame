@@ -3,13 +3,14 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Euler, Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
+import { BOOTHS } from "@/game/content/buildings";
 import { CASH_PILES } from "@/game/content/cashPiles";
 import { PURCHASES } from "@/game/content/purchases";
 import { getCashBundle } from "@/game/core/render/cashVisuals";
 import { lerp } from "@/game/core/render/interpolate";
 import type { Game, RenderClock, SceneProps } from "@/game/state/game";
 import { getPileCash } from "../cashPiles";
-import { CASH_FX, pileTopFor } from "./cashRenderConfig";
+import { bundlesFor, CASH_FX, CASH_PILE_VISUAL, pileTopFor } from "./cashRenderConfig";
 
 interface Flight {
     active: boolean;
@@ -54,11 +55,12 @@ function launch(
     duration: number,
     arc: number,
     toPlayer: boolean,
+    delay = 0,
 ): Flight | null {
     const flight = flights.find((f) => !f.active);
     if (!flight) return null;
     flight.active = true;
-    flight.t = 0;
+    flight.t = -delay / duration;
     flight.duration = duration;
     flight.arc = arc;
     flight.spin = Math.random() * Math.PI * 2;
@@ -91,6 +93,8 @@ function drawFlights(
             flight.active = false;
             continue;
         }
+        // A bill still waiting for its turn in a cascade is not drawn yet.
+        if (flight.t < 0) continue;
         if (flight.toPlayer) playerChest(game, clock, flight.to);
         const t = flight.t;
         scratch.position.lerpVectors(flight.from, flight.to, t);
@@ -121,12 +125,30 @@ export function CashFx({ game, clock }: SceneProps) {
         let lastPayment = -Infinity;
         const offDeposit = game.events.on("cashDeposited", ({ pile, amount }) => {
             const { deposit } = CASH_FX;
-            const flight = launch(flights, deposit.seconds, 0, false);
-            if (!flight) return;
             const { x, z } = CASH_PILES[pile].position;
-            const top = pileTopFor(getPileCash(game.store.getState(), pile) - amount);
-            flight.from.set(x, deposit.dropHeight, z);
-            flight.to.set(x, top, z);
+            const booth = Object.values(BOOTHS).find((b) => b.cashPile === pile);
+            const counterZ = booth ? booth.position.z : z;
+            const before = getPileCash(game.store.getState(), pile) - amount;
+            // One bill per drawn bundle sold, thrown from the counter in a quick cascade;
+            // each lands on the height the pile reaches with it.
+            const bills = Math.min(
+                deposit.maxBills,
+                Math.max(1, Math.ceil(amount / CASH_PILE_VISUAL.dollarsPerBundle)),
+            );
+            for (let i = 0; i < bills; i++) {
+                const flight = launch(
+                    flights,
+                    deposit.seconds,
+                    deposit.arc,
+                    false,
+                    i * deposit.staggerSeconds,
+                );
+                if (!flight) return;
+                flight.from.set(x + (Math.random() - 0.5) * 0.5, deposit.startHeight, counterZ);
+                const landed = before + ((i + 1) * amount) / bills;
+                const top = Math.max(pileTopFor(landed), bundlesFor(landed) > 0 ? 0.05 : 0);
+                flight.to.set(x + (Math.random() - 0.5) * 0.5, top, z);
+            }
         });
         const offCollect = game.events.on("cashCollected", ({ pile, remaining }) => {
             const flight = launch(flights, CASH_FX.collect.seconds, CASH_FX.collect.arc, true);

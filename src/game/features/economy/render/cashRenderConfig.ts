@@ -7,7 +7,7 @@ import type { StackLayout } from "@/game/core/render/resourceVisuals";
  */
 export const CASH_PILE_VISUAL = {
     /** Money one drawn bundle stands for. */
-    dollarsPerBundle: 10,
+    dollarsPerBundle: 5,
     /** 2 x 2 bundles per layer, bills slightly askew. */
     layout: {
         columns: 2,
@@ -17,8 +17,8 @@ export const CASH_PILE_VISUAL = {
         origin: [0, 0, 0],
         yawJitter: 0.12,
     } satisfies StackLayout,
-    /** Layers before the pile stops growing (8 x 4 = 32 bundles, i.e. $320 and up). */
-    maxLayers: 8,
+    /** Layers before the pile stops growing (12 x 4 = 48 bundles, i.e. $240 and up). */
+    maxLayers: 12,
     /** Piles sit flat on the ground; skipping their shadows saves a draw call each. */
     castShadow: false,
     /** The amount label's bottom edge sits here, just above a full pile. */
@@ -43,7 +43,7 @@ export function pileTopFor(amount: number): number {
 /** Flying bills: seconds in the air, arc height (m) and how often payments throw one. */
 export const CASH_FX = {
     poolSize: 40,
-    deposit: { seconds: 0.35, dropHeight: 2.2 },
+    deposit: { seconds: 0.4, arc: 1.2, startHeight: 1.3, staggerSeconds: 0.07, maxBills: 4 },
     collect: { seconds: 0.3, arc: 0.9 },
     payment: { seconds: 0.3, arc: 1.1, minIntervalMs: 90 },
     /** Where bills reach a character (chest height). */

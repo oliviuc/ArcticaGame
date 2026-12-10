@@ -30,7 +30,7 @@ The tier is picked at start and lowered automatically when frame rate drops (dre
 
 - Quality tiers live in `src/game/root/qualityTiers.ts`; the game starts on high and `PerformanceMonitor` steps down. The 30 FPS cap of the low tier is not implemented yet.
 - Repeated props are instanced (`PropInstances`, `UnitStack`/`ResourceStack`, `TransferFx`, `CashFx`); static scenery built from many props is merged per material (`MergedProps`).
-- Cash piles: one instanced mesh each (at most 32 bundles, however much money), no shadow casting; flying bills share one pooled instanced mesh (40). Empty piles draw nothing.
+- Cash piles: one instanced mesh each (at most 48 bundles, however much money), no shadow casting; flying bills share one pooled instanced mesh (40). Empty piles draw nothing.
 - Customers (up to 40; draw calls with 40 not yet re-measured) use one instanced blob shadow instead of shadow-map shadows.
 - See-through buildings (`core/render/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building per frame: about 5-15 µs per building on a desktop CPU.
 - Shadow map covers 44 × 54 m around the camera target (as seen from the sun) and follows it, snapped to whole shadow texels so edges don't shimmer while the camera moves. The area is sized for a portrait screen, which shows ~45 m up and down the map; the larger maps keep the texel density (~46 px/m) above the old 28 m / 1024 setup.
