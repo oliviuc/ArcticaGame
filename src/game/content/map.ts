@@ -8,8 +8,8 @@ export type { Point };
  * bottom-left corner, the market at the bottom and customers use a road along the bottom edge.
  */
 export const MAP = {
-    /** The player is kept inside this rectangle (and out of the pond). */
-    bounds: { minX: -22, maxX: 15, minZ: -11, maxZ: 17 },
+    /** The player is kept inside this rectangle (and out of the pond); rock walls stand just outside it. */
+    bounds: { minX: -28.5, maxX: 15, minZ: -11, maxZ: 17 },
     /** In front of the base door. */
     playerSpawn: { x: 2.45, z: 0.3 },
 
@@ -79,12 +79,13 @@ export const MAP = {
     },
 
     customerRoad: {
-        /** West of the pond, out of sight. */
-        entrance: { x: -29, z: 15.2 },
+        /** Outside the west wall, out of sight: customers walk in through the gap in it. */
+        entrance: { x: -36, z: 15.2 },
         /** Arriving customers walk along this line, leaving customers along `exitLaneZ`. */
         enterLaneZ: 15.2,
         exitLaneZ: 16.6,
-        exit: { x: 17, z: 16.6 },
+        /** Outside the east wall. */
+        exit: { x: 24, z: 16.6 },
     },
 } as const;
 

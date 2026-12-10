@@ -4,11 +4,10 @@ import { useEffect, useMemo } from "react";
 import { Path, Shape, ShapeGeometry } from "three";
 import { MAP } from "@/game/content/map";
 import { MergedProps } from "@/game/core/render/MergedProps";
-import { PropInstances } from "@/game/core/render/Prop";
 import { BaseCabin } from "./BaseCabin";
 import { Pond } from "./Pond";
 import { POND_SHORE } from "./pondVisuals";
-import { DECOR, FOREST } from "./sceneryLayout";
+import { BOUNDARY_WALLS, DECOR } from "./sceneryLayout";
 
 const SNOW = "#eef4fa";
 const PACKED_SNOW = "#dbe4ee";
@@ -45,7 +44,7 @@ function Ground() {
             </mesh>
             {/* Customer road along the bottom and the market square */}
             <mesh position={[0, 0.012, roadZ]} rotation-x={-Math.PI / 2} receiveShadow>
-                <planeGeometry args={[70, 3.6]} />
+                <planeGeometry args={[100, 3.6]} />
                 <meshStandardMaterial color={PACKED_SNOW} roughness={1} />
             </mesh>
             <mesh position={[0, 0.011, 8.6]} rotation-x={-Math.PI / 2} receiveShadow>
@@ -56,16 +55,14 @@ function Ground() {
     );
 }
 
-/** Ground, pond, road, the base cabin and all decoration. */
+/** Ground, pond, road, the base cabin, the rock walls at the map's edge and all decoration. */
 export function Terrain() {
     return (
         <group>
             <Ground />
             <Pond />
             <BaseCabin />
-            <PropInstances id="tree-snow-a" placements={FOREST["tree-snow-a"]} />
-            <PropInstances id="tree-snow-b" placements={FOREST["tree-snow-b"]} />
-            <PropInstances id="tree-snow-c" placements={FOREST["tree-snow-c"]} />
+            <MergedProps pieces={BOUNDARY_WALLS} />
             <MergedProps pieces={DECOR} />
         </group>
     );

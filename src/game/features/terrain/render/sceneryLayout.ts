@@ -1,7 +1,6 @@
 import { MAP } from "@/game/content/map";
+import type { Point } from "@/game/core/math/vec2";
 import type { PropPiece } from "@/game/core/render/MergedProps";
-import type { PropPlacement } from "@/game/core/render/Prop";
-import { distanceFromPond } from "@/game/features/terrain";
 
 /** Deterministic noise so decoration is identical on every load. */
 function hash(n: number): number {
@@ -9,58 +8,201 @@ function hash(n: number): number {
     return s - Math.floor(s);
 }
 
-function isClear(x: number, z: number): boolean {
-    const { bounds } = MAP;
-    // Keep the playable rectangle and the pond and its shore free.
-    if (
-        x > bounds.minX - 1.5 &&
-        x < bounds.maxX + 1.5 &&
-        z > bounds.minZ - 1 &&
-        z < bounds.maxZ - 2
-    ) {
-        return false;
-    }
-    if (distanceFromPond(x, z) < 2) return false;
-    // Keep the customer road open.
-    const road = MAP.customerRoad;
-    if (z > road.enterLaneZ - 2.2 && z < road.exitLaneZ + 2.2) return false;
-    return true;
+type RockId = "rocks-large" | "rocks-small";
+
+/** Half extents of each rock model at scale 1: along its x axis and across (z). */
+const ROCK_SIZE: Readonly<Record<RockId, { halfLength: number; halfDepth: number }>> = {
+    "rocks-large": { halfLength: 3.9, halfDepth: 3.36 },
+    "rocks-small": { halfLength: 1.9, halfDepth: 1.77 },
+};
+
+/** One row of rocks along a side of the map. Scales are [min, max]. */
+interface WallRow {
+    readonly rock: RockId;
+    /** Gap between the edge of the playable area and the row's inner face, in metres. */
+    readonly offset: number;
+    /** Distance between rocks along the row (they overlap, so there are no holes). */
+    readonly spacing: number;
+    readonly length: readonly [number, number];
+    readonly height: readonly [number, number];
+    readonly depth: readonly [number, number];
 }
 
-/** A forest ring around the settlement, split by model for instancing. */
-function forest(): Record<"tree-snow-a" | "tree-snow-b" | "tree-snow-c", PropPlacement[]> {
-    const result = {
-        "tree-snow-a": [] as PropPlacement[],
-        "tree-snow-b": [] as PropPlacement[],
-        "tree-snow-c": [] as PropPlacement[],
-    };
-    const kinds = ["tree-snow-a", "tree-snow-b", "tree-snow-c"] as const;
-    let i = 0;
-    for (let x = -34; x <= 34; x += 3.2) {
-        for (let z = -40; z <= 34; z += 3.2) {
-            i++;
-            const px = x + (hash(i) - 0.5) * 2.4;
-            const pz = z + (hash(i + 99) - 0.5) * 2.4;
-            if (!isClear(px, pz) || hash(i + 7) < 0.25) continue;
-            const kind = kinds[Math.floor(hash(i + 3) * kinds.length)] ?? "tree-snow-a";
-            result[kind].push({
-                x: px,
-                z: pz,
-                rotation: hash(i + 5) * Math.PI * 2,
-                scale: 0.85 + hash(i + 11) * 0.45,
-            });
+/**
+ * Snowy cliffs behind the base, rising row by row until they fill the view, so nothing but
+ * rock is ever seen past the edge. The camera looks north, so the north side needs the most.
+ */
+const CLIFFS: readonly WallRow[] = [
+    {
+        rock: "rocks-large",
+        offset: 0.3,
+        spacing: 5.4,
+        length: [1.15, 1.45],
+        height: [1.5, 2],
+        depth: [1.05, 1.3],
+    },
+    {
+        rock: "rocks-large",
+        offset: 5.5,
+        spacing: 6.2,
+        length: [1.3, 1.6],
+        height: [2.1, 2.7],
+        depth: [1.1, 1.3],
+    },
+    {
+        rock: "rocks-large",
+        offset: 11,
+        spacing: 7.4,
+        length: [1.6, 1.9],
+        height: [2.6, 3.2],
+        depth: [1.3, 1.5],
+    },
+    {
+        rock: "rocks-large",
+        offset: 17.5,
+        spacing: 8.8,
+        length: [1.9, 2.3],
+        height: [3, 3.6],
+        depth: [1.5, 1.8],
+    },
+];
+/** The west and east edges are seen side-on, so fewer rows fill the view there. */
+const SIDE_CLIFFS = CLIFFS.slice(0, 3);
+/**
+ * The bottom edge is between the camera and the player: each row stays below the line of
+ * sight from the player to the camera (about 1.4 m of height per metre of distance), so the
+ * rocks rise away from the road without ever hiding anyone on it.
+ */
+const SOUTH_ROCKS: readonly WallRow[] = [
+    {
+        rock: "rocks-small",
+        offset: 1.6,
+        spacing: 2.9,
+        length: [0.9, 1.2],
+        height: [0.6, 0.85],
+        depth: [0.8, 1],
+    },
+    {
+        rock: "rocks-large",
+        offset: 4.6,
+        spacing: 5.4,
+        length: [1.1, 1.4],
+        height: [0.9, 1.3],
+        depth: [1, 1.2],
+    },
+    {
+        rock: "rocks-large",
+        offset: 10,
+        spacing: 7.4,
+        length: [1.6, 1.9],
+        height: [1.8, 2.4],
+        depth: [1.2, 1.4],
+    },
+];
+/** How far the north and south walls run past the corners, to close them off. */
+const CORNER_REACH = 16;
+
+interface WallSide {
+    /** Start and end of the side, on the playable edge. */
+    readonly from: Point;
+    readonly to: Point;
+    /** Unit vector pointing out of the map. */
+    readonly outX: number;
+    readonly outZ: number;
+    readonly rows: readonly WallRow[];
+}
+
+/**
+ * The map's limit: walls of rock just outside `MAP.bounds`, built from the bounds so they move
+ * when the map grows. The west and east walls stop short of the road, which leaves through gaps.
+ */
+function wallSides(): WallSide[] {
+    const { bounds, customerRoad } = MAP;
+    const roadTop = customerRoad.enterLaneZ - 1.6;
+    return [
+        {
+            from: { x: bounds.minX - CORNER_REACH, z: bounds.minZ },
+            to: { x: bounds.maxX + CORNER_REACH, z: bounds.minZ },
+            outX: 0,
+            outZ: -1,
+            rows: CLIFFS,
+        },
+        {
+            from: { x: bounds.minX, z: bounds.minZ - 2 },
+            to: { x: bounds.minX, z: roadTop },
+            outX: -1,
+            outZ: 0,
+            rows: SIDE_CLIFFS,
+        },
+        {
+            from: { x: bounds.maxX, z: bounds.minZ - 2 },
+            to: { x: bounds.maxX, z: roadTop },
+            outX: 1,
+            outZ: 0,
+            rows: SIDE_CLIFFS,
+        },
+        {
+            from: { x: bounds.minX - CORNER_REACH, z: bounds.maxZ },
+            to: { x: bounds.maxX + CORNER_REACH, z: bounds.maxZ },
+            outX: 0,
+            outZ: 1,
+            rows: SOUTH_ROCKS,
+        },
+    ];
+}
+
+function between([min, max]: readonly [number, number], t: number): number {
+    return min + (max - min) * t;
+}
+
+function boundaryWalls(): PropPiece[] {
+    const pieces: PropPiece[] = [];
+    let seed = 1000;
+    for (const side of wallSides()) {
+        const sideLength = Math.hypot(side.to.x - side.from.x, side.to.z - side.from.z);
+        const alongX = (side.to.x - side.from.x) / sideLength;
+        const alongZ = (side.to.z - side.from.z) / sideLength;
+        // Rotation that turns the rock's depth (local z) to face out of the map.
+        const facing = Math.atan2(side.outX, side.outZ);
+        for (const row of side.rows) {
+            const size = ROCK_SIZE[row.rock];
+            // Spread evenly so the end rocks finish flush with the ends of the side.
+            const half = size.halfLength * row.length[1];
+            const usable = Math.max(sideLength - 2 * half, 0);
+            const count = Math.ceil(usable / row.spacing) + 1;
+            const step = usable / Math.max(count - 1, 1);
+            for (let i = 0; i < count; i++) {
+                seed++;
+                const depth = between(row.depth, hash(seed + 1));
+                const out = row.offset + size.halfDepth * depth;
+                const t = half + step * i + (hash(seed + 2) - 0.5) * step * 0.3;
+                pieces.push({
+                    id: row.rock,
+                    x: side.from.x + alongX * t + side.outX * out,
+                    z: side.from.z + alongZ * t + side.outZ * out,
+                    // Either way round (the rocks are nearly symmetric), slightly askew.
+                    rotation:
+                        facing +
+                        (hash(seed + 3) < 0.5 ? 0 : Math.PI) +
+                        (hash(seed + 4) - 0.5) * 0.3,
+                    scale: [
+                        between(row.length, hash(seed + 5)),
+                        between(row.height, hash(seed + 6)),
+                        depth,
+                    ],
+                });
+            }
         }
     }
-    return result;
+    return pieces;
 }
 
-export const FOREST = forest();
+/** Nothing grows past the walls: they are the edge of the world until the map expands. */
+export const BOUNDARY_WALLS: readonly PropPiece[] = boundaryWalls();
 
 /** Hand-placed decoration inside the settlement (never on paths or pads). */
 export const DECOR: readonly PropPiece[] = [
-    { id: "rocks-large", x: -27, z: -3.6, rotation: 0.4 },
-    { id: "rocks-medium", x: 14.5, z: -9.5, rotation: 2.1 },
-    { id: "rocks-small", x: -25.5, z: -5.5, rotation: 1.2 },
+    { id: "rocks-small", x: -25.5, z: -6.5, rotation: 1.2 },
     { id: "rocks-small", x: -6.5, z: -9.6, rotation: 2.8 },
     { id: "snow-pile", x: -20.5, z: -6.5, rotation: 0.3 },
     { id: "snow-pile", x: 13.5, z: 1.5, rotation: 1.9 },

@@ -60,7 +60,7 @@ describe("customers", () => {
         addResource(game, "booth:booth_1", "fish", 20);
         let sales = 0;
         game.events.on("saleCompleted", () => sales++);
-        advanceSeconds(game, 12);
+        advanceSeconds(game, 18); // the first customer walks in from the west edge
         expect(sales).toBeGreaterThan(0);
         placePlayer(game, { x: 0, z: 0 });
         advanceSeconds(game, 60); // booth closed: queued customers wait, served ones leave

@@ -49,5 +49,6 @@ Record date, device, scene and numbers when something significant is measured. D
 | 2026-12-10 | same                                                  | Level 1 complete, busy market, three piles with cash    | 139        | 237k      | Cash piles + flying bills             |
 | 2026-12-10 | same                                                  | Level 1 start                                           | 53         | 207k      | North lake removed, pond added        |
 | 2026-12-10 | same                                                  | At the pond (4 docks, floes, fish)                      | 77         | 214k      | Pond: ~12 calls incl. shadows         |
+| 2026-12-10 | same                                                  | Level 1 start, rock cliff walls (forest removed)        | 49         | 163k      | Walls ~35k tris; trees removed        |
 
 Downloads: `props.glb` 197 KB (all static props), characters ~40–66 KB each (7 files), sounds 60 KB total (11 files). Production JS: ~495 KB gzipped across all chunks (three.js is the largest, ~200 KB). No real-device FPS measurement yet.

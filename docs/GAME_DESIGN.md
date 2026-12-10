@@ -10,7 +10,7 @@ The player starts with no money, catches fish, sells them and reinvests in emplo
 
 ### World
 
-The base cabin at the top, with forest behind it; storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south; the customer road along the south edge.
+The base cabin at the top, with tall rock cliffs behind it (the map limit; nothing lies beyond them, and the road leaves through gaps in the west and east cliffs); storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south; the customer road along the south edge.
 
 The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Four wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
 

@@ -42,7 +42,7 @@ Responsibility: walkable area. Buildings are axis-aligned obstacle boxes and the
 
 - Commands: `addObstacle(game, box)`
 - Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `POND_WATER_Y` (render: height of the water surface)
-- Render: `Terrain` (snow with the pond cut out, roads, forest, decor), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
+- Render: `Terrain` (snow with the pond cut out, roads, snowy rock cliff walls just outside `MAP.bounds` (built from the bounds in `render/sceneryLayout.ts`; nothing grows beyond them), decor), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
 
 Depends on: core, content
 
