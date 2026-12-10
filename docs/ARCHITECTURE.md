@@ -4,41 +4,58 @@ Rules for this structure are in `.claude/rules/03-architecture.md`. This file de
 
 ## Current state
 
-Only the Next.js shell exists: `src/app/` renders an empty 600px game column. No game code yet.
+Level 1 (Fishing Business) is playable: simulation, rendering, HUD, sound and saving. Features and their APIs are listed in `docs/FEATURES.md`.
 
-## Target layout
-
-Folders are created when their first real code lands, not before.
+## Layout
 
 ```
 src/
-  app/                      Next.js shell: layout, page, globals.css. No game logic.
+  app/                      Next.js shell: layout, page (mounts GameMount), globals.css
   game/
-    root/                   Composition: creates the game, registers systems in order,
-                            mounts the Canvas and HUD (client-only, ssr: false)
-    core/                   Generic systems with no gameplay knowledge
+    root/                   Composition. createGame.ts registers systems in order;
+                            GameMount (next/dynamic, ssr: false) → Game → GameCanvas + Hud.
+                            Also the runtime (loop + autosave), save storage, sounds,
+                            inventory anchors for effects and the dev debug handle.
+    state/                  Shared types: GameState (store slices), GameWorld (per-step
+                            data), GameEvents, Game. Kept outside features to avoid cycles.
+    core/                   Generic code with no gameplay knowledge
       loop/                 Fixed-timestep scheduler
-      input/                Pointer-event input abstraction (touch + mouse)
-      events/               Typed domain events
+      events/               Typed event bus
       random/               Seeded RNG
-                            (+ ecs/, physics/, navigation/, spatial/ when introduced)
-    content/                Typed game data: resources.ts, buildings.ts, ..., balance.ts
+      movement/             Mover (interpolatable position) and route following
+      math/                 2D points and distance checks
+      render/               Shared R3F pieces: model loading, Prop/PropInstances,
+                            AnimatedCharacter, ResourceStack, WorldLabel, GroundPad
+      audio/                Howler wrapper (throttle, pitch jitter, mute)
+    content/                Typed game data: map, balance, buildings, workers, purchases, ...
     features/<feature>/
-      index.ts              Public simulation API (the only file others import)
+      index.ts              Public simulation API
       *.ts                  Simulation logic (pure TS) + *.test.ts
-      render/               R3F components and visual config for this feature
-      ui/                   DOM HUD/panels for this feature
+      render/               R3F components for this feature
+      ui/                   DOM HUD pieces for this feature
+e2e/                        Playwright browser tests (npm run test:e2e)
+scripts/build-assets.mjs    Converts assets-src/ into optimised GLBs in public/models/
+assets-src/                 Original downloads (licences included); never shipped
+public/models, public/audio Optimised assets that ship
 ```
+
+`render/` and `ui/` components are imported directly by `src/game/root/` (they are not part of a feature's `index.ts`), so the simulation API stays free of React.
 
 ## Dependency direction
 
 ```
-app ──► game/root ──► features/* ──► core, content
+app ──► game/root ──► features/* ──► core, content, state (types)
                          │
-                         └─► other features' index.ts only
+                         └─► other features' index.ts only (acyclic, see FEATURES.md)
 core, content ──► (nothing in features)
 simulation files ──► never React / Three.js / Next.js / DOM
 ```
+
+## Runtime
+
+- One `useFrame` (priority −1) calls `runtime.frame(delta)`, which runs the fixed-step loop (20 steps/s, delta clamped to 0.25 s, at most 5 steps per frame) and publishes `clock.alpha` for interpolation. Renderers read simulation data in their own `useFrame` and write to refs; React state is only used for HUD values via narrow zustand selectors.
+- When the page is hidden the canvas switches to `frameloop="never"`, which also pauses the simulation, and the game saves.
+- Effects and sounds subscribe to `GameEvents`; gameplay never depends on them.
 
 ## Decision log
 
@@ -46,7 +63,12 @@ simulation files ──► never React / Three.js / Next.js / DOM
 | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | WebGL 2 renderer, WebGPU later                                                                      | `@react-three/postprocessing` and drei effects need WebGL; WebGPU would mean a TSL migration                            |
 | Game state in one `zustand/vanilla` store with per-feature slices                                   | One source of truth that the simulation can use without React, while the UI subscribes with selectors and no sync layer |
-| High-frequency data in mutable simulation-owned structures                                          | Per-frame data must not trigger React work or allocate                                                                  |
+| High-frequency data in mutable simulation-owned structures (`GameWorld`)                            | Per-frame data must not trigger React work or allocate                                                                  |
+| Shared state types in `src/game/state/`                                                             | Features reference each other's slices; central types avoid import cycles and empty interface merging                   |
 | Gameplay physics with raw Rapier stepped by the scheduler; `@react-three/rapier` only for cosmetics | Keeps the simulation independent of React and on the fixed timestep                                                     |
-| Engine libraries (bitECS, Rapier, Recast, three-mesh-bvh) installed but not wired in                | Introduced when a feature needs them                                                                                    |
-| No save/load yet                                                                                    | Not needed currently. When it is, add a persistence rule (versioned save format, validation, migrations) first          |
+| Engine libraries (bitECS, Rapier, Recast, three-mesh-bvh) installed but not wired in                | Level 1 movement is open ground with box obstacles and fixed routes; none of them is needed yet                         |
+| Save/load: versioned JSON in localStorage, validated with valibot, rebuilt onto a fresh state       | See `.claude/rules/13-persistence.md`. Corrupt or newer saves start a new game instead of crashing                      |
+| Customers use a fixed pool of 20 slots                                                              | The spec caps active customers at 20; a pool avoids allocation and React mounts while playing                           |
+| Palette textures stay PNG (not KTX2)                                                                | Kenney models share tiny palette atlases (a few KB); the KTX2/Basis transcoder (~500 KB) would cost more than it saves  |
+| Props merged into one meshopt-compressed `props.glb`, one node per id                               | One request and one decoder pass; instanced copies apply the node transform (it holds the quantization scale)           |
+| DOM labels (drei `Html`) for prices, counts and bubbles                                             | Always readable at any zoom and cheap at the current label count (< 50); revisit if counts grow a lot                   |

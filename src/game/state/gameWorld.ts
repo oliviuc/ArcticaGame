@@ -1,0 +1,144 @@
+import type { BoothId } from "@/game/content/buildings";
+import type { PurchaseId } from "@/game/content/purchases";
+import type { WorkerId } from "@/game/content/workers";
+import type { Mover, RouteWalker } from "@/game/core/movement/mover";
+
+/**
+ * Mutable per-step simulation data: positions, timers, queues, worker state machines.
+ * Not saved (rebuilt on load) and never put in React state; renderers read it in useFrame.
+ * Each slice is written only by the feature with the same name.
+ */
+export interface GameWorld {
+    /** Simulation clock in seconds. Stops while the page is hidden. */
+    time: number;
+    terrain: TerrainWorld;
+    player: PlayerWorld;
+    gathering: GatheringWorld;
+    storage: StorageWorld;
+    marketplace: MarketplaceWorld;
+    staff: StaffWorld;
+    customers: CustomersWorld;
+    purchases: PurchasesWorld;
+}
+
+/** Axis-aligned rectangle on the ground plane. */
+export interface Box {
+    readonly minX: number;
+    readonly maxX: number;
+    readonly minZ: number;
+    readonly maxZ: number;
+}
+
+export interface TerrainWorld {
+    /** Solid areas the player can't walk into (buildings, built booth counters). */
+    obstacles: Box[];
+}
+
+export type PlayerActivity = "idle" | "walking" | "fishing" | "working";
+
+export interface PlayerWorld extends Mover {
+    /** Movement input, each axis -1..1 (set by the input layer). */
+    intentX: number;
+    intentZ: number;
+    /** What the player is doing this step; drives animation. */
+    activity: PlayerActivity;
+}
+
+export interface GatheringWorld {
+    /** Seconds towards the player's next catch. */
+    playerProgress: number;
+    /** True while the player stands at their spot with a full inventory. */
+    playerBlockedFull: boolean;
+}
+
+export type StoragePad = "drop" | "take";
+
+export interface StorageWorld {
+    activePad: StoragePad | null;
+    /** Seconds on the current pad. */
+    dwell: number;
+    transferTimer: number;
+}
+
+export interface BoothRuntime {
+    /** A salesperson is assigned (hired), even if currently away restocking. */
+    staffed: boolean;
+    /** The player stands in the operator spot this step. */
+    playerOperating: boolean;
+    /** The salesperson is behind the counter this step. */
+    sellerPresent: boolean;
+    /** Timer for the player's own restocking while operating. */
+    restockTimer: number;
+}
+
+export interface MarketplaceWorld {
+    booths: Record<BoothId, BoothRuntime>;
+}
+
+export type GathererPhase =
+    "walkingToSpot" | "gathering" | "walkingToStorage" | "depositing" | "waitingForSpace";
+
+export type SellerPhase =
+    | "walkingToBooth"
+    | "restocking"
+    | "selling"
+    | "walkingToStorage"
+    | "collecting"
+    | "waitingAtStorage";
+
+interface WorkerEntityBase extends RouteWalker {
+    readonly id: WorkerId;
+    /** Seconds accumulated towards the phase's next action (catch, transfer). */
+    timer: number;
+}
+
+export interface GathererEntity extends WorkerEntityBase {
+    readonly kind: "gatherer";
+    phase: GathererPhase;
+}
+
+export interface SellerEntity extends WorkerEntityBase {
+    readonly kind: "seller";
+    phase: SellerPhase;
+}
+
+export type WorkerEntity = GathererEntity | SellerEntity;
+
+export interface StaffWorld {
+    /** Hired workers in hiring order. */
+    workers: WorkerEntity[];
+}
+
+export type CustomerPhase = "inactive" | "approaching" | "queued" | "leaving";
+
+export interface CustomerEntity extends RouteWalker {
+    /** Fixed pool index; also picks the look. */
+    readonly slot: number;
+    /** Increments every time the slot is reused. */
+    serial: number;
+    phase: CustomerPhase;
+    booth: BoothId;
+    /** Position in the booth's queue (0 = being served next). */
+    queueIndex: number;
+    order: number;
+    /** Fish still wanted. */
+    remaining: number;
+}
+
+export interface CustomersWorld {
+    /** Fixed pool, so customers are reused rather than created and destroyed. */
+    slots: CustomerEntity[];
+    spawnTimer: number;
+    nextSerial: number;
+    /** Customer slots per booth, front first (includes customers still walking there). */
+    queues: Record<BoothId, number[]>;
+    /** Seconds into the booth's current transaction; 0 when none is running. */
+    serveTimers: Record<BoothId, number>;
+}
+
+export interface PurchasesWorld {
+    /** Pad the player is standing on, if any. */
+    activePad: PurchaseId | null;
+    /** Seconds on the current pad. */
+    dwell: number;
+}

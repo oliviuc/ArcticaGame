@@ -1,16 +1,63 @@
 # Game design
 
-Working title: **Arctic Typhoon**. A mobile-first 3D, top-down-ish game played in a 600px portrait column.
+Working title: **Arctic Typhoon** (an arctic tycoon game). A mobile-first 3D game seen from an angled top-down camera, played in a 600px portrait column.
 
-## Known so far
+Balance numbers live in `src/game/content/` (`balance.ts`, `buildings.ts`, `workers.ts`, `purchases.ts`); this file describes intent.
 
-- Content types planned: buildings, workers, animals, resources, items, recipes and upgrades. This points to an economy/management game: workers produce and move resources, and buildings and upgrades expand production.
+## Level 1: Fishing Business
+
+The player starts with no money, catches fish, sells them and reinvests in employees and booths until the business runs itself. Target: 8–12 minutes for a first-time player (a greedy bot finishes in ~8 minutes; see `level1.playthrough.test.ts`).
+
+### World
+
+A central base cabin; a frozen lake to the north (3–5 s walk) with four ice holes (one for the player, three for fishermen); storage to the west; a market with three booth plots to the south; the customer road along the south edge.
+
+### Loop
+
+1. **Fish**: stand at the player's ice hole. One fish every 1.5 s, carry up to 10, stacked on the back. A ring shows catch progress; "FULL" shows when the bag is full.
+2. **Sell**: stand behind booth 1's counter. Carried fish restock the booth (max 20); queued customers buy while someone operates the booth. $5 per fish.
+3. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
+4. **Invest**: standing on a purchase pad pays gradually; partial payments are kept.
+
+| Purchase      | Cost | Unlocks after |
+| ------------- | ---- | ------------- |
+| Fisherman 1   | $50  | First sale    |
+| Salesperson 1 | $100 | Fisherman 1   |
+| Fisherman 2   | $125 | Fisherman 1   |
+| Booth 2       | $150 | Fisherman 1   |
+| Salesperson 2 | $200 | Booth 2       |
+| Fisherman 3   | $250 | Fisherman 2   |
+| Booth 3       | $300 | Booth 2       |
+| Salesperson 3 | $400 | Booth 3       |
+
+Total $1,575 (315 fish).
+
+### Employees
+
+- **Fisherman**: walks in from the cabin, fishes at an assigned hole (1 fish / 2 s, carries 5), delivers to storage, waits if storage is full. Permanent.
+- **Salesperson**: runs an assigned booth (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
+
+### Customers
+
+Walk in from the road and queue at the booth with the shortest line (max 5 per booth, max 20 active). Each orders 1–3 fish (shown above their head) and is served 1 s per transaction, only while the booth is operated. They never get angry. More booths mean more frequent customers (every 3 s → 2.2 s → 1.6 s).
+
+### Tutorial
+
+In-world hints and a guide arrow: catch fish → sell fish → hire a fisherman → hire a salesperson. Progress is saved.
+
+### Completion
+
+When all booths are built and all employees hired, a "Fishing Business Established!" notification appears and play continues.
+
+### Saving
+
+Automatic: money, inventories, booths, hires, partial payments, tutorial step and level completion. No offline earnings.
+
+### Presentation
+
+Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: money, carried fish, level progress, sound toggle, floating joystick (WASD/arrows on desktop).
 
 ## Open questions
 
-- Core loop: what does the player do minute to minute?
-- Goal and progression: what does "winning" or progressing look like?
-- Is there away/offline progress?
-- Where does the "typhoon" (or "tycoon") theme come in?
-
-Fill this in as decisions are made. Keep it to the "what"; implementation goes in the code and `docs/FEATURES.md`.
+- Level 2 and beyond: new resources, recipes and upgrades.
+- Whether to add offline progress later (one capped calculation if so).

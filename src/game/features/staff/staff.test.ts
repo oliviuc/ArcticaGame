@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { addResource, getCount } from "@/game/features/inventory";
+import { getBoothPoints } from "@/game/features/marketplace";
+import { createGame } from "@/game/root/createGame";
+import { advanceSeconds } from "@/game/root/simulate";
+import { getWorkerEntity, hireWorker } from ".";
+
+function fishIn(game: ReturnType<typeof createGame>, id: Parameters<typeof getCount>[1]) {
+    return getCount(game.store.getState(), id, "fish");
+}
+
+describe("fisherman", () => {
+    it("walks out, fishes until full, and delivers to storage", () => {
+        const game = createGame();
+        hireWorker(game, "fisherman_1");
+        advanceSeconds(game, 30);
+        expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(5);
+        advanceSeconds(game, 60);
+        expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(15);
+    });
+
+    it("keeps its fish and waits while storage is full, then resumes", () => {
+        const game = createGame();
+        addResource(game, "storage", "fish", 100);
+        hireWorker(game, "fisherman_1");
+        advanceSeconds(game, 40);
+        const worker = getWorkerEntity(game, "fisherman_1");
+        expect(worker?.phase).toBe("waitingForSpace");
+        expect(fishIn(game, "worker:fisherman_1")).toBe(5);
+        expect(fishIn(game, "storage")).toBe(100);
+
+        // Make room: the fisherman unloads and goes back to fishing.
+        game.store.setState((s) => ({
+            inventories: {
+                ...s.inventories,
+                storage: { ...s.inventories.storage, items: { fish: 90 } },
+            },
+        }));
+        advanceSeconds(game, 3);
+        expect(fishIn(game, "worker:fisherman_1")).toBe(0);
+        expect(fishIn(game, "storage")).toBe(95);
+        advanceSeconds(game, 6);
+        expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("gathering");
+    });
+});
+
+describe("salesperson", () => {
+    it("restocks the booth from storage and sells without the player", () => {
+        const game = createGame({ seed: 3 });
+        addResource(game, "storage", "fish", 60);
+        hireWorker(game, "salesperson_1");
+        advanceSeconds(game, 120);
+        const state = game.store.getState();
+        expect(state.economy.money).toBeGreaterThan(50);
+        // Fish are conserved: what left storage is in the booth, in hands, or sold.
+        const sold = state.economy.totalEarned / 5;
+        expect(
+            fishIn(game, "storage") +
+                fishIn(game, "booth:booth_1") +
+                fishIn(game, "worker:salesperson_1") +
+                sold,
+        ).toBe(60);
+    });
+
+    it("waits instead of shuttling when storage and booth are empty", () => {
+        const game = createGame();
+        hireWorker(game, "salesperson_1");
+        advanceSeconds(game, 20);
+        const worker = getWorkerEntity(game, "salesperson_1");
+        const { operator } = getBoothPoints("booth_1");
+        expect(worker?.phase).toBe("selling");
+        expect(worker?.x).toBeCloseTo(operator.x);
+        expect(worker?.z).toBeCloseTo(operator.z);
+        advanceSeconds(game, 20);
+        expect(getWorkerEntity(game, "salesperson_1")?.phase).toBe("selling");
+    });
+
+    it("finishes the current customer before leaving to restock", () => {
+        const game = createGame({ seed: 5 });
+        hireWorker(game, "salesperson_1");
+        addResource(game, "booth:booth_1", "fish", 4);
+        advanceSeconds(game, 15);
+        addResource(game, "storage", "fish", 30);
+        let leftMidSale = false;
+        for (let i = 0; i < 400; i++) {
+            const serving = game.world.customers.serveTimers.booth_1 > 0;
+            advanceSeconds(game, 0.05);
+            const worker = getWorkerEntity(game, "salesperson_1");
+            if (
+                serving &&
+                worker?.phase === "walkingToStorage" &&
+                game.world.customers.serveTimers.booth_1 > 0
+            ) {
+                leftMidSale = true;
+            }
+        }
+        expect(leftMidSale).toBe(false);
+        expect(game.store.getState().economy.money).toBeGreaterThan(0);
+    });
+});

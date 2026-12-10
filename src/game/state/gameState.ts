@@ -1,0 +1,58 @@
+import type { BoothId } from "@/game/content/buildings";
+import type { PurchaseId } from "@/game/content/purchases";
+import type { ResourceId } from "@/game/content/resources";
+import type { TutorialStepId } from "@/game/content/tutorial";
+import type { WorkerId } from "@/game/content/workers";
+
+/**
+ * Discrete gameplay state held in the zustand game store. JSON-serializable.
+ * Each slice is written only by the feature with the same name.
+ */
+export interface GameState {
+    readonly economy: EconomyState;
+    readonly inventories: InventoriesState;
+    readonly purchases: PurchasesState;
+    readonly marketplace: MarketplaceState;
+    readonly staff: StaffState;
+    readonly tutorial: TutorialState;
+    readonly progression: ProgressionState;
+}
+
+export interface EconomyState {
+    readonly money: number;
+    /** Lifetime income; drives the "first sale" milestone. */
+    readonly totalEarned: number;
+}
+
+export type ResourceCounts = { readonly [R in ResourceId]?: number };
+
+export interface Inventory {
+    /** Maximum total units across all resources. */
+    readonly capacity: number;
+    readonly items: ResourceCounts;
+}
+
+export type InventoryId = "player" | "storage" | `booth:${BoothId}` | `worker:${WorkerId}`;
+
+export type InventoriesState = { readonly [K in InventoryId]: Inventory };
+
+export interface PurchasesState {
+    /** Money already put towards each purchase. Complete when it reaches the cost. */
+    readonly paid: { readonly [K in PurchaseId]?: number };
+}
+
+export interface MarketplaceState {
+    readonly built: readonly BoothId[];
+}
+
+export interface StaffState {
+    readonly hired: readonly WorkerId[];
+}
+
+export interface TutorialState {
+    readonly step: TutorialStepId;
+}
+
+export interface ProgressionState {
+    readonly levelComplete: boolean;
+}

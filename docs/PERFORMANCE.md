@@ -26,6 +26,22 @@ The tier is picked at start and lowered automatically when frame rate drops (dre
 - GPU texture memory: ≤ 128 MB.
 - Initial download before first play: as small as possible; heavy assets load on demand.
 
+## Implementation notes
+
+- Quality tiers live in `src/game/root/qualityTiers.ts`; the game starts on high and `PerformanceMonitor` steps down. The 30 FPS cap of the low tier is not implemented yet.
+- Repeated props are instanced (`PropInstances`, `ResourceStack`, `TransferFx`); static scenery built from many props is merged per material (`MergedProps`).
+- Customers (up to 20) use one instanced blob shadow instead of shadow-map shadows.
+- Shadow map covers ~28 m around the camera target and follows it.
+
 ## Measurements
 
-_None yet._ Record date, device, scene and numbers when something significant is measured.
+Record date, device, scene and numbers when something significant is measured. Draw calls include the shadow pass.
+
+| Date       | Device / setup                                        | Scene                                                   | Draw calls | Triangles | Notes                                 |
+| ---------- | ----------------------------------------------------- | ------------------------------------------------------- | ---------- | --------- | ------------------------------------- |
+| 2026-12-10 | Headless Chromium, SwiftShader, 390×844 @2x (counted) | Level 1 start                                           | 142        | 200k      | Before merging static props           |
+| 2026-12-10 | same                                                  | Level 1 complete, busy market (20 customers, 6 workers) | 257        | 250k      | Before                                |
+| 2026-12-10 | same                                                  | Level 1 start                                           | 65         | 203k      | After merging cabin, decor, storage   |
+| 2026-12-10 | same                                                  | Level 1 complete, busy market                           | 137        | 237k      | After merging + customer blob shadows |
+
+Downloads: `props.glb` 197 KB (all static props), characters ~40–66 KB each (7 files), sounds 48 KB total. Production JS: ~495 KB gzipped across all chunks (three.js is the largest, ~200 KB). No real-device FPS measurement yet.

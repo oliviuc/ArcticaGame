@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { earnMoney } from "@/game/features/economy";
+import { addResource } from "@/game/features/inventory";
+import { payTowardsPurchase } from "@/game/features/purchases";
+import { createGame, createNewGameState } from "@/game/root/createGame";
+import { advanceSeconds } from "@/game/root/simulate";
+import { createSave, parseSave, restoreState } from ".";
+
+function roundTrip(save: unknown) {
+    const parsed = parseSave(JSON.parse(JSON.stringify(save)));
+    if (!parsed.ok) throw new Error(parsed.reason);
+    return createGame({ save: parsed.save });
+}
+
+describe("persistence", () => {
+    it("restores the economic state of a game", () => {
+        const game = createGame();
+        earnMoney(game, 400);
+        addResource(game, "player", "fish", 7);
+        addResource(game, "storage", "fish", 42);
+        addResource(game, "booth:booth_1", "fish", 9);
+        payTowardsPurchase(game, "fisherman_1", 50);
+        payTowardsPurchase(game, "booth_2", 150);
+        payTowardsPurchase(game, "salesperson_2", 60); // partial
+        advanceSeconds(game, 1);
+
+        const restored = roundTrip(createSave(game.store.getState()));
+        const state = restored.store.getState();
+        expect(state.economy.money).toBe(game.store.getState().economy.money);
+        expect(state.inventories.player.items.fish).toBe(7);
+        expect(state.inventories.storage.items.fish).toBeGreaterThanOrEqual(42);
+        expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
+        expect(state.staff.hired).toEqual(["fisherman_1"]);
+        expect(state.purchases.paid.salesperson_2).toBe(60);
+        expect(state.tutorial.step).toBe(game.store.getState().tutorial.step);
+        // Hired workers come back at their workplace.
+        expect(restored.world.staff.workers.map((w) => w.id)).toEqual(["fisherman_1"]);
+    });
+
+    it("rejects data that is not a save", () => {
+        expect(parseSave(null)).toEqual({ ok: false, reason: "not_a_save" });
+        expect(parseSave({ version: 99 })).toEqual({ ok: false, reason: "unsupported_version" });
+        expect(parseSave({ version: 1, economy: "lots" })).toEqual({
+            ok: false,
+            reason: "invalid",
+        });
+    });
+
+    it("drops unknown ids and clamps numbers to content limits", () => {
+        const save = createSave(createNewGameState());
+        const tampered = {
+            ...save,
+            economy: { money: -50, totalEarned: 12.7 },
+            inventories: {
+                ...save.inventories,
+                player: { fish: 999, gold: 5 },
+                ghost: { fish: 3 },
+            },
+            purchases: { paid: { fisherman_1: 10_000, dragon: 5 } },
+            staff: { hired: ["salesperson_3", "wizard"] },
+            tutorial: { step: "nope" },
+        };
+        const parsed = parseSave(tampered);
+        expect(parsed.ok).toBe(true);
+        if (!parsed.ok) return;
+        const state = restoreState(parsed.save, createNewGameState());
+        expect(state.economy.money).toBe(0);
+        expect(state.economy.totalEarned).toBe(12);
+        expect(state.inventories.player.items).toEqual({ fish: 10 });
+        expect(state.purchases.paid).toEqual({ fisherman_1: 50 });
+        // A completed purchase always has its effect.
+        expect(state.staff.hired).toEqual(["salesperson_3", "fisherman_1"]);
+        expect(state.tutorial.step).toBe("catch_fish");
+    });
+});

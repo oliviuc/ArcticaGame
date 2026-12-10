@@ -8,7 +8,10 @@
         "start": "next start",
         "lint": "eslint",
         "format": "prettier --write .",
-        "format:check": "prettier --check ."
+        "format:check": "prettier --check .",
+        "test": "vitest run",
+        "test:e2e": "playwright test",
+        "assets": "node scripts/build-assets.mjs"
     },
     "dependencies": {
         "@react-three/drei": "^10.7.9",
@@ -20,16 +23,24 @@
         "@recast-navigation/wasm": "^0.44.0",
         "@use-gesture/react": "^10.3.1",
         "bitecs": "^0.4.0",
+        "howler": "^2.2.4",
         "next": "16.5.1",
         "postprocessing": "^6.39.6",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "three": "^0.187.0",
         "three-mesh-bvh": "^0.10.1",
+        "valibot": "^1.6.0",
         "zustand": "^5.1.0"
     },
     "devDependencies": {
+        "@gltf-transform/cli": "^4.5.1",
+        "@gltf-transform/core": "^4.5.1",
+        "@gltf-transform/extensions": "^4.5.1",
+        "@gltf-transform/functions": "^4.5.1",
+        "@playwright/test": "^1.65.2",
         "@tailwindcss/turbopack": "4.3.3",
+        "@types/howler": "^2.2.13",
         "@types/node": "^20",
         "@types/react": "^19",
         "@types/react-dom": "^19",
@@ -38,8 +49,10 @@
         "eslint": "^10",
         "eslint-config-next": "16.5.1",
         "eslint-config-prettier": "^10.2.0",
+        "meshoptimizer": "^1.3.0",
         "prettier": "^3.10.2",
         "tailwindcss": "4.3.3",
-        "typescript": "^5"
+        "typescript": "^5",
+        "vitest": "^4.1.12"
     }
 }

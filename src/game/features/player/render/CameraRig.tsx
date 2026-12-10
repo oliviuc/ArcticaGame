@@ -1,0 +1,60 @@
+"use client";
+
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef, type RefObject } from "react";
+import { Vector3, type DirectionalLight } from "three";
+import { damp, interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import type { SceneProps } from "@/game/state/game";
+
+/** Fixed viewing angle: about 55 degrees down, looking north (-z). */
+const PITCH = (55 * Math.PI) / 180;
+/** Vertical field of view; the game root creates the camera with it. */
+export const CAMERA_FOV = 35;
+/** Ground width kept visible around the player, so portrait phones see enough. */
+const VISIBLE_WIDTH = 18;
+const MIN_DISTANCE = 20;
+const MAX_DISTANCE = 70;
+/** Looks slightly ahead (north) of the player so more of what's ahead is on screen. */
+const LOOK_AHEAD_Z = -1.2;
+const FOLLOW_SHARPNESS = 9;
+
+interface CameraRigProps extends SceneProps {
+    /** The sun follows the camera target so the shadow map covers what's visible. */
+    readonly sun?: RefObject<DirectionalLight | null>;
+}
+
+/** Follows the player smoothly at a constant angle and distance. */
+export function CameraRig({ game, clock, sun }: CameraRigProps) {
+    const focus = useRef<Vector3 | null>(null);
+    const pose = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
+    const offset = useMemo(() => new Vector3(), []);
+
+    useFrame(({ camera, size }, delta) => {
+        interpolateMover(game.world.player, clock.alpha, pose.current);
+        const target = focus.current ?? new Vector3(pose.current.x, 0, pose.current.z);
+        focus.current = target;
+        const t = damp(FOLLOW_SHARPNESS, delta);
+        target.x += (pose.current.x - target.x) * t;
+        target.z += (pose.current.z + LOOK_AHEAD_Z - target.z) * t;
+        const distance = viewDistance(size.width, size.height);
+        offset.set(0, Math.sin(PITCH) * distance, Math.cos(PITCH) * distance);
+        camera.position.copy(target).add(offset);
+        camera.lookAt(target);
+        const light = sun?.current;
+        if (light) {
+            light.position.set(target.x + 8, 18, target.z + 6);
+            light.target.position.copy(target);
+            light.target.updateMatrixWorld();
+        }
+    });
+
+    return null;
+}
+
+/** Distance at which VISIBLE_WIDTH metres fit across the screen at the player. */
+function viewDistance(width: number, height: number): number {
+    const aspect = width / Math.max(height, 1);
+    const halfV = (CAMERA_FOV * Math.PI) / 360;
+    const needed = VISIBLE_WIDTH / 2 / (Math.tan(halfV) * aspect);
+    return Math.min(Math.max(needed, MIN_DISTANCE), MAX_DISTANCE);
+}
