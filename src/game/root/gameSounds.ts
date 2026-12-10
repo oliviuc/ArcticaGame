@@ -39,13 +39,6 @@ const SOUNDS = {
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
 } as const satisfies Record<string, SoundDef>;
 
-/** Tuning that depends on game values rather than on the sound itself. */
-const TUNING = {
-    /** A cash collection's pop is pitched up a little more the bigger the pile (up to +15%). */
-    bonusRatePerDollar: 0.0001,
-    bonusMaxRateBoost: 0.15,
-} as const;
-
 /** Menu and button feedback, reusing the game's sounds at other pitches so it all matches. */
 const UI_SOUNDS = {
     /** The menu pops open / closes. */
@@ -70,8 +63,6 @@ export interface GameSounds {
 /** Plays feedback sounds for simulation events until disposed. */
 export function connectGameSounds(game: Game): GameSounds {
     const player = createSoundPlayer(SOUNDS);
-    /** A collection has started but its pile isn't empty yet. */
-    let collecting = false;
 
     const subscriptions = [
         game.events.on("resourceGathered", ({ inventory }) => {
@@ -81,17 +72,8 @@ export function connectGameSounds(game: Game): GameSounds {
             if (from === PLAYER_INVENTORY || to === PLAYER_INVENTORY) player.play("pop");
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
-        game.events.on("cashCollected", ({ amount, remaining }) => {
-            // The first step of a collection plays it at once, sized by the whole pile.
-            if (!collecting) {
-                const boost = Math.min(
-                    (amount + remaining) * TUNING.bonusRatePerDollar,
-                    TUNING.bonusMaxRateBoost,
-                );
-                player.play("pop", { rate: 1 + boost });
-            }
-            collecting = remaining > 0;
-        }),
+        // One pop per step of the collection, so it runs and climbs like unloading fish.
+        game.events.on("cashCollected", () => player.play("pop")),
         // Money flowing into a plate is the same pop as every other handover; the run of
         // them climbs in pitch as the price fills.
         game.events.on("purchasePaid", () => player.play("pop")),
