@@ -18,4 +18,4 @@
 - Gameplay physics uses raw Rapier stepped by the game loop. `@react-three/rapier` is only for cosmetic physics.
 - Build navmeshes and BVHs once at load, never per frame. WASM libraries load client-side only.
 
-**Planned** (install when first needed): Vitest (tests), zod (save validation), an IndexedDB wrapper (saves).
+**Planned** (install when first needed): Vitest (tests).

@@ -18,5 +18,4 @@ Public API (`index.ts`):
 - Events emitted: `thingHappened { id }`
 
 Depends on: core/loop, features/economy
-Saved data: slice `<feature>` in the game store (schema v1)
 ```

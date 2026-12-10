@@ -7,7 +7,6 @@ Folder map and decision log: `docs/ARCHITECTURE.md`.
 - **Simulation**: gameplay rules and state in pure TypeScript. Never imports React, Three.js, Next.js or the DOM, so it runs and is tested in Node.
 - **Rendering**: R3F components that draw simulation state. They never decide gameplay.
 - **Interface**: DOM HUD and menus. Reads through Zustand selectors and acts through feature commands.
-- **Persistence**: saves and loads serializable state.
 - **App shell** (`src/app/`): Next.js routing and the mount point only.
 
 Dependencies go one way: app → game root → features → core and content. No circular imports.

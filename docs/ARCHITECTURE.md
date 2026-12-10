@@ -20,7 +20,6 @@ src/
       loop/                 Fixed-timestep scheduler
       input/                Pointer-event input abstraction (touch + mouse)
       events/               Typed domain events
-      persistence/          Save/load, schema versions, migrations
       random/               Seeded RNG
                             (+ ecs/, physics/, navigation/, spatial/ when introduced)
     content/                Typed game data: resources.ts, buildings.ts, ..., balance.ts
@@ -50,3 +49,4 @@ simulation files ──► never React / Three.js / Next.js / DOM
 | High-frequency data in mutable simulation-owned structures                                          | Per-frame data must not trigger React work or allocate                                                                  |
 | Gameplay physics with raw Rapier stepped by the scheduler; `@react-three/rapier` only for cosmetics | Keeps the simulation independent of React and on the fixed timestep                                                     |
 | Engine libraries (bitECS, Rapier, Recast, three-mesh-bvh) installed but not wired in                | Introduced when a feature needs them                                                                                    |
+| No save/load yet                                                                                    | Not needed currently. When it is, add a persistence rule (versioned save format, validation, migrations) first          |

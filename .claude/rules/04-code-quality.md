@@ -14,7 +14,7 @@
 
 ## Tests (Vitest)
 
-- Test gameplay calculations and state transitions: economy, inventory, production, upgrades, worker states, save migrations, content integrity.
+- Test gameplay calculations and state transitions: economy, inventory, production, upgrades, worker states, content integrity.
 - Add a regression test for significant bug fixes. Never skip or weaken a test to make it pass.
 
 ## Formatting
