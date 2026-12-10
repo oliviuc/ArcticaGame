@@ -13,7 +13,7 @@ import {
 } from "three";
 import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
-import { WORKERS } from "@/game/content/workers";
+import { WORKER_TYPES, WORKERS } from "@/game/content/workers";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { MergedProps } from "@/game/core/render/MergedProps";
 import {
@@ -28,22 +28,29 @@ import { DOCK_PIECES, dockPose } from "./dockLayout";
 
 const RIPPLE_SECONDS = 0.6;
 const ROD_COLOR = "#7a4a26";
-/** The ice ring around each hole. While the player fishes, it fades and refills with the catch. */
+/** The ice ring around each hole. While someone fishes, it fades and refills with the catch. */
 const ICE_RING = { inner: 0.55, outer: 0.8, color: "#f4fbff", fadedOpacity: 0.3 } as const;
 const CATCH_SEGMENTS = 48;
-/** Catch progress gained per simulation step, to fill the ring smoothly between steps. */
-const PROGRESS_PER_STEP = 1 / (BALANCE.simulation.stepsPerSecond * BALANCE.player.fishingInterval);
+const STEP_SECONDS = 1 / BALANCE.simulation.stepsPerSecond;
 
-/** True while the player or the spot's fisherman is fishing there. */
-function isSomeoneFishing(game: Game, spot: GatherSpotId): boolean {
-    if (getPlayerFishingSpot(game) === spot) return true;
+/**
+ * 0..1 progress of the catch at a spot, or null while nobody fishes there. `alpha` (the render
+ * clock) moves it on between steps so the ring fills smoothly. The player and the spot's
+ * fisherman never fish at the same spot.
+ */
+function getSpotCatchProgress(game: Game, spot: GatherSpotId, alpha: number): number | null {
+    if (getPlayerFishingSpot(game) === spot) {
+        const stepProgress = STEP_SECONDS / BALANCE.player.fishingInterval;
+        return getPlayerCatchProgress(game) + alpha * stepProgress;
+    }
     for (const worker of game.world.staff.workers) {
         const def = WORKERS[worker.id];
         if (def.type === "fisherman" && def.spot === spot && worker.phase === "gathering") {
-            return true;
+            const interval = WORKER_TYPES[def.type].gatherInterval;
+            return (worker.timer + alpha * STEP_SECONDS) / interval;
         }
     }
-    return false;
+    return null;
 }
 
 /** The rod resting on the dock, as a thin cylinder from its butt to its tip. */
@@ -71,8 +78,8 @@ function Rod({ spot }: { spot: GatherSpotId }) {
 }
 
 /**
- * The white ice ring floating around the hole. While the player fishes here it doubles as the
- * catch timer: the ring fades, and a solid copy fills back in clockwise from the top (drawing
+ * The white ice ring floating around the hole. While the player or the spot's fisherman fishes
+ * here it doubles as the catch timer: the ring fades, and a solid copy fills back in clockwise from the top (drawing
  * only the first part of its triangles) until the fish is caught.
  */
 function IceRing({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) {
@@ -82,11 +89,11 @@ function IceRing({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) {
     useFrame(() => {
         const f = fill.current;
         if (!f || !base.current) return;
-        const fishing = getPlayerFishingSpot(game) === spot;
+        const progress = getSpotCatchProgress(game, spot, clock.alpha);
+        const fishing = progress !== null;
         base.current.opacity = fishing ? ICE_RING.fadedOpacity : 1;
         f.visible = fishing;
         if (!fishing) return;
-        const progress = getPlayerCatchProgress(game) + clock.alpha * PROGRESS_PER_STEP;
         const segments = Math.round(Math.min(progress, 1) * CATCH_SEGMENTS);
         f.geometry.setDrawRange(0, segments * 6); // two triangles per segment
     });
@@ -152,7 +159,7 @@ function SpotVisual({ game, spot }: SceneProps & { spot: GatherSpotId }) {
         const l = line.current;
         if (!b || !l) return;
         // The line always hangs into the hole; the bobber floats while someone fishes.
-        const fishing = isSomeoneFishing(game, spot);
+        const fishing = getSpotCatchProgress(game, spot, 0) !== null;
         const bob = fishing ? Math.sin(time.elapsedTime * 5) * 0.04 : 0;
         b.visible = fishing;
         b.position.set(source.x, POND_WATER_Y + 0.05 + bob, source.z);

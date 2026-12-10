@@ -66,7 +66,7 @@ Responsibility: the shared gathering mechanic (one unit per interval into an inv
 - Queries: `GATHER_SPOT_IDS` (content order = nearest the market first), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`
 - System: `playerGatheringSystem`
 - Events: `resourceGathered { spot, inventory, resource }`, `inventoryFull { inventory }` (once per stay)
-- Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring under the player refills with their catch progress; dock layout in `render/dockLayout.ts`)
+- Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring of whoever fishes there (player or fisherman) refills with their catch progress; dock layout in `render/dockLayout.ts`)
 
 Depends on: inventory, player, terrain (render only). Reads `state.staff.hired` directly to know which spots are taken, because staff depends on gathering.
 
