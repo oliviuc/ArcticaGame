@@ -9,6 +9,28 @@ async function startNewGame(page: Page, errors: string[]) {
     await page.waitForFunction(() => window.__arcticGame !== undefined);
     await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator("canvas")).toBeVisible();
+    await waitForSmoothFrames(page);
+}
+
+/**
+ * Waits for 10 frames in a row under 200 ms. The scene's first frames compile its shaders,
+ * which with software WebGL stalls for a second or more and would eat into timed input.
+ */
+function waitForSmoothFrames(page: Page) {
+    return page.evaluate(
+        () =>
+            new Promise<void>((resolve) => {
+                let last = performance.now();
+                let smooth = 0;
+                const tick = (now: number) => {
+                    smooth = now - last < 200 ? smooth + 1 : 0;
+                    last = now;
+                    if (smooth >= 10) resolve();
+                    else requestAnimationFrame(tick);
+                };
+                requestAnimationFrame(tick);
+            }),
+    );
 }
 
 function playerPosition(page: Page) {

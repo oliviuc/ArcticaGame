@@ -7,6 +7,7 @@ import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { GroundPad } from "@/game/core/render/GroundPad";
+import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { Prop } from "@/game/core/render/Prop";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { getCount } from "@/game/features/inventory";
@@ -35,6 +36,10 @@ const DISPLAY_LAYOUT = {
 const BUILD_SECONDS = 0.7;
 /** The shelter sits behind the seller; the stock sign hangs on its roof. */
 const SHELTER_Z = -2.6;
+/** See-through when the player walks behind it. */
+const SHELTER: readonly PropPiece[] = [
+    { id: "structure-roof", x: 0, z: SHELTER_Z, scale: [1.9, 1.45, 1] },
+];
 
 /** Overshooting pop used when a booth appears. */
 function popScale(t: number): number {
@@ -86,7 +91,7 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
     return (
         <group ref={group}>
             {/* The shelter stands behind the seller so the camera can see them at the counter. */}
-            <Prop id="structure-roof" position={[0, 0, SHELTER_Z]} scale={[1.9, 1.45, 1]} />
+            <MergedProps pieces={SHELTER} seeThrough />
             <Prop id="freezer" position={[0, 0, 0]} />
             <Prop id="barrel-open" position={[-1.5, 0, -0.4]} />
             <Prop id="box-open" position={[1.45, 0, -0.3]} rotation-y={0.3} />

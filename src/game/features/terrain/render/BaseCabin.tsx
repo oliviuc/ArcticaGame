@@ -76,7 +76,10 @@ const CABIN: readonly PropPiece[] = [
     },
 ];
 
-/** The settlement's main building at the centre of the map, merged into a few draw calls. */
+/**
+ * The settlement's main building at the centre of the map, merged into a few draw calls.
+ * See-through around the player, who often walks behind it on the way to the lake.
+ */
 export function BaseCabin() {
-    return <MergedProps pieces={CABIN} />;
+    return <MergedProps pieces={CABIN} seeThrough />;
 }

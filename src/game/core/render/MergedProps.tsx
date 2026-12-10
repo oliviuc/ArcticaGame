@@ -14,6 +14,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { getPropMesh, useProps } from "./models";
+import { SeeThroughMeshes } from "./SeeThroughMeshes";
 
 /** One static prop placed in a merged group. */
 export interface PropPiece {
@@ -118,11 +119,17 @@ function mergePieces(nodes: Record<string, Object3D>, pieces: readonly PropPiece
     return groups;
 }
 
+interface MergedPropsProps {
+    readonly pieces: readonly PropPiece[];
+    /** Buildings: a see-through cut opens around the player while it hides them (seeThrough.ts). */
+    readonly seeThrough?: boolean;
+}
+
 /**
  * Static scenery built from many props, drawn with one mesh per material instead of one per
  * prop. Measured: the cabin alone was 21 meshes (42 draw calls with shadows).
  */
-export function MergedProps({ pieces }: { pieces: readonly PropPiece[] }) {
+export function MergedProps({ pieces, seeThrough = false }: MergedPropsProps) {
     const { nodes } = useProps();
     const groups = useMemo(() => mergePieces(nodes, pieces), [nodes, pieces]);
     useEffect(
@@ -131,6 +138,7 @@ export function MergedProps({ pieces }: { pieces: readonly PropPiece[] }) {
         },
         [groups],
     );
+    if (seeThrough) return <SeeThroughMeshes parts={groups} />;
     return (
         <group>
             {groups.map((group, i) => (

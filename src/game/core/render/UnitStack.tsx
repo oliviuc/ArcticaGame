@@ -33,6 +33,7 @@ interface UnitStackProps {
     readonly count: () => number;
     readonly layout: StackLayout;
     readonly castShadow?: boolean;
+    readonly renderOrder?: number;
 }
 
 const POP_SECONDS = 0.16;
@@ -85,7 +86,14 @@ function placeUnit(
  * Physically shows a quantity as stacked units in one draw call. The newest unit pops in;
  * removed units vanish from the top. Matrices are only rewritten when the count changes.
  */
-export function UnitStack({ unit, capacity, count, layout, castShadow = true }: UnitStackProps) {
+export function UnitStack({
+    unit,
+    capacity,
+    count,
+    layout,
+    castShadow = true,
+    renderOrder = 0,
+}: UnitStackProps) {
     const ref = useRef<InstancedMesh>(null);
     const shown = useRef(-1);
     const popAge = useRef(POP_SECONDS);
@@ -116,6 +124,7 @@ export function UnitStack({ unit, capacity, count, layout, castShadow = true }: 
             ref={ref}
             args={[unit.geometry, unit.material, capacity]}
             castShadow={castShadow}
+            renderOrder={renderOrder}
             frustumCulled={false}
         />
     );

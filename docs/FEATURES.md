@@ -42,7 +42,7 @@ Responsibility: walkable area. Buildings are axis-aligned obstacle boxes; movers
 
 - Commands: `addObstacle(game, box)`
 - Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`
-- Render: `Terrain` (ground, lake, roads, forest, decor), `BaseCabin`
+- Render: `Terrain` (ground, lake, roads, forest, decor), `BaseCabin` (see-through around the player)
 
 Depends on: core, content
 
@@ -176,3 +176,13 @@ Not a feature; the i18next setup every UI and world label uses. Catalogs: `src/g
 - `LANGUAGES` / `LANGUAGE_IDS` / `Language`, `isLanguage`, `detectLanguage(navigator.languages)`, `getLanguage()`, `setLanguage(language)` (synchronous), `useLanguage()`
 - `formatNumber(value)`: whole number with the current language's grouping. Labels that write text in `useFrame` also compare `i18n.language`, so they rewrite on a language change
 - Adding a language: a catalog typed `Messages` plus an entry in `LANGUAGES`
+
+## See-through buildings (`src/game/core/render/seeThrough.ts`)
+
+Not a feature; a rendering helper. When a building hides most of the player, a soft round cut opens in it around them: only its outer surface is drawn there, at 20%, over what is behind the building. Its insides never show.
+
+- `MergedProps` takes `seeThrough` to opt a building in (cabin, storage shelter, booth shelters); it renders `SeeThroughMeshes`, which measures every frame how much of the player the building hides and draws the depth pass only while the cut is open
+- `ResourceStack` takes `insideSeeThrough` for stock kept inside such a building (the storage pile), so the cut never shows it; other meshes can use `getSeeThroughContentsMaterial(material)` with render order `SEE_THROUGH_RENDER_ORDER.contents`
+- `setSeeThroughTarget(x, z)`: called every frame by `CameraRig` with the interpolated player position
+- Lower level: `createSeeThroughBuilding(parts)` (one building's materials, triangle BVHs and how open its cut is), `hiddenShare` (0-1 of the player's body hidden), `updateSeeThrough`, `getSeeThroughDepthMaterial()`
+- Look and timing: `SEE_THROUGH` (radius, feather, opacity, body points tested, hidden share where it starts and fully opens, speed)

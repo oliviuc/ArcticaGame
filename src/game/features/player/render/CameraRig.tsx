@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type RefObject } from "react";
 import { Vector3, type DirectionalLight } from "three";
 import { damp, interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { setSeeThroughTarget } from "@/game/core/render/seeThrough";
 import type { SceneProps } from "@/game/state/game";
 
 /** Fixed viewing angle: about 55 degrees down, looking north (-z). */
@@ -23,7 +24,10 @@ interface CameraRigProps extends SceneProps {
     readonly sun?: RefObject<DirectionalLight | null>;
 }
 
-/** Follows the player smoothly at a constant angle and distance. */
+/**
+ * Follows the player smoothly at a constant angle and distance, and keeps them visible through
+ * buildings in the way (the see-through circle follows the player).
+ */
 export function CameraRig({ game, clock, sun }: CameraRigProps) {
     const focus = useRef<Vector3 | null>(null);
     const pose = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
@@ -31,6 +35,7 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
 
     useFrame(({ camera, size }, delta) => {
         interpolateMover(game.world.player, clock.alpha, pose.current);
+        setSeeThroughTarget(pose.current.x, pose.current.z);
         const target = focus.current ?? new Vector3(pose.current.x, 0, pose.current.z);
         focus.current = target;
         const t = damp(FOLLOW_SHARPNESS, delta);

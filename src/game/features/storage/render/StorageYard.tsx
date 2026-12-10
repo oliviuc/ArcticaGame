@@ -73,13 +73,14 @@ export function StorageYard({ game }: SceneProps) {
     return (
         <group>
             <group position={[center.x, 0, center.z]}>
-                <MergedProps pieces={SHELTER} />
+                <MergedProps pieces={SHELTER} seeThrough />
                 <group position={[0, 0.12, 0]}>
                     <ResourceStack
                         resource="fish"
                         capacity={STORAGE_CAPACITY}
                         layout={PILE_LAYOUT}
                         count={() => getCount(game.store.getState(), STORAGE_INVENTORY, "fish")}
+                        insideSeeThrough
                     />
                 </group>
                 <StorageLabel game={game} />
