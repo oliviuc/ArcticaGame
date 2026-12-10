@@ -10,7 +10,12 @@ import type { InventoryId } from "./gameState";
  * Gameplay outcomes never depend on who listens.
  */
 export interface GameEvents {
-    resourceGathered: { spot: GatherSpotId; inventory: InventoryId; resource: ResourceId };
+    resourceGathered: {
+        spot: GatherSpotId;
+        inventory: InventoryId;
+        resource: ResourceId;
+        amount: number;
+    };
     resourceTransferred: {
         from: InventoryId;
         to: InventoryId;

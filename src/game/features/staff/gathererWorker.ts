@@ -1,6 +1,6 @@
 import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
-import { WORKER_TYPES, type GathererWorkerDef } from "@/game/content/workers";
+import { gathererLevel, WORKER_TYPES, type GathererWorkerDef } from "@/game/content/workers";
 import { MAP } from "@/game/content/map";
 import { followRoute, headingTowards, setRoute } from "@/game/core/movement/mover";
 import { stepGathering } from "@/game/features/gathering";
@@ -9,6 +9,7 @@ import { getStorageSlot, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 import type { GathererEntity } from "@/game/state/gameWorld";
+import { getWorkerLevel } from "./workerLevels";
 
 const NO_WAYPOINTS = [] as const;
 
@@ -56,6 +57,7 @@ export function stepGatherer(
             return;
         }
         case "gathering": {
+            const level = gathererLevel(type, getWorkerLevel(game.store.getState(), entity.id));
             const result = stepGathering(
                 game,
                 def.spot,
@@ -63,6 +65,7 @@ export function stepGatherer(
                 entity.timer,
                 dt,
                 type.gatherInterval,
+                level.catchAmount,
             );
             entity.timer = result.progress;
             if (result.full) sendToStorage(entity, def);

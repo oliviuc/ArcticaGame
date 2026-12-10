@@ -3,77 +3,53 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
-import { PURCHASES, type PurchaseDef, type PurchaseId } from "@/game/content/purchases";
-import { WORKERS } from "@/game/content/workers";
-import { formatNumber, i18n, useTranslation } from "@/game/core/i18n/i18n";
-import { GroundPad } from "@/game/core/render/GroundPad";
+import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { maxWorkerLevel, WORKERS } from "@/game/content/workers";
+import { PayPlate, type PayPlateView } from "@/game/core/render/PayPlate";
+import type { PlateIcon } from "@/game/core/render/plateIcons";
 import { Prop } from "@/game/core/render/Prop";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
-import { CashIcon } from "@/game/core/ui/CashIcon";
 import { isBoothBuilt } from "@/game/features/marketplace";
 import {
     getPaid,
+    getPurchaseHold,
     getRemainingCost,
     isPurchaseAvailable,
     PURCHASE_IDS,
 } from "@/game/features/purchases";
 import type { Game, SceneProps } from "@/game/state/game";
-import { PAD_COLOR, PURCHASE_ICONS } from "./purchaseVisuals";
+import { BOOTH_PLATE_ICON, PURCHASE_PLATE, WORKER_PLATE_ICONS } from "./purchaseVisuals";
 
-/** Pad title: what the purchase gets you (a worker type or a booth). */
-function titleKey(def: PurchaseDef) {
-    return def.effect.kind === "hire"
-        ? (`workers.${WORKERS[def.effect.worker].type}` as const)
-        : "booth";
+/** The plate's icon: the worker it hires or upgrades, or the booth it builds. */
+function plateIconOf(purchase: PurchaseId): PlateIcon {
+    const effect = PURCHASES[purchase].effect;
+    return effect.kind === "build"
+        ? BOOTH_PLATE_ICON
+        : WORKER_PLATE_ICONS[WORKERS[effect.worker].type];
 }
 
-function PadLabel({ game, purchase }: { game: Game; purchase: PurchaseId }) {
-    const { t } = useTranslation();
+function PurchasePlate({ game, purchase }: { game: Game; purchase: PurchaseId }) {
     const def = PURCHASES[purchase];
-    const price = useRef<HTMLSpanElement>(null);
-    const bar = useRef<HTMLDivElement>(null);
-    const card = useRef<HTMLDivElement>(null);
-    const last = useRef({ remaining: -1, affordable: false, language: "" });
-
-    useFrame(() => {
+    const { effect } = def;
+    const read = (view: PayPlateView) => {
         const state = game.store.getState();
-        const remaining = getRemainingCost(state, purchase);
-        const affordable = state.economy.money >= remaining;
-        const { language } = i18n;
-        const previous = last.current;
-        if (
-            remaining === previous.remaining &&
-            affordable === previous.affordable &&
-            language === previous.language
-        )
-            return;
-        previous.remaining = remaining;
-        previous.affordable = affordable;
-        previous.language = language;
-        if (price.current) price.current.textContent = formatNumber(remaining);
-        if (bar.current)
-            bar.current.style.width = `${(getPaid(state, purchase) / def.cost) * 100}%`;
-        card.current?.classList.toggle("is-affordable", affordable);
-    });
-
+        view.visible = isPurchaseAvailable(state, purchase);
+        if (!view.visible) return;
+        view.price = getRemainingCost(state, purchase);
+        view.paid = getPaid(state, purchase) / def.cost;
+        view.hold = getPurchaseHold(game, purchase);
+        view.affordable = state.economy.money >= view.price;
+    };
     return (
-        <WorldLabel y={1.9} isVisible={() => isPurchaseAvailable(game.store.getState(), purchase)}>
-            <div ref={card} className="purchase-card">
-                <div className="purchase-card__icon" aria-hidden>
-                    {PURCHASE_ICONS[def.icon]}
-                </div>
-                <div className="purchase-card__body">
-                    <div className="purchase-card__name">{t(titleKey(def))}</div>
-                    <div className="purchase-card__price">
-                        <CashIcon />
-                        <span ref={price} />
-                    </div>
-                    <div className="purchase-card__bar">
-                        <div ref={bar} className="purchase-card__fill" />
-                    </div>
-                </div>
-            </div>
-        </WorldLabel>
+        <PayPlate
+            x={def.position.x}
+            z={def.position.z}
+            width={PURCHASE_PLATE.width}
+            depth={PURCHASE_PLATE.depth}
+            icon={plateIconOf(purchase)}
+            level={effect.kind === "upgrade" ? effect.level - 1 : undefined}
+            maxLevel={effect.kind === "upgrade" ? maxWorkerLevel(effect.worker) : undefined}
+            read={read}
+        />
     );
 }
 
@@ -99,36 +75,16 @@ function ConstructionSite({ game, purchase }: { game: Game; purchase: PurchaseId
     );
 }
 
-/** In-world shop: a pad per available purchase, with price and payment progress. */
+/** In-world shop: a pay plate per available purchase, with an icon for what it buys and the price due. */
 export function PurchasePads({ game }: SceneProps) {
     return (
         <group>
-            {PURCHASE_IDS.map((purchase) => {
-                const def = PURCHASES[purchase];
-                const available = () => isPurchaseAvailable(game.store.getState(), purchase);
-                return (
-                    <group key={purchase}>
-                        <ConstructionSite game={game} purchase={purchase} />
-                        <GroundPad
-                            x={def.position.x}
-                            z={def.position.z}
-                            radius={def.radius}
-                            color={PAD_COLOR}
-                            isVisible={available}
-                            isActive={() => {
-                                const state = game.store.getState();
-                                return (
-                                    game.world.purchases.activePad === purchase ||
-                                    state.economy.money >= getRemainingCost(state, purchase)
-                                );
-                            }}
-                        />
-                        <group position={[def.position.x, 0, def.position.z]}>
-                            <PadLabel game={game} purchase={purchase} />
-                        </group>
-                    </group>
-                );
-            })}
+            {PURCHASE_IDS.map((purchase) => (
+                <group key={purchase}>
+                    <ConstructionSite game={game} purchase={purchase} />
+                    <PurchasePlate game={game} purchase={purchase} />
+                </group>
+            ))}
         </group>
     );
 }

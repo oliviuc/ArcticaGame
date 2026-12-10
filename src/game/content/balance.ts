@@ -13,14 +13,21 @@ export const BALANCE = {
         walkSpeed: 5,
         carryCapacity: 10,
         fishingInterval: 1.5,
+        /** Fish caught every `fishingInterval`. */
+        catchAmount: 1,
         /** Collision radius against buildings. */
         radius: 0.45,
     },
     /** One unit moves between inventories every `interval` seconds. */
     transfers: { interval: 0.1 },
-    /** Time the player must stand on a storage or purchase pad before it reacts. */
+    /** Time the player must stand on a storage pad before it reacts. */
     padStartDelay: 0.3,
     purchases: {
+        /**
+         * The player must stand still on a pay plate this long (it visibly loads) before any
+         * money moves, so walking across one never buys by accident.
+         */
+        holdSeconds: 0.5,
         /** A full price drains in about this many seconds (at least $1 per step). */
         fillSeconds: 1.6,
     },

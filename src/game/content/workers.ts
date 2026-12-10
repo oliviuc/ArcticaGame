@@ -2,11 +2,20 @@ import type { BoothId } from "./buildings";
 import type { GatherSpotId } from "./gatherSpots";
 import type { RouteId } from "./map";
 
+/** What a gatherer can do at one level. Upgrades (purchases) raise the level. */
+export interface GathererLevelDef {
+    /** Units caught every `gatherInterval`. */
+    readonly catchAmount: number;
+    /** Most units carried before walking to storage. */
+    readonly capacity: number;
+}
+
 /** Gatherers collect a resource at a spot and carry it to central storage. */
 export interface GathererTypeDef {
     readonly kind: "gatherer";
     readonly gatherInterval: number;
-    readonly capacity: number;
+    /** Level 1 first. A newly hired gatherer is level 1. */
+    readonly levels: readonly [GathererLevelDef, ...GathererLevelDef[]];
     readonly walkSpeed: number;
 }
 
@@ -23,7 +32,11 @@ export const WORKER_TYPES = {
     fisherman: {
         kind: "gatherer",
         gatherInterval: 2,
-        capacity: 5,
+        levels: [
+            { catchAmount: 1, capacity: 5 },
+            { catchAmount: 2, capacity: 10 },
+            { catchAmount: 3, capacity: 30 },
+        ],
         walkSpeed: 3.2,
     },
     salesperson: {
@@ -105,3 +118,21 @@ export const WORKERS = {
 } as const satisfies Record<string, WorkerDef>;
 
 export type WorkerId = keyof typeof WORKERS;
+
+/** Highest level a worker can reach. Sellers have a single level. */
+export function maxWorkerLevel(worker: WorkerId): number {
+    const type = WORKER_TYPES[WORKERS[worker].type];
+    return type.kind === "gatherer" ? type.levels.length : 1;
+}
+
+/** A gatherer type's stats at a level (1-based), clamped to the levels it has. */
+export function gathererLevel(type: GathererTypeDef, level: number): GathererLevelDef {
+    const index = Math.min(Math.max(Math.floor(level), 1), type.levels.length) - 1;
+    return type.levels[index] ?? type.levels[0];
+}
+
+/** How much a worker carries at a level (1-based). */
+export function workerCapacity(worker: WorkerId, level: number): number {
+    const type = WORKER_TYPES[WORKERS[worker].type];
+    return type.kind === "gatherer" ? gathererLevel(type, level).capacity : type.capacity;
+}

@@ -13,7 +13,7 @@ import { stepSeller } from "./sellerWorker";
 export { workerInventoryId };
 
 export function createStaffState(): StaffState {
-    return { hired: [] };
+    return { hired: [], levels: {} };
 }
 
 export function createStaffWorld(): StaffWorld {
@@ -54,7 +54,7 @@ function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
 export function hireWorker(game: Game, worker: WorkerId): Result<"already_hired"> {
     const state = game.store.getState();
     if (isWorkerHired(state, worker)) return fail("already_hired");
-    game.store.setState({ staff: { hired: [...state.staff.hired, worker] } });
+    game.store.setState({ staff: { ...state.staff, hired: [...state.staff.hired, worker] } });
     spawnWorker(game, worker, true);
     return OK;
 }

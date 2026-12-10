@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createGame } from "@/game/root/createGame";
-import { addResource, getCount, removeResource, stepTransferStream, transferResource } from ".";
+import {
+    addResource,
+    getCount,
+    getFreeSpace,
+    removeResource,
+    setCapacity,
+    stepTransferStream,
+    transferResource,
+} from ".";
 
 describe("inventory", () => {
     it("adds up to capacity and refuses overflow without changes", () => {
@@ -9,6 +17,17 @@ describe("inventory", () => {
         const result = addResource(game, "player", "fish", 1);
         expect(result).toEqual({ ok: false, reason: "full" });
         expect(getCount(game.store.getState(), "player", "fish")).toBe(10);
+    });
+
+    it("changes capacity but never below what it holds", () => {
+        const game = createGame();
+        addResource(game, "player", "fish", 6);
+        expect(setCapacity(game, "player", 5)).toEqual({ ok: false, reason: "below_contents" });
+        expect(setCapacity(game, "player", 2.5)).toEqual({ ok: false, reason: "invalid_amount" });
+        expect(getFreeSpace(game.store.getState(), "player")).toBe(4);
+        expect(setCapacity(game, "player", 30).ok).toBe(true);
+        expect(getFreeSpace(game.store.getState(), "player")).toBe(24);
+        expect(getCount(game.store.getState(), "player", "fish")).toBe(6);
     });
 
     it("never goes negative", () => {

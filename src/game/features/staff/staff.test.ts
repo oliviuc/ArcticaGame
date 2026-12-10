@@ -3,7 +3,7 @@ import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds } from "@/game/root/simulate";
-import { getWorkerEntity, hireWorker } from ".";
+import { getWorkerEntity, getWorkerLevel, hireWorker, upgradeWorker } from ".";
 
 function fishIn(game: ReturnType<typeof createGame>, id: Parameters<typeof getCount>[1]) {
     return getCount(game.store.getState(), id, "fish");
@@ -41,6 +41,54 @@ describe("fisherman", () => {
         expect(fishIn(game, "storage")).toBe(95);
         advanceSeconds(game, 6);
         expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("gathering");
+    });
+});
+
+describe("fisherman upgrades", () => {
+    it("starts at level 1 and only levels up one hired fisherman at a time", () => {
+        const game = createGame();
+        expect(upgradeWorker(game, "fisherman_1", 2)).toEqual({ ok: false, reason: "not_hired" });
+        hireWorker(game, "fisherman_1");
+        expect(getWorkerLevel(game.store.getState(), "fisherman_1")).toBe(1);
+        expect(upgradeWorker(game, "fisherman_1", 4)).toEqual({
+            ok: false,
+            reason: "invalid_level",
+        });
+        expect(upgradeWorker(game, "fisherman_1", 2).ok).toBe(true);
+        expect(upgradeWorker(game, "fisherman_1", 2)).toEqual({
+            ok: false,
+            reason: "invalid_level",
+        });
+        const state = game.store.getState();
+        expect(getWorkerLevel(state, "fisherman_1")).toBe(2);
+        expect(getWorkerLevel(state, "fisherman_2")).toBe(1);
+        expect(state.inventories["worker:fisherman_2"].capacity).toBe(5);
+    });
+
+    it.each([
+        { level: 1, perCatch: 1, capacity: 5 },
+        { level: 2, perCatch: 2, capacity: 10 },
+        { level: 3, perCatch: 3, capacity: 30 },
+    ])("catches $perCatch at a time and carries $capacity at level $level", (stats) => {
+        const game = createGame();
+        hireWorker(game, "fisherman_1");
+        for (let level = 2; level <= stats.level; level++)
+            upgradeWorker(game, "fisherman_1", level);
+        // Storage full: the fisherman fills their bag, then waits holding it.
+        addResource(game, "storage", "fish", 100);
+        const inventory = "worker:fisherman_1";
+        let biggestCatch = 0;
+        let last = 0;
+        for (let i = 0; i < 2400; i++) {
+            advanceSeconds(game, 0.05);
+            const now = fishIn(game, inventory);
+            biggestCatch = Math.max(biggestCatch, now - last);
+            last = now;
+        }
+        expect(biggestCatch).toBe(stats.perCatch);
+        expect(fishIn(game, inventory)).toBe(stats.capacity);
+        expect(game.store.getState().inventories[inventory].capacity).toBe(stats.capacity);
+        expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("waitingForSpace");
     });
 });
 

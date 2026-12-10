@@ -53,6 +53,8 @@ export interface MarketplaceState {
 
 export interface StaffState {
     readonly hired: readonly WorkerId[];
+    /** Level of each upgraded worker. Missing means level 1. */
+    readonly levels: { readonly [W in WorkerId]?: number };
 }
 
 export interface TutorialState {

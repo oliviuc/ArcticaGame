@@ -15,11 +15,6 @@ export const ru: Messages = {
         hire_fisherman: "Найми рыбака",
         hire_salesperson: "Найми продавца",
     },
-    workers: {
-        fisherman: "Рыбак",
-        salesperson: "Продавец",
-    },
-    booth: "Рыбная лавка",
     world: {
         store: "Сложить",
         take: "Взять",

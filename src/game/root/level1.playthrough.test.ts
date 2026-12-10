@@ -113,12 +113,13 @@ function fullestPile(game: Game): CashPileId | null {
 /**
  * A simple player: buys what it can afford, collects cash when that makes something
  * affordable, otherwise fishes and sells by hand (collecting on the way to the pond).
+ * It skips the optional fisherman upgrades, so this measures the level's own route.
  */
 function decide(game: Game): Plan {
     const state = game.store.getState();
-    const available = PURCHASE_IDS.filter((id) => isPurchaseAvailable(state, id)).sort(
-        (a, b) => getRemainingCost(state, a) - getRemainingCost(state, b),
-    );
+    const available = PURCHASE_IDS.filter(
+        (id) => PURCHASES[id].effect.kind !== "upgrade" && isPurchaseAvailable(state, id),
+    ).sort((a, b) => getRemainingCost(state, a) - getRemainingCost(state, b));
     const affordable = available.filter((id) => state.economy.money >= getRemainingCost(state, id));
     if (affordable[0]) return { kind: "buy", purchase: affordable[0] };
     const pile = fullestPile(game);

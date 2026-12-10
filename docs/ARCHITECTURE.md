@@ -26,7 +26,8 @@ src/
       math/                 2D points, distance checks, convex polygons (pond collision)
       render/               Shared R3F pieces: model loading, Prop/PropInstances,
                             AnimatedCharacter, UnitStack/ResourceStack, WorldLabel,
-                            GroundPad, cash bundle geometry and colours (cashVisuals),
+                            GroundPad, PayPlate (every place the player pays),
+                            cash bundle geometry and colours (cashVisuals),
                             see-through buildings (seeThrough, SeeThroughMeshes)
       ui/                   Shared DOM pieces: CashIcon (the currency icon)
       audio/                Howler wrapper (throttle, voice caps, pitch jitter and

@@ -20,7 +20,7 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 2. **Sell**: stand behind booth 1's counter. Carried fish restock the booth (max 20); queued customers buy while someone operates the booth. $5 per fish.
 3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the booth's own cash pile, beside the counter, and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and booths keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
 4. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
-5. **Invest**: standing on a purchase pad pays gradually from the wallet; partial payments are kept.
+5. **Invest**: every purchase has a pay plate on the ground (a see-through dark slab with white corner marks, an icon for what it buys and the price still due, green when affordable). Standing still on it loads it for 0.5 s (the frame traces solid, clockwise from the top), then it pays gradually from the wallet and fills from the bottom. Walking resets the wait, so crossing a plate never pays; after a purchase the player must step off before the next plate in the same place starts. Partial payments are kept.
 
 | Purchase      | Cost | Unlocks after                                                  |
 | ------------- | ---- | -------------------------------------------------------------- |
@@ -34,11 +34,21 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 | Fisherman 4   | $350 | Fisherman 3                                                    |
 | Salesperson 3 | $400 | Booth 3                                                        |
 
-Total $1,925 (385 fish). Each fisherman's pad sits on the shore behind their dock.
+Total $1,925 (385 fish). Each fisherman's plate sits on the shore behind their dock; each salesperson's sits north of their booth, clear of its roof and stock label.
+
+Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge and three level pips), one level at a time:
+
+| Level | Fish per catch (every 2 s) | Carries | Cost to reach |
+| ----- | -------------------------- | ------- | ------------- |
+| 1     | 1                          | 5       | (hire)        |
+| 2     | 2                          | 10      | $100          |
+| 3     | 3                          | 30      | $300          |
+
+Upgrades don't count towards completing the level. Sales, not fishing, limit income in level 1, so buying them early delays completion: the playthrough bot that also bought every upgrade as soon as it could finished in about 14 minutes, past the 8–12 minute target.
 
 ### Employees
 
-- **Fisherman** (four): walks in from the cabin, fishes at an assigned dock (1 fish / 2 s, carries 5), delivers to storage, waits if storage is full. Permanent.
+- **Fisherman** (four): walks in from the cabin, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
 - **Salesperson**: runs an assigned booth (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
 
 ### Customers
@@ -55,7 +65,7 @@ When all booths are built and all employees hired, a "Fishing Business Establish
 
 ### Saving
 
-Automatic: wallet, uncollected cash on every pile, inventories, booths, hires, partial payments, tutorial step and level completion. No offline earnings.
+Automatic: wallet, uncollected cash on every pile, inventories, booths, hires, worker levels, partial payments, tutorial step and level completion. No offline earnings.
 
 ### Presentation
 

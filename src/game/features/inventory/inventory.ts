@@ -6,6 +6,7 @@ import type { GameState, Inventory, InventoryId, ResourceCounts } from "@/game/s
 export type AddFailure = "invalid_amount" | "full";
 export type RemoveFailure = "invalid_amount" | "insufficient";
 export type TransferFailure = AddFailure | RemoveFailure | "same_inventory";
+export type CapacityFailure = "invalid_amount" | "below_contents";
 
 export function createInventory(capacity: number, items: ResourceCounts = {}): Inventory {
     return { capacity, items };
@@ -77,6 +78,21 @@ export function removeResource(
     if (have < amount) return fail("insufficient");
     game.store.setState((s) => ({
         inventories: { ...s.inventories, [id]: withCount(inventory, resource, have - amount) },
+    }));
+    return OK;
+}
+
+/** Changes how much an inventory holds (upgrades). Never drops below what it already holds. */
+export function setCapacity(
+    game: Game,
+    id: InventoryId,
+    capacity: number,
+): Result<CapacityFailure> {
+    if (!Number.isInteger(capacity) || capacity < 0) return fail("invalid_amount");
+    const inventory = game.store.getState().inventories[id];
+    if (totalOf(inventory) > capacity) return fail("below_contents");
+    game.store.setState((s) => ({
+        inventories: { ...s.inventories, [id]: { capacity, items: inventory.items } },
     }));
     return OK;
 }

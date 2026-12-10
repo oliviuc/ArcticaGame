@@ -28,6 +28,19 @@
 
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
+## Icons
+
+White glyphs on the pay plates, drawn from their SVG path data inlined in code (no files shipped). Flat silhouettes in plate colours, so the two sources look alike.
+
+| Glyph                      | Used for                      | Source                                                                           | Author                     | Licence    |
+| -------------------------- | ----------------------------- | -------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| `fishing` (fish on a hook) | Fisherman hire/upgrade plates | game-icons.net, https://game-icons.net/1x1/delapouite/fishing.html               | Delapouite                 | CC BY 3.0  |
+| `cash-register`            | Salesperson hire plates       | Material Design Icons, https://pictogrammers.com/library/mdi/icon/cash-register/ | Pictogrammers (Templarian) | Apache 2.0 |
+| `storefront`               | Booth build plates            | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
+| `arrow-up-bold`            | Upgrade badge on plates       | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
+
+Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the two largest free filled-icon sets. Code: `src/game/features/purchases/render/purchaseVisuals.ts` and `src/game/core/render/plateIcons.ts`.
+
 ## Sounds
 
 Converted from the packs' OGG files to mono 64 kbps MP3, leading silence trimmed and peaks normalised to -3 dBFS (`ffmpeg`); per-sound volume and pitch are set in `src/game/root/gameSounds.ts`. Style: soft, bubbly, short; no coin or metallic sounds.

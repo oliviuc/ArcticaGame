@@ -7,11 +7,13 @@ import { GATHER_SPOTS } from "./gatherSpots";
 import { MAP } from "./map";
 import { PURCHASES } from "./purchases";
 import { RESOURCES } from "./resources";
-import { WORKERS } from "./workers";
+import { WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
-    it("costs $1,925 in total to complete, i.e. 385 fish", () => {
-        const total = keysOf(PURCHASES).reduce((sum, id) => sum + PURCHASES[id].cost, 0);
+    it("costs $1,925 in total to complete, i.e. 385 fish (upgrades are optional)", () => {
+        const total = keysOf(PURCHASES)
+            .filter((id) => PURCHASES[id].effect.kind !== "upgrade")
+            .reduce((sum, id) => sum + PURCHASES[id].cost, 0);
         expect(total).toBe(1925);
         expect(total / RESOURCES.fish.sellPrice).toBe(385);
     });
@@ -24,6 +26,30 @@ describe("level 1 content", () => {
         for (const booth of keysOf(BOOTHS)) {
             const bought = effects.filter((e) => e.kind === "build" && e.booth === booth);
             expect(bought).toHaveLength(BOOTHS[booth].initiallyBuilt ? 0 : 1);
+        }
+    });
+
+    it("offers every fisherman each level in order, on their hiring pad", () => {
+        for (const worker of keysOf(WORKERS)) {
+            const def = WORKERS[worker];
+            const hire = keysOf(PURCHASES).find((id) => {
+                const effect = PURCHASES[id].effect;
+                return effect.kind === "hire" && effect.worker === worker;
+            });
+            const upgrades = keysOf(PURCHASES).filter((id) => {
+                const effect = PURCHASES[id].effect;
+                return effect.kind === "upgrade" && effect.worker === worker;
+            });
+            const levels = def.type === "fisherman" ? WORKER_TYPES.fisherman.levels.length : 1;
+            expect(upgrades).toHaveLength(levels - 1);
+            let previous = hire;
+            for (const [i, id] of upgrades.entries()) {
+                const upgrade = PURCHASES[id];
+                expect(upgrade.effect).toMatchObject({ level: i + 2 });
+                expect(upgrade.requires).toEqual([{ purchase: previous }]);
+                expect(upgrade.position).toEqual(hire && PURCHASES[hire].position);
+                previous = id;
+            }
         }
     });
 

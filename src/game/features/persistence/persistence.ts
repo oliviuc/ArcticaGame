@@ -3,15 +3,17 @@ import { CASH_PILES } from "@/game/content/cashPiles";
 import { PURCHASES } from "@/game/content/purchases";
 import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
-import { WORKERS, type WorkerId } from "@/game/content/workers";
+import { maxWorkerLevel, workerCapacity, WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
 import type {
     CashPiles,
     GameState,
     InventoriesState,
     Inventory,
+    InventoryId,
     PurchasesState,
     ResourceCounts,
+    StaffState,
 } from "@/game/state/gameState";
 import { SAVE_VERSION, type CurrentSave } from "./saveFormat";
 
@@ -30,7 +32,7 @@ export function createSave(state: GameState): CurrentSave {
         inventories,
         purchases: { paid: { ...state.purchases.paid } },
         marketplace: { built: [...state.marketplace.built] },
-        staff: { hired: [...state.staff.hired] },
+        staff: { hired: [...state.staff.hired], levels: { ...state.staff.levels } },
         tutorial: { step: state.tutorial.step },
         progression: { levelComplete: state.progression.levelComplete },
     };
@@ -84,10 +86,6 @@ function isTutorialStep(step: string): step is TutorialStepId {
  * content, never from the save), and completed purchases always have their effect applied.
  */
 export function restoreState(save: CurrentSave, fresh: GameState): GameState {
-    const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) =>
-        restoreInventory(fresh.inventories[id], save.inventories[id]),
-    );
-
     const paid = restorePaid(save.purchases.paid);
     const isComplete = (purchase: keyof typeof PURCHASES) =>
         (paid[purchase] ?? 0) >= PURCHASES[purchase].cost;
@@ -96,12 +94,34 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const booth of save.marketplace.built) if (isKeyOf(BOOTHS, booth)) built.add(booth);
     const hired = new Set<WorkerId>();
     for (const worker of save.staff.hired) if (isKeyOf(WORKERS, worker)) hired.add(worker);
+    const levels = new Map<WorkerId, number>();
+    const raiseLevel = (worker: WorkerId, level: number) => {
+        const kept = Math.min(wholeNumber(level), maxWorkerLevel(worker));
+        if (kept > (levels.get(worker) ?? 1)) levels.set(worker, kept);
+    };
+    for (const [worker, level] of Object.entries(save.staff.levels)) {
+        if (isKeyOf(WORKERS, worker)) raiseLevel(worker, level);
+    }
     for (const purchase of keysOf(PURCHASES)) {
         if (!isComplete(purchase)) continue;
         const effect = PURCHASES[purchase].effect;
         if (effect.kind === "build") built.add(effect.booth);
-        else hired.add(effect.worker);
+        else if (effect.kind === "hire") hired.add(effect.worker);
+        else raiseLevel(effect.worker, effect.level);
     }
+    // Only hired workers keep a level. Upgraded ones carry more, so their bags are sized
+    // before restoring what they hold.
+    const staffLevels: { -readonly [W in keyof StaffState["levels"]]: number } = {};
+    const capacities = new Map<InventoryId, number>();
+    for (const [worker, level] of levels) {
+        if (!hired.has(worker)) continue;
+        staffLevels[worker] = level;
+        capacities.set(`worker:${worker}`, workerCapacity(worker, level));
+    }
+    const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) => {
+        const capacity = capacities.get(id) ?? fresh.inventories[id].capacity;
+        return restoreInventory({ ...fresh.inventories[id], capacity }, save.inventories[id]);
+    });
 
     return {
         economy: {
@@ -112,7 +132,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         inventories,
         purchases: { paid },
         marketplace: { built: [...built] },
-        staff: { hired: [...hired] },
+        staff: { hired: [...hired], levels: staffLevels },
         tutorial: {
             step: isTutorialStep(save.tutorial.step) ? save.tutorial.step : fresh.tutorial.step,
         },

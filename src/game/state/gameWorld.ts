@@ -153,6 +153,12 @@ export interface CustomersWorld {
 export interface PurchasesWorld {
     /** Pad the player is standing on, if any. */
     activePad: PurchaseId | null;
-    /** Seconds on the current pad. */
+    /** Seconds standing still (with money to spend) on the current pad. */
     dwell: number;
+    /**
+     * The purchase just completed, until the player steps off its pad. Nothing is paid
+     * meanwhile, so the next pad in the same place (an upgrade after a hire) never starts
+     * in the same stay.
+     */
+    justCompleted: PurchaseId | null;
 }

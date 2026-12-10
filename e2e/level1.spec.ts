@@ -188,14 +188,14 @@ test("buying everything completes level 1", async ({ page }) => {
     await page.evaluate(() => window.__arcticGame!.grantMoney(1925));
     const pads: readonly (readonly [number, number])[] = [
         [-18.9, -2.15],
-        [-6, 3],
+        [-6, 0.2],
         [-16.3, -0.65],
         [0, 6.6],
-        [0, 3],
+        [0, 0.2],
         [-13.7, 0.85],
         [6, 6.6],
         [-11.1, 2.35],
-        [6, 3],
+        [6, 0.2],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
     await expect(page.getByTestId("level-toast")).toContainText("Fishing Business Established!");

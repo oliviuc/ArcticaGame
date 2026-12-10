@@ -17,7 +17,7 @@ Responsibility: every resource container (player bag, storage, booths, workers).
 
 Public API:
 
-- Commands: `addResource(game, inv, resource, n) → Result`, `removeResource(...) → Result`, `transferResource(game, from, to, resource, n) → Result` (atomic), `stepTransferStream(game, timer, dt, interval, from, to, resource)` (one unit per interval; returns a reused `{ timer, moved, blocked }`)
+- Commands: `addResource(game, inv, resource, n) → Result`, `removeResource(...) → Result`, `transferResource(game, from, to, resource, n) → Result` (atomic), `setCapacity(game, inv, capacity) → Result<"invalid_amount" | "below_contents">` (upgrades), `stepTransferStream(game, timer, dt, interval, from, to, resource)` (one unit per interval; returns a reused `{ timer, moved, blocked }`)
 - Queries: `getInventory`, `getCount`, `getFreeSpace` (state), `countOf`, `totalOf`, `freeSpaceOf` (inventory), `createInventory`
 - Events: `resourceTransferred { from, to, resource, amount }`
 - Render: `TransferFx` (pooled flying fish for transfers and catches)
@@ -62,10 +62,10 @@ Depends on: terrain
 
 Responsibility: the shared gathering mechanic (one unit per interval into an inventory, sources never run out) and the player's automatic fishing, which only runs while they stand still. Every spot (`content/gatherSpots.ts`: where the gatherer stands and the `source` they face) belongs to one fisherman; the player fishes at any spot whose fisherman isn't hired yet.
 
-- Commands: `stepGathering(game, spot, inventory, progress, dt, interval)` (used by the player and fishermen)
+- Commands: `stepGathering(game, spot, inventory, progress, dt, interval, amount)` (`amount` per catch, fewer if only fewer fit; used by the player and fishermen)
 - Queries: `GATHER_SPOT_IDS` (content order = nearest the market first), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`
 - System: `playerGatheringSystem`
-- Events: `resourceGathered { spot, inventory, resource }`, `inventoryFull { inventory }` (once per stay)
+- Events: `resourceGathered { spot, inventory, resource, amount }`, `inventoryFull { inventory }` (once per stay)
 - Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring of whoever fishes there (player or fisherman) refills with their catch progress; dock layout in `render/dockLayout.ts`)
 
 Depends on: inventory, player, terrain (render only). Reads `state.staff.hired` directly to know which spots are taken, because staff depends on gathering.
@@ -106,10 +106,10 @@ Depends on: marketplace, inventory, economy
 
 Responsibility: hired employees as explicit state machines.
 
-- Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Four of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side.
+- Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Four of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side. Levels 1–3 (`WORKER_TYPES.fisherman.levels`: fish per catch and bag size); a level is bought on the fisherman's plate (purchases).
 - Salesperson: `walkingToBooth → selling ⇄ restocking`, and when stock is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Waits instead of shuttling when storage is empty.
-- Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks in from the cabin door), `restoreWorkers(game)` (after loading)
-- Queries: `isWorkerHired(state, worker)`, `getWorkerEntity(game, worker)`, `workerInventoryId(worker)`
+- Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks in from the cabin door), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
+- Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `workerInventoryId(worker)`
 - System: `staffSystem`
 - Render: `Workers`
 
@@ -128,13 +128,13 @@ Depends on: marketplace, staff
 
 ### purchases (`src/game/features/purchases/`)
 
-Responsibility: in-world purchase pads. Standing on an available pad pays gradually (a full price drains in ~1.6 s); partial payments are saved; it never deducts more than the remaining cost or more than the player has. Completing a purchase applies its effect (build a booth or hire a worker).
+Responsibility: in-world pay plates. Standing still on an available plate with money to spend loads it for `BALANCE.purchases.holdSeconds` (0.5 s), then pays gradually (a full price drains in ~1.6 s). Walking resets the wait, so crossing a plate never pays. Partial payments are saved; it never deducts more than the remaining cost or more than the player has. Completing a purchase applies its effect (build a booth, hire a worker or upgrade one), and nothing more is paid until the player steps off that plate, so the next plate in the same place (an upgrade after a hire) needs a new stay.
 
 - Commands: `payTowardsPurchase(game, purchase, amount) → Result<"invalid_amount" | "unavailable" | "overpay" | "insufficient_funds">`
-- Queries: `PURCHASE_IDS`, `getPaid`, `getRemainingCost`, `isPurchaseComplete`, `isPurchaseAvailable` (state)
+- Queries: `PURCHASE_IDS`, `getPaid`, `getRemainingCost`, `isPurchaseComplete`, `isPurchaseAvailable` (state), `getPurchaseHold(game, purchase)` (0..1 of the wait, for the plate)
 - System: `purchasesSystem`
 - Events: `purchasePaid { purchase, amount }`, `purchaseCompleted { purchase }`
-- Render: `PurchasePads`
+- Render: `PurchasePads` (a `PayPlate` per purchase, plus the construction site on empty booth plots)
 
 Depends on: economy, marketplace, player, progression, staff
 
@@ -154,6 +154,7 @@ Responsibility: the versioned save format (rules: `.claude/skills/persistence/SK
 
 - `createSave(state) → CurrentSave`, `parseSave(json) → { ok, save } | { ok: false, reason }`, `restoreState(save, fresh) → GameState`, `SAVE_VERSION`
 - Version 2 adds `economy.cash` (uncollected money per pile); version 1 saves migrate with empty piles
+- Version 3 adds `staff.levels` (upgraded workers); version 2 saves migrate with everyone at level 1. Restoring also takes levels from paid upgrades and sizes upgraded workers' bags before their contents
 
 Depends on: content only
 
@@ -176,6 +177,15 @@ Not a feature; the i18next setup every UI and world label uses. Catalogs: `src/g
 - `LANGUAGES` / `LANGUAGE_IDS` / `Language`, `isLanguage`, `detectLanguage(navigator.languages)`, `getLanguage()`, `setLanguage(language)` (synchronous), `useLanguage()`
 - `formatNumber(value)`: whole number with the current language's grouping. Labels that write text in `useFrame` also compare `i18n.language`, so they rewrite on a language change
 - Adding a language: a catalog typed `Messages` plus an entry in `LANGUAGES`
+
+## Pay plates (`src/game/core/render/PayPlate.tsx`)
+
+Not a feature; the one look for every place the player pays. A see-through dark slab on the ground with white rounded corner marks, a white icon for what it buys, and the price still due (green when affordable). Upgrade plates add a green up-arrow badge to the icon and a pip per level (filled up to the current one). No text, so plates need no translation. While the player stands still before paying, the frame is traced solid clockwise from the top (the loading); the paid share fills the slab from the bottom.
+
+- `PayPlate({ x, z, width, depth, icon, level?, maxLevel?, read })`: `icon` is a `PlateIcon` (`plateIcons.ts`: single-path vector glyph and its viewBox size, drawn with a cached `Path2D`); `level`/`maxLevel` only for upgrades; `read(view)` fills a reused `PayPlateView` every frame (`visible`, `price`, `hold` 0..1, `paid` 0..1, `affordable`)
+- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = cash register, booth = storefront; an upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
+- Drawn into a small canvas texture (`payPlateCanvas.ts`: `drawPayPlate`, `PLATE_STYLE`, `PLATE_PIXELS_PER_METRE`), redrawn only when something it shows changes
+- The paying rule (stand still, 0.5 s wait, step off after a purchase) lives in purchases; a new kind of payment reuses both
 
 ## See-through buildings (`src/game/core/render/seeThrough.ts`)
 

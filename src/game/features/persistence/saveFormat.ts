@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 const Count = z.number();
 
@@ -34,7 +34,16 @@ export const SaveV2Schema = z.object({
 });
 
 export type SaveV2 = z.infer<typeof SaveV2Schema>;
-export type CurrentSave = SaveV2;
+
+/** V3: upgraded workers' levels (`staff.levels`, worker id → level). */
+export const SaveV3Schema = z.object({
+    ...SaveV2Schema.shape,
+    version: z.literal(3),
+    staff: z.object({ hired: z.array(z.string()), levels: z.record(z.string(), Count) }),
+});
+
+export type SaveV3 = z.infer<typeof SaveV3Schema>;
+export type CurrentSave = SaveV3;
 
 const VersionedSchema = z.object({ version: z.int() });
 
@@ -48,6 +57,12 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
         const old = SaveV1Schema.safeParse(save);
         if (!old.success) return save;
         return { ...old.data, version: 2, economy: { ...old.data.economy, cash: {} } };
+    },
+    /** Before V3 nobody could be upgraded, so every worker was level 1. */
+    2: (save) => {
+        const old = SaveV2Schema.safeParse(save);
+        if (!old.success) return save;
+        return { ...old.data, version: 3, staff: { ...old.data.staff, levels: {} } };
     },
 };
 
@@ -66,6 +81,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV2Schema.safeParse(data);
+    const parsed = SaveV3Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

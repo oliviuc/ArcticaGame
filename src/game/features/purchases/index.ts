@@ -2,6 +2,7 @@ export {
     createPurchasesState,
     createPurchasesWorld,
     getPaid,
+    getPurchaseHold,
     getRemainingCost,
     isPurchaseAvailable,
     isPurchaseComplete,

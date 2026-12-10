@@ -6,7 +6,7 @@ import { spendMoney } from "@/game/features/economy";
 import { buildBooth } from "@/game/features/marketplace";
 import { facePlayerTowards, isPlayerWithin, markPlayerBusy } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
-import { hireWorker } from "@/game/features/staff";
+import { hireWorker, upgradeWorker } from "@/game/features/staff";
 import type { Game } from "@/game/state/game";
 import type { GameState, PurchasesState } from "@/game/state/gameState";
 import type { PurchasesWorld } from "@/game/state/gameWorld";
@@ -20,7 +20,7 @@ export function createPurchasesState(): PurchasesState {
 }
 
 export function createPurchasesWorld(): PurchasesWorld {
-    return { activePad: null, dwell: 0 };
+    return { activePad: null, dwell: 0, justCompleted: null };
 }
 
 export function getPaid(state: GameState, purchase: PurchaseId): number {
@@ -53,6 +53,9 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             return;
         case "build":
             buildBooth(game, effect.booth);
+            return;
+        case "upgrade":
+            upgradeWorker(game, effect.worker, effect.level);
             return;
     }
 }
@@ -97,7 +100,11 @@ function padUnderPlayer(game: Game, state: GameState): PurchaseId | null {
     return null;
 }
 
-/** Standing on a pad drains money into it, a little each step, after a short delay. */
+/**
+ * Standing still on a pad with money to spend loads it for `holdSeconds`, then drains money
+ * into it a little each step. Walking resets the wait, so crossing a pad never pays. After a
+ * purchase completes, nothing more is paid until the player steps off.
+ */
 export function purchasesSystem(game: Game, dt: number): void {
     const world = game.world.purchases;
     const state = game.store.getState();
@@ -106,15 +113,31 @@ export function purchasesSystem(game: Game, dt: number): void {
         world.activePad = pad;
         world.dwell = 0;
     }
+    const done = world.justCompleted;
+    if (done) {
+        if (isPlayerWithin(game, PURCHASES[done].position, PURCHASES[done].radius)) return;
+        world.justCompleted = null;
+    }
     if (!pad) return;
+    if (game.world.player.activity === "walking" || state.economy.money <= 0) {
+        world.dwell = 0;
+        return;
+    }
     world.dwell += dt;
-    if (world.dwell < BALANCE.padStartDelay) return;
+    if (world.dwell < BALANCE.purchases.holdSeconds) return;
     const cost = PURCHASES[pad].cost;
     const rate = Math.max(1, Math.ceil((cost * dt) / BALANCE.purchases.fillSeconds));
     const amount = Math.min(rate, getRemainingCost(state, pad), state.economy.money);
-    if (amount <= 0) return;
     if (payTowardsPurchase(game, pad, amount).ok) {
         markPlayerBusy(game, "working");
         facePlayerTowards(game, PURCHASES[pad].position);
+        if (isPurchaseComplete(game.store.getState(), pad)) world.justCompleted = pad;
     }
+}
+
+/** 0..1: how far the stand-still wait on a pad has loaded (1 while paying). */
+export function getPurchaseHold(game: Game, purchase: PurchaseId): number {
+    const world = game.world.purchases;
+    if (world.activePad !== purchase || world.justCompleted) return 0;
+    return Math.min(world.dwell / BALANCE.purchases.holdSeconds, 1);
 }

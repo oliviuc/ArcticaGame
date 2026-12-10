@@ -1,7 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, STORAGE } from "@/game/content/buildings";
-import { WORKERS, WORKER_TYPES } from "@/game/content/workers";
+import { workerCapacity, WORKERS } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
 import { keysOf, recordFrom } from "@/game/core/records";
@@ -72,7 +72,7 @@ function createInventories(): InventoriesState {
     ]);
     for (const booth of BOOTH_IDS) capacities.set(`booth:${booth}`, BOOTH_CAPACITY);
     for (const worker of keysOf(WORKERS)) {
-        capacities.set(`worker:${worker}`, WORKER_TYPES[WORKERS[worker].type].capacity);
+        capacities.set(`worker:${worker}`, workerCapacity(worker, 1));
     }
     return recordFrom([...capacities.keys()], (id) => createInventory(capacities.get(id) ?? 0));
 }

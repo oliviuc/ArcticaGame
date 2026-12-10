@@ -1,9 +1,8 @@
 import type { TutorialHintStep } from "../tutorial";
-import type { WorkerTypeId } from "../workers";
 
 /**
  * English text: the reference catalog. Every other language must have the same keys
- * (`Messages`). Content refers to text by id (`workers.fisherman`), never by English wording.
+ * (`Messages`). Content refers to text by id (`tutorial.catch_fish`), never by English wording.
  * `{{name}}` is filled in by i18next.
  */
 export const en = {
@@ -22,12 +21,6 @@ export const en = {
         hire_fisherman: "Hire a fisherman",
         hire_salesperson: "Hire a salesperson",
     } satisfies Record<TutorialHintStep, string>,
-    /** Purchase pad titles: a worker type, or a booth. */
-    workers: {
-        fisherman: "Fisherman",
-        salesperson: "Salesperson",
-    } satisfies Record<WorkerTypeId, string>,
-    booth: "Fish Booth",
     world: {
         /** Storage pads: put fish in, take fish out. */
         store: "Store",

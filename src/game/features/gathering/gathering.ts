@@ -51,9 +51,9 @@ export interface GatherStepResult {
 const stepResult: GatherStepResult = { progress: 0, gathered: false, full: false };
 
 /**
- * Shared gathering mechanic for the player and gatherer workers: one unit of the spot's
- * resource every `interval` seconds into `inventory`. Sources never run out.
- * Returns a reused object; read it right after the call.
+ * Shared gathering mechanic for the player and gatherer workers: `amount` units of the spot's
+ * resource every `interval` seconds into `inventory` (fewer if only fewer fit). Sources never
+ * run out. Returns a reused object; read it right after the call.
  */
 export function stepGathering(
     game: Game,
@@ -62,9 +62,11 @@ export function stepGathering(
     progress: number,
     dt: number,
     interval: number,
+    amount: number,
 ): Readonly<GatherStepResult> {
     stepResult.gathered = false;
-    stepResult.full = getFreeSpace(game.store.getState(), inventory) <= 0;
+    const free = getFreeSpace(game.store.getState(), inventory);
+    stepResult.full = free <= 0;
     if (stepResult.full) {
         stepResult.progress = 0;
         return stepResult;
@@ -72,9 +74,10 @@ export function stepGathering(
     let next = progress + dt;
     if (next >= interval) {
         const resource = GATHER_SPOTS[spot].resource;
-        if (addResource(game, inventory, resource, 1).ok) {
+        const caught = Math.min(amount, free);
+        if (addResource(game, inventory, resource, caught).ok) {
             stepResult.gathered = true;
-            game.events.emit("resourceGathered", { spot, inventory, resource });
+            game.events.emit("resourceGathered", { spot, inventory, resource, amount: caught });
         }
         next -= interval;
     }
@@ -114,6 +117,7 @@ export function playerGatheringSystem(game: Game, dt: number): void {
         state.playerProgress,
         dt,
         BALANCE.player.fishingInterval,
+        BALANCE.player.catchAmount,
     );
     state.playerProgress = result.progress;
     if (result.full) {

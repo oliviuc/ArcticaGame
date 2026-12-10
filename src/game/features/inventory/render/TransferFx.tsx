@@ -121,9 +121,12 @@ export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxPro
             const flight = launchFlight(flights, to, 0.3, 1.1);
             if (flight && !resolveAnchor(from, flight.from)) cancelFlight(flight);
         });
-        const offGather = game.events.on("resourceGathered", ({ spot, inventory }) => {
-            const flight = launchFlight(flights, inventory, 0.45, 2.2);
-            if (flight) resolveSource(spot, flight.from);
+        const offGather = game.events.on("resourceGathered", ({ spot, inventory, amount }) => {
+            // One fish per unit caught; each flies a little later and higher so they separate.
+            for (let i = 0; i < amount; i++) {
+                const flight = launchFlight(flights, inventory, 0.45 + i * 0.1, 2.2 + i * 0.5);
+                if (flight) resolveSource(spot, flight.from);
+            }
         });
         return () => {
             offTransfer();

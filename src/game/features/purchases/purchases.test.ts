@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { BALANCE } from "@/game/content/balance";
 import { PURCHASES } from "@/game/content/purchases";
 import { earnMoney } from "@/game/features/economy";
+import { setMoveIntent } from "@/game/features/player";
+import { getWorkerLevel } from "@/game/features/staff";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placePlayer } from "@/game/root/simulate";
-import { getPaid, isPurchaseAvailable, payTowardsPurchase } from ".";
+import { getPaid, getPurchaseHold, isPurchaseAvailable, payTowardsPurchase } from ".";
 
 function gameAfterFirstSale(money: number) {
     const game = createGame();
@@ -50,11 +53,12 @@ describe("purchases", () => {
         expect(poor.store.getState().economy.money).toBe(10);
     });
 
-    it("drains money while the player stands on a pad", () => {
+    it("drains money once the player has stood still on a pad for the hold time", () => {
         const game = gameAfterFirstSale(1000);
         placePlayer(game, PURCHASES.fisherman_1.position);
-        advanceSeconds(game, 0.2);
-        expect(getPaid(game.store.getState(), "fisherman_1")).toBe(0); // start delay
+        advanceSeconds(game, BALANCE.purchases.holdSeconds - 0.05);
+        expect(getPaid(game.store.getState(), "fisherman_1")).toBe(0); // still loading
+        expect(getPurchaseHold(game, "fisherman_1")).toBeGreaterThan(0.8);
         advanceSeconds(game, 3);
         const state = game.store.getState();
         expect(state.staff.hired).toContain("fisherman_1");
@@ -77,6 +81,58 @@ describe("purchases", () => {
         const game = gameAfterFirstSale(1000);
         payTowardsPurchase(game, "fisherman_1", 50);
         expect(payTowardsPurchase(game, "booth_2", 150).ok).toBe(true);
+        expect(game.store.getState().marketplace.built).toContain("booth_2");
+    });
+
+    it("never pays while the player walks across a pad", () => {
+        const game = gameAfterFirstSale(1000);
+        const { x, z } = PURCHASES.fisherman_1.position;
+        setMoveIntent(game, 1, 0);
+        for (let i = 0; i < 60; i++) {
+            placePlayer(game, { x, z }); // keep walking, but stay on the pad
+            advanceSeconds(game, 0.05);
+        }
+        expect(getPaid(game.store.getState(), "fisherman_1")).toBe(0);
+        expect(getPurchaseHold(game, "fisherman_1")).toBe(0);
+    });
+
+    it("doesn't load without money to spend", () => {
+        const game = gameAfterFirstSale(0);
+        placePlayer(game, PURCHASES.fisherman_1.position);
+        advanceSeconds(game, 2);
+        expect(getPurchaseHold(game, "fisherman_1")).toBe(0);
+    });
+
+    it("upgrades a fisherman on their plate, one level per stay", () => {
+        const game = gameAfterFirstSale(1000);
+        const plate = PURCHASES.fisherman_1.position;
+        placePlayer(game, plate);
+        advanceSeconds(game, 6);
+        let state = game.store.getState();
+        expect(state.staff.hired).toContain("fisherman_1");
+        // The upgrade plate takes the hiring pad's place but waits for the player to step off.
+        expect(isPurchaseAvailable(state, "fisherman_1_level_2")).toBe(true);
+        expect(getPaid(state, "fisherman_1_level_2")).toBe(0);
+
+        placePlayer(game, { x: plate.x + 3, z: plate.z });
+        advanceSeconds(game, 0.1);
+        placePlayer(game, plate);
+        advanceSeconds(game, 4);
+        state = game.store.getState();
+        expect(getWorkerLevel(state, "fisherman_1")).toBe(2);
+        expect(state.inventories["worker:fisherman_1"].capacity).toBe(10);
+        expect(getPaid(state, "fisherman_1_level_3")).toBe(0);
+        expect(state.economy.money).toBe(
+            1000 - PURCHASES.fisherman_1.cost - PURCHASES.fisherman_1_level_2.cost,
+        );
+    });
+
+    it("pays at another pad right after a purchase", () => {
+        const game = gameAfterFirstSale(1000);
+        placePlayer(game, PURCHASES.fisherman_1.position);
+        advanceSeconds(game, 6);
+        placePlayer(game, PURCHASES.booth_2.position); // no step in between
+        advanceSeconds(game, 4);
         expect(game.store.getState().marketplace.built).toContain("booth_2");
     });
 });

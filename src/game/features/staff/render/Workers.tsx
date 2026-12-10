@@ -2,7 +2,13 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
+import {
+    maxWorkerLevel,
+    workerCapacity,
+    WORKERS,
+    WORKER_TYPES,
+    type WorkerId,
+} from "@/game/content/workers";
 import { i18n } from "@/game/core/i18n/i18n";
 import { keysOf } from "@/game/core/records";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
@@ -80,7 +86,8 @@ function StatusLabel({ game, worker }: { game: Game; worker: WorkerId }) {
 
 function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     const def = WORKERS[worker];
-    const type = WORKER_TYPES[def.type];
+    /** Room for the most the worker will ever carry (their last upgrade level). */
+    const capacity = workerCapacity(worker, maxWorkerLevel(worker));
     const ground = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const inventory = workerInventoryId({ id: worker });
     const pose = (out: CharacterPose) => {
@@ -97,8 +104,8 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
         <AnimatedCharacter model={WORKER_MODELS[def.type]} pose={pose}>
             <ResourceStack
                 resource="fish"
-                capacity={type.capacity}
-                layout={type.capacity > 10 ? WIDE_BACK_STACK : BACK_STACK}
+                capacity={capacity}
+                layout={capacity > 10 ? WIDE_BACK_STACK : BACK_STACK}
                 count={() => getCount(game.store.getState(), inventory, "fish")}
             />
             <StatusLabel game={game} worker={worker} />
