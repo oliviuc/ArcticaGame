@@ -34,7 +34,7 @@ const PURCHASE_DATA = {
     },
     salesperson_1: {
         cost: 100,
-        position: { x: -6, z: 0.2 },
+        position: { x: -6, z: 1.7 },
         radius: 0.95,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "salesperson_1" },
@@ -48,14 +48,14 @@ const PURCHASE_DATA = {
     },
     booth_2: {
         cost: 150,
-        position: { x: 0, z: 6.6 },
+        position: { x: 0, z: 8.1 },
         radius: 1.4,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "build", booth: "booth_2" },
     },
     salesperson_2: {
         cost: 200,
-        position: { x: 0, z: 0.2 },
+        position: { x: 0, z: 1.7 },
         radius: 0.95,
         requires: [{ purchase: "booth_2" }],
         effect: { kind: "hire", worker: "salesperson_2" },
@@ -76,14 +76,14 @@ const PURCHASE_DATA = {
     },
     booth_3: {
         cost: 300,
-        position: { x: 6, z: 6.6 },
+        position: { x: 6, z: 8.1 },
         radius: 1.4,
         requires: [{ purchase: "booth_2" }],
         effect: { kind: "build", booth: "booth_3" },
     },
     salesperson_3: {
         cost: 400,
-        position: { x: 6, z: 0.2 },
+        position: { x: 6, z: 1.7 },
         radius: 0.95,
         requires: [{ purchase: "booth_3" }],
         effect: { kind: "hire", worker: "salesperson_3" },

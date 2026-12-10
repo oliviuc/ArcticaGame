@@ -92,10 +92,10 @@ test("keyboard arrows walk the player", async ({ page }) => {
 });
 
 /** Booth 1: behind the counter, and its cash pile beside it. */
-const BOOTH_1_OPERATOR = [-6, 5.15] as const;
+const BOOTH_1_OPERATOR = [-6, 6.65] as const;
 /** The dock nearest the market: free until the fourth fisherman is hired. */
 const DOCK_1 = [-12.4, 4.6] as const;
-const BOOTH_1_CASH = [-3.4, 5.3] as const;
+const BOOTH_1_CASH = [-3.4, 6.8] as const;
 
 function economy(page: Page) {
     return page.evaluate(() => window.__arcticGame!.game.store.getState().economy);
@@ -184,18 +184,18 @@ test("buying everything completes level 1", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
     await standAt(page, ...DOCK_1, 3);
-    await standAt(page, -6, 5.15, 12); // first sale unlocks hiring
+    await standAt(page, -6, 6.65, 12); // first sale unlocks hiring
     await page.evaluate(() => window.__arcticGame!.grantMoney(1925));
     const pads: readonly (readonly [number, number])[] = [
         [-18.9, -2.15],
-        [-6, 0.2],
+        [-6, 1.7],
         [-16.3, -0.65],
-        [0, 6.6],
-        [0, 0.2],
+        [0, 8.1],
+        [0, 1.7],
         [-13.7, 0.85],
-        [6, 6.6],
+        [6, 8.1],
         [-11.1, 2.35],
-        [6, 0.2],
+        [6, 1.7],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
     await expect(page.getByTestId("level-toast")).toContainText("Fishing Business Established!");

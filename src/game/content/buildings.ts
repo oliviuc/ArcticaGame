@@ -28,17 +28,17 @@ export const STORAGE = {
 export const BOOTHS = {
     booth_1: {
         initiallyBuilt: true,
-        position: { x: -6, z: 6.6 },
+        position: { x: -6, z: 8.1 },
         cashPile: "booth_1",
     },
     booth_2: {
         initiallyBuilt: false,
-        position: { x: 0, z: 6.6 },
+        position: { x: 0, z: 8.1 },
         cashPile: "booth_2",
     },
     booth_3: {
         initiallyBuilt: false,
-        position: { x: 6, z: 6.6 },
+        position: { x: 6, z: 8.1 },
         cashPile: "booth_3",
     },
 } as const satisfies Record<string, BoothDef>;
