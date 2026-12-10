@@ -1,4 +1,5 @@
 import type { BoothId } from "@/game/content/buildings";
+import type { CashPileId } from "@/game/content/cashPiles";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
 import type { TutorialStepId } from "@/game/content/tutorial";
@@ -19,10 +20,15 @@ export interface GameState {
 }
 
 export interface EconomyState {
+    /** The player's wallet: the only money that can be spent. */
     readonly money: number;
-    /** Lifetime income; drives the "first sale" milestone. */
+    /** Lifetime income, counted when it is earned (not when collected). Drives "first sale". */
     readonly totalEarned: number;
+    /** Earned money waiting at each cash pile until the player walks over it. Never expires. */
+    readonly cash: CashPiles;
 }
+
+export type CashPiles = { readonly [P in CashPileId]?: number };
 
 export type ResourceCounts = { readonly [R in ResourceId]?: number };
 

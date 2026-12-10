@@ -3,6 +3,7 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef, type ReactNode } from "react";
+import { useLabelPortal } from "./useLabelPortal";
 
 interface WorldLabelProps {
     /** Height above the parent's origin, in metres. */
@@ -19,6 +20,7 @@ interface WorldLabelProps {
 export function WorldLabel({ y, children, isVisible }: WorldLabelProps) {
     const wrapper = useRef<HTMLDivElement>(null);
     const shown = useRef(true);
+    const portal = useLabelPortal();
 
     useFrame(() => {
         if (!isVisible || !wrapper.current) return;
@@ -29,7 +31,13 @@ export function WorldLabel({ y, children, isVisible }: WorldLabelProps) {
     });
 
     return (
-        <Html center position={[0, y, 0]} zIndexRange={[30, 0]} pointerEvents="none">
+        <Html
+            center
+            position={[0, y, 0]}
+            zIndexRange={[30, 0]}
+            pointerEvents="none"
+            portal={portal}
+        >
             <div ref={wrapper} className="world-label">
                 {children}
             </div>

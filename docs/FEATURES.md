@@ -26,13 +26,15 @@ Depends on: core
 
 ### economy (`src/game/features/economy/`)
 
-Responsibility: money. Spending is all-or-nothing.
+Responsibility: all money. The wallet (the only spendable money) and cash piles, where businesses drop what they earn until the player walks over them. Every move is all-or-nothing, so money is never created, lost or credited twice. Reusable: a new business gets a `CASH_PILES` entry (`content/cashPiles.ts`) and calls `depositCash`.
 
-- Commands: `earnMoney(game, amount)`, `spendMoney(game, amount) → Result<"invalid_amount" | "insufficient_funds">`
-- Queries: `getMoney(state)`
-- Render/UI: `MoneyPopups` (+$ over booths), `ui/MoneyCounter`
+- Commands: `depositCash(game, pile, amount) → Result<"invalid_amount">` (income: pile and `totalEarned` grow, wallet doesn't), `collectCash(game, pile, amount) → Result<"invalid_amount" | "insufficient_cash">` (pile → wallet in one update), `spendMoney(game, amount) → Result<"invalid_amount" | "insufficient_funds">`, `earnMoney(game, amount)` (straight to the wallet: tools, tests, future rewards)
+- Queries: `getMoney(state)` (wallet), `getPileCash(state, pile)`, `getUncollectedCash(state)`
+- System: `cashCollectionSystem` (walking within `BALANCE.cash.collectRadius` of a pile collects everything it held at that moment, a steady amount per step over 0.35–1.2 s, finishing even if the player walks on)
+- Events: `cashDeposited { pile, amount }`, `cashCollected { pile, amount, remaining }`
+- Render/UI: `CashPiles` (bundle stack + amount per pile), `CashFx` (bills dropping onto piles, flying to the player, flying into pads), `MoneyPopups` (+10 over booths, ✓ on pads), `ui/MoneyCounter`. Visual limits and speeds: `render/cashRenderConfig.ts`
 
-Depends on: core
+Depends on: player
 
 ### terrain (`src/game/features/terrain/`)
 
@@ -52,7 +54,7 @@ Responsibility: the player character's movement and activity (`idle | walking | 
 - Queries: `isPlayerWithin(game, point, radius)`, `PLAYER_INVENTORY`
 - Helpers for interaction systems: `markPlayerBusy(game, activity)`, `facePlayerTowards(game, point)`
 - System: `playerMovementSystem`
-- Render/UI: `PlayerCharacter`, `CameraRig` (+ `CAMERA_FOV`), `ui/Joystick`, `ui/useKeyboardMovement`, `ui/CarryCounter`
+- Render/UI: `PlayerCharacter`, `CameraRig` (+ `CAMERA_FOV`), `ui/Joystick`, `ui/useKeyboardMovement`, `ui/CarriedResources` (one HUD row per resource in content, shown only while carried, icon from `RESOURCE_VISUALS`)
 
 Depends on: terrain
 
@@ -91,7 +93,7 @@ Depends on: inventory, player, terrain
 
 ### customers (`src/game/features/customers/`)
 
-Responsibility: a fixed pool of 20 customers who walk in, queue (max 5 per booth), buy 1–3 fish over 1 s per transaction when the booth is operated, and leave. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths.
+Responsibility: a fixed pool of 20 customers who walk in, queue (max 5 per booth), buy 1–3 fish over 1 s per transaction when the booth is operated, and leave. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths.
 
 - Queries: `chooseBooth(game)`, `isBoothServing(game, booth)`, `getServeProgress(game, booth)`, `countActiveCustomers(game)`
 - System: `customersSystem`
@@ -138,19 +140,20 @@ Depends on: economy, marketplace, player, progression, staff
 
 ### tutorial (`src/game/features/tutorial/`)
 
-Responsibility: in-world guidance: catch fish → sell → hire a fisherman → hire a salesperson. The step is saved.
+Responsibility: in-world guidance: catch fish → sell → collect the cash → hire a fisherman → hire a salesperson. The step is saved.
 
 - Queries: `getTutorialHint(state)`, `getTutorialTarget(state)` (where the guide arrow points)
 - System: `tutorialSystem`
 - Render/UI: `GuideArrow`, `ui/TutorialHint`
 
-Depends on: inventory, marketplace, player, purchases, staff, storage
+Depends on: economy, inventory, marketplace, player, purchases, staff, storage
 
 ### persistence (`src/game/features/persistence/`)
 
 Responsibility: the versioned save format (rules: `.claude/rules/13-persistence.md`).
 
 - `createSave(state) → CurrentSave`, `parseSave(json) → { ok, save } | { ok: false, reason }`, `restoreState(save, fresh) → GameState`, `SAVE_VERSION`
+- Version 2 adds `economy.cash` (uncollected money per pile); version 1 saves migrate with empty piles
 
 Depends on: content only
 
@@ -161,5 +164,5 @@ Not a feature; composes them.
 - `createGame({ seed, save })`, `stepGame(game, dt)`, `SYSTEMS`, `createNewGameState()`
 - `simulate.ts`: `advanceSeconds(game, s)`, `placePlayer(game, point)` (tests and tools)
 - `gameRuntime.ts`: fixed-step loop, render clock and autosave (every 3 sim seconds, on page hide, and on unmount)
-- `saveStorage.ts`: localStorage access with typed results; `gameSounds.ts`: event → sound
+- `saveStorage.ts`: localStorage access with typed results; `gameSounds.ts`: event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table
 - `debugHandle.ts`: dev-only `window.__arcticGame` (`advance`, `placePlayer`, `move`, `grantMoney`, `reset`) used by Playwright

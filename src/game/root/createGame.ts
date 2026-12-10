@@ -6,7 +6,11 @@ import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
 import { keysOf, recordFrom } from "@/game/core/records";
 import { createCustomersWorld, customersSystem } from "@/game/features/customers";
-import { createEconomyState } from "@/game/features/economy";
+import {
+    cashCollectionSystem,
+    createEconomyState,
+    createEconomyWorld,
+} from "@/game/features/economy";
 import { createGatheringWorld, playerGatheringSystem } from "@/game/features/gathering";
 import { createInventory } from "@/game/features/inventory";
 import {
@@ -40,13 +44,15 @@ import type { GameWorld } from "@/game/state/gameWorld";
 
 /**
  * Every system, in the order they run each fixed step. The player moves first, then the
- * player's interactions, then employees and customers react, then progress is checked.
+ * player's interactions (collected cash is spendable on a pad in the same step), then
+ * employees and customers react, then progress is checked.
  */
 export const SYSTEMS: readonly GameSystem[] = [
     playerMovementSystem,
     playerGatheringSystem,
     storageSystem,
     marketplaceSystem,
+    cashCollectionSystem,
     purchasesSystem,
     staffSystem,
     customersSystem,
@@ -89,6 +95,7 @@ function createWorld(): GameWorld {
         time: 0,
         terrain: createTerrainWorld(),
         player: createPlayerWorld(),
+        economy: createEconomyWorld(),
         gathering: createGatheringWorld(),
         storage: createStorageWorld(),
         marketplace: createMarketplaceWorld(),

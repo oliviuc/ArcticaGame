@@ -1,5 +1,5 @@
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS, BOOTH_TYPE, type BoothId } from "@/game/content/buildings";
+import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { RESOURCES } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
@@ -12,7 +12,7 @@ import {
     setRoute,
 } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
-import { earnMoney } from "@/game/features/economy";
+import { depositCash } from "@/game/features/economy";
 import { getCount, removeResource } from "@/game/features/inventory";
 import {
     boothInventoryId,
@@ -196,7 +196,8 @@ function serveSystem(game: Game, dt: number): void {
         const quantity = Math.min(front.remaining, stock);
         if (!removeResource(game, inventory, "fish", quantity).ok) continue;
         const money = quantity * RESOURCES.fish.sellPrice;
-        earnMoney(game, money);
+        // The payment lands on the booth's cash pile; the player collects it from there.
+        depositCash(game, BOOTHS[booth].cashPile, money);
         front.remaining -= quantity;
         game.events.emit("saleCompleted", { booth, customerSlot: front.slot, quantity, money });
         if (front.remaining === 0) leaveQueue(game, booth);

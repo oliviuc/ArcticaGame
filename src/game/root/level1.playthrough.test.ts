@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS } from "@/game/content/buildings";
+import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { GATHER_SPOTS, PLAYER_GATHER_SPOT } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import type { Point } from "@/game/core/math/vec2";
+import { getPileCash, getUncollectedCash } from "@/game/features/economy";
 import { getCount, getFreeSpace } from "@/game/features/inventory";
 import { boothInventoryId, getBoothPoints, getBoothRuntime } from "@/game/features/marketplace";
 import { setMoveIntent } from "@/game/features/player";
@@ -18,6 +20,7 @@ type Plan =
     | { kind: "fish" }
     | { kind: "sell"; booth: (typeof BOOTH_IDS)[number] }
     | { kind: "drop" }
+    | { kind: "collect"; pile: CashPileId }
     | { kind: "buy"; purchase: (typeof PURCHASE_IDS)[number] };
 
 function targetOf(plan: Plan): Point {
@@ -28,6 +31,8 @@ function targetOf(plan: Plan): Point {
             return getBoothPoints(plan.booth).operator;
         case "drop":
             return MAP.storage.dropPad;
+        case "collect":
+            return CASH_PILES[plan.pile].position;
         case "buy":
             return PURCHASES[plan.purchase].position;
     }
@@ -95,14 +100,30 @@ function nextWaypoint(game: Game, target: Point): Point {
     return target;
 }
 
-/** A simple player: buys what it can afford, otherwise fishes and sells by hand. */
+function fullestPile(game: Game): CashPileId | null {
+    const state = game.store.getState();
+    const piles = CASH_PILE_IDS.filter((pile) => getPileCash(state, pile) > 0);
+    piles.sort((a, b) => getPileCash(state, b) - getPileCash(state, a));
+    return piles[0] ?? null;
+}
+
+/**
+ * A simple player: buys what it can afford, collects cash when that makes something
+ * affordable, otherwise fishes and sells by hand (collecting on the way to the lake).
+ */
 function decide(game: Game): Plan {
     const state = game.store.getState();
-    const affordable = PURCHASE_IDS.filter(
-        (id) =>
-            isPurchaseAvailable(state, id) && state.economy.money >= getRemainingCost(state, id),
-    ).sort((a, b) => getRemainingCost(state, a) - getRemainingCost(state, b));
+    const available = PURCHASE_IDS.filter((id) => isPurchaseAvailable(state, id)).sort(
+        (a, b) => getRemainingCost(state, a) - getRemainingCost(state, b),
+    );
+    const affordable = available.filter((id) => state.economy.money >= getRemainingCost(state, id));
     if (affordable[0]) return { kind: "buy", purchase: affordable[0] };
+    const pile = fullestPile(game);
+    const cheapest = available[0];
+    const wealth = state.economy.money + getUncollectedCash(state);
+    if (pile && cheapest && wealth >= getRemainingCost(state, cheapest)) {
+        return { kind: "collect", pile };
+    }
     const carried = getCount(state, "player", "fish");
     const unstaffed = BOOTH_IDS.find(
         (b) => state.marketplace.built.includes(b) && !getBoothRuntime(game, b).staffed,
@@ -111,7 +132,7 @@ function decide(game: Game): Plan {
     if (unstaffed && getCount(state, boothInventoryId(unstaffed), "fish") > 0) {
         return { kind: "sell", booth: unstaffed };
     }
-    return { kind: "fish" };
+    return pile ? { kind: "collect", pile } : { kind: "fish" };
 }
 
 function isPlanDone(game: Game, plan: Plan): boolean {
@@ -126,6 +147,8 @@ function isPlanDone(game: Game, plan: Plan): boolean {
             );
         case "drop":
             return getCount(state, "player", "fish") === 0 || getFreeSpace(state, "storage") === 0;
+        case "collect":
+            return getPileCash(state, plan.pile) === 0;
         case "buy":
             return !isPurchaseAvailable(state, plan.purchase) || state.economy.money === 0;
     }
@@ -164,10 +187,20 @@ describe("level 1 playthrough", () => {
         expect(completedAt, report).toBeGreaterThan(6 * 60);
         expect(completedAt, report).toBeLessThan(11 * 60);
 
-        // Then it runs on its own: money keeps coming in with the player idle.
+        // Every dollar earned is in the wallet, on a pile, or was spent on a purchase.
+        const final = game.store.getState();
+        const spent = PURCHASE_IDS.reduce((sum, id) => sum + (final.purchases.paid[id] ?? 0), 0);
+        expect(final.economy.money + getUncollectedCash(final) + spent).toBe(
+            final.economy.totalEarned,
+        );
+
+        // Then it runs on its own: money keeps piling up at the booths with the player idle.
         setMoveIntent(game, 0, 0);
-        const before = game.store.getState().economy.totalEarned;
+        const before = game.store.getState().economy;
         for (let i = 0; i < 120 * 20; i++) stepGame(game, STEP_SECONDS);
-        expect(game.store.getState().economy.totalEarned - before).toBeGreaterThan(200);
+        const after = game.store.getState().economy;
+        expect(after.totalEarned - before.totalEarned).toBeGreaterThan(200);
+        expect(getUncollectedCash(game.store.getState())).toBeGreaterThan(200);
+        expect(after.money).toBe(before.money); // nothing reaches the wallet uncollected
     });
 });

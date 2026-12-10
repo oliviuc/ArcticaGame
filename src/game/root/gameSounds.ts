@@ -1,17 +1,63 @@
 import { PURCHASES } from "@/game/content/purchases";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
+import { getCount, getInventory } from "@/game/features/inventory";
+import { PLAYER_INVENTORY } from "@/game/features/player";
+import { getPaid } from "@/game/features/purchases";
 import type { Game } from "@/game/state/game";
 
+/**
+ * Every sound effect and its tuning, in one place. Soft, bubbly and short: pops for
+ * resources, rising bloops for cash, plucks for payments. Sources: public/ASSETS.md.
+ */
 const SOUNDS = {
-    catch: { src: "/audio/fish-caught.mp3", volume: 0.5, pitchJitter: 0.08 },
-    transfer: { src: "/audio/transfer.mp3", volume: 0.25, minIntervalMs: 70, pitchJitter: 0.15 },
-    sale: { src: "/audio/sale.mp3", volume: 0.45, minIntervalMs: 120 },
-    coin: { src: "/audio/coin.mp3", volume: 0.3, minIntervalMs: 90, pitchJitter: 0.1 },
-    build: { src: "/audio/build.mp3", volume: 0.6 },
-    hire: { src: "/audio/hire.mp3", volume: 0.5 },
-    full: { src: "/audio/full.mp3", volume: 0.4 },
-    levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6 },
+    /** A fish leaves the water. */
+    gather: { src: "/audio/gather-pop.mp3", volume: 0.5, pitchJitter: 0.06 },
+    /** A unit lands in the player's bag; pitch also rises with how full the bag is. */
+    stack: { src: "/audio/stack.mp3", volume: 0.32, minIntervalMs: 60, pitchJitter: 0.04 },
+    /** The player unloads into storage or a booth: a quick run of pops that builds up. */
+    deposit: {
+        src: "/audio/deposit-pop.mp3",
+        volume: 0.34,
+        minIntervalMs: 70,
+        pitchJitter: 0.05,
+        maxVoices: 3,
+        streak: { step: 0.025, max: 0.3, resetMs: 250 },
+    },
+    /** A customer pays (paper money changing hands). Subtle: it repeats a lot. */
+    sale: { src: "/audio/sale.mp3", volume: 0.2, minIntervalMs: 200, pitchJitter: 0.08 },
+    /** Each bundle picked up from a cash pile; a long collection climbs in pitch. */
+    cashCollect: {
+        src: "/audio/cash-collect.mp3",
+        volume: 0.3,
+        minIntervalMs: 45,
+        pitchJitter: 0.03,
+        maxVoices: 4,
+        streak: { step: 0.035, max: 0.5, resetMs: 300 },
+    },
+    /** Rounds off a big collection. */
+    cashBonus: { src: "/audio/cash-bonus.mp3", volume: 0.45, maxVoices: 1 },
+    /** Each bill paid into a pad, in rhythm; pitch rises as the price fills. */
+    payment: { src: "/audio/payment.mp3", volume: 0.34, minIntervalMs: 90, pitchJitter: 0.03 },
+    build: { src: "/audio/build.mp3", volume: 0.55, maxVoices: 1 },
+    hire: { src: "/audio/hire.mp3", volume: 0.45, maxVoices: 1 },
+    full: { src: "/audio/full.mp3", volume: 0.4, maxVoices: 1 },
+    levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
 } as const satisfies Record<string, SoundDef>;
+
+/** Tuning that depends on game values rather than on the sound itself. */
+const TUNING = {
+    /** Stack pitch from an empty to a full bag. */
+    stackRate: { empty: 0.92, full: 1.25 },
+    /** Payment pitch from the first to the last dollar of a price. */
+    paymentRate: { start: 0.9, end: 1.3 },
+    /** A collection worth at least this much ends with `cashBonus`... */
+    bonusMinAmount: 100,
+    /** ...pitched up a little more the bigger it was (up to +15%). */
+    bonusRatePerDollar: 0.0001,
+    bonusMaxRateBoost: 0.15,
+    /** Collections further apart than this are counted separately. */
+    collectionGapMs: 400,
+} as const;
 
 export interface GameSounds {
     setMuted(muted: boolean): void;
@@ -21,15 +67,45 @@ export interface GameSounds {
 /** Plays feedback sounds for simulation events until disposed. */
 export function connectGameSounds(game: Game): GameSounds {
     const player = createSoundPlayer(SOUNDS);
+    let collected = 0;
+    let lastCollect = -Infinity;
+
+    const playStack = () => {
+        const state = game.store.getState();
+        const fill =
+            getCount(state, PLAYER_INVENTORY, "fish") /
+            getInventory(state, PLAYER_INVENTORY).capacity;
+        const { empty, full } = TUNING.stackRate;
+        player.play("stack", { rate: empty + (full - empty) * fill });
+    };
+
     const subscriptions = [
         game.events.on("resourceGathered", ({ inventory }) => {
-            if (inventory === "player") player.play("catch");
+            if (inventory !== PLAYER_INVENTORY) return;
+            player.play("gather");
+            playStack();
         }),
         game.events.on("resourceTransferred", ({ from, to }) => {
-            if (from === "player" || to === "player") player.play("transfer");
+            if (to === PLAYER_INVENTORY) playStack();
+            else if (from === PLAYER_INVENTORY) player.play("deposit");
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
-        game.events.on("purchasePaid", () => player.play("coin")),
+        game.events.on("cashCollected", ({ amount, remaining }) => {
+            const now = performance.now();
+            if (now - lastCollect > TUNING.collectionGapMs) collected = 0;
+            lastCollect = now;
+            collected += amount;
+            player.play("cashCollect");
+            if (remaining > 0 || collected < TUNING.bonusMinAmount) return;
+            const boost = Math.min(collected * TUNING.bonusRatePerDollar, TUNING.bonusMaxRateBoost);
+            player.play("cashBonus", { rate: 1 + boost });
+            collected = 0;
+        }),
+        game.events.on("purchasePaid", ({ purchase }) => {
+            const progress = getPaid(game.store.getState(), purchase) / PURCHASES[purchase].cost;
+            const { start, end } = TUNING.paymentRate;
+            player.play("payment", { rate: start + (end - start) * progress });
+        }),
         game.events.on("purchaseCompleted", ({ purchase }) =>
             player.play(PURCHASES[purchase].effect.kind === "build" ? "build" : "hire"),
         ),

@@ -33,7 +33,9 @@ test("new game shows the HUD and the first tutorial step", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
     await expect(page.getByTestId("money")).toHaveAttribute("data-value", "0");
-    await expect(page.getByTestId("carry")).toHaveText(/0\/10/);
+    await expect(page.getByTestId("money").locator("svg.cash-icon")).toBeVisible();
+    // Nothing carried yet, so no resource indicator.
+    await expect(page.getByTestId("carry-fish")).toBeHidden();
     await expect(page.getByTestId("level")).toContainText("Level 1");
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand by the ice hole to fish");
     expect(errors).toEqual([]);
@@ -67,22 +69,74 @@ test("keyboard arrows walk the player", async ({ page }) => {
     expect(errors).toEqual([]);
 });
 
-test("fish, sell, hire, and keep progress after a reload", async ({ page }) => {
+/** Booth 1: behind the counter, and its cash pile beside it. */
+const BOOTH_1_OPERATOR = [-6, 5.15] as const;
+const BOOTH_1_CASH = [-3.4, 5.3] as const;
+
+function economy(page: Page) {
+    return page.evaluate(() => window.__arcticGame!.game.store.getState().economy);
+}
+
+test("the carry indicator appears with the first fish and hides when it's all dropped", async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    const fish = page.getByTestId("carry-fish");
+    await expect(fish).toBeHidden();
+
+    await standAt(page, -2.5, -12, 1.6); // the first catch
+    await expect(fish).toBeVisible();
+    await expect(fish).toHaveText(/^🐟\s*[1-9]\/10$/);
+
+    await standAt(page, -7.4, -3.6, 3); // storage drop pad
+    await expect(fish).toHaveAttribute("data-count", "0");
+    await expect(fish).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
+test("sales pile up as cash that the player walks over to collect", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
 
     await standAt(page, -2.5, -12, 16); // the player's ice hole
-    await expect(page.getByTestId("carry")).toHaveText(/10\/10\s*MAX/);
+    await expect(page.getByTestId("carry-fish")).toHaveText(/10\/10\s*MAX/);
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Bring fish to your booth and sell");
 
-    await standAt(page, -6, 5.15, 20); // behind booth 1's counter
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a fisherman");
-    const earned = Number(await page.getByTestId("money").getAttribute("data-value"));
-    expect(earned).toBeGreaterThan(0);
+    await standAt(page, ...BOOTH_1_OPERATOR, 20);
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Walk over the cash to collect it");
+    const selling = await economy(page);
+    expect(selling.money).toBe(0); // nothing reaches the wallet by itself
+    expect(selling.cash.booth_1).toBeGreaterThan(0);
+    expect(selling.cash.booth_1).toBe(selling.totalEarned);
 
+    await standAt(page, ...BOOTH_1_CASH, 1.5);
+    await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a fisherman");
+    const collected = await economy(page);
+    expect(collected.money).toBeGreaterThanOrEqual(selling.totalEarned);
+    expect(collected.money).toBe(collected.totalEarned); // all of it, exactly once
+    expect(collected.cash.booth_1).toBe(0);
+    await expect(page.getByTestId("money")).toHaveAttribute("data-value", String(collected.money));
+    expect(errors).toEqual([]);
+});
+
+test("hire, and keep progress and uncollected cash after a reload", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+
+    await standAt(page, -2.5, -12, 16);
+    await standAt(page, ...BOOTH_1_OPERATOR, 20);
+    await standAt(page, ...BOOTH_1_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
     await standAt(page, 2.5, -8.4, 3); // fisherman 1's hiring pad
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a salesperson");
+
+    // Sell more and leave the money on the pile.
+    await standAt(page, -2.5, -12, 16);
+    await standAt(page, ...BOOTH_1_OPERATOR, 20);
+    await standAt(page, 0, 0, 0.1);
+    const before = await economy(page);
+    expect(before.cash.booth_1).toBeGreaterThan(0);
 
     await page.reload(); // saves on page hide
     await page.waitForFunction(() => window.__arcticGame !== undefined);
@@ -90,6 +144,15 @@ test("fish, sell, hire, and keep progress after a reload", async ({ page }) => {
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a salesperson");
     const hired = await page.evaluate(() => window.__arcticGame!.game.store.getState().staff.hired);
     expect(hired).toContain("fisherman_1");
+    const after = await economy(page);
+    expect(after.money).toBe(before.money);
+    expect(after.cash.booth_1).toBe(before.cash.booth_1);
+
+    // Collecting after the reload credits it exactly once.
+    await standAt(page, ...BOOTH_1_CASH, 2);
+    const final = await economy(page);
+    expect(final.money).toBe(before.money + (before.cash.booth_1 ?? 0));
+    expect(final.cash.booth_1).toBe(0);
     expect(errors).toEqual([]);
 });
 

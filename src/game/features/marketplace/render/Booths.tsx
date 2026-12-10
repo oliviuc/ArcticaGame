@@ -11,6 +11,7 @@ import { Prop } from "@/game/core/render/Prop";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { getCount } from "@/game/features/inventory";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
+import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
 import {
     BOOTH_CAPACITY,
     boothInventoryId,
@@ -54,7 +55,7 @@ function StockLabel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
     return (
         <WorldLabel y={2.9} isVisible={() => isBoothBuilt(game.store.getState(), booth)}>
             <div className="label-chip">
-                <span aria-hidden>🐟</span>
+                <span aria-hidden>{RESOURCE_VISUALS.fish.icon}</span>
                 <span ref={text}>0/{BOOTH_CAPACITY}</span>
             </div>
         </WorldLabel>

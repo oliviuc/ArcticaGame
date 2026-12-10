@@ -1,4 +1,5 @@
 import type { BoothId } from "@/game/content/buildings";
+import type { CashPileId } from "@/game/content/cashPiles";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { WorkerId } from "@/game/content/workers";
 import type { Mover, RouteWalker } from "@/game/core/movement/mover";
@@ -13,6 +14,7 @@ export interface GameWorld {
     time: number;
     terrain: TerrainWorld;
     player: PlayerWorld;
+    economy: EconomyWorld;
     gathering: GatheringWorld;
     storage: StorageWorld;
     marketplace: MarketplaceWorld;
@@ -42,6 +44,15 @@ export interface PlayerWorld extends Mover {
     intentZ: number;
     /** What the player is doing this step; drives animation. */
     activity: PlayerActivity;
+}
+
+export interface EconomyWorld {
+    /** Cash pile being collected, if any. */
+    collectingPile: CashPileId | null;
+    /** Money still to move in this collection (what the pile held when it started). */
+    collectLeft: number;
+    /** Money moved to the wallet per step, fixed when the collection starts. */
+    collectRate: number;
 }
 
 export interface GatheringWorld {

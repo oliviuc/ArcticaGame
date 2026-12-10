@@ -51,7 +51,7 @@ describe("salesperson", () => {
         hireWorker(game, "salesperson_1");
         advanceSeconds(game, 120);
         const state = game.store.getState();
-        expect(state.economy.money).toBeGreaterThan(50);
+        expect(state.economy.totalEarned).toBeGreaterThan(50);
         // Fish are conserved: what left storage is in the booth, in hands, or sold.
         const sold = state.economy.totalEarned / 5;
         expect(
@@ -95,6 +95,6 @@ describe("salesperson", () => {
             }
         }
         expect(leftMidSale).toBe(false);
-        expect(game.store.getState().economy.money).toBeGreaterThan(0);
+        expect(game.store.getState().economy.totalEarned).toBeGreaterThan(0);
     });
 });

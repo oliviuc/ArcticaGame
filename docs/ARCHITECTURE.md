@@ -25,8 +25,11 @@ src/
       movement/             Mover (interpolatable position) and route following
       math/                 2D points and distance checks
       render/               Shared R3F pieces: model loading, Prop/PropInstances,
-                            AnimatedCharacter, ResourceStack, WorldLabel, GroundPad
-      audio/                Howler wrapper (throttle, pitch jitter, mute)
+                            AnimatedCharacter, UnitStack/ResourceStack, WorldLabel,
+                            GroundPad, cash bundle geometry and colours (cashVisuals)
+      ui/                   Shared DOM pieces: CashIcon (the currency icon)
+      audio/                Howler wrapper (throttle, voice caps, pitch jitter and
+                            streaks, mute)
     content/                Typed game data: map, balance, buildings, workers, purchases, ...
     features/<feature>/
       index.ts              Public simulation API
@@ -72,3 +75,9 @@ simulation files ──► never React / Three.js / Next.js / DOM
 | Palette textures stay PNG (not KTX2)                                                                | Kenney models share tiny palette atlases (a few KB); the KTX2/Basis transcoder (~500 KB) would cost more than it saves  |
 | Props merged into one meshopt-compressed `props.glb`, one node per id                               | One request and one decoder pass; instanced copies apply the node transform (it holds the quantization scale)           |
 | DOM labels (drei `Html`) for prices, counts and bubbles                                             | Always readable at any zoom and cheap at the current label count (< 50); revisit if counts grow a lot                   |
+| Html labels get a fixed `portal` (`useLabelPortal`)                                                 | Otherwise drei mounts each label, then remounts it when R3F connects events: dev errors and labels that never showed    |
+| Earnings go to cash piles owned by the economy feature (`economy.cash`), not to the wallet          | One owner for all money makes every move atomic (pile → wallet in one update); any business deposits with `depositCash` |
+| Income (`totalEarned`) counts when money is deposited, not when collected                           | "First sale" and income stats reflect the business, not where the player walks                                          |
+| A collection moves what the pile held when it started, even if the player walks on                  | Running through a pile never leaves part of it behind; money arriving meanwhile waits for the next visit                |
+| Cash bundles are a procedural two-box mesh, not a downloaded model                                  | No pack in our Kenney set has paper money; a flat-coloured box with a band matches the low-poly palette style           |
+| Piles draw `ceil(amount / $10)` bundles, capped at 32                                               | The amount is exact state; the drawing stays bounded (one instanced draw call per pile)                                 |

@@ -7,6 +7,7 @@ import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { Prop } from "@/game/core/render/Prop";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
+import { CashIcon } from "@/game/core/ui/CashIcon";
 import { isBoothBuilt } from "@/game/features/marketplace";
 import {
     getPaid,
@@ -30,7 +31,7 @@ function PadLabel({ game, purchase }: { game: Game; purchase: PurchaseId }) {
         const affordable = state.economy.money >= remaining;
         if (remaining === last.current.remaining && affordable === last.current.affordable) return;
         last.current = { remaining, affordable };
-        if (price.current) price.current.textContent = `$${remaining}`;
+        if (price.current) price.current.textContent = remaining.toLocaleString("en-US");
         if (bar.current)
             bar.current.style.width = `${(getPaid(state, purchase) / def.cost) * 100}%`;
         card.current?.classList.toggle("is-affordable", affordable);
@@ -45,7 +46,8 @@ function PadLabel({ game, purchase }: { game: Game; purchase: PurchaseId }) {
                 <div className="purchase-card__body">
                     <div className="purchase-card__name">{def.name}</div>
                     <div className="purchase-card__price">
-                        <span ref={price}>${def.cost}</span>
+                        <CashIcon />
+                        <span ref={price}>{def.cost.toLocaleString("en-US")}</span>
                     </div>
                     <div className="purchase-card__bar">
                         <div ref={bar} className="purchase-card__fill" />

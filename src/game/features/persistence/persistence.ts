@@ -1,10 +1,12 @@
 import { BOOTHS, type BoothId } from "@/game/content/buildings";
+import { CASH_PILES } from "@/game/content/cashPiles";
 import { PURCHASES } from "@/game/content/purchases";
 import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
 import { WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
 import type {
+    CashPiles,
     GameState,
     InventoriesState,
     Inventory,
@@ -20,7 +22,11 @@ export function createSave(state: GameState): CurrentSave {
         inventories[id] = { ...state.inventories[id].items };
     return {
         version: SAVE_VERSION,
-        economy: { ...state.economy },
+        economy: {
+            money: state.economy.money,
+            totalEarned: state.economy.totalEarned,
+            cash: { ...state.economy.cash },
+        },
         inventories,
         purchases: { paid: { ...state.purchases.paid } },
         marketplace: { built: [...state.marketplace.built] },
@@ -57,6 +63,17 @@ function restorePaid(saved: Record<string, number>): PurchasesState["paid"] {
     return paid;
 }
 
+/** Uncollected money is kept in full (it never expires); unknown piles are dropped. */
+function restoreCash(saved: Record<string, number>): CashPiles {
+    const cash: { -readonly [K in keyof CashPiles]: number } = {};
+    for (const [pile, amount] of Object.entries(saved)) {
+        if (!isKeyOf(CASH_PILES, pile)) continue;
+        const kept = wholeNumber(amount);
+        if (kept > 0) cash[pile] = kept;
+    }
+    return cash;
+}
+
 function isTutorialStep(step: string): step is TutorialStepId {
     return TUTORIAL_STEPS.some((known) => known === step);
 }
@@ -90,6 +107,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         economy: {
             money: wholeNumber(save.economy.money),
             totalEarned: wholeNumber(save.economy.totalEarned),
+            cash: restoreCash(save.economy.cash),
         },
         inventories,
         purchases: { paid },

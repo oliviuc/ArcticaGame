@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
+import { getPileCash } from "@/game/features/economy";
 import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
@@ -42,14 +43,16 @@ describe("customers", () => {
         addResource(game, "booth:booth_1", "fish", 20);
         placePlayer(game, { x: 0, z: 0 }); // walk away: no operator
         advanceSeconds(game, 5);
-        expect(game.store.getState().economy.money).toBe(0);
+        expect(game.store.getState().economy.totalEarned).toBe(0);
 
         placePlayer(game, getBoothPoints("booth_1").operator);
         advanceSeconds(game, 10);
         const state = game.store.getState();
         const sold = 20 - getCount(state, "booth:booth_1", "fish");
         expect(sold).toBeGreaterThan(0);
-        expect(state.economy.money).toBe(sold * 5);
+        // Payments wait on the booth's cash pile; the wallet only grows when collected.
+        expect(getPileCash(state, "booth_1")).toBe(sold * 5);
+        expect(state.economy.money).toBe(0);
     });
 
     it("leave after buying their full order and despawn off the map", () => {
@@ -78,6 +81,6 @@ describe("customers", () => {
         advanceSeconds(game, 1.2);
         expect(front.remaining).toBe(2);
         expect(front.phase).toBe("queued");
-        expect(game.store.getState().economy.money).toBe(5);
+        expect(getPileCash(game.store.getState(), "booth_1")).toBe(5);
     });
 });

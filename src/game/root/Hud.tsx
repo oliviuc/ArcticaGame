@@ -1,7 +1,7 @@
 "use client";
 
 import { MoneyCounter } from "@/game/features/economy/ui/MoneyCounter";
-import { CarryCounter } from "@/game/features/player/ui/CarryCounter";
+import { CarriedResources } from "@/game/features/player/ui/CarriedResources";
 import { Joystick } from "@/game/features/player/ui/Joystick";
 import { useKeyboardMovement } from "@/game/features/player/ui/useKeyboardMovement";
 import { LevelBadge } from "@/game/features/progression/ui/LevelBadge";
@@ -25,7 +25,7 @@ export function Hud({ game, muted, onToggleMuted }: HudProps) {
                 <div className="hud__row">
                     <div className="hud__stack">
                         <MoneyCounter game={game} />
-                        <CarryCounter game={game} />
+                        <CarriedResources game={game} />
                     </div>
                     <LevelBadge game={game} />
                     <button

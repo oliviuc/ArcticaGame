@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { earnMoney } from "@/game/features/economy";
+import { CASH_PILES } from "@/game/content/cashPiles";
+import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
 import { createGame, createNewGameState } from "@/game/root/createGame";
-import { advanceSeconds } from "@/game/root/simulate";
-import { createSave, parseSave, restoreState } from ".";
+import { advanceSeconds, placePlayer } from "@/game/root/simulate";
+import { createSave, parseSave, restoreState, SAVE_VERSION } from ".";
 
 function roundTrip(save: unknown) {
     const parsed = parseSave(JSON.parse(JSON.stringify(save)));
@@ -22,11 +23,14 @@ describe("persistence", () => {
         payTowardsPurchase(game, "fisherman_1", 50);
         payTowardsPurchase(game, "booth_2", 150);
         payTowardsPurchase(game, "salesperson_2", 60); // partial
+        depositCash(game, "booth_1", 35); // uncollected
+        depositCash(game, "booth_2", 20);
         advanceSeconds(game, 1);
 
         const restored = roundTrip(createSave(game.store.getState()));
         const state = restored.store.getState();
-        expect(state.economy.money).toBe(game.store.getState().economy.money);
+        expect(state.economy).toEqual(game.store.getState().economy);
+        expect(state.economy.cash).toEqual({ booth_1: 35, booth_2: 20 });
         expect(state.inventories.player.items.fish).toBe(7);
         expect(state.inventories.storage.items.fish).toBeGreaterThanOrEqual(42);
         expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
@@ -35,6 +39,45 @@ describe("persistence", () => {
         expect(state.tutorial.step).toBe(game.store.getState().tutorial.step);
         // Hired workers come back at their workplace.
         expect(restored.world.staff.workers.map((w) => w.id)).toEqual(["fisherman_1"]);
+    });
+
+    it("keeps collected and uncollected money across a save and reload", () => {
+        const game = createGame();
+        depositCash(game, "booth_1", 50);
+        placePlayer(game, CASH_PILES.booth_1.position);
+        advanceSeconds(game, 0.2); // part of the pile collected
+        const before = game.store.getState().economy;
+        expect(before.money).toBeGreaterThan(0);
+        expect(before.cash.booth_1).toBeGreaterThan(0);
+
+        const restored = roundTrip(createSave(game.store.getState()));
+        expect(restored.store.getState().economy).toEqual(before);
+        // The rest is still there to collect, and nothing is credited twice.
+        placePlayer(restored, CASH_PILES.booth_1.position);
+        advanceSeconds(restored, 2);
+        expect(restored.store.getState().economy.money).toBe(50);
+        expect(restored.store.getState().economy.cash.booth_1).toBe(0);
+    });
+
+    it("migrates version 1 saves, which had no uncollected cash", () => {
+        const v1 = {
+            version: 1,
+            economy: { money: 120, totalEarned: 300 },
+            inventories: { player: { fish: 4 } },
+            purchases: { paid: { fisherman_1: 50 } },
+            marketplace: { built: ["booth_1"] },
+            staff: { hired: ["fisherman_1"] },
+            tutorial: { step: "hire_salesperson" },
+            progression: { levelComplete: false },
+        };
+        const parsed = parseSave(v1);
+        expect(parsed.ok).toBe(true);
+        if (!parsed.ok) return;
+        expect(parsed.save.version).toBe(SAVE_VERSION);
+        const state = restoreState(parsed.save, createNewGameState());
+        expect(state.economy).toEqual({ money: 120, totalEarned: 300, cash: {} });
+        expect(state.inventories.player.items).toEqual({ fish: 4 });
+        expect(state.tutorial.step).toBe("hire_salesperson");
     });
 
     it("rejects data that is not a save", () => {
@@ -50,7 +93,11 @@ describe("persistence", () => {
         const save = createSave(createNewGameState());
         const tampered = {
             ...save,
-            economy: { money: -50, totalEarned: 12.7 },
+            economy: {
+                money: -50,
+                totalEarned: 12.7,
+                cash: { booth_1: 33.9, booth_2: -3, ghost: 4 },
+            },
             inventories: {
                 ...save.inventories,
                 player: { fish: 999, gold: 5 },
@@ -66,6 +113,7 @@ describe("persistence", () => {
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.economy.money).toBe(0);
         expect(state.economy.totalEarned).toBe(12);
+        expect(state.economy.cash).toEqual({ booth_1: 33 });
         expect(state.inventories.player.items).toEqual({ fish: 10 });
         expect(state.purchases.paid).toEqual({ fisherman_1: 50 });
         // A completed purchase always has its effect.

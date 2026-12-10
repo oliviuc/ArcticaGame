@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { keysOf } from "@/game/core/records";
+import { BALANCE } from "./balance";
 import { BOOTHS } from "./buildings";
+import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOTS, PLAYER_GATHER_SPOT } from "./gatherSpots";
 import { MAP } from "./map";
 import { PURCHASES } from "./purchases";
@@ -71,6 +73,30 @@ describe("level 1 content", () => {
             expect(x).toBeLessThan(bounds.maxX);
             expect(z).toBeGreaterThan(bounds.minZ);
             expect(z).toBeLessThan(bounds.maxZ);
+        }
+    });
+
+    it("gives every booth its own cash pile, clear of pads and inside the map", () => {
+        const piles = keysOf(BOOTHS).map((id) => BOOTHS[id].cashPile);
+        expect(new Set(piles).size).toBe(piles.length);
+        const { bounds } = MAP;
+        const reach = BALANCE.cash.collectRadius;
+        for (const pile of piles) {
+            const { x, z } = CASH_PILES[pile].position;
+            expect(x - reach).toBeGreaterThan(bounds.minX);
+            expect(x + reach).toBeLessThan(bounds.maxX);
+            // Standing on a pad or behind a counter must not also collect cash.
+            for (const id of keysOf(PURCHASES)) {
+                const pad = PURCHASES[id];
+                const gap = Math.hypot(pad.position.x - x, pad.position.z - z);
+                expect(gap).toBeGreaterThan(reach + pad.radius);
+            }
+            for (const booth of keysOf(BOOTHS)) {
+                const { position } = BOOTHS[booth];
+                const operator = { x: position.x, z: position.z + MAP.market.operatorOffsetZ };
+                const gap = Math.hypot(operator.x - x, operator.z - z);
+                expect(gap).toBeGreaterThan(reach + MAP.market.operatorZoneRadius);
+            }
         }
     });
 });

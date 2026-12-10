@@ -8,6 +8,7 @@ import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { getCount } from "@/game/features/inventory";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
+import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
 import type { SceneProps } from "@/game/state/game";
 import { STORAGE_CAPACITY, STORAGE_INVENTORY } from "@/game/features/storage";
 
@@ -35,7 +36,7 @@ function StorageLabel({ game }: Pick<SceneProps, "game">) {
     return (
         <WorldLabel y={3.6}>
             <div className="label-chip">
-                <span aria-hidden>🐟</span>
+                <span aria-hidden>{RESOURCE_VISUALS.fish.icon}</span>
                 <span ref={text}>0/{STORAGE_CAPACITY}</span>
             </div>
         </WorldLabel>

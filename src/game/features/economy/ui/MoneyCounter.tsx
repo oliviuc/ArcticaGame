@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { CashIcon } from "@/game/core/ui/CashIcon";
 import type { Game } from "@/game/state/game";
 import { getMoney } from "../economy";
 
@@ -10,7 +11,10 @@ const COUNT_RATE = 0.18;
 
 const format = (value: number) => Math.round(value).toLocaleString("en-US");
 
-/** Money in the HUD. Counts towards the new value and pulses when it goes up. */
+/**
+ * The wallet in the HUD, always visible. Counts towards the new value and pulses when it goes
+ * up. Uncollected cash on piles isn't included: it can't be spent until it is picked up.
+ */
 export function MoneyCounter({ game }: { game: Game }) {
     const money = useStore(game.store, getMoney);
     const [initial] = useState(money);
@@ -42,9 +46,7 @@ export function MoneyCounter({ game }: { game: Game }) {
 
     return (
         <div ref={chip} className="hud-chip hud-money" data-testid="money" data-value={money}>
-            <span className="hud-money__coin" aria-hidden>
-                $
-            </span>
+            <CashIcon className="hud-money__icon" />
             <span ref={text}>{format(initial)}</span>
         </div>
     );

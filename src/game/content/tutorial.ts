@@ -2,6 +2,7 @@
 export const TUTORIAL_STEPS = [
     "catch_fish",
     "sell_fish",
+    "collect_cash",
     "hire_fisherman",
     "hire_salesperson",
     "done",
@@ -13,6 +14,7 @@ export type TutorialStepId = (typeof TUTORIAL_STEPS)[number];
 export const TUTORIAL_HINTS: Readonly<Record<TutorialStepId, string | null>> = {
     catch_fish: "Stand by the ice hole to fish",
     sell_fish: "Bring fish to your booth and sell",
+    collect_cash: "Walk over the cash to collect it",
     hire_fisherman: "Hire a fisherman",
     hire_salesperson: "Hire a salesperson",
     done: null,

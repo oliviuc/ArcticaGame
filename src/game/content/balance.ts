@@ -33,6 +33,15 @@ export const BALANCE = {
         maxActive: 20,
         walkSpeed: 3,
     },
+    cash: {
+        /** The player picks up a cash pile's money within this distance of its centre. */
+        collectRadius: 1.3,
+        /**
+         * A pile empties in `min + amount * perDollar` seconds, at most `max`, so big piles
+         * take a little longer (and sound better) without ever being slow.
+         */
+        collectSeconds: { min: 0.35, perDollar: 0.003, max: 1.2 },
+    },
     /** Sim seconds between automatic saves. */
     autosaveInterval: 3,
 } as const;

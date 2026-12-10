@@ -16,19 +16,20 @@ A central base cabin; a frozen lake to the north (3–5 s walk) with four ice ho
 
 1. **Fish**: stand at the player's ice hole. One fish every 1.5 s, carry up to 10, stacked on the back. A ring shows catch progress; "FULL" shows when the bag is full.
 2. **Sell**: stand behind booth 1's counter. Carried fish restock the booth (max 20); queued customers buy while someone operates the booth. $5 per fish.
-3. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
-4. **Invest**: standing on a purchase pad pays gradually; partial payments are kept.
+3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the booth's own cash pile, beside the counter, and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and booths keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
+4. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
+5. **Invest**: standing on a purchase pad pays gradually from the wallet; partial payments are kept.
 
-| Purchase      | Cost | Unlocks after |
-| ------------- | ---- | ------------- |
-| Fisherman 1   | $50  | First sale    |
-| Salesperson 1 | $100 | Fisherman 1   |
-| Fisherman 2   | $125 | Fisherman 1   |
-| Booth 2       | $150 | Fisherman 1   |
-| Salesperson 2 | $200 | Booth 2       |
-| Fisherman 3   | $250 | Fisherman 2   |
-| Booth 3       | $300 | Booth 2       |
-| Salesperson 3 | $400 | Booth 3       |
+| Purchase      | Cost | Unlocks after                                                  |
+| ------------- | ---- | -------------------------------------------------------------- |
+| Fisherman 1   | $50  | First sale (counted when the customer pays, before collection) |
+| Salesperson 1 | $100 | Fisherman 1                                                    |
+| Fisherman 2   | $125 | Fisherman 1                                                    |
+| Booth 2       | $150 | Fisherman 1                                                    |
+| Salesperson 2 | $200 | Booth 2                                                        |
+| Fisherman 3   | $250 | Fisherman 2                                                    |
+| Booth 3       | $300 | Booth 2                                                        |
+| Salesperson 3 | $400 | Booth 3                                                        |
 
 Total $1,575 (315 fish).
 
@@ -43,7 +44,7 @@ Walk in from the road and queue at the booth with the shortest line (max 5 per b
 
 ### Tutorial
 
-In-world hints and a guide arrow: catch fish → sell fish → hire a fisherman → hire a salesperson. Progress is saved.
+In-world hints and a guide arrow: catch fish → sell fish → collect the cash → hire a fisherman → hire a salesperson. While saving up, the arrow points at the cash piles once collecting them would pay for the next hire. Progress is saved.
 
 ### Completion
 
@@ -51,11 +52,15 @@ When all booths are built and all employees hired, a "Fishing Business Establish
 
 ### Saving
 
-Automatic: money, inventories, booths, hires, partial payments, tutorial step and level completion. No offline earnings.
+Automatic: wallet, uncollected cash on every pile, inventories, booths, hires, partial payments, tutorial step and level completion. No offline earnings.
 
 ### Presentation
 
-Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: money, carried fish, level progress, sound toggle, floating joystick (WASD/arrows on desktop).
+Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), level progress, sound toggle, floating joystick (WASD/arrows on desktop).
+
+**Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
+
+**Sound**: soft, bubbly and short. A pop when a fish is caught and a pluck as each unit lands in the bag (higher as the bag fills); a quick run of pops that climbs in pitch while unloading; a paper swish when a customer pays; rising bloops while collecting cash, climbing through a long collection and capped off with a bigger bloop for $100+; rhythmic plucks while paying a pad, rising as the price fills; a short pizzicato flourish for a new booth and a chime for a hire. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
 
 ## Open questions
 

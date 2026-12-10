@@ -5,17 +5,26 @@ import type { EconomyState, GameState } from "@/game/state/gameState";
 export type SpendFailure = "invalid_amount" | "insufficient_funds";
 
 export function createEconomyState(money = 0, totalEarned = 0): EconomyState {
-    return { money, totalEarned };
+    return { money, totalEarned, cash: {} };
 }
 
+/** The wallet: what the player can spend. Uncollected cash is not included. */
 export function getMoney(state: GameState): number {
     return state.economy.money;
 }
 
+/**
+ * Credits the wallet directly (rewards, tools and tests). Businesses don't use this: their
+ * income goes to a cash pile (`depositCash`) and reaches the wallet when collected.
+ */
 export function earnMoney(game: Game, amount: number): void {
     if (!Number.isInteger(amount) || amount <= 0) return;
     game.store.setState((s) => ({
-        economy: { money: s.economy.money + amount, totalEarned: s.economy.totalEarned + amount },
+        economy: {
+            ...s.economy,
+            money: s.economy.money + amount,
+            totalEarned: s.economy.totalEarned + amount,
+        },
     }));
 }
 
