@@ -94,7 +94,7 @@ Depends on: inventory, player, terrain
 
 ### customers (`src/game/features/customers/`)
 
-Responsibility: a fixed pool of 20 customers who walk in, queue (max 5 per booth), buy 1–3 fish over 1 s per transaction when the booth is operated, and leave. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths.
+Responsibility: a fixed pool of 40 customers who walk in, queue (max 5 per booth), buy 1–3 fish over 0.5 s per transaction when the booth is operated, and leave. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths. `render/ServeRings` draws a `core/render/ProgressRing` at each booth operator spot showing sale progress.
 
 - Queries: `chooseBooth(game)`, `isBoothServing(game, booth)`, `getServeProgress(game, booth)`, `countActiveCustomers(game)`
 - System: `customersSystem`

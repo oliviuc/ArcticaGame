@@ -18,7 +18,7 @@ export interface BoothDef {
 /** Shared numbers for every booth. */
 export const BOOTH_TYPE = {
     capacity: 20,
-    transactionSeconds: 1,
+    transactionSeconds: 0.5,
 } as const;
 
 export const STORAGE = {

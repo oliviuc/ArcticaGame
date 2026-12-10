@@ -53,7 +53,7 @@ Upgrades don't count towards completing the level. Sales, not fishing, limit inc
 
 ### Customers
 
-Walk in from the road and queue at the booth with the shortest line (max 5 per booth, max 20 active). Each orders 1–3 fish (shown above their head) and is served 1 s per transaction, only while the booth is operated. They never get angry. More booths mean more frequent customers (every 3 s → 2.2 s → 1.6 s).
+Walk in from the road and queue at the booth with the shortest line (max 5 per booth, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the booth is operated; a green ring around the cashier spot fills clockwise during each sale. They never get angry. More booths mean more frequent customers (every 1.5 s → 1.1 s → 0.8 s).
 
 ### Tutorial
 

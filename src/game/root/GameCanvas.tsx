@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { DirectionalLight } from "three";
 import { Customers } from "@/game/features/customers/render/Customers";
+import { ServeRings } from "@/game/features/customers/render/ServeRings";
 import { CashFx } from "@/game/features/economy/render/CashFx";
 import { CashPiles } from "@/game/features/economy/render/CashPiles";
 import { MoneyPopups } from "@/game/features/economy/render/MoneyPopups";
@@ -91,6 +92,7 @@ export function GameCanvas({ runtime, paused, onContextLost }: GameCanvasProps) 
                 <PurchasePads game={game} clock={clock} />
                 <PlayerCharacter game={game} clock={clock} />
                 <Workers game={game} clock={clock} />
+                <ServeRings game={game} clock={clock} />
                 <Customers game={game} clock={clock} />
                 <TransferFx
                     game={game}
