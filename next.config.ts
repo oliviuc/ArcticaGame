@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-    /* config options here */
+    // Lets phones open the dev server through a Cloudflare quick tunnel
+    // (`cloudflared tunnel --url http://localhost:3000`); dev only.
+    allowedDevOrigins: ["*.trycloudflare.com"],
     cacheComponents: true,
     partialPrefetching: true,
     reactCompiler: true,
