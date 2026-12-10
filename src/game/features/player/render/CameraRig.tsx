@@ -32,6 +32,11 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
     const focus = useRef<Vector3 | null>(null);
     const pose = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const offset = useMemo(() => new Vector3(), []);
+    const sunOffset = useMemo(() => new Vector3(8, 18, 6), []);
+    const sunAxes = useMemo(
+        () => ({ right: new Vector3(), up: new Vector3(), focus: new Vector3() }),
+        [],
+    );
 
     useFrame(({ camera, size }, delta) => {
         interpolateMover(game.world.player, clock.alpha, pose.current);
@@ -47,8 +52,8 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
         camera.lookAt(target);
         const light = sun?.current;
         if (light) {
-            light.position.set(target.x + 8, 18, target.z + 6);
-            light.target.position.copy(target);
+            snapToShadowTexels(light, target, sunOffset, sunAxes);
+            light.position.copy(light.target.position).add(sunOffset);
             light.target.updateMatrixWorld();
         }
     });
@@ -62,4 +67,34 @@ function viewDistance(width: number, height: number): number {
     const halfV = (CAMERA_FOV * Math.PI) / 360;
     const needed = VISIBLE_WIDTH / 2 / (Math.tan(halfV) * aspect);
     return Math.min(Math.max(needed, MIN_DISTANCE), MAX_DISTANCE);
+}
+
+/**
+ * Puts the sun's target on `focus`, rounded to whole shadow-map texels in the sun's own view.
+ * A shadow map that slides smoothly with the camera resamples the scene differently every
+ * frame, so shadow edges crawl and flicker while walking; moving in whole texels keeps them
+ * still.
+ */
+function snapToShadowTexels(
+    light: DirectionalLight,
+    focus: Vector3,
+    sunOffset: Vector3,
+    axes: { right: Vector3; up: Vector3; focus: Vector3 },
+): void {
+    const { camera, mapSize } = light.shadow;
+    // The map is square but the box isn't, so a texel is a different size across and up.
+    const texelX = (camera.right - camera.left) / Math.max(mapSize.x, 1);
+    const texelY = (camera.top - camera.bottom) / Math.max(mapSize.y, 1);
+    // The sun's view axes: right = world up × (towards the sun), up = (towards the sun) × right.
+    axes.right.set(0, 1, 0).cross(sunOffset).normalize();
+    axes.up.copy(sunOffset).cross(axes.right).normalize();
+    const right = Math.round(focus.dot(axes.right) / texelX) * texelX;
+    const up = Math.round(focus.dot(axes.up) / texelY) * texelY;
+    const toward = focus.dot(sunOffset) / sunOffset.lengthSq();
+    // Rebuild the point from its snapped coordinates, keeping its distance along the sun ray.
+    light.target.position
+        .copy(axes.right)
+        .multiplyScalar(right)
+        .addScaledVector(axes.up, up)
+        .addScaledVector(sunOffset, toward);
 }

@@ -4,8 +4,13 @@ import { useEffect, type RefObject } from "react";
 import type { DirectionalLight } from "three";
 import type { QualityTier } from "./qualityTiers";
 
-/** Shadow area around the camera target (metres); covers what a portrait screen shows. */
-const SHADOW_HALF_WIDTH = 14;
+/**
+ * Shadow area around the camera target, in the sun's view (metres). A portrait screen shows
+ * about 20 m across and 45 m up and down the map, so the box is taller than wide: anything
+ * smaller makes shadows stop short of the screen's top and bottom edges.
+ */
+const SHADOW_HALF_WIDTH = 22;
+const SHADOW_HALF_HEIGHT = 27;
 
 /** A new map size only applies after the old shadow map is released. */
 function resizeShadowMap(light: DirectionalLight, size: number): void {
@@ -41,10 +46,10 @@ export function SceneLighting({ sun, tier }: SceneLightingProps) {
                 shadow-normalBias={0.02}
                 shadow-camera-left={-SHADOW_HALF_WIDTH}
                 shadow-camera-right={SHADOW_HALF_WIDTH}
-                shadow-camera-top={SHADOW_HALF_WIDTH}
-                shadow-camera-bottom={-SHADOW_HALF_WIDTH}
+                shadow-camera-top={SHADOW_HALF_HEIGHT}
+                shadow-camera-bottom={-SHADOW_HALF_HEIGHT}
                 shadow-camera-near={1}
-                shadow-camera-far={50}
+                shadow-camera-far={70}
             />
         </>
     );
