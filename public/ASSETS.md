@@ -43,18 +43,18 @@ Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the 
 
 ## Sounds
 
-Converted from the packs' OGG files to mono 64 kbps MP3, leading silence trimmed and peaks normalised to -3 dBFS (`ffmpeg`); per-sound volume and pitch are set in `src/game/root/gameSounds.ts`. Style: soft, bubbly, short; no coin or metallic sounds.
+Converted from the packs' OGG files to mono 64 kbps MP3, leading silence trimmed and peaks normalised to -3 dBFS (`ffmpeg`); per-sound volume and pitch are set in `src/game/root/gameSounds.ts`. Style: soft, bubbly, short; no coin clinks (the sale chime is two clean sine notes).
 
-| File                       | Used for                               | Source file                                                                        | Author | Licence |
-| -------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- | ------ | ------- |
-| `audio/gather-pop.mp3`     | A fish is caught                       | Interface Sounds `drop_003.ogg`, https://kenney.nl/assets/interface-sounds         | Kenney | CC0     |
-| `audio/stack.mp3`          | A unit lands in the player's bag       | Interface Sounds `pluck_002.ogg`, https://kenney.nl/assets/interface-sounds        | Kenney | CC0     |
-| `audio/deposit-pop.mp3`    | Unloading into storage or a booth      | Interface Sounds `drop_002.ogg`, https://kenney.nl/assets/interface-sounds         | Kenney | CC0     |
-| `audio/sale.mp3`           | A customer pays                        | Casino Audio `card-slide-1.ogg`, https://kenney.nl/assets/casino-audio             | Kenney | CC0     |
-| `audio/cash-collect.mp3`   | Each bundle collected from a cash pile | Interface Sounds `maximize_009.ogg`, https://kenney.nl/assets/interface-sounds     | Kenney | CC0     |
-| `audio/cash-bonus.mp3`     | End of a big collection                | Interface Sounds `maximize_006.ogg`, https://kenney.nl/assets/interface-sounds     | Kenney | CC0     |
-| `audio/payment.mp3`        | Each bill paid into a purchase pad     | Interface Sounds `pluck_001.ogg`, https://kenney.nl/assets/interface-sounds        | Kenney | CC0     |
-| `audio/build.mp3`          | A booth is built                       | Music Jingles `jingles_PIZZI16.ogg`, https://kenney.nl/assets/music-jingles        | Kenney | CC0     |
-| `audio/hire.mp3`           | An employee is hired                   | Interface Sounds `confirmation_003.ogg`, https://kenney.nl/assets/interface-sounds | Kenney | CC0     |
-| `audio/full.mp3`           | The bag is full                        | Interface Sounds `bong_001.ogg`, https://kenney.nl/assets/interface-sounds         | Kenney | CC0     |
-| `audio/level-complete.mp3` | Level complete                         | Music Jingles `jingles_PIZZI02.ogg`, https://kenney.nl/assets/music-jingles        | Kenney | CC0     |
+| File                       | Used for                               | Source file                                                                            | Author | Licence |
+| -------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- | ------ | ------- |
+| `audio/gather-pop.mp3`     | A fish is caught                       | Interface Sounds `drop_003.ogg`, https://kenney.nl/assets/interface-sounds             | Kenney | CC0     |
+| `audio/stack.mp3`          | A unit lands in the player's bag       | Interface Sounds `pluck_002.ogg`, https://kenney.nl/assets/interface-sounds            | Kenney | CC0     |
+| `audio/deposit-pop.mp3`    | Unloading into storage or a booth      | Interface Sounds `drop_002.ogg`, https://kenney.nl/assets/interface-sounds             | Kenney | CC0     |
+| `audio/sale.mp3`           | A customer pays (card chime)           | Generated with `ffmpeg` (two soft sine notes, G5 then D6, 0.4 s); no third-party asset | n/a    | n/a     |
+| `audio/cash-collect.mp3`   | Each bundle collected from a cash pile | Interface Sounds `maximize_009.ogg`, https://kenney.nl/assets/interface-sounds         | Kenney | CC0     |
+| `audio/cash-bonus.mp3`     | End of a big collection                | Interface Sounds `maximize_006.ogg`, https://kenney.nl/assets/interface-sounds         | Kenney | CC0     |
+| `audio/payment.mp3`        | Each bill paid into a purchase pad     | Interface Sounds `pluck_001.ogg`, https://kenney.nl/assets/interface-sounds            | Kenney | CC0     |
+| `audio/build.mp3`          | A booth is built                       | Music Jingles `jingles_PIZZI16.ogg`, https://kenney.nl/assets/music-jingles            | Kenney | CC0     |
+| `audio/hire.mp3`           | An employee is hired                   | Interface Sounds `confirmation_003.ogg`, https://kenney.nl/assets/interface-sounds     | Kenney | CC0     |
+| `audio/full.mp3`           | The bag is full                        | Interface Sounds `bong_001.ogg`, https://kenney.nl/assets/interface-sounds             | Kenney | CC0     |
+| `audio/level-complete.mp3` | Level complete                         | Music Jingles `jingles_PIZZI02.ogg`, https://kenney.nl/assets/music-jingles            | Kenney | CC0     |

@@ -23,8 +23,18 @@ const SOUNDS = {
         maxVoices: 3,
         streak: { step: 0.025, max: 0.3, resetMs: 250 },
     },
-    /** A customer pays (paper money changing hands). Subtle: it repeats a lot. */
-    sale: { src: "/audio/sale.mp3", volume: 0.2, minIntervalMs: 200, pitchJitter: 0.08 },
+    /**
+     * A customer pays: a soft two-note card-payment chime. It repeats a lot, so its tone stays gentle,
+     * and a run of sales (each within 2.2 s of the last) climbs a little in pitch.
+     */
+    sale: {
+        src: "/audio/sale.mp3",
+        volume: 0.1,
+        minIntervalMs: 200,
+        pitchJitter: 0.03,
+        maxVoices: 3,
+        streak: { step: 0.04, max: 0.24, resetMs: 2200 },
+    },
     /** Each bundle picked up from a cash pile; a long collection climbs in pitch. */
     cashCollect: {
         src: "/audio/cash-collect.mp3",
