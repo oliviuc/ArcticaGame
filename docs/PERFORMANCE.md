@@ -1,6 +1,6 @@
 # Performance reference
 
-Coding rules are in `.claude/rules/09-rendering-performance.md`. This file holds the numbers.
+Coding practices are in `.claude/skills/performance/SKILL.md`. This file holds the numbers.
 
 ## Targets
 

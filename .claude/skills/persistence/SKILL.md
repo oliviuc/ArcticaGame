@@ -1,3 +1,8 @@
+---
+name: persistence
+description: Save/load rules for Arctic Typhoon. Covers the versioned save format, zod validation, migrations, restoring saves against current content, storage failures and when to save. Use when changing the game store's shape (adding, renaming or removing any slice field), the save format or migrations, save/load or autosave code, or anything written to localStorage.
+---
+
 # Persistence
 
 Save/load lives in `src/game/features/persistence/` (format, validation, restore) and `src/game/root/saveStorage.ts` (localStorage).

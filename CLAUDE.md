@@ -6,11 +6,12 @@ Mobile-first 3D top-down game. Next.js 16 + React Three Fiber (Three.js, WebGL 2
 
 ## Before any task
 
-Read `docs/FEATURES.md` and follow `.claude/rules/12-workflow.md`.
+Read `docs/FEATURES.md` and follow `.claude/rules/04-workflow.md`.
 
-## Rules
+## Rules and skills
 
-All rules are in `.claude/rules/` and load automatically. When rules conflict, `00-priorities.md` decides.
+- `.claude/rules/`: strict rules, always loaded. When rules conflict, `00-priorities.md` decides.
+- `.claude/skills/`: project know-how per area (feature architecture, simulation, content, performance, mobile UI, assets, persistence, libraries), loaded when a task touches that area.
 
 ## Commands
 

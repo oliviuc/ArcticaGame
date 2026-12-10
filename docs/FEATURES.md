@@ -150,7 +150,7 @@ Depends on: economy, inventory, marketplace, player, purchases, staff, storage
 
 ### persistence (`src/game/features/persistence/`)
 
-Responsibility: the versioned save format (rules: `.claude/rules/13-persistence.md`).
+Responsibility: the versioned save format (rules: `.claude/skills/persistence/SKILL.md`).
 
 - `createSave(state) → CurrentSave`, `parseSave(json) → { ok, save } | { ok: false, reason }`, `restoreState(save, fresh) → GameState`, `SAVE_VERSION`
 - Version 2 adds `economy.cash` (uncollected money per pile); version 1 saves migrate with empty piles

@@ -2,7 +2,11 @@
 
 ## Before a task
 
-Read `docs/FEATURES.md`, plus `docs/ARCHITECTURE.md` or `docs/GAME_DESIGN.md` if relevant. Open only the files the task needs, look for code to reuse, and consider effects on other features.
+- Read `docs/FEATURES.md`, plus `docs/ARCHITECTURE.md` or `docs/GAME_DESIGN.md` if relevant. Open only the files the task needs, look for code to reuse, and consider effects on other features.
+- Load the project skill for each area the task touches. Always load it when:
+    - the game store's shape changes (any slice field) → `persistence`: it changes the save format
+    - a model, texture, icon or sound is added or replaced → `assets`: the licence check and `public/ASSETS.md` entry are mandatory
+    - a dependency is added or an engine library is wired in → `adding-libraries`
 
 ## During
 
@@ -23,4 +27,4 @@ Make the smallest coherent change. Reuse what exists, keep public contracts, and
 ## Git and approvals
 
 - Commit only when asked, with focused, descriptive commits. Branch first for substantial changes. Never commit secrets.
-- **Ask first** before major architectural migrations or replacing a stack technology.
+- **Ask first** before major architectural migrations, replacing a stack technology, or switching to WebGPU.
