@@ -1,22 +1,21 @@
-# Stack (do not swap without asking)
+# Stack (don't swap without approval)
 
-## Core engine
+- **TypeScript** (strict), **Next.js 16** (App Router, Tailwind 4, React Compiler). Read `node_modules/next/dist/docs/` before using Next APIs; this version differs from older docs.
+- **Three.js** via **React Three Fiber** + **drei**, WebGL 2 renderer. `@react-three/postprocessing` for optional effects.
+- **zustand**: game store and UI state. **@use-gesture/react**: touch gestures.
+- **Prettier + ESLint**.
 
-| Technology                                 | Purpose                                                     |
-| ------------------------------------------ | ----------------------------------------------------------- |
-| TypeScript (strict)                        | Main language                                               |
-| Three.js                                   | 3D rendering engine                                         |
-| WebGPU / WebGL 2                           | GPU rendering. Currently **WebGL2** (see `09-rendering.md`) |
-| bitECS                                     | Entity component system for game state                      |
-| Rapier (WASM)                              | Physics and collision detection                             |
-| Recast Navigation (`@recast-navigation/*`) | Navmeshes and pathfinding                                   |
-| three-mesh-bvh                             | Accelerated raycasting and spatial queries                  |
+## Engine libraries: approved, wired in only when needed
 
-## App and integration layer
+| Library           | Use when                                      | Not for                                    |
+| ----------------- | --------------------------------------------- | ------------------------------------------ |
+| bitECS            | Hundreds+ similar entities updated every step | A few entities, economy state              |
+| Rapier            | Real collisions/rigid bodies matter           | Grid/path movement, area checks            |
+| Recast Navigation | Pathing around obstacles on free-form terrain | Grid maps (use a grid A* library)          |
+| three-mesh-bvh    | Raycasts against detailed meshes              | Picking a few objects (R3F pointer events) |
 
-- **Next.js 16** (App Router, Tailwind 4, React Compiler). Read `node_modules/next/dist/docs/` before using Next APIs; this version differs from older docs.
-- **@react-three/fiber (R3F)**: declarative scene and render loop around Three.js.
-- **@react-three/drei**: cameras, loaders, helpers. **@react-three/rapier**: Rapier bindings for R3F. **@react-three/postprocessing**: bloom, vignette, etc.
-- **zustand**: UI-facing state only. **@use-gesture/react**: touch input.
+- Put each behind a small wrapper in `src/game/core/` with plain-data inputs/outputs, so simulation code doesn't import Three.js.
+- Gameplay physics uses raw Rapier stepped by the game loop. `@react-three/rapier` is only for cosmetic physics.
+- Build navmeshes and BVHs once at load, never per frame. WASM libraries load client-side only.
 
-How the core pieces are used is in `08-engine-systems.md`.
+**Planned** (install when first needed): Vitest (tests), zod (save validation), an IndexedDB wrapper (saves).

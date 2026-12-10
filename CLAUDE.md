@@ -2,18 +2,16 @@
 
 # Arctic Typhoon
 
-A mobile-first, 3D, top-down-ish arctic typhoon game. Next.js + Three.js (via React Three Fiber).
+Mobile-first 3D top-down game. Next.js 16 + React Three Fiber (Three.js, WebGL 2), played in a max-600px column.
 
-Project rules live in `.claude/rules/`, one file per rule, loaded automatically:
+## Before any task
 
-- `01-stack.md`: core engine table and approved libraries
-- `02-library-first.md`: add libraries as needs arise, never reinvent the wheel
-- `03-mobile-first.md`: 600px column, touch controls
-- `04-performance.md`: 60fps budget
-- `05-architecture.md`: folder layout and state rules
-- `06-code-conventions.md`: TypeScript and asset conventions
-- `07-workflow.md`: verification steps
-- `08-engine-systems.md`: what bitECS, Rapier, Recast and three-mesh-bvh each own
-- `09-rendering.md`: WebGL2 now, WebGPU migration policy
+Read `docs/FEATURES.md` and follow `.claude/rules/12-workflow.md`.
 
-Add a new rule as a new numbered file in that folder and list it here.
+## Rules
+
+All rules are in `.claude/rules/` and load automatically. When rules conflict, `00-priorities.md` decides.
+
+## Commands
+
+`npm run dev` · `npm run build` · `npm run lint` · `npx tsc --noEmit` · `npm run format`
