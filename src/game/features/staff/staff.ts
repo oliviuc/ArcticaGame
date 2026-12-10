@@ -1,7 +1,8 @@
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
+import { BALANCE } from "@/game/content/balance";
 import { MAP, ROUTES } from "@/game/content/map";
 import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
-import { beginStep, createRouteWalker, setRoute } from "@/game/core/movement/mover";
+import { beginStep, createRouteWalker, setRoute, takeStride } from "@/game/core/movement/mover";
 import { fail, OK, type Result } from "@/game/core/result";
 import { getBoothPoints, setBoothStaffed } from "@/game/features/marketplace";
 import type { Game } from "@/game/state/game";
@@ -72,6 +73,8 @@ export function staffSystem(game: Game, dt: number): void {
             stepGatherer(game, entity, def, dt);
         else if (entity.kind === "seller" && def.type === "salesperson")
             stepSeller(game, entity, def, dt);
+        const foot = takeStride(entity, BALANCE.strideLength);
+        if (foot) game.events.emit("personStepped", { foot, x: entity.x, z: entity.z });
     }
 }
 

@@ -10,6 +10,7 @@ import {
     isAtTarget,
     moveTowards,
     setRoute,
+    takeStride,
 } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
 import { depositCash } from "@/game/features/economy";
@@ -209,7 +210,12 @@ export function customersSystem(game: Game, dt: number): void {
         if (customer.phase !== "inactive") beginStep(customer);
     }
     spawnSystem(game, dt);
-    for (const customer of game.world.customers.slots) moveCustomer(customer, dt);
+    for (const customer of game.world.customers.slots) {
+        moveCustomer(customer, dt);
+        if (customer.phase === "inactive") continue;
+        const foot = takeStride(customer, BALANCE.strideLength);
+        if (foot) game.events.emit("personStepped", { foot, x: customer.x, z: customer.z });
+    }
     serveSystem(game, dt);
 }
 

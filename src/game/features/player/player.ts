@@ -2,7 +2,7 @@ import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 import { isWithin } from "@/game/core/math/vec2";
-import { beginStep, createMover } from "@/game/core/movement/mover";
+import { beginStep, createMover, takeStride } from "@/game/core/movement/mover";
 import { constrainToTerrain } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { PlayerActivity, PlayerWorld } from "@/game/state/gameWorld";
@@ -30,6 +30,8 @@ export function playerMovementSystem(game: Game, dt: number): void {
     const magnitude = Math.hypot(intentX, intentZ);
     if (magnitude < 0.05) {
         player.activity = "idle";
+        // The first step after setting off lands a half stride in, so walking answers at once.
+        player.strideDistance = BALANCE.strideLength / 2;
         return;
     }
     const distance = BALANCE.player.walkSpeed * magnitude * dt;
@@ -38,6 +40,8 @@ export function playerMovementSystem(game: Game, dt: number): void {
     player.heading = Math.atan2(intentX, intentZ);
     constrainToTerrain(game, player, BALANCE.player.radius);
     player.activity = "walking";
+    const foot = takeStride(player, BALANCE.strideLength);
+    if (foot) game.events.emit("playerStepped", { foot });
 }
 
 export function isPlayerWithin(game: Game, point: Point, radius: number): boolean {

@@ -3,6 +3,7 @@ import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
+import type { Foot } from "@/game/core/movement/mover";
 import type { InventoryId } from "./gameState";
 
 /**
@@ -22,6 +23,10 @@ export interface GameEvents {
         resource: ResourceId;
         amount: number;
     };
+    /** The player's foot lands while walking (sound and snow effects). */
+    playerStepped: { foot: Foot };
+    /** An employee's or customer's foot lands while walking (a much quieter step sound, heard only nearby). */
+    personStepped: { foot: Foot; x: number; z: number };
     /** The player is at their spot but can't carry more. Fires once per stay. */
     inventoryFull: { inventory: InventoryId };
     saleCompleted: { booth: BoothId; customerSlot: number; quantity: number; money: number };

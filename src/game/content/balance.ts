@@ -18,6 +18,8 @@ export const BALANCE = {
         /** Collision radius against buildings. */
         radius: 0.45,
     },
+    /** Metres anyone walks between footsteps (one foot at a time). */
+    strideLength: 1.3,
     /** One unit moves between inventories every `interval` seconds. */
     transfers: { interval: 0.1 },
     /** Time the player must stand on a storage pad before it reacts. */

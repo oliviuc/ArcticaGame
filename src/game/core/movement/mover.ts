@@ -5,6 +5,8 @@ import type { Point } from "@/game/core/math/vec2";
  * from the start of the current step so rendering can interpolate between steps.
  * `heading` is the rotation around +Y; 0 faces +z.
  */
+export type Foot = "left" | "right";
+
 export interface Mover {
     x: number;
     z: number;
@@ -12,6 +14,10 @@ export interface Mover {
     prevZ: number;
     heading: number;
     prevHeading: number;
+    /** Metres walked since the last footstep. */
+    strideDistance: number;
+    /** The foot that steps next. */
+    nextFoot: Foot;
 }
 
 /** A mover that walks a list of waypoints, then a final target. */
@@ -25,7 +31,16 @@ export interface RouteWalker extends Mover {
 const NO_ROUTE: readonly Point[] = [];
 
 export function createMover(x: number, z: number, heading = 0): Mover {
-    return { x, z, prevX: x, prevZ: z, heading, prevHeading: heading };
+    return {
+        x,
+        z,
+        prevX: x,
+        prevZ: z,
+        heading,
+        prevHeading: heading,
+        strideDistance: 0,
+        nextFoot: "left",
+    };
 }
 
 export function createRouteWalker(x: number, z: number, heading = 0): RouteWalker {
@@ -43,6 +58,19 @@ export function beginStep(mover: Mover): void {
     mover.prevX = mover.x;
     mover.prevZ = mover.z;
     mover.prevHeading = mover.heading;
+}
+
+/**
+ * Counts the distance covered this step (since `beginStep`) towards a footstep. Returns the
+ * foot that lands, or null. Strides are longer than one step's travel, so at most one lands.
+ */
+export function takeStride(mover: Mover, strideLength: number): Foot | null {
+    mover.strideDistance += Math.hypot(mover.x - mover.prevX, mover.z - mover.prevZ);
+    if (mover.strideDistance < strideLength) return null;
+    mover.strideDistance -= strideLength;
+    const foot = mover.nextFoot;
+    mover.nextFoot = foot === "left" ? "right" : "left";
+    return foot;
 }
 
 export function headingTowards(fromX: number, fromZ: number, toX: number, toZ: number): number {

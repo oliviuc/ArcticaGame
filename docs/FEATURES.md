@@ -51,6 +51,7 @@ Depends on: core, content
 Responsibility: the player character's movement and activity (`idle | walking | fishing | working`).
 
 - Commands: `setMoveIntent(game, x, z)` (unit circle, from joystick or keys)
+- Events: `playerStepped { foot }` (every `BALANCE.strideLength` metres really walked, alternating feet; drives the footstep sound). Employees and customers emit `personStepped { foot }` the same way (from `staffSystem` and `customersSystem`, using `takeStride` in `core/movement/mover.ts`)
 - Queries: `isPlayerWithin(game, point, radius)`, `PLAYER_INVENTORY`
 - Helpers for interaction systems: `markPlayerBusy(game, activity)`, `facePlayerTowards(game, point)`
 - System: `playerMovementSystem`

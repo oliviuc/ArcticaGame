@@ -19,6 +19,16 @@ const SOUNDS = {
         maxVoices: 3,
         streak: { step: 0.025, max: 0.3, resetMs: 250 },
     },
+    /** Light, muffled snow crunch; the foot sets a slightly different pitch so steps alternate. */
+    footstep: { src: "/audio/footstep.mp3", volume: 0.01, minIntervalMs: 120, pitchJitter: 0.07 },
+    /** Everyone else's steps: the same crunch, barely there, on its own throttled voice. */
+    personFootstep: {
+        src: "/audio/footstep.mp3",
+        volume: 0.01,
+        minIntervalMs: 90,
+        pitchJitter: 0.12,
+        maxVoices: 5,
+    },
     /**
      * The same pop for what employees do (a fisherman's catch and unloading, a salesperson
      * stocking up and restocking). A separate, quieter voice with its own throttle, so four
@@ -50,6 +60,12 @@ const SOUNDS = {
     full: { src: "/audio/full.mp3", volume: 0.4, maxVoices: 1 },
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
 } as const satisfies Record<string, SoundDef>;
+
+/** Tuning that depends on game values rather than on the sound itself. */
+const TUNING = {
+    /** Other people's footsteps fade out over this many metres from the player. */
+    footstepRange: 30,
+} as const;
 
 /** Menu and button feedback, reusing the game's sounds at other pitches so it all matches. */
 const UI_SOUNDS = {
@@ -83,6 +99,19 @@ export function connectGameSounds(game: Game): GameSounds {
         game.events.on("resourceTransferred", ({ from, to }) => {
             const byPlayer = from === PLAYER_INVENTORY || to === PLAYER_INVENTORY;
             player.play(byPlayer ? "pop" : "workerPop");
+        }),
+        game.events.on("playerStepped", ({ foot }) =>
+            player.play("footstep", { rate: foot === "left" ? 0.94 : 1.04 }),
+        ),
+        game.events.on("personStepped", ({ foot, x, z }) => {
+            // Only people near the player are heard, fading out to nothing at the range.
+            const { x: px, z: pz } = game.world.player;
+            const closeness = 1 - Math.hypot(x - px, z - pz) / TUNING.footstepRange;
+            if (closeness <= 0) return;
+            player.play("personFootstep", {
+                rate: foot === "left" ? 0.94 : 1.04,
+                volume: closeness * closeness,
+            });
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         // One pop per step of the collection, so it runs and climbs like unloading fish.
