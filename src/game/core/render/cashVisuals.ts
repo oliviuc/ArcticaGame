@@ -21,7 +21,7 @@ export const CASH_COLORS = {
 } as const;
 
 /** Size of one bundle in metres (oversized like every carried item, so it reads from afar). */
-export const CASH_BUNDLE = { width: 0.7, height: 0.13, depth: 0.34 } as const;
+export const CASH_BUNDLE = { width: 0.9, height: 0.17, depth: 0.44 } as const;
 
 function coloredBox(
     width: number,

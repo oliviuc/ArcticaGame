@@ -15,13 +15,13 @@ import { STORAGE_CAPACITY, STORAGE_INVENTORY } from "@/game/features/storage";
 
 const { center, dropPad, takePad, padRadius } = MAP.storage;
 
-/** Fish pile: 4 x 6 per layer inside the shelter, up to 100. */
+/** Fish pile: 3 x 6 per layer inside the shelter (clear of the barrels and crate), up to 100. */
 const PILE_LAYOUT = {
-    columns: 4,
+    columns: 3,
     rows: 6,
-    spacingX: 0.62,
-    spacingZ: 0.36,
-    origin: [0, 0.32, 0] as const,
+    spacingX: 0.76,
+    spacingZ: 0.44,
+    origin: [0, 0.32, -0.18] as const,
 };
 
 function StorageLabel({ game }: Pick<SceneProps, "game">) {

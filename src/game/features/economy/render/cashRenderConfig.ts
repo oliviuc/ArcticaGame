@@ -12,8 +12,8 @@ export const CASH_PILE_VISUAL = {
     layout: {
         columns: 2,
         rows: 2,
-        spacingX: 0.76,
-        spacingZ: 0.4,
+        spacingX: 0.96,
+        spacingZ: 0.5,
         origin: [0, 0, 0],
         yawJitter: 0.12,
     } satisfies StackLayout,
@@ -22,7 +22,7 @@ export const CASH_PILE_VISUAL = {
     /** Piles sit flat on the ground; skipping their shadows saves a draw call each. */
     castShadow: false,
     /** The amount label's bottom edge sits here, just above a full pile. */
-    labelHeight: 1.15,
+    labelHeight: 1.5,
 } as const;
 
 export const MAX_PILE_BUNDLES =

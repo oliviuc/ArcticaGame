@@ -27,9 +27,9 @@ import type { SceneProps } from "@/game/state/game";
 const DISPLAY_LAYOUT = {
     columns: 3,
     rows: 4,
-    spacingX: 0.6,
-    spacingZ: 0.34,
-    origin: [0, 0.98, 0.05] as const,
+    spacingX: 0.74,
+    spacingZ: 0.42,
+    origin: [0, 1, -0.18] as const,
     yaw: 0,
 };
 

@@ -12,7 +12,7 @@ export interface ResourceVisual {
 }
 
 export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
-    fish: { icon: "🐟", prop: "fish", flat: [Math.PI / 2, 0, 0], thickness: 0.17 },
+    fish: { icon: "🐟", prop: "fish", flat: [Math.PI / 2, 0, 0], thickness: 0.22 },
 };
 
 /** How units are arranged in a stack, relative to its parent. */
@@ -35,7 +35,7 @@ export const BACK_STACK: StackLayout = {
     rows: 1,
     spacingX: 0,
     spacingZ: 0,
-    origin: [0, 0.95, -0.55],
+    origin: [0, 0.95, -0.62],
 };
 
 /** Two columns for big loads (salespeople carry 20). */
@@ -44,5 +44,5 @@ export const WIDE_BACK_STACK: StackLayout = {
     rows: 1,
     spacingX: 0.5,
     spacingZ: 0,
-    origin: [0, 0.95, -0.55],
+    origin: [0, 0.95, -0.62],
 };

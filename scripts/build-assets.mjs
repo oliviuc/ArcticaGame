@@ -78,7 +78,7 @@ const PROPS = [
     ["holiday-kit", "sled-long"],
     ["holiday-kit", "bench", 1.4], // seat height ~0.5 m
     ["holiday-kit", "snowman", 1.6], // person-sized
-    ["survival-kit", "fish"],
+    ["survival-kit", "fish", 3.5], // 0.72 m: oversized like every carried item, so it reads from afar
     ["survival-kit", "barrel"],
     ["survival-kit", "barrel-open"],
     ["survival-kit", "box"],
