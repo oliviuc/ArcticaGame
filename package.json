@@ -1,27 +1,45 @@
 {
-  "name": "arctica-game",
-  "version": "0.1.0",
-  "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
-  },
-  "dependencies": {
-    "next": "16.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "babel-plugin-react-compiler": "1.0.0",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.1",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  }
+    "name": "arctica-game",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "dependencies": {
+        "@react-three/drei": "^10.7.9",
+        "@react-three/fiber": "^9.8.2",
+        "@react-three/postprocessing": "^3.2.2",
+        "@react-three/rapier": "^2.2.0",
+        "@recast-navigation/core": "^0.44.0",
+        "@recast-navigation/three": "^0.44.0",
+        "@recast-navigation/wasm": "^0.44.0",
+        "@use-gesture/react": "^10.3.1",
+        "bitecs": "^0.4.0",
+        "next": "16.5.1",
+        "postprocessing": "^6.39.6",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "three": "^0.187.0",
+        "three-mesh-bvh": "^0.10.1",
+        "zustand": "^5.1.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/turbopack": "4.3.3",
+        "@types/node": "^20",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "@types/three": "^0.187.0",
+        "babel-plugin-react-compiler": "1.0.0",
+        "eslint": "^10",
+        "eslint-config-next": "16.5.1",
+        "eslint-config-prettier": "^10.2.0",
+        "prettier": "^3.10.2",
+        "tailwindcss": "4.3.3",
+        "typescript": "^5"
+    }
 }
