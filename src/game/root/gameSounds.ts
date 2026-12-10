@@ -35,17 +35,8 @@ const SOUNDS = {
         maxVoices: 3,
         streak: { step: 0.04, max: 0.24, resetMs: 2200 },
     },
-    /** Each bundle picked up from a cash pile; a long collection climbs in pitch. */
-    cashCollect: {
-        src: "/audio/cash-collect.mp3",
-        volume: 0.3,
-        minIntervalMs: 45,
-        pitchJitter: 0.03,
-        maxVoices: 4,
-        streak: { step: 0.035, max: 0.5, resetMs: 300 },
-    },
-    /** Rounds off a big collection. */
-    cashBonus: { src: "/audio/cash-bonus.mp3", volume: 0.45, maxVoices: 1 },
+    /** Collecting a cash pile, of any size: one full, satisfying sound the moment it starts. */
+    cashCollect: { src: "/audio/cash-collect.mp3", volume: 0.45, maxVoices: 1 },
     /** Each bill paid into a pad, in rhythm; pitch rises as the price fills. */
     payment: { src: "/audio/payment.mp3", volume: 0.34, minIntervalMs: 90, pitchJitter: 0.03 },
     build: { src: "/audio/build.mp3", volume: 0.55, maxVoices: 1 },
@@ -60,13 +51,9 @@ const TUNING = {
     stackRate: { empty: 0.92, full: 1.25 },
     /** Payment pitch from the first to the last dollar of a price. */
     paymentRate: { start: 0.9, end: 1.3 },
-    /** A collection worth at least this much ends with `cashBonus`... */
-    bonusMinAmount: 100,
-    /** ...pitched up a little more the bigger it was (up to +15%). */
+    /** The collection sound is pitched up a little more the bigger the collection (up to +15%). */
     bonusRatePerDollar: 0.0001,
     bonusMaxRateBoost: 0.15,
-    /** Collections further apart than this are counted separately. */
-    collectionGapMs: 400,
 } as const;
 
 /** Menu and button feedback, reusing the game's sounds at other pitches so it all matches. */
@@ -93,8 +80,8 @@ export interface GameSounds {
 /** Plays feedback sounds for simulation events until disposed. */
 export function connectGameSounds(game: Game): GameSounds {
     const player = createSoundPlayer(SOUNDS);
-    let collected = 0;
-    let lastCollect = -Infinity;
+    /** A collection has started but its pile isn't empty yet. */
+    let collecting = false;
 
     const playStack = () => {
         const state = game.store.getState();
@@ -117,15 +104,15 @@ export function connectGameSounds(game: Game): GameSounds {
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         game.events.on("cashCollected", ({ amount, remaining }) => {
-            const now = performance.now();
-            if (now - lastCollect > TUNING.collectionGapMs) collected = 0;
-            lastCollect = now;
-            collected += amount;
-            player.play("cashCollect");
-            if (remaining > 0 || collected < TUNING.bonusMinAmount) return;
-            const boost = Math.min(collected * TUNING.bonusRatePerDollar, TUNING.bonusMaxRateBoost);
-            player.play("cashBonus", { rate: 1 + boost });
-            collected = 0;
+            // The first step of a collection plays it at once, sized by the whole pile.
+            if (!collecting) {
+                const boost = Math.min(
+                    (amount + remaining) * TUNING.bonusRatePerDollar,
+                    TUNING.bonusMaxRateBoost,
+                );
+                player.play("cashCollect", { rate: 1 + boost });
+            }
+            collecting = remaining > 0;
         }),
         game.events.on("purchasePaid", ({ purchase }) => {
             const progress = getPaid(game.store.getState(), purchase) / PURCHASES[purchase].cost;

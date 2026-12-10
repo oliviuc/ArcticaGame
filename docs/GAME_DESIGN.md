@@ -79,7 +79,7 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 **Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
 
-**Sound**: soft, bubbly and short. A pop when a fish is caught and a pluck as each unit lands in the bag (higher as the bag fills); a quick run of pops that climbs in pitch while unloading; a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); rising bloops while collecting cash, climbing through a long collection and capped off with a bigger bloop for $100+; rhythmic plucks while paying a pad, rising as the price fills; a short pizzicato flourish for a new booth and a chime for a hire. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
+**Sound**: soft, bubbly and short. A pop when a fish is caught and a pluck as each unit lands in the bag (higher as the bag fills); a quick run of pops that climbs in pitch while unloading; a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); one full, satisfying flourish the instant a cash pile starts being collected, whatever its size (a little higher the bigger the pile); rhythmic plucks while paying a pad, rising as the price fills; a short pizzicato flourish for a new booth and a chime for a hire. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
 
 ## Open questions
 
