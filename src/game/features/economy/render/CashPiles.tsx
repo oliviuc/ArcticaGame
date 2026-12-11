@@ -29,7 +29,13 @@ function PileLabel({ game, pile }: Pick<SceneProps, "game"> & { pile: CashPileId
 export function CashPiles({ game }: SceneProps) {
     const unit = useMemo<StackUnit>(() => {
         const { geometry, material } = getCashBundle();
-        return { geometry, material, flat: [0, 0, 0], thickness: CASH_BUNDLE.height };
+        return {
+            geometry,
+            material,
+            flat: [0, 0, 0],
+            thickness: CASH_BUNDLE.height * CASH_PILE_VISUAL.bundleScale,
+            scale: CASH_PILE_VISUAL.bundleScale,
+        };
     }, []);
     return (
         <group>

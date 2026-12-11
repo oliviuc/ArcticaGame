@@ -8,21 +8,23 @@ import type { StackLayout } from "@/game/core/render/UnitStack";
 export const CASH_PILE_VISUAL = {
     /** Money one drawn bundle stands for. */
     dollarsPerBundle: 5,
-    /** 2 x 2 bundles per layer, bills slightly askew. */
+    /** Piles are drawn with bigger, thicker bundles than the ones carried or flown. */
+    bundleScale: 1.3,
+    /** 2 x 3 bundles per layer, bills slightly askew. */
     layout: {
         columns: 2,
-        rows: 2,
-        spacingX: 0.96,
-        spacingZ: 0.5,
+        rows: 3,
+        spacingX: 1.22,
+        spacingZ: 0.6,
         origin: [0, 0, 0],
         yawJitter: 0.12,
     } satisfies StackLayout,
-    /** Layers before the pile stops growing (12 x 4 = 48 bundles, i.e. $240 and up). */
+    /** Layers before the pile stops growing (12 x 6 = 72 bundles, i.e. $360 and up). */
     maxLayers: 12,
     /** Piles sit flat on the ground; skipping their shadows saves a draw call each. */
     castShadow: false,
     /** The amount label's bottom edge sits here, just above a full pile. */
-    labelHeight: 1.5,
+    labelHeight: 2.1,
 } as const;
 
 export const MAX_PILE_BUNDLES =
@@ -37,7 +39,11 @@ export function bundlesFor(amount: number): number {
 /** Height of the top of a pile holding `amount`, where flying bills land and leave. */
 export function pileTopFor(amount: number): number {
     const { columns, rows } = CASH_PILE_VISUAL.layout;
-    return Math.ceil(bundlesFor(amount) / (columns * rows)) * CASH_BUNDLE.height;
+    return (
+        Math.ceil(bundlesFor(amount) / (columns * rows)) *
+        CASH_BUNDLE.height *
+        CASH_PILE_VISUAL.bundleScale
+    );
 }
 
 /** Flying bills: seconds in the air, arc height (m) and how often payments throw one. */
