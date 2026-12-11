@@ -188,13 +188,13 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
 async function buyEverything(page: Page) {
     await standAt(page, ...DOCK_1, 3);
     await standAt(page, -6, 6.65, 12); // first sale unlocks hiring
-    await page.evaluate(() => window.__arcticGame!.grantMoney(1550));
+    await page.evaluate(() => window.__arcticGame!.grantMoney(1250));
     const pads: readonly (readonly [number, number])[] = [
         [-16.3, -0.65],
         [-8.9, 9.5],
         [-13.7, 0.85],
         [-2.6, 8.1], // the market's second counter
-        [0.4, 9],
+        [-8.9, 9.5], // the second salesperson, on the first one's pad
         [-11.1, 2.35],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);

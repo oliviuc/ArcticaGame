@@ -39,7 +39,7 @@ White glyphs on the pay plates, drawn from their SVG path data inlined in code (
 | Glyph                      | Used for                      | Source                                                                           | Author                     | Licence    |
 | -------------------------- | ----------------------------- | -------------------------------------------------------------------------------- | -------------------------- | ---------- |
 | `fishing` (fish on a hook) | Fisherman hire/upgrade plates | game-icons.net, https://game-icons.net/1x1/delapouite/fishing.html               | Delapouite                 | CC BY 3.0  |
-| `cash-register`            | Salesperson hire plates       | Material Design Icons, https://pictogrammers.com/library/mdi/icon/cash-register/ | Pictogrammers (Templarian) | Apache 2.0 |
+| `account-cash`             | Salesperson hire plates       | Material Design Icons, https://pictogrammers.com/library/mdi/icon/account-cash/  | Pictogrammers (Templarian) | Apache 2.0 |
 | `storefront`               | Booth build plates            | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
 | `arrow-up-bold`            | Upgrade badge on plates       | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
 | `home`                     | House upgrade plate           | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |

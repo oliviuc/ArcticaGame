@@ -37,8 +37,9 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_1" },
     },
     /*
-     * Each salesperson's pad sits beside their counter, off the stall's outer front corner, where
-     * the camera always sees it (behind the stall, the awning and sign hid it).
+     * Salespeople are hired on one pad, beside the stall's front west corner where the camera
+     * always sees it: the second takes it over once the first is hired and the market has its
+     * second counter, for a little more.
      */
     salesperson_1: {
         cost: 100,
@@ -63,10 +64,10 @@ const PURCHASE_DATA = {
         effect: { kind: "build", booth: "booth_2" },
     },
     salesperson_2: {
-        cost: 500,
-        position: { x: 0.4, z: 9 },
+        cost: 200,
+        position: { x: -8.9, z: 9.5 },
         radius: 0.95,
-        requires: [{ purchase: "booth_2" }],
+        requires: [{ purchase: "salesperson_1" }, { purchase: "booth_2" }],
         effect: { kind: "hire", worker: "salesperson_2" },
     },
     fisherman_3: {

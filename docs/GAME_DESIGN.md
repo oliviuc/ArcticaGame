@@ -29,9 +29,9 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 | Fisherman 2            | $150 | Fisherman 1                                                    |
 | Fisherman 3            | $350 | Fisherman 2                                                    |
 | Market: second counter | $400 | Fisherman 1                                                    |
-| Salesperson 2          | $500 | Market: second counter                                         |
+| Salesperson 2          | $200 | Salesperson 1 and Market: second counter                       |
 
-Total $1,550 (310 fish). Each fisherman's plate sits on the shore behind their dock; each salesperson's sits beside their counter, off the stall's outer front corner, in plain view. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (Level 2 will let the market grow further, to sell other goods; not designed yet.)
+Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (Level 2 will let the market grow further, to sell other goods; not designed yet.)
 
 Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge and three level pips), one level at a time:
 

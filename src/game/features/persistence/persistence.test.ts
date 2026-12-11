@@ -23,7 +23,7 @@ describe("persistence", () => {
         addResource(game, "booth:booth_1", "fish", 9);
         payTowardsPurchase(game, "fisherman_1", 50);
         payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost);
-        payTowardsPurchase(game, "salesperson_2", 60); // partial
+        payTowardsPurchase(game, "fisherman_2", 60); // partial
         depositCash(game, "market", 35); // uncollected
         advanceSeconds(game, 1);
 
@@ -35,7 +35,7 @@ describe("persistence", () => {
         expect(state.inventories.storage.items.fish).toBeGreaterThanOrEqual(42);
         expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
         expect(state.staff.hired).toEqual(["fisherman_1"]);
-        expect(state.purchases.paid.salesperson_2).toBe(60);
+        expect(state.purchases.paid.fisherman_2).toBe(60);
         expect(state.tutorial.step).toBe(game.store.getState().tutorial.step);
         // Hired workers come back at their workplace.
         expect(restored.world.staff.workers.map((w) => w.id)).toEqual(["fisherman_1"]);
