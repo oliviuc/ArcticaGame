@@ -6,6 +6,7 @@ import { Joystick } from "@/game/features/player/ui/Joystick";
 import { useKeyboardMovement } from "@/game/features/player/ui/useKeyboardMovement";
 import { LevelBadge } from "@/game/features/progression/ui/LevelBadge";
 import { LevelCompleteToast } from "@/game/features/progression/ui/LevelCompleteToast";
+import { AreaUnlockedBanner } from "@/game/features/terrain/ui/AreaUnlockedBanner";
 import { TutorialHint } from "@/game/features/tutorial/ui/TutorialHint";
 import type { Game } from "@/game/state/game";
 
@@ -29,6 +30,7 @@ export function Hud({ game }: { game: Game }) {
                 <TutorialHint game={game} />
             </div>
             <LevelCompleteToast game={game} />
+            <AreaUnlockedBanner game={game} />
         </>
     );
 }

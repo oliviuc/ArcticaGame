@@ -8,6 +8,7 @@ import { MAP } from "@/game/content/map";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
+import { popScale } from "@/game/core/render/popIn";
 import { Prop } from "@/game/core/render/Prop";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { StockLabel } from "@/game/core/render/StockLabel";
@@ -38,12 +39,6 @@ const STOCK_LABEL_Y = 2.9;
 const SHELTER: readonly PropPiece[] = [
     { id: "structure-roof", x: 0, z: SHELTER_Z, scale: [1.9, 1.45, 1] },
 ];
-
-/** Overshooting pop used when a booth appears. */
-function popScale(t: number): number {
-    if (t >= 1) return 1;
-    return Math.sin(t * Math.PI * 0.5) * (1 + 0.25 * Math.sin(t * Math.PI));
-}
 
 function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
     const group = useRef<Group>(null);

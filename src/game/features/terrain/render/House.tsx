@@ -1,7 +1,12 @@
 "use client";
 
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import type { Group } from "three";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
+import { popScale } from "@/game/core/render/popIn";
+import { REVEAL, type RevealClock } from "./mapReveal";
 
 /** Holiday-kit tiles are 2.5 m after normalisation. */
 const TILE = 2.5;
@@ -113,10 +118,31 @@ const HOUSES: { readonly [L in MapLevel]: readonly PropPiece[] } = {
     2: buildHouse(2),
 };
 
+/** The house's squash and stretch as it springs up, at `t` 0..1 of its pop. */
+function springHouse(group: Group, t: number): void {
+    // Never quite flat: a zero scale would leave the see-through test nothing to invert.
+    const up = Math.max(popScale(t), 0.02);
+    // Wide while low, a little narrow while it shoots past its height.
+    const wide = 1 + (1 - up) * 0.35;
+    group.scale.set(wide, up, wide);
+}
+
 /**
  * The settlement's main building at the top of the map: a hut, upgraded to a log cabin with the
  * map. Merged into a few draw calls; see-through around the player when they walk behind it.
+ * Upgraded, it springs up out of a squashed heap (the reveal, mapReveal.ts).
  */
-export function House({ level }: { level: MapLevel }) {
-    return <MergedProps pieces={HOUSES[level]} seeThrough />;
+export function House({ level, reveal }: { level: MapLevel; reveal: RevealClock }) {
+    const group = useRef<Group>(null);
+    const { center } = MAP_LEVELS[level].house;
+    useFrame(() => {
+        if (group.current) springHouse(group.current, reveal.elapsed / REVEAL.house);
+    });
+    return (
+        <group ref={group} position={[center.x, 0, center.z]}>
+            <group position={[-center.x, 0, -center.z]}>
+                <MergedProps pieces={HOUSES[level]} seeThrough />
+            </group>
+        </group>
+    );
 }

@@ -213,14 +213,20 @@ function boundaryWalls(level: MapLevel): PropPiece[] {
 /** Walls are merged in squares this big, so the ones off screen are not drawn. */
 const WALL_CHUNK_SIZE = 36;
 
+/** Every rock of each level's walls (for the reveal, which moves them one by one). */
+export const WALL_ROCKS: { readonly [L in MapLevel]: readonly PropPiece[] } = {
+    1: boundaryWalls(1),
+    2: boundaryWalls(2),
+};
+
 /**
  * Nothing grows past the walls: they are the edge of the world at each map level. Grouped by
  * square: as one mesh, level 2's 213 rocks were drawn whole, twice with the shadow pass (340k
  * triangles in view at the start instead of 205k).
  */
 export const BOUNDARY_WALLS: { readonly [L in MapLevel]: readonly (readonly PropPiece[])[] } = {
-    1: chunkPieces(boundaryWalls(1), WALL_CHUNK_SIZE),
-    2: chunkPieces(boundaryWalls(2), WALL_CHUNK_SIZE),
+    1: chunkPieces(WALL_ROCKS[1], WALL_CHUNK_SIZE),
+    2: chunkPieces(WALL_ROCKS[2], WALL_CHUNK_SIZE),
 };
 
 /** Hand-placed decoration inside the settlement (never on paths or pads). */

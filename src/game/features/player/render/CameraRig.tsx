@@ -2,10 +2,12 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type RefObject } from "react";
-import { Vector3, type DirectionalLight } from "three";
-import { damp, interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { Fog, Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
+import { getCameraShot, stepCameraShot } from "@/game/core/render/cameraShot";
+import { damp, interpolateMover, lerp, type GroundPose } from "@/game/core/render/interpolate";
 import { setSeeThroughTarget } from "@/game/core/render/seeThrough";
 import type { SceneProps } from "@/game/state/game";
+import { isPlayerWalking } from "../player";
 
 /** Fixed viewing angle: about 55 degrees down, looking north (-z). */
 const PITCH = (55 * Math.PI) / 180;
@@ -26,19 +28,24 @@ interface CameraRigProps extends SceneProps {
 
 /**
  * Follows the player smoothly at a constant angle and distance, and keeps them visible through
- * buildings in the way (the see-through circle follows the player).
+ * buildings in the way (the see-through circle follows the player). A camera shot
+ * (core/render/cameraShot.ts) pulls it back to another framing for a moment; the fog and the far
+ * plane move back with it, so the wider view stays clear.
  */
 export function CameraRig({ game, clock, sun }: CameraRigProps) {
     const focus = useRef<Vector3 | null>(null);
     const pose = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const offset = useMemo(() => new Vector3(), []);
+    const view = useMemo(() => new Vector3(), []);
+    /** The fog and far plane the game root set up, for the follow distance. */
+    const depth = useRef<{ near: number; far: number; cameraFar: number } | null>(null);
     const sunOffset = useMemo(() => new Vector3(8, 18, 6), []);
     const sunAxes = useMemo(
         () => ({ right: new Vector3(), up: new Vector3(), focus: new Vector3() }),
         [],
     );
 
-    useFrame(({ camera, size }, delta) => {
+    useFrame(({ camera, scene, size }, delta) => {
         interpolateMover(game.world.player, clock.alpha, pose.current);
         setSeeThroughTarget(pose.current.x, pose.current.z);
         const target = focus.current ?? new Vector3(pose.current.x, 0, pose.current.z);
@@ -46,13 +53,26 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
         const t = damp(FOLLOW_SHARPNESS, delta);
         target.x += (pose.current.x - target.x) * t;
         target.z += (pose.current.z + LOOK_AHEAD_Z - target.z) * t;
-        const distance = viewDistance(size.width, size.height);
+        const follow = Math.min(
+            Math.max(viewDistance(size.width, size.height, VISIBLE_WIDTH), MIN_DISTANCE),
+            MAX_DISTANCE,
+        );
+        let distance = follow;
+        view.copy(target);
+        const shotWeight = stepCameraShot(delta, isPlayerWalking(game));
+        const shot = getCameraShot();
+        if (shot && shotWeight > 0) {
+            view.set(lerp(target.x, shot.x, shotWeight), 0, lerp(target.z, shot.z, shotWeight));
+            const wide = Math.max(viewDistance(size.width, size.height, shot.width), follow);
+            distance = lerp(follow, wide, shotWeight);
+        }
+        pushBackDepth(scene.fog, camera as PerspectiveCamera, distance - follow, depth);
         offset.set(0, Math.sin(PITCH) * distance, Math.cos(PITCH) * distance);
-        camera.position.copy(target).add(offset);
-        camera.lookAt(target);
+        camera.position.copy(view).add(offset);
+        camera.lookAt(view);
         const light = sun?.current;
         if (light) {
-            snapToShadowTexels(light, target, sunOffset, sunAxes);
+            snapToShadowTexels(light, view, sunOffset, sunAxes);
             light.position.copy(light.target.position).add(sunOffset);
             light.target.updateMatrixWorld();
         }
@@ -61,12 +81,33 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
     return null;
 }
 
-/** Distance at which VISIBLE_WIDTH metres fit across the screen at the player. */
-function viewDistance(width: number, height: number): number {
+/** Distance at which `visibleWidth` metres fit across the screen at the point looked at. */
+function viewDistance(width: number, height: number, visibleWidth: number): number {
     const aspect = width / Math.max(height, 1);
     const halfV = (CAMERA_FOV * Math.PI) / 360;
-    const needed = VISIBLE_WIDTH / 2 / (Math.tan(halfV) * aspect);
-    return Math.min(Math.max(needed, MIN_DISTANCE), MAX_DISTANCE);
+    return visibleWidth / 2 / (Math.tan(halfV) * aspect);
+}
+
+/**
+ * Moves the fog and the far plane `extra` metres further out than the game root set them, so
+ * a camera pulled back for a shot sees as clearly as it does following the player.
+ */
+function pushBackDepth(
+    fog: unknown,
+    camera: PerspectiveCamera,
+    extra: number,
+    base: { current: { near: number; far: number; cameraFar: number } | null },
+): void {
+    if (!(fog instanceof Fog)) return;
+    base.current ??= { near: fog.near, far: fog.far, cameraFar: camera.far };
+    const { near, far, cameraFar } = base.current;
+    fog.near = near + extra;
+    fog.far = far + extra;
+    const wantedFar = cameraFar + extra;
+    if (camera.far !== wantedFar) {
+        camera.far = wantedFar;
+        camera.updateProjectionMatrix();
+    }
 }
 
 /**

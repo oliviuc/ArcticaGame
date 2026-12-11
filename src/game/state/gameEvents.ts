@@ -1,6 +1,7 @@
 import type { BoothId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
+import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
 import type { Foot } from "@/game/core/movement/mover";
@@ -37,4 +38,6 @@ export interface GameEvents {
     purchasePaid: { purchase: PurchaseId; amount: number };
     purchaseCompleted: { purchase: PurchaseId };
     levelCompleted: { level: number };
+    /** The map grew (the house upgrade): the reveal, the camera's pull-back and the banner. */
+    mapExpanded: { from: MapLevel; level: MapLevel };
 }

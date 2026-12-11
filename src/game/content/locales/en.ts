@@ -30,6 +30,10 @@ export const en = {
         storageFull: "Storage full",
         noFish: "No fish",
     },
+    areaUnlocked: {
+        title: "New area unlocked!",
+        subtitle: "Your cabin is built. The forest is open!",
+    },
     levelComplete: {
         title: "Fishing Business Established!",
         subtitle: "Level {{level}} complete. Keep it running!",

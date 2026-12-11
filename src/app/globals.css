@@ -882,6 +882,109 @@ body {
     }
 }
 
+/* ---------- Map reveal banner ---------- */
+
+.area-banner {
+    position: absolute;
+    left: 50%;
+    top: calc(env(safe-area-inset-top) + 128px);
+    z-index: 80;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: 92%;
+    text-align: center;
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: area-banner 4.4s 0.25s both;
+}
+
+.area-banner__title {
+    position: relative;
+    overflow: hidden;
+    padding: 10px 26px 12px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffe27a 0%, #ffc23d 55%, #f5a11c 100%);
+    color: #6a3a00;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 0 rgb(255 255 255 / 55%);
+    box-shadow:
+        0 5px 0 #c77712,
+        0 12px 26px rgb(0 0 0 / 28%);
+}
+
+/* A shine sweeping across the title once it has landed. */
+.area-banner__title::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 -60%;
+    width: 45%;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 75%), transparent);
+    transform: skewX(-20deg);
+    animation: area-banner-shine 0.9s 0.9s ease-out both;
+}
+
+.area-banner__sub {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--chip-bg);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: var(--chip-shadow);
+}
+
+@keyframes area-banner {
+    0% {
+        opacity: 0;
+        transform: translateX(-50%) scale(0.3) rotate(-8deg);
+    }
+    9% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1.18) rotate(2deg);
+    }
+    15% {
+        transform: translateX(-50%) scale(0.94) rotate(-1deg);
+    }
+    21% {
+        transform: translateX(-50%) scale(1.03) rotate(0deg);
+    }
+    26% {
+        transform: translateX(-50%) scale(1);
+    }
+    86% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-18px) scale(0.92);
+    }
+}
+
+@keyframes area-banner-shine {
+    from {
+        left: -60%;
+    }
+    to {
+        left: 120%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .area-banner {
+        animation-name: toast;
+    }
+
+    .area-banner__title::after {
+        animation: none;
+    }
+}
+
 /* ---------- World labels (drei Html, screen-aligned) ---------- */
 
 .world-label {

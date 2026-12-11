@@ -142,6 +142,8 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         }),
         game.events.on("inventoryFull", () => player.play("full")),
         game.events.on("levelCompleted", () => player.play("levelComplete")),
+        // The fanfare over the map's reveal (the purchase's own chime plays too).
+        game.events.on("mapExpanded", () => player.play("levelComplete")),
     ];
     return {
         setMuted: (muted: boolean) => player.setMuted(muted),

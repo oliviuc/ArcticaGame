@@ -18,21 +18,26 @@ function hash(n: number): number {
     return hashNoise(n, 41.3, 289.1);
 }
 
-/** The level's trees (mapShapes.ts) as props, grouped by square. */
-function forestChunks(level: MapLevel): PropPiece[][] {
-    const pieces = MAP_SHAPES[level].trees.map((tree, i): PropPiece => ({
+/** The level's trees (mapShapes.ts) as props. */
+function forestTrees(level: MapLevel): PropPiece[] {
+    return MAP_SHAPES[level].trees.map((tree, i): PropPiece => ({
         id: TREE_MODELS[Math.floor(hash(i) * TREE_MODELS.length)] ?? TREE_MODELS[0],
         x: tree.x,
         z: tree.z,
         rotation: hash(i + 0.5) * Math.PI * 2,
         scale: tree.size,
     }));
-    return chunkPieces(pieces, CHUNK_SIZE);
 }
 
+/** Every tree of each level (for the reveal, which pops them up one by one). */
+export const FOREST_TREES: { readonly [L in MapLevel]: readonly PropPiece[] } = {
+    1: forestTrees(1),
+    2: forestTrees(2),
+};
+
 const FOREST_CHUNKS: { readonly [L in MapLevel]: readonly (readonly PropPiece[])[] } = {
-    1: forestChunks(1),
-    2: forestChunks(2),
+    1: chunkPieces(FOREST_TREES[1], CHUNK_SIZE),
+    2: chunkPieces(FOREST_TREES[2], CHUNK_SIZE),
 };
 
 /** The forest outside the fence (none at level 1). */

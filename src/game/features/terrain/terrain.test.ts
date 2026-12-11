@@ -76,6 +76,15 @@ describe("map level", () => {
         expect(getMapLevel(game.store.getState())).toBe(2);
     });
 
+    it("announces the expansion once, with the level it grew from", () => {
+        const game = createGame();
+        const heard: unknown[] = [];
+        game.events.on("mapExpanded", (event) => heard.push(event));
+        expandMap(game, 2);
+        expandMap(game, 2);
+        expect(heard).toEqual([{ from: 1, level: 2 }]);
+    });
+
     it("never shrinks or grows to the level it is already at", () => {
         const game = gameAt(2);
         expect(expandMap(game, 2)).toEqual({ ok: false, reason: "not_bigger" });

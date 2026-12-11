@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import {
     Euler,
     IcosahedronGeometry,
     Matrix4,
+    MeshStandardMaterial,
     Quaternion,
     Vector3,
     type BufferGeometry,
+    type Mesh,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { MapLevel } from "@/game/content/mapLevels";
 import { hashNoise } from "@/game/core/random/hashNoise";
 import { paintGeometry } from "@/game/core/render/paintGeometry";
 import { layoutBushes, type Bush } from "./bushLayout";
+import { REVEAL_IDLE, type RevealClock } from "./mapReveal";
+import { applyReveal } from "./revealMaterial";
 
 const COLORS = {
     leaf: "#3f9150",
@@ -110,8 +115,19 @@ function addBush(parts: BufferGeometry[], bush: Bush, index: number): void {
     }
 }
 
-/** Berry bushes along the inside of the fence: one merged mesh per level. */
-export function Bushes({ level }: { level: MapLevel }) {
+/**
+ * Berry bushes along the inside of the fence: one merged mesh per level. They spring up with
+ * the reveal's wave when the map grows (the smaller map's sink away ahead of it).
+ */
+export function Bushes({
+    level,
+    reveal,
+    sink = false,
+}: {
+    level: MapLevel;
+    reveal: RevealClock;
+    sink?: boolean;
+}) {
     const geometry = useMemo(() => {
         const parts: BufferGeometry[] = [];
         layoutBushes(level).forEach((bush, i) => addBush(parts, bush, i));
@@ -121,9 +137,20 @@ export function Bushes({ level }: { level: MapLevel }) {
         return merged;
     }, [level]);
     useEffect(() => () => geometry.dispose(), [geometry]);
-    return (
-        <mesh geometry={geometry} castShadow>
-            <meshStandardMaterial vertexColors roughness={0.9} flatShading />
-        </mesh>
-    );
+    const material = useMemo(() => {
+        const leaves = new MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.9,
+            flatShading: true,
+        });
+        applyReveal(leaves, sink);
+        return leaves;
+    }, [sink]);
+    useEffect(() => () => material.dispose(), [material]);
+    // Its shadow can't follow the bushes as they grow, so it casts none until they stand.
+    const mesh = useRef<Mesh>(null);
+    useFrame(() => {
+        if (mesh.current) mesh.current.castShadow = reveal.elapsed >= REVEAL_IDLE;
+    });
+    return <mesh ref={mesh} geometry={geometry} material={material} castShadow />;
 }

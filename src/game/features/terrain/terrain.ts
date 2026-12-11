@@ -35,8 +35,10 @@ export function getMapLevel(state: GameState): MapLevel {
 
 /** Grows the map (the house, the fence, the world) to `level`. Never shrinks it. */
 export function expandMap(game: Game, level: MapLevel): Result<ExpandFailure> {
-    if (level <= getMapLevel(game.store.getState())) return fail("not_bigger");
+    const from = getMapLevel(game.store.getState());
+    if (level <= from) return fail("not_bigger");
     game.store.setState({ terrain: { level } });
+    game.events.emit("mapExpanded", { from, level });
     return OK;
 }
 

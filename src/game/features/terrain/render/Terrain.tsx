@@ -11,14 +11,17 @@ import { getMapLevel } from "../terrain";
 import { getGateFrames } from "../mapShapes";
 import { Bushes } from "./Bushes";
 import { Fence } from "./Fence";
-import { Forest } from "./Forest";
+import { Forest, FOREST_TREES } from "./Forest";
 import { House } from "./House";
 import { createCobbleTextures, createSnowTextures } from "./groundTextures";
 import { PATHS } from "./pathLayout";
 import { Pond } from "./Pond";
 import { POND_SHORE } from "./pondVisuals";
 import { createRibbonGeometry } from "./ribbonGeometry";
-import { BOUNDARY_WALLS, DECOR } from "./sceneryLayout";
+import { RevealEffects } from "./RevealEffects";
+import { RevealProps } from "./RevealProps";
+import { BOUNDARY_WALLS, DECOR, WALL_ROCKS } from "./sceneryLayout";
+import { useMapReveal } from "./useMapReveal";
 
 /** Snow trodden into paths through the forest. */
 const PACKED_SNOW = "#d5dfea";
@@ -144,21 +147,37 @@ function Ground({ level }: { level: MapLevel }) {
 
 /**
  * Ground, pond, roads, the house, the fence, the forest and rock walls beyond it, and all
- * decoration, at the current map level.
+ * decoration, at the current map level. When the map grows, plays the reveal: the smaller map's
+ * fence, bushes and walls sink away and the bigger one's spring up in a wave from the new house
+ * (useMapReveal.ts).
  */
 export function Terrain({ game }: Pick<SceneProps, "game">) {
     const level = useStore(game.store, getMapLevel);
+    const { clock, from } = useMapReveal(game);
     return (
         <group>
             <Ground level={level} />
             <Pond />
-            <House level={level} />
-            <Fence level={level} />
-            <Bushes level={level} />
-            <Forest level={level} />
-            {BOUNDARY_WALLS[level].map((pieces, i) => (
-                <MergedProps key={`${level}-${i}`} pieces={pieces} />
-            ))}
+            <House level={level} reveal={clock} />
+            <Fence level={level} reveal={clock} />
+            <Bushes level={level} reveal={clock} />
+            {from !== null ? (
+                <>
+                    <Fence level={from} reveal={clock} sink />
+                    <Bushes level={from} reveal={clock} sink />
+                    <RevealProps pieces={WALL_ROCKS[from]} clock={clock} motion="sink" />
+                    <RevealProps pieces={WALL_ROCKS[level]} clock={clock} motion="rise" />
+                    <RevealProps pieces={FOREST_TREES[level]} clock={clock} motion="pop" />
+                    <RevealEffects clock={clock} level={level} from={from} />
+                </>
+            ) : (
+                <>
+                    <Forest level={level} />
+                    {BOUNDARY_WALLS[level].map((pieces, i) => (
+                        <MergedProps key={`${level}-${i}`} pieces={pieces} />
+                    ))}
+                </>
+            )}
             <MergedProps pieces={DECOR} />
         </group>
     );

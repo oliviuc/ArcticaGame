@@ -221,6 +221,7 @@ test("upgrading the house grows the map, which stays grown after a reload", asyn
     await page.evaluate(() => window.__arcticGame!.grantMoney(2000));
     await standAt(page, -2.9, -2.5, 8); // the house upgrade's pad, beside the hut
     expect(await mapLevel(page)).toBe(2);
+    await expect(page.getByTestId("area-banner")).toBeVisible();
 
     // Out through the west gate, into the forest.
     await standAt(page, -34, -0.5, 0.1);

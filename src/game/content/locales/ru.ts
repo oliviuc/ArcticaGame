@@ -22,6 +22,10 @@ export const ru: Messages = {
         storageFull: "Склад полон",
         noFish: "Нет рыбы",
     },
+    areaUnlocked: {
+        title: "Новая территория!",
+        subtitle: "Дом построен. Лес открыт!",
+    },
     levelComplete: {
         title: "Рыбный бизнес открыт!",
         subtitle: "Уровень {{level}} пройден. Так держать!",
