@@ -31,7 +31,7 @@ export interface PurchaseDef {
 const PURCHASE_DATA = {
     fisherman_1: {
         cost: 50,
-        position: { x: -18.9, z: -2.15 },
+        position: { x: -16.3, z: -0.65 },
         radius: 1,
         requires: [{ milestone: "first_sale" }],
         effect: { kind: "hire", worker: "fisherman_1" },
@@ -45,7 +45,7 @@ const PURCHASE_DATA = {
     },
     fisherman_2: {
         cost: 125,
-        position: { x: -16.3, z: -0.65 },
+        position: { x: -13.7, z: 0.85 },
         radius: 1,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "fisherman_2" },
@@ -66,17 +66,10 @@ const PURCHASE_DATA = {
     },
     fisherman_3: {
         cost: 250,
-        position: { x: -13.7, z: 0.85 },
+        position: { x: -11.1, z: 2.35 },
         radius: 1,
         requires: [{ purchase: "fisherman_2" }],
         effect: { kind: "hire", worker: "fisherman_3" },
-    },
-    fisherman_4: {
-        cost: 350,
-        position: { x: -11.1, z: 2.35 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_3" }],
-        effect: { kind: "hire", worker: "fisherman_4" },
     },
     booth_3: {
         cost: 300,
@@ -98,59 +91,45 @@ const PURCHASE_DATA = {
      */
     fisherman_1_level_2: {
         cost: 100,
-        position: { x: -18.9, z: -2.15 },
+        position: { x: -16.3, z: -0.65 },
         radius: 1,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "upgrade", worker: "fisherman_1", level: 2 },
     },
     fisherman_1_level_3: {
         cost: 300,
-        position: { x: -18.9, z: -2.15 },
+        position: { x: -16.3, z: -0.65 },
         radius: 1,
         requires: [{ purchase: "fisherman_1_level_2" }],
         effect: { kind: "upgrade", worker: "fisherman_1", level: 3 },
     },
     fisherman_2_level_2: {
         cost: 100,
-        position: { x: -16.3, z: -0.65 },
+        position: { x: -13.7, z: 0.85 },
         radius: 1,
         requires: [{ purchase: "fisherman_2" }],
         effect: { kind: "upgrade", worker: "fisherman_2", level: 2 },
     },
     fisherman_2_level_3: {
         cost: 300,
-        position: { x: -16.3, z: -0.65 },
+        position: { x: -13.7, z: 0.85 },
         radius: 1,
         requires: [{ purchase: "fisherman_2_level_2" }],
         effect: { kind: "upgrade", worker: "fisherman_2", level: 3 },
     },
     fisherman_3_level_2: {
         cost: 100,
-        position: { x: -13.7, z: 0.85 },
+        position: { x: -11.1, z: 2.35 },
         radius: 1,
         requires: [{ purchase: "fisherman_3" }],
         effect: { kind: "upgrade", worker: "fisherman_3", level: 2 },
     },
     fisherman_3_level_3: {
         cost: 300,
-        position: { x: -13.7, z: 0.85 },
+        position: { x: -11.1, z: 2.35 },
         radius: 1,
         requires: [{ purchase: "fisherman_3_level_2" }],
         effect: { kind: "upgrade", worker: "fisherman_3", level: 3 },
-    },
-    fisherman_4_level_2: {
-        cost: 100,
-        position: { x: -11.1, z: 2.35 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_4" }],
-        effect: { kind: "upgrade", worker: "fisherman_4", level: 2 },
-    },
-    fisherman_4_level_3: {
-        cost: 300,
-        position: { x: -11.1, z: 2.35 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_4_level_2" }],
-        effect: { kind: "upgrade", worker: "fisherman_4", level: 3 },
     },
     /** Beside the hut's west wall. */
     house_level_2: {

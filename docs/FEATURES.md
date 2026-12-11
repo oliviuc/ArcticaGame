@@ -112,7 +112,7 @@ Depends on: marketplace, inventory, economy
 
 Responsibility: hired employees as explicit state machines.
 
-- Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Four of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side. Levels 1–3 (`WORKER_TYPES.fisherman.levels`: fish per catch and bag size); a level is bought on the fisherman's plate (purchases).
+- Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Three of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side. Levels 1–3 (`WORKER_TYPES.fisherman.levels`: fish per catch and bag size); a level is bought on the fisherman's plate (purchases).
 - Salesperson: `walkingToBooth → selling ⇄ restocking`, and when stock is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Waits instead of shuttling when storage is empty.
 - Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks out of the house door, `MAP.houseDoor`), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level" | "below_contents">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
 - Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `getWorkerStatus(game, worker)` (`"storageFull" | "noFish"` while stuck waiting, else null), `getGathererCatchProgress(game, worker)` (0..1 while fishing, else null)

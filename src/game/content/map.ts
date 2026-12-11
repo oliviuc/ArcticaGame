@@ -33,16 +33,17 @@ export const MAP = {
          * 0.5 m beyond the docks (GATHER_SPOTS), so people fishing stand right at the water.
          */
         shore: [
-            { x: -23.475, z: -1.217 },
+            { x: -20.4, z: 0.54 },
             { x: -11.44, z: 5.73 },
             { x: -10.5, z: 7.6 },
             { x: -11, z: 10.6 },
-            { x: -13.5, z: 12.8 },
-            { x: -18, z: 13.4 },
-            { x: -23.5, z: 12.4 },
-            { x: -27, z: 8.5 },
-            { x: -27.5, z: 3 },
-            { x: -26, z: -0.5 },
+            { x: -13, z: 13.6 },
+            { x: -17, z: 15.6 },
+            { x: -22.5, z: 15.2 },
+            { x: -26.5, z: 11.8 },
+            { x: -28, z: 7 },
+            { x: -27.8, z: 3 },
+            { x: -25, z: 0.9 },
         ],
     },
 
@@ -60,7 +61,6 @@ export const MAP = {
             { x: -12.4, z: -3.6 },
             { x: -12.4, z: -2.8 },
             { x: -12.4, z: -2 },
-            { x: -12.4, z: -1.2 },
         ],
         /** Where each salesperson stands to load up (south side, facing the market). */
         sellerSlots: [

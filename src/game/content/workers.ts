@@ -76,26 +76,20 @@ export type WorkerDef = GathererWorkerDef | SellerWorkerDef;
 export const WORKERS = {
     fisherman_1: {
         type: "fisherman",
-        spot: "dock_4",
+        spot: "dock_3",
         storageSlot: 0,
         arrivalRoute: "doorToPond",
     },
     fisherman_2: {
         type: "fisherman",
-        spot: "dock_3",
+        spot: "dock_2",
         storageSlot: 1,
         arrivalRoute: "doorToPond",
     },
     fisherman_3: {
         type: "fisherman",
-        spot: "dock_2",
-        storageSlot: 2,
-        arrivalRoute: "doorToPond",
-    },
-    fisherman_4: {
-        type: "fisherman",
         spot: "dock_1",
-        storageSlot: 3,
+        storageSlot: 2,
         arrivalRoute: "doorToPond",
     },
     salesperson_1: {

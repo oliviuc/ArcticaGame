@@ -47,9 +47,9 @@ describe("player fishing", () => {
 
     it("stops at a dock once its fisherman is hired", () => {
         const game = createGame();
-        hireWorker(game, "fisherman_1"); // works dock 4
-        expect(isGatherSpotFree(game.store.getState(), "dock_4")).toBe(false);
-        placePlayer(game, GATHER_SPOTS.dock_4.position);
+        hireWorker(game, "fisherman_1"); // works dock 3
+        expect(isGatherSpotFree(game.store.getState(), "dock_3")).toBe(false);
+        placePlayer(game, GATHER_SPOTS.dock_3.position);
         advanceSeconds(game, BALANCE.player.fishingInterval * 3);
         expect(fishIn(game, "player")).toBe(0);
         expect(getPlayerFishingSpot(game)).toBeNull();
@@ -58,11 +58,9 @@ describe("player fishing", () => {
     it("points the player at the free dock nearest the market, none once all are taken", () => {
         const game = createGame();
         expect(findFreeGatherSpot(game.store.getState())).toBe("dock_1");
-        hireWorker(game, "fisherman_4"); // works dock 1
+        hireWorker(game, "fisherman_3"); // works dock 1
         expect(findFreeGatherSpot(game.store.getState())).toBe("dock_2");
-        for (const worker of ["fisherman_1", "fisherman_2", "fisherman_3"] as const) {
-            hireWorker(game, worker);
-        }
+        for (const worker of ["fisherman_1", "fisherman_2"] as const) hireWorker(game, worker);
         expect(findFreeGatherSpot(game.store.getState())).toBeNull();
     });
 });

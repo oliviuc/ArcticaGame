@@ -13,7 +13,7 @@ export interface GatherSpotDef {
 }
 
 /**
- * Four docks along the pond's north-east shore, 3 m apart, nearest the market first. Each is
+ * Three docks along the pond's north-east shore, 3 m apart, nearest the market first. Each is
  * a fisherman's place (workers.ts); until that fisherman is hired, the player can fish there
  * too. Fishing never depletes them.
  */
@@ -34,12 +34,6 @@ export const GATHER_SPOTS = {
         resource: "fish",
         position: { x: -17.6, z: 1.6 },
         source: { x: -18.95, z: 3.94 },
-        radius: 1.3,
-    },
-    dock_4: {
-        resource: "fish",
-        position: { x: -20.2, z: 0.1 },
-        source: { x: -21.55, z: 2.44 },
         radius: 1.3,
     },
 } as const satisfies Record<string, GatherSpotDef>;

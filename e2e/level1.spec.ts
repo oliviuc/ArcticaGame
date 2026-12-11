@@ -93,7 +93,7 @@ test("keyboard arrows walk the player", async ({ page }) => {
 
 /** Booth 1: behind the counter, and its cash pile beside it. */
 const BOOTH_1_OPERATOR = [-6, 6.65] as const;
-/** The dock nearest the market: free until the fourth fisherman is hired. */
+/** The dock nearest the market: free until the third fisherman is hired. */
 const DOCK_1 = [-12.4, 4.6] as const;
 const BOOTH_1_CASH = [-3.4, 6.8] as const;
 
@@ -152,7 +152,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, ...BOOTH_1_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
-    await standAt(page, -18.9, -2.15, 3); // fisherman 1's hiring pad, behind dock 4
+    await standAt(page, -16.3, -0.65, 3); // fisherman 1's hiring pad, behind dock 3
     await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a salesperson");
 
     // Sell more and leave the money on the pile.
@@ -184,14 +184,13 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
 async function buyEverything(page: Page) {
     await standAt(page, ...DOCK_1, 3);
     await standAt(page, -6, 6.65, 12); // first sale unlocks hiring
-    await page.evaluate(() => window.__arcticGame!.grantMoney(1925));
+    await page.evaluate(() => window.__arcticGame!.grantMoney(1575));
     const pads: readonly (readonly [number, number])[] = [
-        [-18.9, -2.15],
-        [-6, 1.7],
         [-16.3, -0.65],
+        [-6, 1.7],
+        [-13.7, 0.85],
         [0, 8.1],
         [0, 1.7],
-        [-13.7, 0.85],
         [6, 8.1],
         [-11.1, 2.35],
         [6, 1.7],

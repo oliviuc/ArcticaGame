@@ -12,7 +12,7 @@ The player starts with no money, catches fish, sells them and reinvests in emplo
 
 A small, plain hut at the top (no windows, no chimney: it should feel like a start); storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south. A wooden palisade with glowing lantern posts surrounds it all. It is not a plain rectangle: its sides curve gently into wide round corners, and the player slides along the fence's curve. Tall rock cliffs stand beyond the fence, with snowy ground between them in the corners (the map limit; nothing lies beyond them). Customers come up a road from the south, through a gap in the cliffs and an always-open gate in the middle of the south fence, and leave the same way. The player never leaves through that gate.
 
-The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Four wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
+The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Three wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
 
 ### Loop
 
@@ -31,10 +31,9 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 | Salesperson 2 | $200 | Booth 2                                                        |
 | Fisherman 3   | $250 | Fisherman 2                                                    |
 | Booth 3       | $300 | Booth 2                                                        |
-| Fisherman 4   | $350 | Fisherman 3                                                    |
 | Salesperson 3 | $400 | Booth 3                                                        |
 
-Total $1,925 (385 fish). Each fisherman's plate sits on the shore behind their dock; each salesperson's sits north of their booth, clear of its roof and stock label.
+Total $1,575 (315 fish). Each fisherman's plate sits on the shore behind their dock; each salesperson's sits north of their booth, clear of its roof and stock label.
 
 Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge and three level pips), one level at a time:
 
@@ -57,7 +56,7 @@ Once level 1 is complete, a plate beside the hut (house icon, $2,000) upgrades t
 
 ### Employees
 
-- **Fisherman** (four): walks in from the house, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
+- **Fisherman** (three): walks in from the house, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
 - **Salesperson**: runs an assigned booth (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
 
 ### Customers
