@@ -97,7 +97,7 @@ Walking up to any standing tree outside the fence chops it automatically: stayin
 
 ### Storage and market
 
-At level 2 the storage also keeps up to 100 logs and 200 planks, in two open piles on pallets beside its plates. Its one drop pad takes everything the player carries; fish, logs and planks each have a take pad with the good's badge. The market's counters stock all three goods (20 of each), with a log stack and a plank stack at their front corners. Customers ask for one good each: fish ($5) twice as often as logs ($3) or planks ($4), and planks only once the sawmill stands. A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of.
+At level 2 the storage also keeps up to 100 logs and 200 planks, in a wood yard right beside the sawmill: a low fenced square split down the middle, logs in the west half and planks in the east half. Along its front: a take plate in front of each half (with the good's badge) and a drop plate between them for all the wood carried. Fish stay in the shelter, whose drop plate takes only fish. The market's counters stock all three goods (20 of each), with a log stack and a plank stack at their front corners. Customers ask for one good each: fish ($5) twice as often as logs ($3) or planks ($4), and planks only once the sawmill stands. A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of.
 
 ### Sawmill
 
@@ -105,7 +105,7 @@ A plot west of the storage, staked out with lumber and a sign, has a pay plate s
 
 ### Tutorial, level 2
 
-Right after the house upgrade the arrows come back: chop 6 logs (three trees; the arrow stands beside the trunk of the nearest tree, or points at the storage's drop pad when the bag is too full to chop), then bring them to the sawmill's plot. That is the end of the tutorial.
+Right after the house upgrade the arrows come back: chop 6 logs (three trees; the arrow stands beside the trunk of the nearest tree, or points at a drop plate when the bag is too full to chop: the wood yard's if it holds logs), then bring them to the sawmill's plot. That is the end of the tutorial.
 
 ## Open questions
 

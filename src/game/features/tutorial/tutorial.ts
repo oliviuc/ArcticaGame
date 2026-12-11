@@ -123,13 +123,20 @@ function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
 /** Where the guide stands beside a tree, reused so the per-frame guide never allocates. */
 const treeSide = { x: 0, z: 0 };
 
+/** The drop pad that unloads what the player carries: the wood yard's if they carry logs. */
+function unloadTarget(state: GameState): Point {
+    return getCount(state, PLAYER_INVENTORY, "log") > 0
+        ? MAP.woodYard.dropPad
+        : MAP.storage.dropPad;
+}
+
 /**
  * The standing tree nearest the player, or rather the side of its trunk facing them (where they
- * chop it). The storage's drop pad while their bag is too full to take a log.
+ * chop it). A drop pad while their bag is too full to take a log.
  */
 function choppingTarget(game: Game): Point {
     const state = game.store.getState();
-    if (getFreeSpace(state, PLAYER_INVENTORY) === 0) return MAP.storage.dropPad;
+    if (getFreeSpace(state, PLAYER_INVENTORY) === 0) return unloadTarget(state);
     const { x, z } = game.world.player;
     const tree = getForestTrees(game)[findNearestStandingTree(game, x, z)];
     if (!tree) return MAP.storage.dropPad;

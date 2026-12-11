@@ -248,12 +248,13 @@ export function stepTransferStream(
     to: InventoryId,
     resource: ResourceId,
 ): Readonly<TransferStreamResult> {
-    return stepStream(game, timer, dt, interval, from, to, resource);
+    return stepStream(game, timer, dt, interval, from, to, resource, RESOURCE_IDS);
 }
 
 /**
  * Like `stepTransferStream`, for whatever `from` holds that `to` takes: one unit at a time,
  * resources in content order (unloading a mixed bag into the storage or onto a counter).
+ * `among` limits it to some goods (the storage's wood yard takes only wood).
  */
 export function stepTransferAnyStream(
     game: Game,
@@ -262,18 +263,30 @@ export function stepTransferAnyStream(
     interval: number,
     from: InventoryId,
     to: InventoryId,
+    among: readonly ResourceId[] = RESOURCE_IDS,
 ): Readonly<TransferStreamResult> {
-    return stepStream(game, timer, dt, interval, from, to, null);
+    return stepStream(game, timer, dt, interval, from, to, null, among);
 }
 
-/** The first resource `from` holds that fits in `to`, if any. */
-function movableResource(state: GameState, from: InventoryId, to: InventoryId): ResourceId | null {
+/** The first of `among` that `from` holds and that fits in `to`, if any. */
+function movableResource(
+    state: GameState,
+    from: InventoryId,
+    to: InventoryId,
+    among: readonly ResourceId[],
+): ResourceId | null {
     const source = state.inventories[from];
     const target = state.inventories[to];
-    for (const resource of RESOURCE_IDS) {
+    for (const resource of among) {
         if (countOf(source, resource) > 0 && roomFor(target, resource) > 0) return resource;
     }
     return null;
+}
+
+/** Whether `inventory` holds any of `among`. */
+function holdsAny(inventory: Inventory, among: readonly ResourceId[]): boolean {
+    for (const resource of among) if (countOf(inventory, resource) > 0) return true;
+    return false;
 }
 
 function stepStream(
@@ -284,15 +297,17 @@ function stepStream(
     from: InventoryId,
     to: InventoryId,
     only: ResourceId | null,
+    among: readonly ResourceId[],
 ): Readonly<TransferStreamResult> {
     let t = timer + dt;
     streamResult.moved = 0;
     streamResult.blocked = null;
     while (t >= interval) {
-        const resource = only ?? movableResource(game.store.getState(), from, to);
+        const state = game.store.getState();
+        const resource = only ?? movableResource(state, from, to, among);
         const result = resource
             ? transferResource(game, from, to, resource, 1)
-            : fail(totalOf(game.store.getState().inventories[from]) > 0 ? "full" : "insufficient");
+            : fail(holdsAny(state.inventories[from], among) ? "full" : "insufficient");
         if (!result.ok) {
             streamResult.blocked = result.reason;
             t = 0;

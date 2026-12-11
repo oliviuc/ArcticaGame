@@ -247,6 +247,41 @@ describe("map levels", () => {
 });
 
 describe("level 2 content", () => {
+    it("puts the wood yard beside the sawmill, its pads clear of the sawmill's and of both buildings", () => {
+        const boxOf = (b: {
+            center: { x: number; z: number };
+            halfWidth: number;
+            halfDepth: number;
+        }) => ({
+            minX: b.center.x - b.halfWidth,
+            maxX: b.center.x + b.halfWidth,
+            minZ: b.center.z - b.halfDepth,
+            maxZ: b.center.z + b.halfDepth,
+        });
+        const { sawmill, woodYard } = MAP;
+        const mill = boxOf(sawmill);
+        const yard = boxOf(woodYard);
+        // Side by side with a walkable gap (wider than the player).
+        const gap = yard.minX - mill.maxX;
+        expect(gap).toBeGreaterThan(BALANCE.player.radius * 2);
+        expect(gap).toBeLessThan(2);
+        const yardPads = [woodYard.dropPad, woodYard.takePads.log, woodYard.takePads.plank];
+        const millPads = [sawmill.inputPad, sawmill.outputPad];
+        for (const pad of yardPads) {
+            expect(isInside(yard, pad.x, pad.z, woodYard.padRadius)).toBe(false);
+            expect(isInside(mill, pad.x, pad.z, woodYard.padRadius)).toBe(false);
+            for (const other of [...yardPads, ...millPads]) {
+                if (other === pad) continue;
+                const apart = Math.hypot(pad.x - other.x, pad.z - other.z);
+                expect(apart).toBeGreaterThanOrEqual(woodYard.padRadius * 2);
+            }
+        }
+        for (const resource of ["log", "plank"] as const) {
+            const pile = woodYard.piles[resource];
+            expect(isInside(yard, pile.x, pile.z, 0)).toBe(true);
+        }
+    });
+
     it("trades fish, logs and planks, every good made somewhere that can be built", () => {
         expect(MAP_LEVELS[1].goods).toEqual(["fish"]);
         expect(MAP_LEVELS[2].goods).toEqual(["fish", "log", "plank"]);

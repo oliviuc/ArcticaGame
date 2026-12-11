@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAP } from "@/game/content/map";
 import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
@@ -180,7 +181,20 @@ describe("salesperson", () => {
             addResource(game, "storage", resource, 30);
         }
         hireWorker(game, "salesperson_1");
-        advanceSeconds(game, 25);
+        // Wood is loaded in the wood yard by the sawmill, fish at the shelter.
+        const loadedAt = new Set<string>();
+        for (let i = 0; i < 500; i++) {
+            advanceSeconds(game, 0.05);
+            const worker = getWorkerEntity(game, "salesperson_1");
+            if (worker?.phase !== "collecting") continue;
+            const nearYard =
+                Math.hypot(worker.x - MAP.woodYard.center.x, worker.z - MAP.woodYard.center.z) < 5;
+            const nearShelter =
+                Math.hypot(worker.x - MAP.storage.center.x, worker.z - MAP.storage.center.z) < 4;
+            if (nearYard) loadedAt.add("yard");
+            if (nearShelter) loadedAt.add("shelter");
+        }
+        expect([...loadedAt].sort()).toEqual(["shelter", "yard"]);
         // Some of each good left the storage for the counter.
         const state = game.store.getState();
         for (const resource of ["fish", "log", "plank"] as const) {

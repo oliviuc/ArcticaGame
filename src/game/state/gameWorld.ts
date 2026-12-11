@@ -87,8 +87,14 @@ export interface GatheringWorld {
     chopProgress: number;
 }
 
-/** The drop pad, or the take pad of one resource. */
-export type StoragePad = "drop" | ResourceId;
+/** The shelter's drop pad (fish), the wood yard's drop pad (wood), or a good's take pad. */
+export type StoragePad = "drop" | "yardDrop" | ResourceId;
+
+/**
+ * Where in the storage a good lies: the shelter (fish) or the wood yard by the sawmill. One
+ * inventory, two places, each with its own pads and worker slots.
+ */
+export type StorageSection = "shelter" | "yard";
 
 export interface StorageWorld {
     activePad: StoragePad | null;
@@ -137,6 +143,8 @@ export interface GathererEntity extends WorkerEntityBase {
 export interface SellerEntity extends WorkerEntityBase {
     readonly kind: "seller";
     phase: SellerPhase;
+    /** The part of the storage they are heading to or loading at. */
+    section: StorageSection;
 }
 
 export type WorkerEntity = GathererEntity | SellerEntity;

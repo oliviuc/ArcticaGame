@@ -1,5 +1,4 @@
 import type { Point } from "@/game/core/math/vec2";
-import type { ResourceId } from "./resources";
 
 /**
  * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
@@ -53,24 +52,10 @@ export const MAP = {
         center: { x: -10, z: -2.6 },
         halfWidth: 1.6,
         halfDepth: 1.3,
-        /**
-         * Player pads east of it: the drop pad unloads everything carried, and each take pad
-         * hands out one resource. Logs and planks only once the map level trades them.
-         */
+        /** Player pads east of it: the drop pad unloads the fish carried, the take pad hands it out. */
         dropPad: { x: -7.4, z: -3.6 },
-        takePads: {
-            fish: { x: -7.4, z: -1.5 },
-            log: { x: -5.3, z: -3.6 },
-            plank: { x: -5.3, z: -1.5 },
-        } satisfies Record<ResourceId, Point>,
+        takePads: { fish: { x: -7.4, z: -1.5 } },
         padRadius: 0.95,
-        /**
-         * Once the storage keeps wood (map level 2), logs and planks lie in open piles just east
-         * of their take pads, solid together out to `woodPileHalfWidth` / `woodPileHalfDepth`.
-         */
-        woodPiles: { log: { x: -3.75, z: -3.6 }, plank: { x: -3.75, z: -1.5 } },
-        woodPileHalfWidth: 0.75,
-        woodPileHalfDepth: 1,
         /** Where each fisherman stands to unload (west side, towards the docks). */
         gathererSlots: [
             { x: -12.4, z: -3.6 },
@@ -100,6 +85,30 @@ export const MAP = {
         padRadius: 0.95,
         logPile: { x: -21.9, z: -11.55 },
         plankPile: { x: -18.05, z: -11.55 },
+    },
+
+    /**
+     * The storage's wood yard (map level 2), just east of the sawmill: a fenced square, solid,
+     * split down the middle into a log half (west, beside the sawmill's plank plate) and a plank
+     * half (east). Along its front (south) face: a take pad in front of each half and the drop pad
+     * between them, which unloads all the wood carried. The goods it keeps are the keys of
+     * `piles`; everything else the storage keeps stays in the shelter.
+     */
+    woodYard: {
+        center: { x: -12.8, z: -12.4 },
+        halfWidth: 3,
+        halfDepth: 1.6,
+        dropPad: { x: -12.8, z: -9.6 },
+        takePads: { log: { x: -14.9, z: -9.6 }, plank: { x: -10.7, z: -9.6 } },
+        padRadius: 0.95,
+        /** The middle of each half, where its pile lies. */
+        piles: { log: { x: -14.3, z: -12.4 }, plank: { x: -11.3, z: -12.4 } },
+        /** Where each salesperson stands to load wood (east side, towards the market). */
+        sellerSlots: [
+            { x: -9.25, z: -13.2 },
+            { x: -9.25, z: -12.4 },
+            { x: -9.25, z: -11.6 },
+        ],
     },
 
     market: {

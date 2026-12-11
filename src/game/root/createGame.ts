@@ -55,7 +55,7 @@ import {
     staffSystem,
 } from "@/game/features/staff";
 import {
-    addWoodPileObstacle,
+    addWoodYardObstacle,
     createStorageInventory,
     createStorageWorld,
     STORAGE_INVENTORY,
@@ -162,7 +162,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
     };
     addBuiltBoothObstacles(game);
     addBuiltSawmillObstacle(game);
-    addWoodPileObstacle(game);
+    addWoodYardObstacle(game);
     restoreWorkers(game);
     return game;
 }

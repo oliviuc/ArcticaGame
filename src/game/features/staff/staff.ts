@@ -42,7 +42,14 @@ function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const entity: WorkerEntity =
         kind === "gatherer"
             ? { ...walker, id: worker, kind, phase: "walkingToSpot", timer: 0 }
-            : { ...walker, id: worker, kind, phase: "walkingToBooth", timer: 0 };
+            : {
+                  ...walker,
+                  id: worker,
+                  kind,
+                  phase: "walkingToBooth",
+                  timer: 0,
+                  section: "shelter",
+              };
     setRoute(entity, arriving ? ROUTES[def.arrivalRoute] : NO_ROUTE, workplace.x, workplace.z);
     game.world.staff.workers.push(entity);
     if (def.type === "salesperson") setBoothStaffed(game, def.booth);

@@ -27,6 +27,9 @@ const FIXED_ANCHORS = new Map<InventoryId, { x: number; z: number }>([
     [siteInventoryId("sawmill"), MAP.sawmill.center],
 ]);
 
+/** The wood yard's piles, by the good lying there. */
+const YARD_PILES: Partial<Record<ResourceId, { x: number; z: number }>> = MAP.woodYard.piles;
+
 const BOOTH_BY_INVENTORY = new Map<InventoryId, BoothId>(
     BOOTH_IDS.map((booth) => [boothInventoryId(booth), booth]),
 );
@@ -50,8 +53,8 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
             return true;
         }
         if (inventory === STORAGE_INVENTORY) {
-            // Fish go in the shelter; logs and planks onto their open piles.
-            const pile = resource === "fish" ? MAP.storage.center : MAP.storage.woodPiles[resource];
+            // Fish go in the shelter; logs and planks onto their piles in the wood yard.
+            const pile = YARD_PILES[resource] ?? MAP.storage.center;
             out.set(pile.x, STORAGE_HEIGHT, pile.z);
             return true;
         }

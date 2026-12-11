@@ -4,7 +4,7 @@ import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import { TUTORIAL_LOGS } from "@/game/content/tutorial";
 import { depositCash, earnMoney } from "@/game/features/economy";
-import { addResource } from "@/game/features/inventory";
+import { addResource, removeResource } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { getForestTrees } from "@/game/features/terrain";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
@@ -102,5 +102,9 @@ describe("tutorial", () => {
         advanceSeconds(game, 0.05);
         addResource(game, "player", "fish", 10);
         expect(getTutorialTarget(game)).toEqual(MAP.storage.dropPad);
+        // Logs in the bag go to the wood yard by the sawmill instead.
+        removeResource(game, "player", "fish", 1);
+        addResource(game, "player", "log", 1);
+        expect(getTutorialTarget(game)).toEqual(MAP.woodYard.dropPad);
     });
 });
