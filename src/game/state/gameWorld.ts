@@ -137,6 +137,8 @@ export interface CustomerEntity extends RouteWalker {
     order: number;
     /** Fish still wanted. */
     remaining: number;
+    /** Seconds spent at the front of a counter nobody operates (they give up after a while). */
+    waited: number;
 }
 
 export interface CustomersWorld {

@@ -41,6 +41,8 @@ export const BALANCE = {
         orderMin: 1,
         orderMax: 3,
         maxQueue: 5,
+        /** At the front of a counter nobody operates, a customer gives up and leaves after this long. */
+        patienceSeconds: 5,
         maxActive: 40,
         walkSpeed: 3,
         /** Choosing a booth: queue length, plus this for a booth with no stock... */

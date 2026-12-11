@@ -53,6 +53,7 @@ function createCustomer(slot: number): CustomerEntity {
         queueIndex: 0,
         order: 0,
         remaining: 0,
+        waited: 0,
     };
 }
 
@@ -73,19 +74,24 @@ function spawnInterval(game: Game): number {
     return table[Math.min(Math.max(built, 1), table.length) - 1] ?? table[0];
 }
 
-/** Open booth with room in line; prefers short queues and booths that have stock. */
+/**
+ * Built booth with room in line; prefers short queues, booths someone operates and booths
+ * that have stock. Customers come whether or not anyone is at the market.
+ */
 function chooseBooth(game: Game): BoothId | null {
     const { queues } = game.world.customers;
     const state = game.store.getState();
     let best: BoothId | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
     for (const booth of BOOTH_IDS) {
-        if (!isBoothOpen(game, booth)) continue;
+        if (!isBoothBuilt(state, booth)) continue;
         const length = queues[booth].length;
         if (length >= BALANCE.customers.maxQueue) continue;
         const stock = getCount(state, boothInventoryId(booth), "fish");
         const { emptyBoothPenalty, choiceJitter } = BALANCE.customers;
-        const score = length + (stock > 0 ? 0 : emptyBoothPenalty) + game.rng.next() * choiceJitter;
+        const unavailable = !isBoothOpen(game, booth) || stock <= 0;
+        const score =
+            length + (unavailable ? emptyBoothPenalty : 0) + game.rng.next() * choiceJitter;
         if (score < bestScore) {
             bestScore = score;
             best = booth;
@@ -112,6 +118,7 @@ function trySpawn(game: Game): boolean {
     customer.queueIndex = queue.length;
     customer.order = game.rng.int(BALANCE.customers.orderMin, BALANCE.customers.orderMax);
     customer.remaining = customer.order;
+    customer.waited = 0;
     customer.x = customer.prevX = entrance.x;
     customer.z = customer.prevZ = entrance.z;
     customer.heading = customer.prevHeading = Math.PI; // walking north, up the road
@@ -194,6 +201,17 @@ function stepServing(game: Game, dt: number): void {
             stock > 0;
         if (!ready) {
             world.serveTimers[booth] = 0;
+            // With nobody at the counter the line gives up one customer at a time, so people
+            // keep coming and going.
+            if (
+                front &&
+                front.phase === "queued" &&
+                isAtTarget(front) &&
+                !isBoothOperated(game, booth)
+            ) {
+                front.waited += dt;
+                if (front.waited >= BALANCE.customers.patienceSeconds) leaveQueue(game, booth);
+            }
             continue;
         }
         world.serveTimers[booth] += dt;

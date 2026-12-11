@@ -59,7 +59,7 @@ As soon as the tutorial ends (the first fisherman is hired), a plate beside the 
 
 ### Customers
 
-Walk in through the gate and queue at the counter with the shortest line (max 5 per counter, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the counter is operated; a green ring around the cashier spot fills clockwise during each sale. They never get angry. A second counter brings more frequent customers (every 1.5 s → 1.1 s).
+Walk in through the gate and queue at the counter with the shortest line (max 5 per counter, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the counter is operated (customers come whether or not anyone is at the market; at the front of an unoperated counter one gives up after 5 s and leaves, so there is always a trickle coming and going); a green ring around the cashier spot fills clockwise during each sale. They never get angry. A second counter brings more frequent customers (every 1.5 s → 1.1 s).
 
 ### Tutorial
 

@@ -48,7 +48,11 @@ describe("footsteps of other people", () => {
     it("a walking employee steps, and one at their post doesn't", () => {
         const game = createGame();
         const steps: string[] = [];
-        game.events.on("personStepped", ({ foot }) => steps.push(foot));
+        // Only the employee's own steps count (customers walk about the market too).
+        game.events.on("personStepped", ({ foot, x, z }) => {
+            const worker = game.world.staff.workers[0];
+            if (worker && Math.hypot(worker.x - x, worker.z - z) < 0.01) steps.push(foot);
+        });
         hireWorker(game, "fisherman_1"); // walks out from the cabin to the pond
         advanceSeconds(game, 6);
         expect(steps.length).toBeGreaterThan(5);

@@ -15,10 +15,24 @@ function operatingGame() {
 }
 
 describe("customers", () => {
-    it("don't come while no booth is open", () => {
+    it("keep coming and going while nobody is at the market", () => {
         const game = createGame();
-        advanceSeconds(game, 30);
-        expect(countActiveCustomers(game)).toBe(0);
+        let peak = 0;
+        let left = 0;
+        let wasActive = 0;
+        for (let i = 0; i < 60; i++) {
+            advanceSeconds(game, 1);
+            const active = countActiveCustomers(game);
+            peak = Math.max(peak, active);
+            if (active < wasActive) left += wasActive - active;
+            wasActive = active;
+        }
+        expect(peak).toBeGreaterThan(0);
+        expect(left).toBeGreaterThan(3);
+        expect(game.store.getState().economy.totalEarned).toBe(0); // nobody served them
+        expect(game.world.customers.queues.booth_1.length).toBeLessThanOrEqual(
+            BALANCE.customers.maxQueue,
+        );
     });
 
     it("walk to the booth the player operates and queue there", () => {
@@ -64,11 +78,12 @@ describe("customers", () => {
         advanceSeconds(game, 18); // the first customer walks in up the road from the gate
         expect(sales).toBeGreaterThan(0);
         placePlayer(game, AWAY);
-        advanceSeconds(game, 60); // booth closed: queued customers wait, served ones leave
-        const leaving = game.world.customers.slots.filter((c) => c.phase === "leaving");
-        expect(leaving).toHaveLength(0);
-        // Everybody left is still waiting in line.
-        expect(countActiveCustomers(game)).toBe(game.world.customers.queues.booth_1.length);
+        const earned = game.store.getState().economy.totalEarned;
+        const visited = game.world.customers.nextSerial;
+        advanceSeconds(game, 60); // booth closed: nobody buys, and the line gives up and leaves
+        expect(game.store.getState().economy.totalEarned).toBe(earned);
+        expect(game.world.customers.nextSerial).toBeGreaterThan(visited + 5); // new ones kept coming
+        expect(countActiveCustomers(game)).toBeLessThanOrEqual(BALANCE.customers.maxQueue + 2);
     });
 
     it("come in and go out only through the gate in the south fence", () => {
