@@ -28,15 +28,19 @@ import type { CustomerEntity, CustomersWorld } from "@/game/state/gameWorld";
 
 const { entrance, exit, enterLaneZ, exitLaneZ } = MAP.customerRoad;
 
-/** Static paths per booth, so moving customers never allocate. */
+/**
+ * Static paths per booth, so moving customers never allocate. Both go through the gate in the
+ * south fence (MAP.gate): in up the road and along the enter lane, out along the exit lane.
+ */
 const APPROACH_ROUTES = recordFrom(BOOTH_IDS, (booth): readonly Point[] => [
     entrance,
+    { x: entrance.x, z: enterLaneZ },
     { x: getBoothPoints(booth).front.x, z: enterLaneZ },
 ]);
 
 const EXIT_ROUTES = recordFrom(BOOTH_IDS, (booth): readonly Point[] => {
     const lane = getBoothPoints(booth).exitLane;
-    return [lane, { x: lane.x, z: exitLaneZ }];
+    return [lane, { x: lane.x, z: exitLaneZ }, { x: exit.x, z: exitLaneZ }];
 });
 
 function createCustomer(slot: number): CustomerEntity {
@@ -110,7 +114,7 @@ function trySpawn(game: Game): boolean {
     customer.remaining = customer.order;
     customer.x = customer.prevX = entrance.x;
     customer.z = customer.prevZ = entrance.z;
-    customer.heading = customer.prevHeading = Math.PI / 2;
+    customer.heading = customer.prevHeading = Math.PI; // walking north, up the road
     setRoute(
         customer,
         APPROACH_ROUTES[booth],

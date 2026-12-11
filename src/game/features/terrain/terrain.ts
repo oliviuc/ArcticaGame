@@ -1,11 +1,24 @@
 import { MAP } from "@/game/content/map";
-import { createConvexPolygon, pushCircleOut, signedDistance } from "@/game/core/math/convexPolygon";
+import {
+    createConvexPolygon,
+    keepCircleInside,
+    pushCircleOut,
+    signedDistance,
+} from "@/game/core/math/convexPolygon";
+import { superellipseOutline } from "@/game/core/math/superellipse";
 import type { Mover } from "@/game/core/movement/mover";
 import type { Game } from "@/game/state/game";
 import type { Box, TerrainWorld } from "@/game/state/gameWorld";
 
 /** The pond's open water, which nobody walks into. */
 const POND = createConvexPolygon(MAP.pond.shore);
+
+/**
+ * The walkable area (MAP.area), as a polygon fine enough to pass for the curve: within 5 mm
+ * of it everywhere.
+ */
+const AREA_OUTLINE_POINTS = 160;
+const AREA = createConvexPolygon(superellipseOutline(MAP.area, AREA_OUTLINE_POINTS));
 
 /** Metres from (x, z) to the pond's shore: negative over the water. */
 export function distanceFromPond(x: number, z: number): number {
@@ -57,11 +70,17 @@ function pushOutOfBox(mover: Mover, radius: number, box: Box): void {
     else mover.z = box.maxZ + radius;
 }
 
-/** Keeps a walking circle inside the map, out of solid buildings and out of the pond. */
+/** Metres from (x, z) to the edge of the walkable area: negative inside. */
+export function distanceFromMapEdge(x: number, z: number): number {
+    return signedDistance(AREA, x, z);
+}
+
+/**
+ * Keeps a walking circle inside the map (sliding along its rounded edge), out of solid
+ * buildings and out of the pond.
+ */
 export function constrainToTerrain(game: Game, mover: Mover, radius: number): void {
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
-    const { bounds } = MAP;
-    mover.x = Math.min(Math.max(mover.x, bounds.minX), bounds.maxX);
-    mover.z = Math.min(Math.max(mover.z, bounds.minZ), bounds.maxZ);
+    keepCircleInside(AREA, mover, radius);
 }

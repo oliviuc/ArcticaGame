@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
+import { MAP } from "@/game/content/map";
 import { getPileCash } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
+import { distanceFromMapEdge } from "@/game/features/terrain";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, fishIn, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { countActiveCustomers } from ".";
@@ -59,7 +61,7 @@ describe("customers", () => {
         addResource(game, "booth:booth_1", "fish", 20);
         let sales = 0;
         game.events.on("saleCompleted", () => sales++);
-        advanceSeconds(game, 18); // the first customer walks in from the west edge
+        advanceSeconds(game, 18); // the first customer walks in up the road from the gate
         expect(sales).toBeGreaterThan(0);
         placePlayer(game, AWAY);
         advanceSeconds(game, 60); // booth closed: queued customers wait, served ones leave
@@ -67,6 +69,26 @@ describe("customers", () => {
         expect(leaving).toHaveLength(0);
         // Everybody left is still waiting in line.
         expect(countActiveCustomers(game)).toBe(game.world.customers.queues.booth_1.length);
+    });
+
+    it("come in and go out only through the gate in the south fence", () => {
+        const game = operatingGame();
+        addResource(game, "booth:booth_1", "fish", 20);
+        const { gate } = MAP;
+        let outsideOffRoad = 0;
+        let leftThroughGate = 0;
+        for (let t = 0; t < 40; t += 0.1) {
+            advanceSeconds(game, 0.1);
+            for (const customer of game.world.customers.slots) {
+                if (customer.phase === "inactive") continue;
+                const onRoad = Math.abs(customer.x - gate.x) < gate.halfWidth;
+                const inside = distanceFromMapEdge(customer.x, customer.z) <= 0;
+                if (!inside && !onRoad) outsideOffRoad++;
+                if (customer.phase === "leaving" && !inside) leftThroughGate++;
+            }
+        }
+        expect(outsideOffRoad).toBe(0);
+        expect(leftThroughGate).toBeGreaterThan(0);
     });
 
     it("buy what is left when stock runs short, then wait for the rest", () => {

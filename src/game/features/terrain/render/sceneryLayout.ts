@@ -2,6 +2,7 @@ import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 import { hashNoise } from "@/game/core/random/hashNoise";
 import type { PropPiece } from "@/game/core/render/MergedProps";
+import { FENCE_OUTER_EDGE } from "./fenceLayout";
 
 /** Deterministic noise so decoration is identical on every load. */
 function hash(n: number): number {
@@ -19,7 +20,7 @@ const ROCK_SIZE: Readonly<Record<RockId, { halfLength: number; halfDepth: number
 /** One row of rocks along a side of the map. Scales are [min, max]. */
 interface WallRow {
     readonly rock: RockId;
-    /** Gap between the edge of the playable area and the row's inner face, in metres. */
+    /** Gap between the fence's outer side and the row's inner face, in metres. */
     readonly offset: number;
     /** Distance between rocks along the row (they overlap, so there are no holes). */
     readonly spacing: number;
@@ -101,6 +102,8 @@ const SOUTH_ROCKS: readonly WallRow[] = [
 ];
 /** How far the north and south walls run past the corners, to close them off. */
 const CORNER_REACH = 16;
+/** The road leaves the gate through a gap this wide in the south rocks. */
+const ROAD_GAP_HALF_WIDTH = MAP.gate.halfWidth + 1.4;
 
 interface WallSide {
     /** Start and end of the side, on the playable edge. */
@@ -113,12 +116,12 @@ interface WallSide {
 }
 
 /**
- * The map's limit: walls of rock just outside `MAP.bounds`, built from the bounds so they move
- * when the map grows. The west and east walls stop short of the road, which leaves through gaps.
+ * The map's limit: walls of rock just outside the fence around `MAP.bounds`, built from the
+ * bounds so they move when the map grows. The customers' road leaves the gate through a gap in
+ * the south rocks.
  */
 function wallSides(): WallSide[] {
-    const { bounds, customerRoad } = MAP;
-    const roadTop = customerRoad.enterLaneZ - 1.6;
+    const { bounds, gate } = MAP;
     return [
         {
             from: { x: bounds.minX - CORNER_REACH, z: bounds.minZ },
@@ -129,20 +132,27 @@ function wallSides(): WallSide[] {
         },
         {
             from: { x: bounds.minX, z: bounds.minZ - 2 },
-            to: { x: bounds.minX, z: roadTop },
+            to: { x: bounds.minX, z: bounds.maxZ },
             outX: -1,
             outZ: 0,
             rows: SIDE_CLIFFS,
         },
         {
             from: { x: bounds.maxX, z: bounds.minZ - 2 },
-            to: { x: bounds.maxX, z: roadTop },
+            to: { x: bounds.maxX, z: bounds.maxZ },
             outX: 1,
             outZ: 0,
             rows: SIDE_CLIFFS,
         },
         {
             from: { x: bounds.minX - CORNER_REACH, z: bounds.maxZ },
+            to: { x: gate.x - ROAD_GAP_HALF_WIDTH, z: bounds.maxZ },
+            outX: 0,
+            outZ: 1,
+            rows: SOUTH_ROCKS,
+        },
+        {
+            from: { x: gate.x + ROAD_GAP_HALF_WIDTH, z: bounds.maxZ },
             to: { x: bounds.maxX + CORNER_REACH, z: bounds.maxZ },
             outX: 0,
             outZ: 1,
@@ -174,7 +184,7 @@ function boundaryWalls(): PropPiece[] {
             for (let i = 0; i < count; i++) {
                 seed++;
                 const depth = between(row.depth, hash(seed + 1));
-                const out = row.offset + size.halfDepth * depth;
+                const out = FENCE_OUTER_EDGE + row.offset + size.halfDepth * depth;
                 const t = half + step * i + (hash(seed + 2) - 0.5) * step * 0.3;
                 pieces.push({
                     id: row.rock,

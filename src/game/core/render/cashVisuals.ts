@@ -1,11 +1,6 @@
-import {
-    BoxGeometry,
-    BufferAttribute,
-    Color,
-    MeshStandardMaterial,
-    type BufferGeometry,
-} from "three";
+import { BoxGeometry, MeshStandardMaterial, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { paintGeometry } from "./paintGeometry";
 
 /**
  * The game's one currency look: a bundle of green paper money with a cream band. Used by the
@@ -30,13 +25,7 @@ function coloredBox(
     y: number,
     color: string,
 ): BufferGeometry {
-    const box = new BoxGeometry(width, height, depth).translate(0, y, 0);
-    const { r, g, b } = new Color(color);
-    const count = box.getAttribute("position").count;
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) colors.set([r, g, b], i * 3);
-    box.setAttribute("color", new BufferAttribute(colors, 3));
-    return box;
+    return paintGeometry(new BoxGeometry(width, height, depth).translate(0, y, 0), color);
 }
 
 function buildBundleGeometry(): BufferGeometry {

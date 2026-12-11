@@ -39,11 +39,11 @@ Depends on: player
 
 ### terrain (`src/game/features/terrain/`)
 
-Responsibility: walkable area. Buildings are axis-aligned obstacle boxes and the pond (`MAP.pond.shore`) is a convex polygon; movers are pushed out of both and kept inside the map bounds.
+Responsibility: walkable area. The map is a rounded box (`MAP.area`, a superellipse; `MAP.bounds` is its bounding box), buildings are axis-aligned obstacle boxes and the pond (`MAP.pond.shore`) is a convex polygon; movers are pushed out of the obstacles and the pond and kept inside the area, sliding along its curved edge. The fence follows the area's outline just outside it, so it needs no collision of its own.
 
 - Commands: `addObstacle(game, box)`
-- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water). The water surface height is `MAP.pond.waterY`
-- Render: `Terrain` (snow with the pond cut out, roads, snowy rock cliff walls just outside `MAP.bounds` (built from the bounds in `render/sceneryLayout.ts`; nothing grows beyond them), decor), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
+- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `distanceFromMapEdge(x, z)` (negative inside the walkable area). The water surface height is `MAP.pond.waterY`
+- Render: `Terrain` (snow with the pond cut out, the customers' lanes and road, the fence, snowy rock cliff walls in straight rows around `MAP.bounds` beyond it (`render/sceneryLayout.ts`, with a gap for the road south of the gate; nothing grows beyond them), decor), `Fence` (a palisade of pointed stakes along the rounded outline of `MAP.area`, with lantern posts every ≤ 6.5 m and an always-open gate at `MAP.gate`; layout in `render/fenceLayout.ts` (`FENCE` sizes, `FENCE_LAYOUT`, `FENCE_OUTER_EDGE` for what stands beyond it), drawn as two merged meshes by `render/fenceGeometry.ts`), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
 
 Depends on: core, content
 
@@ -95,7 +95,7 @@ Depends on: inventory, player, terrain
 
 ### customers (`src/game/features/customers/`)
 
-Responsibility: a fixed pool of 40 customers who walk in, queue (max 5 per booth), buy 1–3 fish over 0.5 s per transaction when the booth is operated, and leave. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths. `render/ServeRings` draws a `core/render/ProgressRing` at each booth operator spot showing sale progress.
+Responsibility: a fixed pool of 40 customers who walk up the road from out of sight and in through the gate in the south fence (`MAP.gate`, `MAP.customerRoad`), queue (max 5 per booth), buy 1–3 fish over 0.5 s per transaction when the booth is operated, and leave back out through the gate. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths. `render/ServeRings` draws a `core/render/ProgressRing` at each booth operator spot showing sale progress.
 
 - Queries: `isBoothServing(game, booth)`, `getServeProgress(game, booth)`, `countActiveCustomers(game)`
 - System: `customersSystem`
@@ -187,6 +187,7 @@ Not a feature; the i18next setup every UI and world label uses. Catalogs: `src/g
 Not features; generic pieces to reuse before writing new ones.
 
 - Movement (`movement/mover.ts`): `createMover`, `createRouteWalker`, `moveTowards`, `walkTo(walker, point)`, `setRoute`, `followRoute`, `isAtTarget`, `isMoving`, `faceTowards(mover, point)`, `takeStride` (footsteps), `NO_ROUTE`
+- Shapes (`math/convexPolygon.ts`, `math/superellipse.ts`): `createConvexPolygon`, `signedDistance`, `pushCircleOut` (keep out: the pond), `keepCircleInside` (keep in: the map edge); `superellipseOutline(shape, count)` (points around a rounded box, densest in its corners)
 - Amounts (`math/amount.ts`): `isWholeAmount(n)` (validation for every Result command), `amountPerStep(total, seconds, dt)` (a steady drain that finishes in about `seconds`)
 - Noise (`random/hashNoise.ts`): `hashNoise(n, scale, offset)`, stable per-index variation for render layouts (not gameplay; that uses the seeded RNG)
 - Interpolation (`render/interpolate.ts`): `interpolateMover(mover, alpha, out)`, `progressBetweenSteps(progress, seconds, alpha)` (smooth rings between steps), `lerp`, `damp`
@@ -196,6 +197,7 @@ Not features; generic pieces to reuse before writing new ones.
 - Stacks: `UnitStack` (any instanced pile, laid out by a `StackLayout`), `ResourceStack` (a resource's units)
 - Flying effects (`render/arcFlights.ts`): `createFlightPool`, `launchFlight`, `advanceFlight`, `arcPosition`; a fixed pool of arcs shared by `TransferFx` and `CashFx`
 - `createTransformScratch()`: reused position/rotation/scale/matrix objects for writing instance matrices without allocating
+- `paintGeometry(geometry, color)` (`render/paintGeometry.ts`): one colour on every vertex, for flat-coloured parts merged into one `vertexColors` mesh (cash bundles, the fence)
 
 ## Pay plates (`src/game/core/render/PayPlate.tsx`)
 

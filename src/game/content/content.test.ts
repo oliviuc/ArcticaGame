@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
+import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
 import { BOOTH_IDS, BOOTHS } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
@@ -115,21 +117,34 @@ describe("level 1 content", () => {
         expect(new Set(turns).size).toBe(1);
     });
 
-    it("places fishing spots and pads inside the map", () => {
-        const { bounds } = MAP;
+    it("starts and ends the customers' road outside the map, in line with the gate", () => {
+        const { bounds, gate, customerRoad } = MAP;
+        expect(gate.x - gate.halfWidth).toBeGreaterThan(bounds.minX);
+        expect(gate.x + gate.halfWidth).toBeLessThan(bounds.maxX);
+        for (const end of [customerRoad.entrance, customerRoad.exit]) {
+            expect(Math.abs(end.x - gate.x)).toBeLessThan(gate.halfWidth);
+            expect(end.z).toBeGreaterThan(bounds.maxZ);
+        }
+    });
+
+    it("places fishing spots, pads and customer lanes inside the walkable area", () => {
+        const area = createConvexPolygon(superellipseOutline(MAP.area, 160));
+        const reach = BALANCE.player.radius;
         for (const id of GATHER_SPOT_IDS) {
             const { x, z } = GATHER_SPOTS[id].position;
-            expect(x).toBeGreaterThan(bounds.minX);
-            expect(x).toBeLessThan(bounds.maxX);
-            expect(z).toBeGreaterThan(bounds.minZ);
-            expect(z).toBeLessThan(bounds.maxZ);
+            expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
         for (const id of PURCHASE_IDS) {
             const { x, z } = PURCHASES[id].position;
-            expect(x).toBeGreaterThan(bounds.minX);
-            expect(x).toBeLessThan(bounds.maxX);
-            expect(z).toBeGreaterThan(bounds.minZ);
-            expect(z).toBeLessThan(bounds.maxZ);
+            expect(signedDistance(area, x, z)).toBeLessThan(-reach);
+        }
+        // Customers walk the lanes between every booth and the gate.
+        const { enterLaneZ, exitLaneZ } = MAP.customerRoad;
+        for (const booth of BOOTH_IDS) {
+            const { x } = BOOTHS[booth].position;
+            const laneX = x + MAP.market.exitLaneOffsetX;
+            expect(signedDistance(area, x, enterLaneZ)).toBeLessThan(-reach);
+            expect(signedDistance(area, laneX, exitLaneZ)).toBeLessThan(-reach);
         }
     });
 

@@ -1,13 +1,36 @@
+import type { Superellipse } from "@/game/core/math/superellipse";
 import type { Point } from "@/game/core/math/vec2";
+
+/**
+ * Where the player can walk: a rounded box (exponent 4: gently curving sides and wide round
+ * corners, so the settlement doesn't look like a plain rectangle). The fence follows its outline
+ * just outside it.
+ */
+const AREA = {
+    center: { x: -6.75, z: 3.75 },
+    halfWidth: 22.75,
+    halfDepth: 14.75,
+    exponent: 4,
+} as const satisfies Superellipse;
 
 /**
  * Level 1 layout in metres. x grows to the right of the screen, z grows towards the camera
  * (down the screen). The base is at the top, the storage to its west, the fishing pond in the
- * bottom-left corner, the market at the bottom and customers use a road along the bottom edge.
+ * bottom-left corner and the market at the bottom. A wooden fence runs around it all; customers
+ * come and go through its gate in the middle of the bottom side.
  */
 export const MAP = {
-    /** The player is kept inside this rectangle (and out of the pond); rock walls stand just outside it. */
-    bounds: { minX: -28.5, maxX: 15, minZ: -11, maxZ: 17 },
+    /** The player is kept inside this (and out of the pond). */
+    area: AREA,
+    /** The area's bounding box. The rock walls stand around it, beyond the fence. */
+    bounds: {
+        minX: AREA.center.x - AREA.halfWidth,
+        maxX: AREA.center.x + AREA.halfWidth,
+        minZ: AREA.center.z - AREA.halfDepth,
+        maxZ: AREA.center.z + AREA.halfDepth,
+    },
+    /** The fence's gate, in the middle of its south side. Always open; only customers use it. */
+    gate: { x: 0, halfWidth: 1.8 },
     /** In front of the base door. */
     playerSpawn: { x: 2.45, z: 0.3 },
 
@@ -80,14 +103,16 @@ export const MAP = {
         exitLaneOffsetZ: 0.4,
     },
 
+    /**
+     * Customers arrive up the road south of the gate, walk in through its west half and along
+     * `enterLaneZ` to their booth. Leaving, they walk along `exitLaneZ` and out through its east
+     * half. Both ends are far enough down the road to be out of sight from anywhere on the map.
+     */
     customerRoad: {
-        /** Outside the west wall, out of sight: customers walk in through the gap in it. */
-        entrance: { x: -36, z: 15.2 },
-        /** Arriving customers walk along this line, leaving customers along `exitLaneZ`. */
+        entrance: { x: -0.7, z: 44 },
         enterLaneZ: 15.2,
         exitLaneZ: 16.6,
-        /** Outside the east wall. */
-        exit: { x: 24, z: 16.6 },
+        exit: { x: 0.7, z: 44 },
     },
 } as const;
 

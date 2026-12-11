@@ -53,6 +53,23 @@ export function signedDistance(polygon: ConvexPolygon, x: number, z: number): nu
 }
 
 /**
+ * Pulls a circle at `point` back inside the polygon wherever it crosses an edge, so it slides
+ * along the boundary. Changes nothing when the circle is fully inside. Allocation-free.
+ */
+export function keepCircleInside(
+    polygon: ConvexPolygon,
+    point: { x: number; z: number },
+    radius: number,
+): void {
+    for (const edge of polygon.edges) {
+        const d = (point.x - edge.x) * edge.nx + (point.z - edge.z) * edge.nz;
+        if (d <= -radius) continue;
+        point.x -= edge.nx * (d + radius);
+        point.z -= edge.nz * (d + radius);
+    }
+}
+
+/**
  * Pushes a circle at `point` out of the polygon, across the edge it overlaps least.
  * Changes nothing when the circle is clear of it. Allocation-free.
  */

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createConvexPolygon, pushCircleOut, signedDistance } from "./convexPolygon";
+import {
+    createConvexPolygon,
+    keepCircleInside,
+    pushCircleOut,
+    signedDistance,
+} from "./convexPolygon";
 
 // A 4 x 2 rectangle, listed clockwise and anticlockwise.
 const CLOCKWISE = [
@@ -17,6 +22,21 @@ describe("convex polygon", () => {
             expect(signedDistance(polygon, 2, -0.5)).toBeCloseTo(0.5);
             expect(signedDistance(polygon, 5, 1)).toBeCloseTo(1);
         }
+    });
+
+    it("keeps a circle inside, in a corner too", () => {
+        const polygon = createConvexPolygon(CLOCKWISE);
+        const edge = { x: 2, z: 1.9 };
+        keepCircleInside(polygon, edge, 0.5);
+        expect(edge.x).toBeCloseTo(2);
+        expect(edge.z).toBeCloseTo(1.5);
+        const corner = { x: 5, z: -1 };
+        keepCircleInside(polygon, corner, 0.5);
+        expect(corner.x).toBeCloseTo(3.5);
+        expect(corner.z).toBeCloseTo(0.5);
+        const inside = { x: 1, z: 1 };
+        keepCircleInside(polygon, inside, 0.5);
+        expect(inside).toEqual({ x: 1, z: 1 });
     });
 
     it("pushes an overlapping circle out across the nearest edge", () => {

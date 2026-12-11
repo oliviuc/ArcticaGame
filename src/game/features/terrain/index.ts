@@ -3,5 +3,6 @@ export {
     boxAround,
     constrainToTerrain,
     createTerrainWorld,
+    distanceFromMapEdge,
     distanceFromPond,
 } from "./terrain";

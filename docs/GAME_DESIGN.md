@@ -10,7 +10,7 @@ The player starts with no money, catches fish, sells them and reinvests in emplo
 
 ### World
 
-The base cabin at the top, with tall rock cliffs behind it (the map limit; nothing lies beyond them, and the road leaves through gaps in the west and east cliffs); storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south; the customer road along the south edge.
+The base cabin at the top; storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south. A wooden palisade with glowing lantern posts surrounds it all. It is not a plain rectangle: its sides curve gently into wide round corners, and the walkable area follows the same shape, so the player slides along the fence's curve. Tall rock cliffs stand beyond the fence, with snowy ground between them in the corners (the map limit; nothing lies beyond them). Customers come up a road from the south, through a gap in the cliffs and an always-open gate in the middle of the south fence, and leave the same way. The player never leaves through the gate.
 
 The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Four wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
 
@@ -53,7 +53,7 @@ Upgrades don't count towards completing the level. Sales, not fishing, limit inc
 
 ### Customers
 
-Walk in from the road and queue at the booth with the shortest line (max 5 per booth, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the booth is operated; a green ring around the cashier spot fills clockwise during each sale. They never get angry. More booths mean more frequent customers (every 1.5 s → 1.1 s → 0.8 s).
+Walk in through the gate and queue at the booth with the shortest line (max 5 per booth, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the booth is operated; a green ring around the cashier spot fills clockwise during each sale. They never get angry. More booths mean more frequent customers (every 1.5 s → 1.1 s → 0.8 s).
 
 ### Tutorial
 
