@@ -7,8 +7,6 @@ import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
-import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
-import { popScale } from "@/game/core/render/popIn";
 import { Prop } from "@/game/core/render/Prop";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { StockLabel } from "@/game/core/render/StockLabel";
@@ -21,53 +19,39 @@ import {
     isBoothBuilt,
 } from "@/game/features/marketplace";
 import type { SceneProps } from "@/game/state/game";
+import { STALL } from "./marketStallGeometry";
+import { MarketStall } from "./MarketStall";
+import { animatePop, createPop, type Pop } from "./popWhenBuilt";
 
-/** Fish on the counter are drawn larger (see RESOURCE_VISUALS): 2 x 2 per layer. */
+/**
+ * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), 2 x 2 per layer;
+ * they are drawn larger (see RESOURCE_VISUALS).
+ */
 const DISPLAY_LAYOUT = {
     columns: 2,
     rows: 2,
     spacingX: 0.85,
-    spacingZ: 0.6,
-    origin: [0, 1, -0.18],
+    spacingZ: 0.4,
+    origin: [0, STALL.basket.bedTop + 0.01, STALL.basket.z],
+    yawJitter: 0.12,
 } satisfies StackLayout;
 
-const BUILD_SECONDS = 0.7;
-/** The shelter sits behind the seller; the stock sign hangs on its roof. */
-const SHELTER_Z = -2.6;
-const STOCK_LABEL_Y = 2.9;
-/** See-through when the player walks behind it. */
-const SHELTER: readonly PropPiece[] = [
-    { id: "structure-roof", x: 0, z: SHELTER_Z, scale: [1.9, 1.45, 1] },
-];
+/** The stock label floats above the stall, over its counter. */
+const STOCK_LABEL = { y: 5, z: STALL.backZ } as const;
 
+/** What stands on and beside one counter: crates and the fish for sale. */
 function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
     const group = useRef<Group>(null);
-    const age = useRef(-1);
+    const pop = useRef<Pop>(createPop());
     useFrame((_, delta) => {
-        const g = group.current;
-        if (!g) return;
+        if (!group.current) return;
         const built = isBoothBuilt(game.store.getState(), booth);
-        if (!built) {
-            g.visible = false;
-            age.current = -1;
-            return;
-        }
-        g.visible = true;
-        // Booths built at load appear instantly; new ones pop up.
-        if (age.current < 0) age.current = game.world.time < 1 ? BUILD_SECONDS : 0;
-        if (age.current < BUILD_SECONDS) {
-            age.current += delta;
-            const s = popScale(Math.min(age.current / BUILD_SECONDS, 1));
-            g.scale.set(s, s, s);
-        } else g.scale.set(1, 1, 1);
+        animatePop(group.current, built, pop.current, delta, game.world.time < 1);
     });
     return (
         <group ref={group}>
-            {/* The shelter stands behind the seller so the camera can see them at the counter. */}
-            <MergedProps pieces={SHELTER} seeThrough />
-            <Prop id="freezer" position={[0, 0, 0]} />
-            <Prop id="barrel-open" position={[-1.5, 0, -0.4]} />
-            <Prop id="box-open" position={[1.45, 0, -0.3]} rotation-y={0.3} />
+            <Prop id="barrel-open" position={[-1.45, 0, 0.75]} />
+            <Prop id="box-open" position={[1.4, 0, 0.75]} rotation-y={0.3} />
             <ResourceStack
                 resource="fish"
                 capacity={BOOTH_CAPACITY}
@@ -94,17 +78,18 @@ function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothI
     );
 }
 
-/** All marketplace booths: counter, canopy, displayed stock, queue lane and sell spot. */
+/** The market stall and, at each counter, its displayed stock and sell spot. */
 export function Booths({ game }: SceneProps) {
     return (
         <group>
+            <MarketStall game={game} />
             {BOOTH_IDS.map((booth) => {
                 const { x, z } = BOOTHS[booth].position;
                 return (
                     <group key={booth}>
                         <group position={[x, 0, z]}>
                             <BoothModel game={game} booth={booth} />
-                            <group position={[0, 0, SHELTER_Z]}>
+                            <group position={[0, 0, STOCK_LABEL.z]}>
                                 <StockLabel
                                     resource="fish"
                                     capacity={BOOTH_CAPACITY}
@@ -115,7 +100,7 @@ export function Booths({ game }: SceneProps) {
                                             "fish",
                                         )
                                     }
-                                    y={STOCK_LABEL_Y}
+                                    y={STOCK_LABEL.y}
                                     warnWhen="empty"
                                     isVisible={() => isBoothBuilt(game.store.getState(), booth)}
                                 />

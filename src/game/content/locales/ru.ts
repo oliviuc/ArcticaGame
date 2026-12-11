@@ -14,6 +14,7 @@ export const ru: Messages = {
         full: "ПОЛНО",
         storageFull: "Склад полон",
         noFish: "Нет рыбы",
+        market: "Рынок",
     },
     areaUnlocked: {
         title: "Новая территория!",

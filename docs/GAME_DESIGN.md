@@ -6,34 +6,32 @@ Balance numbers live in `src/game/content/` (`balance.ts`, `buildings.ts`, `work
 
 ## Level 1: Fishing Business
 
-The player starts with no money, catches fish, sells them and reinvests in employees and booths until the business runs itself. Target: 8–12 minutes for a first-time player (a greedy bot finishes in ~8 minutes; see `level1.playthrough.test.ts`).
+The player starts with no money, catches fish, sells them and reinvests in employees and a bigger market until the business runs itself. Target: 8–12 minutes for a first-time player (a greedy bot finishes in ~8 minutes; see `level1.playthrough.test.ts`).
 
 ### World
 
-A small, plain hut at the top (no windows, no chimney: it should feel like a start); storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south. A wooden palisade with glowing lantern posts surrounds it all. It is not a plain rectangle: its sides curve gently into wide round corners, and the player slides along the fence's curve. Tall rock cliffs stand beyond the fence, with snowy ground between them in the corners (the map limit; nothing lies beyond them). Customers come up a road from the south, through a gap in the cliffs and an always-open gate in the middle of the south fence, and leave the same way. The player never leaves through that gate.
+A small, plain hut at the top (no windows, no chimney: it should feel like a start); storage to its west; a fishing pond in the bottom-left corner; a market stall to the south: a wooden stall with a red and white striped awning, glowing bulbs and a snowy "Market" sign. It starts with one counter and can be extended with a second. A wooden palisade with glowing lantern posts surrounds it all. It is not a plain rectangle: its sides curve gently into wide round corners, and the player slides along the fence's curve. Tall rock cliffs stand beyond the fence, with snowy ground between them in the corners (the map limit; nothing lies beyond them). Customers come up a road from the south, through a gap in the cliffs and an always-open gate in the middle of the south fence, and leave the same way. The player never leaves through that gate.
 
 The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Three wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
 
 ### Loop
 
 1. **Fish**: stand still on any free dock (walking, even against the water's edge, restarts the catch). One fish every 1.5 s, carry up to 10, stacked on the back. The white ice ring around the dock's hole is the timer: it fades when the catch starts and fills back in clockwise until the fish is caught. "FULL" shows over the player when the bag is full.
-2. **Sell**: stand behind booth 1's counter. Carried fish restock the booth (max 20; drawn as 4/3-size fish stacked 2 x 2 per layer on the counter); queued customers buy while someone operates the booth. $5 per fish.
-3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the booth's own cash pile, beside the counter, and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and booths keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
+2. **Sell**: stand behind the market's counter. Carried fish restock the counter (max 20; drawn as 4/3-size fish stacked 2 x 2 per layer on the counter); queued customers buy while someone operates the counter. $5 per fish.
+3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the market's cash pile beside the stall (one pile for every counter), and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and the counters keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
 4. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
 5. **Invest**: every purchase has a pay plate on the ground (a see-through dark slab with white corner marks, an icon for what it buys and the price still due, green when affordable). Standing still on it loads it for 0.5 s (the frame traces solid, clockwise from the top), then it pays gradually from the wallet and fills from the bottom. Walking resets the wait, so crossing a plate never pays; after a purchase the player must step off before the next plate in the same place starts. Partial payments are kept.
 
-| Purchase      | Cost | Unlocks after                                                  |
-| ------------- | ---- | -------------------------------------------------------------- |
-| Fisherman 1   | $50  | First sale (counted when the customer pays, before collection) |
-| Salesperson 1 | $100 | Fisherman 1                                                    |
-| Fisherman 2   | $125 | Fisherman 1                                                    |
-| Booth 2       | $150 | Fisherman 1                                                    |
-| Salesperson 2 | $200 | Booth 2                                                        |
-| Fisherman 3   | $250 | Fisherman 2                                                    |
-| Booth 3       | $300 | Booth 2                                                        |
-| Salesperson 3 | $400 | Booth 3                                                        |
+| Purchase               | Cost | Unlocks after                                                  |
+| ---------------------- | ---- | -------------------------------------------------------------- |
+| Fisherman 1            | $50  | First sale (counted when the customer pays, before collection) |
+| Salesperson 1          | $100 | Fisherman 1                                                    |
+| Fisherman 2            | $150 | Fisherman 1                                                    |
+| Fisherman 3            | $350 | Fisherman 2                                                    |
+| Market: second counter | $400 | Fisherman 1                                                    |
+| Salesperson 2          | $500 | Market: second counter                                         |
 
-Total $1,575 (315 fish). Each fisherman's plate sits on the shore behind their dock; each salesperson's sits north of their booth, clear of its roof and stock label.
+Total $1,550 (310 fish). Each fisherman's plate sits on the shore behind their dock; each salesperson's sits beside their counter, off the stall's outer front corner, in plain view. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (Level 2 will let the market grow further, to sell other goods; not designed yet.)
 
 Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge and three level pips), one level at a time:
 
@@ -57,11 +55,11 @@ Once level 1 is complete, a plate beside the hut (house icon, $2,000) upgrades t
 ### Employees
 
 - **Fisherman** (three): walks in from the house, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
-- **Salesperson**: runs an assigned booth (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
+- **Salesperson** (two, one per counter): runs an assigned counter (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
 
 ### Customers
 
-Walk in through the gate and queue at the booth with the shortest line (max 5 per booth, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the booth is operated; a green ring around the cashier spot fills clockwise during each sale. They never get angry. More booths mean more frequent customers (every 1.5 s → 1.1 s → 0.8 s).
+Walk in through the gate and queue at the counter with the shortest line (max 5 per counter, max 40 active). Each orders 1–3 fish (shown above their head) and is served 0.5 s per transaction, only while the counter is operated; a green ring around the cashier spot fills clockwise during each sale. They never get angry. A second counter brings more frequent customers (every 1.5 s → 1.1 s).
 
 ### Tutorial
 
@@ -69,17 +67,17 @@ No text, only arrows: a trail of chunky golden chevrons flowing from the player 
 
 ### Completion
 
-When all booths are built and all employees hired, a "Fishing Business Established!" notification appears and play continues.
+When the market has both counters and all employees are hired, a "Fishing Business Established!" notification appears and play continues.
 
 ### Saving
 
-Automatic: wallet, uncollected cash on every pile, inventories, booths, hires, worker levels, partial payments, tutorial step and level completion. No offline earnings.
+Automatic: wallet, uncollected cash on every pile, inventories, market counters, hires, worker levels, partial payments, tutorial step and level completion. No offline earnings.
 
 ### Presentation
 
 Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), level progress, menu button (top right), floating joystick (WASD/arrows on desktop).
 
-**See-through buildings**: when the player walks behind a building (the house, the fish storage, a booth shelter) or trees in the forest and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
+**See-through buildings**: when the player walks behind a building (the house, the fish storage, the market stall) or trees in the forest and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
 
 **Menu**: the top-right button (a hamburger that folds into an X) opens a card that springs out of it over a blurred, dimmed game. The game is paused while it is open. It holds: a sound switch, a language picker (English / Русский) and "Restart game", which first unfolds a confirmation ("Start over? All progress will be lost." with Cancel / Restart). Confirming fades to the loading screen and starts a brand-new game. Resume, the X, a tap outside or Escape close it. Every control presses down visibly, plays a soft UI sound (the game's own sounds at other pitches) and gives a light vibration on phones that support it.
 
@@ -87,7 +85,7 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 **Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
 
-**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and booths, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance). Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
+**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and counters, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance). Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
 
 ## Open questions
 

@@ -95,11 +95,11 @@ test("keyboard arrows walk the player", async ({ page }) => {
     expect(errors).toEqual([]);
 });
 
-/** Booth 1: behind the counter, and its cash pile beside it. */
+/** Booth 1: behind the counter, and the market's cash pile beside the stall. */
 const BOOTH_1_OPERATOR = [-6, 6.65] as const;
 /** The dock nearest the market: free until the third fisherman is hired. */
 const DOCK_1 = [-12.4, 4.6] as const;
-const BOOTH_1_CASH = [-3.4, 6.8] as const;
+const MARKET_CASH = [-9, 7] as const;
 
 function economy(page: Page) {
     return page.evaluate(() => window.__arcticGame!.game.store.getState().economy);
@@ -135,15 +135,15 @@ test("sales pile up as cash that the player walks over to collect", async ({ pag
     await expect.poll(() => tutorialStep(page)).toBe("collect_cash");
     const selling = await economy(page);
     expect(selling.money).toBe(0); // nothing reaches the wallet by itself
-    expect(selling.cash.booth_1).toBeGreaterThan(0);
-    expect(selling.cash.booth_1).toBe(selling.totalEarned);
+    expect(selling.cash.market).toBeGreaterThan(0);
+    expect(selling.cash.market).toBe(selling.totalEarned);
 
-    await standAt(page, ...BOOTH_1_CASH, 1.5);
+    await standAt(page, ...MARKET_CASH, 1.5);
     await expect.poll(() => tutorialStep(page)).toBe("hire_fisherman");
     const collected = await economy(page);
     expect(collected.money).toBeGreaterThanOrEqual(selling.totalEarned);
     expect(collected.money).toBe(collected.totalEarned); // all of it, exactly once
-    expect(collected.cash.booth_1).toBe(0);
+    expect(collected.cash.market).toBe(0);
     await expect(page.getByTestId("money")).toHaveAttribute("data-value", String(collected.money));
     expect(errors).toEqual([]);
 });
@@ -154,7 +154,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
 
     await standAt(page, ...DOCK_1, 16);
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
-    await standAt(page, ...BOOTH_1_CASH, 1.5);
+    await standAt(page, ...MARKET_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
     await standAt(page, -16.3, -0.65, 3); // fisherman 1's hiring pad, behind dock 3
     await expect.poll(() => tutorialStep(page)).toBe("done");
@@ -164,7 +164,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, 0, 0, 0.1);
     const before = await economy(page);
-    expect(before.cash.booth_1).toBeGreaterThan(0);
+    expect(before.cash.market).toBeGreaterThan(0);
 
     await page.reload(); // saves on page hide
     await page.waitForFunction(() => window.__arcticGame !== undefined);
@@ -174,30 +174,28 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     expect(hired).toContain("fisherman_1");
     const after = await economy(page);
     expect(after.money).toBe(before.money);
-    expect(after.cash.booth_1).toBe(before.cash.booth_1);
+    expect(after.cash.market).toBe(before.cash.market);
 
     // Collecting after the reload credits it exactly once.
-    await standAt(page, ...BOOTH_1_CASH, 2);
+    await standAt(page, ...MARKET_CASH, 2);
     const final = await economy(page);
-    expect(final.money).toBe(before.money + (before.cash.booth_1 ?? 0));
-    expect(final.cash.booth_1).toBe(0);
+    expect(final.money).toBe(before.money + (before.cash.market ?? 0));
+    expect(final.cash.market).toBe(0);
     expect(errors).toEqual([]);
 });
 
-/** Makes the first sale, then buys every hire and booth. */
+/** Makes the first sale, then buys every hire and the market's extension. */
 async function buyEverything(page: Page) {
     await standAt(page, ...DOCK_1, 3);
     await standAt(page, -6, 6.65, 12); // first sale unlocks hiring
-    await page.evaluate(() => window.__arcticGame!.grantMoney(1575));
+    await page.evaluate(() => window.__arcticGame!.grantMoney(1550));
     const pads: readonly (readonly [number, number])[] = [
         [-16.3, -0.65],
-        [-6, 1.7],
+        [-8.9, 9.5],
         [-13.7, 0.85],
-        [0, 8.1],
-        [0, 1.7],
-        [6, 8.1],
+        [-2.6, 8.1], // the market's second counter
+        [0.4, 9],
         [-11.1, 2.35],
-        [6, 1.7],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
 }

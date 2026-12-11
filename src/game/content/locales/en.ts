@@ -19,6 +19,8 @@ export const en = {
         full: "FULL",
         storageFull: "Storage full",
         noFish: "No fish",
+        /** The sign over the market stall. */
+        market: "Market",
     },
     areaUnlocked: {
         title: "New area unlocked!",

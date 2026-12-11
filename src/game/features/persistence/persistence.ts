@@ -1,5 +1,5 @@
 import { BOOTHS, type BoothId } from "@/game/content/buildings";
-import { CASH_PILES } from "@/game/content/cashPiles";
+import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
 import { RESOURCES } from "@/game/content/resources";
@@ -68,12 +68,24 @@ function restorePaid(saved: Record<string, number>): PurchasesState["paid"] {
     return paid;
 }
 
-/** Uncollected money is kept in full (it never expires); unknown piles are dropped. */
+/** Piles that no longer exist, and the pile now holding their money. */
+const RETIRED_CASH_PILES: Readonly<Record<string, CashPileId>> = {
+    // Each booth used to have its own pile; the one market now shares a single pile.
+    booth_1: "market",
+    booth_2: "market",
+    booth_3: "market",
+};
+
+/**
+ * Uncollected money is kept in full (it never expires): a retired pile's money moves to the pile
+ * that replaced it, and unknown piles are dropped.
+ */
 function restoreCash(saved: Record<string, number>): CashPiles {
     const cash: { -readonly [K in keyof CashPiles]: number } = {};
-    for (const [pile, amount] of Object.entries(saved)) {
-        if (!isKeyOf(CASH_PILES, pile)) continue;
-        const kept = wholeNumber(amount);
+    for (const [id, amount] of Object.entries(saved)) {
+        const pile = isKeyOf(CASH_PILES, id) ? id : RETIRED_CASH_PILES[id];
+        if (!pile) continue;
+        const kept = (cash[pile] ?? 0) + wholeNumber(amount);
         if (kept > 0) cash[pile] = kept;
     }
     return cash;

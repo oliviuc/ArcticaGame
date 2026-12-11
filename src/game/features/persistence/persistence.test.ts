@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CASH_PILES } from "@/game/content/cashPiles";
+import { PURCHASES } from "@/game/content/purchases";
 import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
@@ -16,21 +17,20 @@ function roundTrip(save: unknown) {
 describe("persistence", () => {
     it("restores the economic state of a game", () => {
         const game = createGame();
-        earnMoney(game, 400);
+        earnMoney(game, 1000);
         addResource(game, "player", "fish", 7);
         addResource(game, "storage", "fish", 42);
         addResource(game, "booth:booth_1", "fish", 9);
         payTowardsPurchase(game, "fisherman_1", 50);
-        payTowardsPurchase(game, "booth_2", 150);
+        payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost);
         payTowardsPurchase(game, "salesperson_2", 60); // partial
-        depositCash(game, "booth_1", 35); // uncollected
-        depositCash(game, "booth_2", 20);
+        depositCash(game, "market", 35); // uncollected
         advanceSeconds(game, 1);
 
         const restored = roundTrip(createSave(game.store.getState()));
         const state = restored.store.getState();
         expect(state.economy).toEqual(game.store.getState().economy);
-        expect(state.economy.cash).toEqual({ booth_1: 35, booth_2: 20 });
+        expect(state.economy.cash).toEqual({ market: 35 });
         expect(state.inventories.player.items.fish).toBe(7);
         expect(state.inventories.storage.items.fish).toBeGreaterThanOrEqual(42);
         expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
@@ -43,20 +43,20 @@ describe("persistence", () => {
 
     it("keeps collected and uncollected money across a save and reload", () => {
         const game = createGame();
-        depositCash(game, "booth_1", 50);
-        placePlayer(game, CASH_PILES.booth_1.position);
+        depositCash(game, "market", 50);
+        placePlayer(game, CASH_PILES.market.position);
         advanceSeconds(game, 0.2); // part of the pile collected
         const before = game.store.getState().economy;
         expect(before.money).toBeGreaterThan(0);
-        expect(before.cash.booth_1).toBeGreaterThan(0);
+        expect(before.cash.market).toBeGreaterThan(0);
 
         const restored = roundTrip(createSave(game.store.getState()));
         expect(restored.store.getState().economy).toEqual(before);
         // The rest is still there to collect, and nothing is credited twice.
-        placePlayer(restored, CASH_PILES.booth_1.position);
+        placePlayer(restored, CASH_PILES.market.position);
         advanceSeconds(restored, 2);
         expect(restored.store.getState().economy.money).toBe(50);
-        expect(restored.store.getState().economy.cash.booth_1).toBe(0);
+        expect(restored.store.getState().economy.cash.market).toBe(0);
     });
 
     it("keeps upgrades and what upgraded workers carry", () => {
@@ -176,7 +176,7 @@ describe("persistence", () => {
             economy: {
                 money: -50,
                 totalEarned: 12.7,
-                cash: { booth_1: 33.9, booth_2: -3, ghost: 4 },
+                cash: { market: 33.9, ghost: 4 },
             },
             inventories: {
                 ...save.inventories,
@@ -185,8 +185,8 @@ describe("persistence", () => {
             },
             purchases: { paid: { fisherman_1: 10_000, dragon: 5 } },
             staff: {
-                hired: ["salesperson_3", "wizard"],
-                levels: { salesperson_3: 5, fisherman_1: 2.5, fisherman_2: 3, wizard: 2 },
+                hired: ["salesperson_2", "wizard"],
+                levels: { salesperson_2: 5, fisherman_1: 2.5, fisherman_2: 3, wizard: 2 },
             },
             tutorial: { step: "nope" },
         };
@@ -196,13 +196,28 @@ describe("persistence", () => {
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.economy.money).toBe(0);
         expect(state.economy.totalEarned).toBe(12);
-        expect(state.economy.cash).toEqual({ booth_1: 33 });
+        expect(state.economy.cash).toEqual({ market: 33 });
         expect(state.inventories.player.items).toEqual({ fish: 10 });
         expect(state.purchases.paid).toEqual({ fisherman_1: 50 });
         // A completed purchase always has its effect.
-        expect(state.staff.hired).toEqual(["salesperson_3", "fisherman_1"]);
+        expect(state.staff.hired).toEqual(["salesperson_2", "fisherman_1"]);
         // Levels only for hired workers, whole numbers within the type's levels.
         expect(state.staff.levels).toEqual({ fisherman_1: 2 });
         expect(state.tutorial.step).toBe("catch_fish");
+    });
+
+    it("moves the money on the old per-booth piles to the market's one pile", () => {
+        const save = createSave(createNewGameState());
+        const parsed = parseSave({
+            ...save,
+            economy: { ...save.economy, cash: { booth_1: 30, booth_2: 12, booth_3: 5 } },
+            marketplace: { built: ["booth_1", "booth_2", "booth_3"] },
+        });
+        expect(parsed.ok).toBe(true);
+        if (!parsed.ok) return;
+        const state = restoreState(parsed.save, createNewGameState());
+        expect(state.economy.cash).toEqual({ market: 47 });
+        // The third booth no longer exists; the market has two counters at most.
+        expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
     });
 });

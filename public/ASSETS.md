@@ -28,6 +28,8 @@
 
 - **Fence** (`src/game/features/terrain/render/fenceGeometry.ts`): the palisade around the map, its lantern posts and the gate are simple generated shapes (six-sided stakes with pointed tips, boxes, four-sided roofs) in Kenney palette colours with flat shading, merged into one mesh. None of the packs in use has a palisade.
 
+- **Market stall** (`src/game/features/marketplace/render/marketStallGeometry.ts`, `MarketStall.tsx`): the wooden counter, deck, posts, striped awning with its scalloped edge, bulbs and the sign board are simple generated shapes in Kenney palette colours with flat shading, one merged mesh per section; the sign's face is painted on a canvas with the localised name. None of the packs in use has a market stall.
+
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Icons

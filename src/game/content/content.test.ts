@@ -12,7 +12,7 @@ import { RESOURCES } from "./resources";
 import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
-    it("costs $1,575 in total to complete, i.e. 315 fish", () => {
+    it("costs $1,550 in total to complete, i.e. 310 fish", () => {
         // Upgrades (of workers and of the house) are not needed to complete it.
         const completesLevel = (id: PurchaseId) => {
             const { kind } = PURCHASES[id].effect;
@@ -22,8 +22,8 @@ describe("level 1 content", () => {
             (sum, id) => sum + PURCHASES[id].cost,
             0,
         );
-        expect(total).toBe(1575);
-        expect(total / RESOURCES.fish.sellPrice).toBe(315);
+        expect(total).toBe(1550);
+        expect(total / RESOURCES.fish.sellPrice).toBe(310);
     });
 
     it("has a purchase for every employee and every booth that isn't free", () => {
@@ -157,9 +157,9 @@ describe("level 1 content", () => {
         }
     });
 
-    it("gives every booth its own cash pile, clear of pads and inside the map", () => {
-        const piles = BOOTH_IDS.map((id) => BOOTHS[id].cashPile);
-        expect(new Set(piles).size).toBe(piles.length);
+    it("gives the market's counters one shared cash pile, clear of pads and inside the map", () => {
+        const piles = [...new Set(BOOTH_IDS.map((id) => BOOTHS[id].cashPile))];
+        expect(piles).toHaveLength(1);
         const bounds = MAP_LEVELS[1].world;
         const reach = BALANCE.cash.collectRadius;
         for (const pile of piles) {

@@ -37,7 +37,7 @@ export const BALANCE = {
     },
     customers: {
         /** Seconds between spawns, indexed by the number of built booths minus one. */
-        spawnIntervalByBooths: [1.5, 1.1, 0.8],
+        spawnIntervalByBooths: [1.5, 1.1],
         orderMin: 1,
         orderMax: 3,
         maxQueue: 5,

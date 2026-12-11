@@ -6,6 +6,10 @@ export interface StorageDef {
     readonly capacity: number;
 }
 
+/**
+ * One cashier spot (counter) in the market. The market is one stall that starts with a single
+ * counter and is extended, through a purchase, by a section with a second one.
+ */
 export interface BoothDef {
     /** Built when a new game starts (otherwise bought through a purchase). */
     readonly initiallyBuilt: boolean;
@@ -15,7 +19,7 @@ export interface BoothDef {
     readonly cashPile: CashPileId;
 }
 
-/** Shared numbers for every booth. */
+/** Shared numbers for every booth (counter). */
 export const BOOTH_TYPE = {
     capacity: 20,
     transactionSeconds: 0.5,
@@ -29,19 +33,18 @@ export const BOOTHS = {
     booth_1: {
         initiallyBuilt: true,
         position: { x: -6, z: 8.1 },
-        cashPile: "booth_1",
+        cashPile: "market",
     },
+    /** The market's extension, one stall section (`MARKET_SECTION_WIDTH`) east of the first. */
     booth_2: {
         initiallyBuilt: false,
-        position: { x: 0, z: 8.1 },
-        cashPile: "booth_2",
-    },
-    booth_3: {
-        initiallyBuilt: false,
-        position: { x: 6, z: 8.1 },
-        cashPile: "booth_3",
+        position: { x: -2.6, z: 8.1 },
+        cashPile: "market",
     },
 } as const satisfies Record<string, BoothDef>;
+
+/** The market stall is built in sections this wide, one per counter, side by side. */
+export const MARKET_SECTION_WIDTH = 3.4;
 
 export type BoothId = keyof typeof BOOTHS;
 export const BOOTH_IDS = keysOf(BOOTHS);

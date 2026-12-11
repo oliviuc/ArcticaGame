@@ -80,7 +80,7 @@ describe("purchases", () => {
     it("building a booth makes it usable immediately", () => {
         const game = gameAfterFirstSale(1000);
         payTowardsPurchase(game, "fisherman_1", 50);
-        expect(payTowardsPurchase(game, "booth_2", 150).ok).toBe(true);
+        expect(payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost).ok).toBe(true);
         expect(game.store.getState().marketplace.built).toContain("booth_2");
     });
 

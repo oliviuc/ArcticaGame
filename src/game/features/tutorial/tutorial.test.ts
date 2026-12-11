@@ -15,13 +15,13 @@ describe("tutorial", () => {
         advanceSeconds(game, 0.05);
         expect(game.store.getState().tutorial.step).toBe("sell_fish");
 
-        depositCash(game, "booth_1", 50); // the first sale
+        depositCash(game, "market", 50); // the first sale
         advanceSeconds(game, 0.05);
         let state = game.store.getState();
         expect(state.tutorial.step).toBe("collect_cash");
-        expect(getTutorialTarget(state)).toEqual(CASH_PILES.booth_1.position);
+        expect(getTutorialTarget(state)).toEqual(CASH_PILES.market.position);
 
-        placePlayer(game, CASH_PILES.booth_1.position);
+        placePlayer(game, CASH_PILES.market.position);
         advanceSeconds(game, 0.05);
         state = game.store.getState();
         expect(state.tutorial.step).toBe("hire_fisherman");
@@ -31,13 +31,13 @@ describe("tutorial", () => {
         const game = createGame();
         placePlayer(game, AWAY);
         game.store.setState({ tutorial: { step: "hire_fisherman" } });
-        depositCash(game, "booth_1", 20);
+        depositCash(game, "market", 20);
         // Not enough yet: keep earning (fish, since nothing is carried or stocked).
-        expect(getTutorialTarget(game.store.getState())).not.toEqual(CASH_PILES.booth_1.position);
-        depositCash(game, "booth_1", 30);
-        expect(getTutorialTarget(game.store.getState())).toEqual(CASH_PILES.booth_1.position);
+        expect(getTutorialTarget(game.store.getState())).not.toEqual(CASH_PILES.market.position);
+        depositCash(game, "market", 30);
+        expect(getTutorialTarget(game.store.getState())).toEqual(CASH_PILES.market.position);
 
-        placePlayer(game, CASH_PILES.booth_1.position);
+        placePlayer(game, CASH_PILES.market.position);
         advanceSeconds(game, 1.5);
         expect(getTutorialTarget(game.store.getState())).toEqual(PURCHASES.fisherman_1.position);
     });

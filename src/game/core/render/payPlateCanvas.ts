@@ -17,7 +17,7 @@ export interface PayPlateView {
 /** Canvas pixels per metre of plate. Sharp at the game's zoom on a 3x phone screen. */
 export const PLATE_PIXELS_PER_METRE = 128;
 
-const FONT =
+export const CANVAS_FONT =
     'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 /** Look of every pay plate: see-through dark slab (soft on the snow), white corner marks, white icon, price. */
@@ -223,7 +223,7 @@ export function drawPayPlate(
     const maxWidth = w - 2 * inset - 24 * s;
     const cashWidth = 56 * s;
     const gap = 8 * s;
-    ctx.font = `800 ${54 * s}px ${FONT}`;
+    ctx.font = `800 ${54 * s}px ${CANVAS_FONT}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const textWidth = Math.min(ctx.measureText(price).width, maxWidth - cashWidth - gap);

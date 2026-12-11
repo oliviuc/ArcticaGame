@@ -52,7 +52,7 @@ describe("customers", () => {
         const sold = 20 - fishIn(game, "booth:booth_1");
         expect(sold).toBeGreaterThan(0);
         // Payments wait on the booth's cash pile; the wallet only grows when collected.
-        expect(getPileCash(state, "booth_1")).toBe(sold * 5);
+        expect(getPileCash(state, "market")).toBe(sold * 5);
         expect(state.economy.money).toBe(0);
     });
 
@@ -102,6 +102,6 @@ describe("customers", () => {
         advanceSeconds(game, 1.2);
         expect(front.remaining).toBe(2);
         expect(front.phase).toBe("queued");
-        expect(getPileCash(game.store.getState(), "booth_1")).toBe(5);
+        expect(getPileCash(game.store.getState(), "market")).toBe(5);
     });
 });

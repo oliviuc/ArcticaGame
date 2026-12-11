@@ -10,26 +10,25 @@ export interface PathDef {
 
 const { customerRoad, gate, houseDoor, market, storage } = MAP;
 const lanesZ = (customerRoad.enterLaneZ + customerRoad.exitLaneZ) / 2;
-/** Behind the booths, clear of their operators' spots. */
+/** Behind the market stall, clear of its operators' spots. */
 const marketWalkZ = 5.3;
 const WIDTH = 1.9;
 
 /**
- * Narrow paths to the places that matter and nowhere else: a walk behind the market booths
+ * Narrow paths to the places that matter and nowhere else: a walk behind the market stall
  * from the docks' shore, with the house door and the storage joining it, and the customers'
- * road in through the gate to their lanes, with a short stretch up to each booth where its queue
+ * road in through the gate to their lanes, with a short stretch up to each counter where its queue
  * forms. Everything else stays snow. Visual only: nothing
  * blocks or slows anyone on them.
  */
 export const PATHS: readonly PathDef[] = [
-    // Behind the booths, from the docks' shore to the last booth.
+    // Behind the market, from the docks' shore to where the house door's path joins it.
     {
         points: [
             { x: -10.9, z: 3.8 },
             { x: -7.6, z: marketWalkZ },
             { x: -3, z: marketWalkZ + 0.2 },
-            { x: 2.5, z: marketWalkZ },
-            { x: 6.8, z: marketWalkZ + 0.2 },
+            { x: 1.4, z: marketWalkZ },
         ],
         width: WIDTH,
     },
@@ -64,7 +63,7 @@ export const PATHS: readonly PathDef[] = [
     {
         points: [
             { x: -7.4, z: lanesZ },
-            { x: 7.8, z: lanesZ },
+            { x: 1.2, z: lanesZ },
         ],
         width: 2,
     },

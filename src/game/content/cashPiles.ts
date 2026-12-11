@@ -10,11 +10,12 @@ export interface CashPileDef {
     readonly position: Point;
 }
 
-/** One pile per booth, beside the counter on the operator's side (the side the player uses). */
+/**
+ * The market's one pile, for both counters: beside the stall's west end on the operator's side
+ * (the side the player comes from), where the stall never grows.
+ */
 export const CASH_PILES = {
-    booth_1: { position: { x: -3.4, z: 6.8 } },
-    booth_2: { position: { x: 2.6, z: 6.8 } },
-    booth_3: { position: { x: 8.6, z: 6.8 } },
+    market: { position: { x: -9, z: 7 } },
 } as const satisfies Record<string, CashPileDef>;
 
 export type CashPileId = keyof typeof CASH_PILES;

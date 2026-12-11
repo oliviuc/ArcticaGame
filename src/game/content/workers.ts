@@ -104,12 +104,6 @@ export const WORKERS = {
         storageSlot: 1,
         arrivalRoute: "doorToMarket",
     },
-    salesperson_3: {
-        type: "salesperson",
-        booth: "booth_3",
-        storageSlot: 2,
-        arrivalRoute: "doorToMarket",
-    },
 } as const satisfies Record<string, WorkerDef>;
 
 export type WorkerId = keyof typeof WORKERS;

@@ -7,7 +7,7 @@ import { advanceSeconds, AWAY, placePlayer } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 import { collectCash, depositCash, getFullestPile, getPileCash, getUncollectedCash } from ".";
 
-const PILE = "booth_1";
+const PILE = "market";
 const AT_PILE = CASH_PILES[PILE].position;
 
 /** Wallet plus every pile: what has been earned and not spent. */
@@ -40,15 +40,12 @@ describe("cash piles", () => {
         expect(moneyInGame(game)).toBe(5);
     });
 
-    it("know which pile holds the most (the first on a tie), or none when all are empty", () => {
+    it("know which pile holds the most, or none when all are empty", () => {
         const game = createGame();
         placePlayer(game, AWAY);
         expect(getFullestPile(game.store.getState())).toBeNull();
-        depositCash(game, "booth_2", 20);
-        depositCash(game, "booth_3", 20);
-        expect(getFullestPile(game.store.getState())).toBe("booth_2");
-        depositCash(game, "booth_1", 25);
-        expect(getFullestPile(game.store.getState())).toBe("booth_1");
+        depositCash(game, PILE, 20);
+        expect(getFullestPile(game.store.getState())).toBe(PILE);
     });
 
     it("never expire and keep growing while nobody collects them", () => {

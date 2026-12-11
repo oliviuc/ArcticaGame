@@ -36,54 +36,45 @@ const PURCHASE_DATA = {
         requires: [{ milestone: "first_sale" }],
         effect: { kind: "hire", worker: "fisherman_1" },
     },
+    /*
+     * Each salesperson's pad sits beside their counter, off the stall's outer front corner, where
+     * the camera always sees it (behind the stall, the awning and sign hid it).
+     */
     salesperson_1: {
         cost: 100,
-        position: { x: -6, z: 1.7 },
+        position: { x: -8.9, z: 9.5 },
         radius: 0.95,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "salesperson_1" },
     },
     fisherman_2: {
-        cost: 125,
+        cost: 150,
         position: { x: -13.7, z: 0.85 },
         radius: 1,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "fisherman_2" },
     },
+    /** Extends the market by a section with a second counter. */
     booth_2: {
-        cost: 150,
-        position: { x: 0, z: 8.1 },
+        cost: 400,
+        position: { x: -2.6, z: 8.1 },
         radius: 1.4,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "build", booth: "booth_2" },
     },
     salesperson_2: {
-        cost: 200,
-        position: { x: 0, z: 1.7 },
+        cost: 500,
+        position: { x: 0.4, z: 9 },
         radius: 0.95,
         requires: [{ purchase: "booth_2" }],
         effect: { kind: "hire", worker: "salesperson_2" },
     },
     fisherman_3: {
-        cost: 250,
+        cost: 350,
         position: { x: -11.1, z: 2.35 },
         radius: 1,
         requires: [{ purchase: "fisherman_2" }],
         effect: { kind: "hire", worker: "fisherman_3" },
-    },
-    booth_3: {
-        cost: 300,
-        position: { x: 6, z: 8.1 },
-        radius: 1.4,
-        requires: [{ purchase: "booth_2" }],
-        effect: { kind: "build", booth: "booth_3" },
-    },
-    salesperson_3: {
-        cost: 400,
-        position: { x: 6, z: 1.7 },
-        radius: 0.95,
-        requires: [{ purchase: "booth_3" }],
-        effect: { kind: "hire", worker: "salesperson_3" },
     },
     /*
      * Fisherman upgrades. Each takes over its fisherman's hiring pad once hired: one level at a
