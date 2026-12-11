@@ -3,12 +3,7 @@ import { STORAGE } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 import { stepTransferStream } from "@/game/features/inventory";
-import {
-    facePlayerTowards,
-    isPlayerWithin,
-    markPlayerBusy,
-    PLAYER_INVENTORY,
-} from "@/game/features/player";
+import { facePlayerTowards, isPlayerWithin, PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
 import type { StoragePad, StorageWorld } from "@/game/state/gameWorld";
 
@@ -56,8 +51,6 @@ export function storageSystem(game: Game, dt: number): void {
         "fish",
     );
     state.transferTimer = result.timer;
-    if (!result.blocked) {
-        markPlayerBusy(game, "working");
-        facePlayerTowards(game, MAP.storage.center);
-    }
+    // Turns towards the storage but keeps the idle pose: no working animation at the pads.
+    if (!result.blocked) facePlayerTowards(game, MAP.storage.center);
 }
