@@ -76,6 +76,34 @@ export function addObstacle(game: Game, box: Box): void {
     game.world.terrain.obstacles.push(box);
 }
 
+/** Slices a turned rectangle is covered with: each is an axis-aligned box, so few are enough. */
+const TURNED_SLICES = 16;
+
+/**
+ * Makes a rectangle turned by `angle` around its centre (three's y rotation) solid, as a row of
+ * thin boxes along its width, so the walls are where they are drawn rather than an enlarged
+ * axis-aligned box.
+ */
+export function addTurnedObstacle(
+    game: Game,
+    center: { x: number; z: number },
+    halfWidth: number,
+    halfDepth: number,
+    angle: number,
+): void {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const slice = (halfWidth * 2) / TURNED_SLICES;
+    const reachX = (slice / 2) * Math.abs(cos) + halfDepth * Math.abs(sin);
+    const reachZ = (slice / 2) * Math.abs(sin) + halfDepth * Math.abs(cos);
+    for (let i = 0; i < TURNED_SLICES; i++) {
+        const along = -halfWidth + slice * (i + 0.5);
+        const x = center.x + along * cos;
+        const z = center.z - along * sin;
+        game.world.terrain.obstacles.push(boxAround(x, z, reachX, reachZ));
+    }
+}
+
 /** Pushes a circle of `radius` out of a box, along the shallowest axis. */
 function pushOutOfBox(point: { x: number; z: number }, radius: number, box: Box): void {
     const closestX = Math.min(Math.max(point.x, box.minX), box.maxX);

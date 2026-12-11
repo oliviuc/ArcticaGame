@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type Mesh } from "three";
 import { useStore } from "zustand";
 import { SAWMILL } from "@/game/content/buildings";
-import { MAP } from "@/game/content/map";
+import { MAP, toBuildingFrame } from "@/game/content/map";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { damp, progressBetweenSteps } from "@/game/core/render/interpolate";
 import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
@@ -28,7 +28,11 @@ import {
 import type { Game, RenderClock, SceneProps } from "@/game/state/game";
 import { createSawBladeGeometry, createSawmillGeometry, SAWMILL_SHAPE } from "./sawmillGeometry";
 
-const { center, inputPad, outputPad, padRadius, logPile, plankPile } = MAP.sawmill;
+const { center, angle, inputPad, outputPad, padRadius, logPile, plankPile } = MAP.sawmill;
+const LOG_PILE = toBuildingFrame(logPile, center);
+const PLANK_PILE = toBuildingFrame(plankPile, center);
+const INPUT_PAD = toBuildingFrame(inputPad, center);
+const OUTPUT_PAD = toBuildingFrame(outputPad, center);
 const PLATE_SIZE = padRadius * 2;
 
 /** The waiting logs, two side by side and four deep, and the sawn planks, two by two. */
@@ -160,31 +164,30 @@ function BuiltSawmill({ game, clock }: SceneProps) {
     const logs = () => getCount(game.store.getState(), SAWMILL_LOGS, "log");
     const planks = () => getCount(game.store.getState(), SAWMILL_PLANKS, "plank");
     const onPad = (pad: "input" | "output") => () => game.world.sawmill.activePad === pad;
+    // Everything is drawn in the building's own frame, turned as a whole.
     return (
-        <group>
-            <group position={[center.x, 0, center.z]}>
-                <group ref={group}>
-                    <SeeThroughMeshes parts={shed.parts} />
-                    <SawBench game={game} clock={clock} />
-                    <group position={[logPile.x - center.x, 0, logPile.z - center.z]}>
-                        <ResourceStack
-                            resource="log"
-                            capacity={SAWMILL.logCapacity}
-                            layout={LOG_LAYOUT}
-                            count={logs}
-                        />
-                    </group>
-                    <group position={[plankPile.x - center.x, 0, plankPile.z - center.z]}>
-                        <ResourceStack
-                            resource="plank"
-                            capacity={SAWMILL.plankCapacity}
-                            layout={PLANK_LAYOUT}
-                            count={planks}
-                        />
-                    </group>
+        <group position={[center.x, 0, center.z]} rotation-y={angle}>
+            <group ref={group}>
+                <SeeThroughMeshes parts={shed.parts} />
+                <SawBench game={game} clock={clock} />
+                <group position={[LOG_PILE.x, 0, LOG_PILE.z]}>
+                    <ResourceStack
+                        resource="log"
+                        capacity={SAWMILL.logCapacity}
+                        layout={LOG_LAYOUT}
+                        count={logs}
+                    />
+                </group>
+                <group position={[PLANK_PILE.x, 0, PLANK_PILE.z]}>
+                    <ResourceStack
+                        resource="plank"
+                        capacity={SAWMILL.plankCapacity}
+                        layout={PLANK_LAYOUT}
+                        count={planks}
+                    />
                 </group>
             </group>
-            <group position={[logPile.x, 0, logPile.z]}>
+            <group position={[LOG_PILE.x, 0, LOG_PILE.z]}>
                 <StockLabel
                     resources={LOG}
                     count={logs}
@@ -193,7 +196,7 @@ function BuiltSawmill({ game, clock }: SceneProps) {
                     warnWhen="full"
                 />
             </group>
-            <group position={[plankPile.x, 0, plankPile.z]}>
+            <group position={[PLANK_PILE.x, 0, PLANK_PILE.z]}>
                 <StockLabel
                     resources={PLANK}
                     count={planks}
@@ -203,8 +206,8 @@ function BuiltSawmill({ game, clock }: SceneProps) {
                 />
             </group>
             <TransferPlate
-                x={inputPad.x}
-                z={inputPad.z}
+                x={INPUT_PAD.x}
+                z={INPUT_PAD.z}
                 size={PLATE_SIZE}
                 direction="in"
                 buildingSide="north"
@@ -213,8 +216,8 @@ function BuiltSawmill({ game, clock }: SceneProps) {
                 isActive={onPad("input")}
             />
             <TransferPlate
-                x={outputPad.x}
-                z={outputPad.z}
+                x={OUTPUT_PAD.x}
+                z={OUTPUT_PAD.z}
                 size={PLATE_SIZE}
                 direction="out"
                 buildingSide="north"

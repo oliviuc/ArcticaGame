@@ -124,11 +124,11 @@ function BuildingSite({ game, purchase, building }: SiteProps & { building: Cons
     const def = PURCHASES[purchase];
     const available = useStore(game.store, (s) => isPurchaseAvailable(s, purchase));
     if (!available || !def.materials) return null;
-    const { center, halfWidth, halfDepth } = MAP[building];
+    const { center, halfWidth, halfDepth, angle } = MAP[building];
     const { resource, amount } = def.materials;
     const brought = () => getMaterialsBrought(game.store.getState(), purchase);
     return (
-        <group position={[center.x, 0, center.z]}>
+        <group position={[center.x, 0, center.z]} rotation-y={angle}>
             <mesh position={[0, 0.015, 0]} rotation-x={-Math.PI / 2} receiveShadow>
                 <planeGeometry args={[halfWidth * 2, halfDepth * 2]} />
                 <meshStandardMaterial color={SITE_GROUND} roughness={1} />

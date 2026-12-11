@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { Point } from "@/game/core/math/vec2";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
 import { BOOTH_IDS, BOOTHS, CONSTRUCTION_IDS, SAWMILL, STORAGE } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
-import { MAP } from "./map";
+import { MAP, toYardFrame } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
@@ -145,6 +146,8 @@ describe("level 1 content", () => {
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
         for (const id of PURCHASE_IDS) {
+            // A building bought at level 2 is checked against that level's settlement below.
+            if (PURCHASES[id].effect.kind === "construct") continue;
             const { x, z } = PURCHASES[id].position;
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
@@ -247,29 +250,27 @@ describe("map levels", () => {
 });
 
 describe("level 2 content", () => {
-    it("puts the wood yard beside the sawmill, its pads clear of the sawmill's and of both buildings", () => {
-        const boxOf = (b: {
-            center: { x: number; z: number };
-            halfWidth: number;
-            halfDepth: number;
-        }) => ({
-            minX: b.center.x - b.halfWidth,
-            maxX: b.center.x + b.halfWidth,
-            minZ: b.center.z - b.halfDepth,
-            maxZ: b.center.z + b.halfDepth,
-        });
+    it("puts the wood yard beside the sawmill, both turned alike, their pads clear of both and of each other", () => {
         const { sawmill, woodYard } = MAP;
-        const mill = boxOf(sawmill);
-        const yard = boxOf(woodYard);
-        // Side by side with a walkable gap (wider than the player).
-        const gap = yard.minX - mill.maxX;
+        expect(woodYard.angle).toBe(sawmill.angle);
+        // Measured in the pair's own frame, where they stand square.
+        const frame = toYardFrame;
+        const mill = { c: frame(sawmill.center), hw: sawmill.halfWidth, hd: sawmill.halfDepth };
+        const yard = { c: frame(woodYard.center), hw: woodYard.halfWidth, hd: woodYard.halfDepth };
+        const gap = yard.c.x - yard.hw - (mill.c.x + mill.hw);
         expect(gap).toBeGreaterThan(BALANCE.player.radius * 2);
         expect(gap).toBeLessThan(2);
+        const near = (
+            box: { c: Point; hw: number; hd: number },
+            p: { x: number; z: number },
+            margin: number,
+        ) => Math.abs(p.x - box.c.x) < box.hw + margin && Math.abs(p.z - box.c.z) < box.hd + margin;
         const yardPads = [woodYard.dropPad, woodYard.takePads.log, woodYard.takePads.plank];
         const millPads = [sawmill.inputPad, sawmill.outputPad];
         for (const pad of yardPads) {
-            expect(isInside(yard, pad.x, pad.z, woodYard.padRadius)).toBe(false);
-            expect(isInside(mill, pad.x, pad.z, woodYard.padRadius)).toBe(false);
+            const at = frame(pad);
+            expect(near(yard, at, woodYard.padRadius)).toBe(false);
+            expect(near(mill, at, woodYard.padRadius)).toBe(false);
             for (const other of [...yardPads, ...millPads]) {
                 if (other === pad) continue;
                 const apart = Math.hypot(pad.x - other.x, pad.z - other.z);
@@ -277,8 +278,7 @@ describe("level 2 content", () => {
             }
         }
         for (const resource of ["log", "plank"] as const) {
-            const pile = woodYard.piles[resource];
-            expect(isInside(yard, pile.x, pile.z, 0)).toBe(true);
+            expect(near(yard, frame(woodYard.piles[resource]), 0)).toBe(true);
         }
     });
 
@@ -317,22 +317,52 @@ describe("level 2 content", () => {
         expect(BALANCE.forest.logsPerTree).toBe(2);
     });
 
-    it("keeps the sawmill, its plates and its plot inside the level 2 settlement, clear of the house", () => {
-        const { center, halfWidth, halfDepth, inputPad, outputPad, padRadius } = MAP.sawmill;
+    it("keeps the sawmill, the wood yard, their plates and the plot inside the level 2 settlement, clear of the house", () => {
+        const { sawmill, woodYard } = MAP;
         const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
-        const corners = [
-            { x: center.x - halfWidth, z: center.z - halfDepth },
-            { x: center.x + halfWidth, z: center.z + halfDepth },
+        const points = [
+            sawmill.inputPad,
+            sawmill.outputPad,
+            PURCHASES.sawmill.position,
+            woodYard.dropPad,
+            ...woodYard.sellerSlots,
         ];
-        for (const point of [...corners, inputPad, outputPad, PURCHASES.sawmill.position]) {
+        // The corners of both turned buildings.
+        for (const b of [sawmill, woodYard]) {
+            const cos = Math.cos(b.angle);
+            const sin = Math.sin(b.angle);
+            for (const [sx, sz] of [
+                [-1, -1],
+                [1, -1],
+                [-1, 1],
+                [1, 1],
+            ] as const) {
+                const lx = sx * b.halfWidth;
+                const lz = sz * b.halfDepth;
+                points.push({
+                    x: b.center.x + lx * cos + lz * sin,
+                    z: b.center.z - lx * sin + lz * cos,
+                });
+            }
+        }
+        for (const point of points) {
             expect(signedDistance(settlement, point.x, point.z)).toBeLessThan(-1);
         }
-        for (const pad of [inputPad, outputPad]) {
-            // In front of the mill, not inside it, and apart from each other.
-            expect(pad.z - padRadius).toBeGreaterThanOrEqual(center.z + halfDepth - 0.3);
+        // Plates stand in front of their building (south in its frame), apart from each other.
+        for (const pad of [sawmill.inputPad, sawmill.outputPad]) {
+            expect(toYardFrame(pad).z - sawmill.padRadius).toBeGreaterThanOrEqual(
+                toYardFrame(sawmill.center).z + sawmill.halfDepth - 0.3,
+            );
         }
-        expect(Math.abs(inputPad.x - outputPad.x)).toBeGreaterThan(2 * padRadius);
+        expect(
+            Math.hypot(
+                sawmill.inputPad.x - sawmill.outputPad.x,
+                sawmill.inputPad.z - sawmill.outputPad.z,
+            ),
+        ).toBeGreaterThan(2 * sawmill.padRadius);
         const house = MAP_LEVELS[2].house;
-        expect(center.x + halfWidth).toBeLessThan(house.center.x - house.halfWidth);
+        expect(sawmill.center.x + sawmill.halfWidth + 1).toBeLessThan(
+            house.center.x - house.halfWidth,
+        );
     });
 });

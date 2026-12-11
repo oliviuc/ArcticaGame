@@ -15,7 +15,7 @@ import {
     type CapacityFailure,
 } from "@/game/features/inventory";
 import { facePlayerTowards, isPlayerWithin, PLAYER_INVENTORY } from "@/game/features/player";
-import { addObstacle, boxAround } from "@/game/features/terrain";
+import { addTurnedObstacle } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory } from "@/game/state/gameState";
 import type { StoragePad, StorageSection, StorageWorld } from "@/game/state/gameWorld";
@@ -74,8 +74,8 @@ export function getTakePad(resource: ResourceId): Point {
 /** Called once at game creation: a saved storage that keeps wood has its (solid) wood yard. */
 export function addWoodYardObstacle(game: Game): void {
     if (!hasWoodYard(game.store.getState())) return;
-    const { center, halfWidth, halfDepth } = MAP.woodYard;
-    addObstacle(game, boxAround(center.x, center.z, halfWidth, halfDepth));
+    const { center, halfWidth, halfDepth, angle } = MAP.woodYard;
+    addTurnedObstacle(game, center, halfWidth, halfDepth, angle);
 }
 
 /** The map grew: the storage keeps the new level's goods too (logs and planks at level 2). */

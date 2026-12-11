@@ -1,6 +1,38 @@
 import type { Point } from "@/game/core/math/vec2";
 
 /**
+ * The sawmill and the wood yard stand side by side in one frame, turned a little so the pair
+ * looks natural rather than ruled: `pivot` is the sawmill's centre, `angle` the turn (radians,
+ * three's y rotation: positive lifts the east end towards the north).
+ */
+export const YARD_FRAME = { pivot: { x: -23, z: -12.4 }, angle: 0.2 } as const;
+
+/** A point in the yard frame (x east, z south of the pivot, before the turn) in map metres. */
+function onYard(x: number, z: number): Point {
+    const { pivot, angle } = YARD_FRAME;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return { x: pivot.x + x * cos + z * sin, z: pivot.z - x * sin + z * cos };
+}
+
+/** The inverse: a map point as an offset in the yard frame, for drawing inside its turned group. */
+export function toYardFrame(point: Point): Point {
+    const { pivot, angle } = YARD_FRAME;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const dx = point.x - pivot.x;
+    const dz = point.z - pivot.z;
+    return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
+}
+
+/** Where `point` is relative to a yard-frame building's `center`, in that building's turned frame. */
+export function toBuildingFrame(point: Point, center: Point): Point {
+    const at = toYardFrame(point);
+    const origin = toYardFrame(center);
+    return { x: at.x - origin.x, z: at.z - origin.z };
+}
+
+/**
  * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
  * right of the screen, z grows towards the camera (down the screen). The house is at the top, the
  * storage to its west, the fishing pond in the bottom-left corner and the market at the bottom.
@@ -75,40 +107,41 @@ export const MAP = {
      * gates: a solid box with two plates on its front (south) face, logs in on the west and
      * planks out on the east. Its construction plate (purchases) sits on its plot. Inside its
      * open front, the waiting logs lie behind the input plate and the planks behind the output.
+     * It and the wood yard are laid out together in one frame turned by `YARD_FRAME.angle`.
      */
     sawmill: {
-        center: { x: -20, z: -12.4 },
+        center: onYard(0, 0),
+        angle: YARD_FRAME.angle,
         halfWidth: 2.8,
         halfDepth: 1.6,
-        inputPad: { x: -21.6, z: -9.6 },
-        outputPad: { x: -18.4, z: -9.6 },
+        inputPad: onYard(-1.6, 2.8),
+        outputPad: onYard(1.6, 2.8),
         padRadius: 0.95,
-        logPile: { x: -21.9, z: -11.55 },
-        plankPile: { x: -18.05, z: -11.55 },
+        logPile: onYard(-1.9, 0.85),
+        plankPile: onYard(1.95, 0.85),
+        /** The construction plate, in front of its plot. */
+        plotPad: onYard(0, 2.6),
     },
 
     /**
-     * The storage's wood yard (map level 2), just east of the sawmill: a fenced square, solid,
-     * split down the middle into a log half (west, beside the sawmill's plank plate) and a plank
-     * half (east). Along its front (south) face: a take pad in front of each half and the drop pad
-     * between them, which unloads all the wood carried. The goods it keeps are the keys of
-     * `piles`; everything else the storage keeps stays in the shelter.
+     * The storage's wood yard (map level 2), just east of the sawmill and turned with it: a fenced
+     * square, solid, split down the middle into a log half (west, beside the sawmill's plank
+     * plate) and a plank half (east). Along its front (south) face: a take pad in front of each
+     * half and the drop pad between them, which unloads all the wood carried. The goods it keeps
+     * are the keys of `piles`; everything else the storage keeps stays in the shelter.
      */
     woodYard: {
-        center: { x: -12.8, z: -12.4 },
+        center: onYard(7.2, 0),
+        angle: YARD_FRAME.angle,
         halfWidth: 3,
         halfDepth: 1.6,
-        dropPad: { x: -12.8, z: -9.6 },
-        takePads: { log: { x: -14.9, z: -9.6 }, plank: { x: -10.7, z: -9.6 } },
+        dropPad: onYard(7.2, 2.8),
+        takePads: { log: onYard(5.1, 2.8), plank: onYard(9.3, 2.8) },
         padRadius: 0.95,
         /** The middle of each half, where its pile lies. */
-        piles: { log: { x: -14.3, z: -12.4 }, plank: { x: -11.3, z: -12.4 } },
+        piles: { log: onYard(5.7, 0), plank: onYard(8.7, 0) },
         /** Where each salesperson stands to load wood (east side, towards the market). */
-        sellerSlots: [
-            { x: -9.25, z: -13.2 },
-            { x: -9.25, z: -12.4 },
-            { x: -9.25, z: -11.6 },
-        ],
+        sellerSlots: [onYard(10.75, -0.8), onYard(10.75, 0), onYard(10.75, 0.8)],
     },
 
     market: {

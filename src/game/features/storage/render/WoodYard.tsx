@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group } from "three";
 import { useStore } from "zustand";
-import { MAP } from "@/game/content/map";
+import { MAP, toBuildingFrame } from "@/game/content/map";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
@@ -16,7 +16,16 @@ import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import { createWoodYardGeometry } from "./woodYardGeometry";
 
-const { center, dropPad, takePads, padRadius, piles } = MAP.woodYard;
+const { center, angle, dropPad, takePads, padRadius, piles } = MAP.woodYard;
+const DROP_PAD = toBuildingFrame(dropPad, center);
+const TAKE_PADS = {
+    log: toBuildingFrame(takePads.log, center),
+    plank: toBuildingFrame(takePads.plank, center),
+};
+const PILE_SPOTS = {
+    log: toBuildingFrame(piles.log, center),
+    plank: toBuildingFrame(piles.plank, center),
+};
 const PLATE_SIZE = padRadius * 2;
 
 /**
@@ -46,11 +55,11 @@ const WOOD_GOODS: readonly WoodGood[] = ["log", "plank"];
 
 /** One half of the yard: its pile. */
 function YardPile({ game, resource }: { game: Game; resource: WoodGood }) {
-    const { x, z } = piles[resource];
+    const { x, z } = PILE_SPOTS[resource];
     const limit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, resource));
     const stored = () => getCount(game.store.getState(), STORAGE_INVENTORY, resource);
     return (
-        <group position={[x - center.x, 0, z - center.z]}>
+        <group position={[x, 0, z]}>
             <ResourceStack
                 resource={resource}
                 capacity={limit}
@@ -93,34 +102,26 @@ export function WoodYard({ game }: { game: Game }) {
 
     const playerOn = (pad: "yardDrop" | "log" | "plank") => () =>
         game.world.storage.activePad === pad;
+    // Everything is drawn in the yard's own frame, turned as a whole.
     return (
-        <group>
-            <group position={[center.x, 0, center.z]}>
-                <group ref={group}>
-                    <mesh
-                        geometry={yard.geometry}
-                        material={yard.material}
-                        castShadow
-                        receiveShadow
-                    />
-                    <YardPile game={game} resource="log" />
-                    <YardPile game={game} resource="plank" />
-                </group>
-                <StockLabel
-                    resources={WOOD_GOODS}
-                    capacity={(resource) =>
-                        getLimit(game.store.getState(), STORAGE_INVENTORY, resource)
-                    }
-                    count={(resource) =>
-                        getCount(game.store.getState(), STORAGE_INVENTORY, resource)
-                    }
-                    y={LABEL_Y}
-                    warnWhen="full"
-                />
+        <group position={[center.x, 0, center.z]} rotation-y={angle}>
+            <group ref={group}>
+                <mesh geometry={yard.geometry} material={yard.material} castShadow receiveShadow />
+                <YardPile game={game} resource="log" />
+                <YardPile game={game} resource="plank" />
             </group>
+            <StockLabel
+                resources={WOOD_GOODS}
+                capacity={(resource) =>
+                    getLimit(game.store.getState(), STORAGE_INVENTORY, resource)
+                }
+                count={(resource) => getCount(game.store.getState(), STORAGE_INVENTORY, resource)}
+                y={LABEL_Y}
+                warnWhen="full"
+            />
             <TransferPlate
-                x={dropPad.x}
-                z={dropPad.z}
+                x={DROP_PAD.x}
+                z={DROP_PAD.z}
                 size={PLATE_SIZE}
                 direction="in"
                 buildingSide="north"
@@ -130,8 +131,8 @@ export function WoodYard({ game }: { game: Game }) {
             {WOOD_GOODS.map((resource) => (
                 <TransferPlate
                     key={resource}
-                    x={takePads[resource].x}
-                    z={takePads[resource].z}
+                    x={TAKE_PADS[resource].x}
+                    z={TAKE_PADS[resource].z}
                     size={PLATE_SIZE}
                     direction="out"
                     buildingSide="north"

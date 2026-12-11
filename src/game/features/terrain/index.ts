@@ -1,5 +1,6 @@
 export {
     addObstacle,
+    addTurnedObstacle,
     boxAround,
     constrainToTerrain,
     createTerrainState,

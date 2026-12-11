@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
-import { MAP } from "@/game/content/map";
+import { MAP, toBuildingFrame } from "@/game/content/map";
 import { addResource, getCount, getLimit } from "@/game/features/inventory";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
@@ -70,12 +70,13 @@ describe("storage", () => {
     it("has a solid fenced wood yard by the sawmill at level 2", () => {
         const game = createGame();
         reachLevel2(game);
-        const start = { x: yard.center.x + yard.halfWidth + 1, z: yard.center.z };
+        // From the front of the yard (it stands turned), walk straight at its middle.
+        const start = yard.dropPad;
         placePlayer(game, start);
-        setMoveIntent(game, -1, 0);
-        advanceSeconds(game, 1);
-        expect(game.world.player.x).toBeGreaterThanOrEqual(
-            yard.center.x + yard.halfWidth + BALANCE.player.radius - 1e-6,
-        );
+        setMoveIntent(game, yard.center.x - start.x, yard.center.z - start.z);
+        advanceSeconds(game, 2);
+        const { x, z } = toBuildingFrame(game.world.player, yard.center);
+        expect(Math.abs(x) < yard.halfWidth && Math.abs(z) < yard.halfDepth).toBe(false);
+        expect(z).toBeGreaterThan(0.3);
     });
 });

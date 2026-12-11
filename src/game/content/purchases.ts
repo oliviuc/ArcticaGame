@@ -1,5 +1,6 @@
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
+import { MAP } from "./map";
 import type { BoothId, ConstructionId } from "./buildings";
 import type { MapLevel } from "./mapLevels";
 import type { ResourceId } from "./resources";
@@ -147,7 +148,7 @@ const PURCHASE_DATA = {
     sawmill: {
         cost: 400,
         materials: { resource: "log", amount: 30 },
-        position: { x: -20, z: -9.8 },
+        position: MAP.sawmill.plotPad,
         radius: 1.2,
         requires: [{ purchase: "house_level_2" }],
         effect: { kind: "construct", building: "sawmill" },

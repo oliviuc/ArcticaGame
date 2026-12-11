@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { SAWMILL } from "@/game/content/buildings";
-import { MAP } from "@/game/content/map";
+import { MAP, toBuildingFrame } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import { earnMoney } from "@/game/features/economy";
 import { addResource, getCount } from "@/game/features/inventory";
@@ -107,11 +107,16 @@ describe("sawmill construction", () => {
 
     it("stands solid once built", () => {
         const game = withSawmill();
-        const { center, halfDepth } = MAP.sawmill;
-        placePlayer(game, { x: center.x, z: center.z + halfDepth + 2 });
-        setMoveIntent(game, 0, -1);
+        const { center, halfDepth, plotPad } = MAP.sawmill;
+        // Walk from the front straight at the sawmill (it stands turned, so along its own axis).
+        placePlayer(game, plotPad);
+        setMoveIntent(game, center.x - plotPad.x, center.z - plotPad.z);
         advanceSeconds(game, 2);
-        expect(game.world.player.z).toBeGreaterThanOrEqual(center.z + halfDepth);
+        // It never gets in (it may slide along the wall: the walls are a row of boxes), and stays
+        // outside its footprint, measured in the sawmill's own turned frame.
+        const { x, z } = toBuildingFrame(game.world.player, center);
+        const inside = Math.abs(x) < MAP.sawmill.halfWidth && Math.abs(z) < halfDepth;
+        expect(inside).toBe(false);
     });
 });
 

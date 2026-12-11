@@ -10,7 +10,7 @@ import {
     stepTransferStream,
 } from "@/game/features/inventory";
 import { facePlayerTowards, isPlayerWithin, PLAYER_INVENTORY } from "@/game/features/player";
-import { addObstacle, boxAround } from "@/game/features/terrain";
+import { addTurnedObstacle } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory, SawmillState } from "@/game/state/gameState";
 import type { SawmillPad, SawmillWorld } from "@/game/state/gameWorld";
@@ -20,7 +20,7 @@ export const SAWMILL_LOGS = "sawmill:logs" as const;
 /** Sawn planks on the output plate, waiting to be picked up. */
 export const SAWMILL_PLANKS = "sawmill:planks" as const;
 
-const { center, halfWidth, halfDepth, inputPad, outputPad, padRadius } = MAP.sawmill;
+const { center, angle, halfWidth, halfDepth, inputPad, outputPad, padRadius } = MAP.sawmill;
 
 export function createSawmillState(): SawmillState {
     return { built: false };
@@ -51,7 +51,7 @@ export function isConstructionBuilt(state: GameState, building: ConstructionId):
 }
 
 function addSawmillObstacle(game: Game): void {
-    addObstacle(game, boxAround(center.x, center.z, halfWidth, halfDepth));
+    addTurnedObstacle(game, center, halfWidth, halfDepth, angle);
 }
 
 /** Called once at game creation: a saved sawmill is solid again. */
