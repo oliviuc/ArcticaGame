@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
-import { BOOTH_IDS, BOOTHS } from "./buildings";
+import { BOOTH_IDS, BOOTHS, CONSTRUCTION_IDS, SAWMILL, STORAGE } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
 import { MAP } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
-import { RESOURCES } from "./resources";
+import { RESOURCE_IDS, RESOURCES } from "./resources";
+import { TUTORIAL_LOGS } from "./tutorial";
 import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
@@ -238,9 +239,65 @@ describe("map levels", () => {
                 const { x, z } = PURCHASES[id].position;
                 expect(isInside(box, x, z, PURCHASES[id].radius)).toBe(false);
             }
-            for (const pad of [storage.dropPad, storage.takePad]) {
+            for (const pad of [storage.dropPad, ...Object.values(storage.takePads)]) {
                 expect(isInside(box, pad.x, pad.z, storage.padRadius)).toBe(false);
             }
         }
+    });
+});
+
+describe("level 2 content", () => {
+    it("trades fish, logs and planks, every good made somewhere that can be built", () => {
+        expect(MAP_LEVELS[1].goods).toEqual(["fish"]);
+        expect(MAP_LEVELS[2].goods).toEqual(["fish", "log", "plank"]);
+        for (const level of MAP_LEVEL_IDS) {
+            for (const resource of MAP_LEVELS[level].goods) {
+                expect(STORAGE.capacity[resource]).toBeGreaterThan(0);
+                expect(BALANCE.customers.orderShares[resource]).toBeGreaterThan(0);
+            }
+        }
+        expect(STORAGE.capacity).toMatchObject({ log: 100, plank: 200 });
+        for (const resource of RESOURCE_IDS) {
+            const { madeAt } = RESOURCES[resource] as { madeAt?: string };
+            if (madeAt) expect(CONSTRUCTION_IDS).toContain(madeAt);
+        }
+    });
+
+    it("builds the sawmill for logs and money, only on the bigger map", () => {
+        const constructions = PURCHASE_IDS.filter(
+            (id) => PURCHASES[id].effect.kind === "construct",
+        );
+        expect(constructions).toEqual(["sawmill"]);
+        for (const id of PURCHASE_IDS) {
+            // Only constructions are paid in materials.
+            if (PURCHASES[id].materials) expect(constructions).toContain(id);
+        }
+        const { materials, requires } = PURCHASES.sawmill;
+        expect(materials).toEqual({ resource: "log", amount: 30 });
+        expect(requires).toEqual([{ purchase: "house_level_2" }]);
+        // The tutorial's logs come from whole trees and fit in one bag.
+        expect(TUTORIAL_LOGS % BALANCE.forest.logsPerTree).toBe(0);
+        expect(TUTORIAL_LOGS).toBeLessThanOrEqual(BALANCE.player.carryCapacity);
+        expect(SAWMILL.planksPerLog).toBe(2);
+        expect(BALANCE.forest.logsPerTree).toBe(2);
+    });
+
+    it("keeps the sawmill, its plates and its plot inside the level 2 settlement, clear of the house", () => {
+        const { center, halfWidth, halfDepth, inputPad, outputPad, padRadius } = MAP.sawmill;
+        const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
+        const corners = [
+            { x: center.x - halfWidth, z: center.z - halfDepth },
+            { x: center.x + halfWidth, z: center.z + halfDepth },
+        ];
+        for (const point of [...corners, inputPad, outputPad, PURCHASES.sawmill.position]) {
+            expect(signedDistance(settlement, point.x, point.z)).toBeLessThan(-1);
+        }
+        for (const pad of [inputPad, outputPad]) {
+            // In front of the mill, not inside it, and apart from each other.
+            expect(pad.z - padRadius).toBeGreaterThanOrEqual(center.z + halfDepth - 0.3);
+        }
+        expect(Math.abs(inputPad.x - outputPad.x)).toBeGreaterThan(2 * padRadius);
+        const house = MAP_LEVELS[2].house;
+        expect(center.x + halfWidth).toBeLessThan(house.center.x - house.halfWidth);
     });
 });

@@ -3,6 +3,7 @@ export {
     BOOTH_CAPACITY,
     buildBooth,
     countBuiltBooths,
+    createBoothInventory,
     createMarketplaceState,
     createMarketplaceWorld,
     getBoothPoints,
@@ -14,5 +15,6 @@ export {
     marketplaceSystem,
     setBoothStaffed,
     setSellerPresent,
+    stockMarketGoods,
 } from "./marketplace";
 export type { BoothPoints } from "./marketplace";

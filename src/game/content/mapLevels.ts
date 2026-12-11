@@ -1,5 +1,6 @@
 import type { Superellipse } from "@/game/core/math/superellipse";
 import type { Point } from "@/game/core/math/vec2";
+import type { ResourceId } from "./resources";
 
 /** An axis-aligned rectangle on the ground. */
 export interface Rect {
@@ -49,6 +50,11 @@ export interface MapLevelDef {
         readonly halfDepth: number;
     };
     readonly forest: ForestDef | null;
+    /**
+     * What the settlement trades: the storage keeps these and the market's counters sell them.
+     * Customers only ask for a good made in a building (`ResourceDef.madeAt`) once it stands.
+     */
+    readonly goods: readonly ResourceId[];
 }
 
 const SETTLEMENT_1 = {
@@ -77,6 +83,7 @@ export const MAP_LEVELS = {
         // One tile deep: a 5 x 2.5 m hut, its front where the cabin's will be.
         house: { center: { x: 1.2, z: -2.55 }, halfWidth: 2.6, halfDepth: 1.35 },
         forest: null,
+        goods: ["fish"],
     },
     2: {
         settlement: {
@@ -99,6 +106,7 @@ export const MAP_LEVELS = {
             pathWidth: 5,
             edgeMargin: 1,
         },
+        goods: ["fish", "log", "plank"],
     },
 } as const satisfies Record<number, MapLevelDef>;
 

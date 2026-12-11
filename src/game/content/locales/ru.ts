@@ -10,7 +10,7 @@ export const ru: Messages = {
     world: {
         full: "ПОЛНО",
         storageFull: "Склад полон",
-        noFish: "Нет рыбы",
+        noStock: "Нет товара",
         market: "Рынок",
     },
     areaUnlocked: {

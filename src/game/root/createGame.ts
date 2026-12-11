@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS } from "@/game/content/buildings";
+import { BOOTH_IDS, CONSTRUCTION_IDS } from "@/game/content/buildings";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
@@ -11,11 +11,20 @@ import {
     createEconomyState,
     createEconomyWorld,
 } from "@/game/features/economy";
-import { createGatheringWorld, playerGatheringSystem } from "@/game/features/gathering";
-import { boothInventoryId, createInventory, workerInventoryId } from "@/game/features/inventory";
+import {
+    createGatheringWorld,
+    playerChoppingSystem,
+    playerGatheringSystem,
+} from "@/game/features/gathering";
+import {
+    boothInventoryId,
+    createInventory,
+    siteInventoryId,
+    workerInventoryId,
+} from "@/game/features/inventory";
 import {
     addBuiltBoothObstacles,
-    BOOTH_CAPACITY,
+    createBoothInventory,
     createMarketplaceState,
     createMarketplaceWorld,
     marketplaceSystem,
@@ -26,8 +35,19 @@ import { createProgressionState, progressionSystem } from "@/game/features/progr
 import {
     createPurchasesState,
     createPurchasesWorld,
+    createSiteInventory,
     purchasesSystem,
 } from "@/game/features/purchases";
+import {
+    addBuiltSawmillObstacle,
+    createSawmillLogsInventory,
+    createSawmillPlanksInventory,
+    createSawmillState,
+    createSawmillWorld,
+    SAWMILL_LOGS,
+    SAWMILL_PLANKS,
+    sawmillSystem,
+} from "@/game/features/sawmill";
 import {
     createStaffState,
     createStaffWorld,
@@ -35,32 +55,36 @@ import {
     staffSystem,
 } from "@/game/features/staff";
 import {
+    addWoodPileObstacle,
+    createStorageInventory,
     createStorageWorld,
-    STORAGE_CAPACITY,
     STORAGE_INVENTORY,
     storageSystem,
 } from "@/game/features/storage";
-import { createTerrainState, createTerrainWorld } from "@/game/features/terrain";
+import { createTerrainState, createTerrainWorld, forestSystem } from "@/game/features/terrain";
 import { createTutorialState, tutorialSystem } from "@/game/features/tutorial";
 import type { Game, GameSystem } from "@/game/state/game";
 import type { GameEvents } from "@/game/state/gameEvents";
-import type { GameState, InventoriesState, InventoryId } from "@/game/state/gameState";
+import type { GameState, InventoriesState, Inventory, InventoryId } from "@/game/state/gameState";
 import type { GameWorld } from "@/game/state/gameWorld";
 
 /**
  * Every system, in the order they run each fixed step. The player moves first, then the
- * player's interactions (collected cash is spendable on a pad in the same step), then
- * employees and customers react, then progress is checked.
+ * player's interactions (collected cash is spendable on a pad in the same step), then the
+ * sawmill, employees and customers react, stumps grow back, then progress is checked.
  */
 export const SYSTEMS: readonly GameSystem[] = [
     playerMovementSystem,
     playerGatheringSystem,
+    playerChoppingSystem,
     storageSystem,
     marketplaceSystem,
     cashCollectionSystem,
     purchasesSystem,
+    sawmillSystem,
     staffSystem,
     customersSystem,
+    forestSystem,
     tutorialSystem,
     progressionSystem,
 ];
@@ -70,16 +94,24 @@ export function stepGame(game: Game, dt: number): void {
     for (const system of SYSTEMS) system(game, dt);
 }
 
+/** Every inventory, empty, for a new game at map level 1. */
 function createInventories(): InventoriesState {
-    const capacities = new Map<InventoryId, number>([
-        [PLAYER_INVENTORY, BALANCE.player.carryCapacity],
-        [STORAGE_INVENTORY, STORAGE_CAPACITY],
+    const level = 1;
+    const inventories = new Map<InventoryId, Inventory>([
+        [PLAYER_INVENTORY, createInventory(BALANCE.player.carryCapacity)],
+        [STORAGE_INVENTORY, createStorageInventory(level)],
+        [SAWMILL_LOGS, createSawmillLogsInventory()],
+        [SAWMILL_PLANKS, createSawmillPlanksInventory()],
     ]);
-    for (const booth of BOOTH_IDS) capacities.set(boothInventoryId(booth), BOOTH_CAPACITY);
+    for (const booth of BOOTH_IDS)
+        inventories.set(boothInventoryId(booth), createBoothInventory(level));
     for (const worker of WORKER_IDS) {
-        capacities.set(workerInventoryId(worker), workerCapacity(worker, 1));
+        inventories.set(workerInventoryId(worker), createInventory(workerCapacity(worker, 1)));
     }
-    return recordFrom([...capacities.keys()], (id) => createInventory(capacities.get(id) ?? 0));
+    for (const building of CONSTRUCTION_IDS) {
+        inventories.set(siteInventoryId(building), createSiteInventory(building));
+    }
+    return recordFrom([...inventories.keys()], (id) => inventories.get(id) ?? createInventory(0));
 }
 
 /** State for a brand-new game: no money, one free booth, nobody hired. */
@@ -93,6 +125,7 @@ export function createNewGameState(): GameState {
         tutorial: createTutorialState(),
         progression: createProgressionState(),
         terrain: createTerrainState(),
+        sawmill: createSawmillState(),
     };
 }
 
@@ -108,6 +141,7 @@ function createWorld(): GameWorld {
         staff: createStaffWorld(),
         customers: createCustomersWorld(),
         purchases: createPurchasesWorld(),
+        sawmill: createSawmillWorld(),
     };
 }
 
@@ -127,6 +161,8 @@ export function createGame(options: CreateGameOptions = {}): Game {
         rng: createRng(options.seed ?? 1),
     };
     addBuiltBoothObstacles(game);
+    addBuiltSawmillObstacle(game);
+    addWoodPileObstacle(game);
     restoreWorkers(game);
     return game;
 }

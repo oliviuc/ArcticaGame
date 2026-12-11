@@ -2,6 +2,7 @@ import type { BoothId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { PurchaseId } from "@/game/content/purchases";
+import type { ResourceId } from "@/game/content/resources";
 import type { WorkerId } from "@/game/content/workers";
 import type { Mover, RouteWalker } from "@/game/core/movement/mover";
 
@@ -22,6 +23,7 @@ export interface GameWorld {
     staff: StaffWorld;
     customers: CustomersWorld;
     purchases: PurchasesWorld;
+    sawmill: SawmillWorld;
 }
 
 /** Axis-aligned rectangle on the ground plane. */
@@ -35,9 +37,25 @@ export interface Box {
 export interface TerrainWorld {
     /** Solid boxes the player can't walk into (the storage, built booth counters; the house is per map level). */
     obstacles: Box[];
+    forest: ForestWorld;
 }
 
-export type PlayerActivity = "idle" | "walking" | "fishing" | "working";
+/**
+ * Which of the current map level's trees (`MAP_SHAPES[level].trees`, by index) are felled. A
+ * felled tree is a stump until it grows back. Not saved: a reload finds every tree standing.
+ */
+export interface ForestWorld {
+    /** 1 for each felled tree, by tree index. */
+    felled: Uint8Array;
+    /** Simulation time each felled tree grows back at, by tree index. */
+    regrowAt: Float64Array;
+    /** Felled trees' indices, in no order. */
+    felledList: number[];
+    /** Goes up by one whenever a tree falls or grows back (renderers redraw the forest). */
+    version: number;
+}
+
+export type PlayerActivity = "idle" | "walking" | "fishing" | "chopping" | "working";
 
 export interface PlayerWorld extends Mover {
     /** Movement input, each axis -1..1 (set by the input layer). */
@@ -61,11 +79,16 @@ export interface GatheringWorld {
     playerSpot: GatherSpotId | null;
     /** Seconds towards the player's next catch. */
     playerProgress: number;
-    /** True while the player stands at a free spot with a full inventory. */
+    /** True while the player stands at a free spot (or a tree) with a full inventory. */
     playerBlockedFull: boolean;
+    /** The tree (index at the current map level) the player is chopping, or -1. */
+    choppingTree: number;
+    /** Seconds into chopping it. */
+    chopProgress: number;
 }
 
-export type StoragePad = "drop" | "take";
+/** The drop pad, or the take pad of one resource. */
+export type StoragePad = "drop" | ResourceId;
 
 export interface StorageWorld {
     activePad: StoragePad | null;
@@ -134,11 +157,18 @@ export interface CustomerEntity extends RouteWalker {
     booth: BoothId;
     /** Position in the booth's queue (0 = being served next). */
     queueIndex: number;
+    /** What they came to buy, and how many. */
+    resource: ResourceId;
     order: number;
-    /** Fish still wanted. */
+    /** Units still wanted. */
     remaining: number;
     /** Seconds spent at the front of a counter nobody operates (they give up after a while). */
     waited: number;
+    /**
+     * Someone behind the counter has seen them at the front: from then on they wait for their
+     * order however long it takes, even while the counter is left to fetch it.
+     */
+    promised: boolean;
 }
 
 export interface CustomersWorld {
@@ -163,4 +193,18 @@ export interface PurchasesWorld {
      * in the same stay.
      */
     justCompleted: PurchaseId | null;
+    /** Timer for dropping materials (logs) onto the current plate, one at a time. */
+    materialTimer: number;
+}
+
+export type SawmillPad = "input" | "output";
+
+export interface SawmillWorld {
+    /** The plate the player stands on, if any. */
+    activePad: SawmillPad | null;
+    /** Seconds on the current plate. */
+    dwell: number;
+    transferTimer: number;
+    /** Seconds into sawing the current log; 0 while idle. */
+    sawProgress: number;
 }

@@ -228,7 +228,7 @@ export function GuideArrow({ game, clock }: SceneProps) {
     useEffect(() => () => guide.dispose(), [guide]);
 
     useFrame(({ clock: time }) => {
-        const target = getTutorialTarget(game.store.getState());
+        const target = getTutorialTarget(game);
         const { x, z } = interpolateMover(game.world.player, clock.alpha, player);
         updateGuide(guide, target, x, z, time.elapsedTime);
     });

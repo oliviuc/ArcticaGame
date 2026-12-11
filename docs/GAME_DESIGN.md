@@ -31,7 +31,7 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 | Market: second counter | $400 | Fisherman 1                                                    |
 | Salesperson 2          | $200 | Salesperson 1 and Market: second counter                       |
 
-Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (Level 2 will let the market grow further, to sell other goods; not designed yet.)
+Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (At level 2 the counters also sell logs and planks; see below.)
 
 Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge), one level at a time:
 
@@ -71,7 +71,7 @@ When the market has both counters and all employees are hired, a "Fishing Busine
 
 ### Saving
 
-Automatic: wallet, uncollected cash on every pile, inventories, market counters, hires, worker levels, partial payments, tutorial step and level completion. No offline earnings.
+Automatic: wallet, uncollected cash on every pile, inventories (including logs brought to a construction plot and the sawmill's piles), market counters, hires, worker levels, partial payments, the map level, whether the sawmill is built, tutorial step and level completion. Felled trees are not saved: a reload starts with every tree standing. No offline earnings.
 
 ### Presentation
 
@@ -85,9 +85,29 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 **Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
 
-**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and counters, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance). Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
+**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and counters, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance); a woody knock with every axe hit, a whoosh and a soft thud when a tree falls (with the pop of its logs landing), and a soft buzz each time the sawmill cuts a log, heard only near it. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
+
+## Level 2: Forest and sawmill
+
+The house upgrade opens the forest and a second trade: wood.
+
+### Chopping
+
+Walking up to any standing tree outside the fence chops it automatically: staying by its trunk (standing still or walking into it) swings the axe three times over 1.5 s (as long as a catch), a yellow ring at the player's feet filling meanwhile. Then the tree topples away from the player and 2 logs jump onto their back (fewer if the bag has less room; a full bag doesn't chop). A stump is left, which the player can walk over; after 3 minutes it grows back into a tree (not while the player stands on it). Logs share the bag with fish (10 in all).
+
+### Storage and market
+
+At level 2 the storage also keeps up to 100 logs and 200 planks, in two open piles on pallets beside its plates. Its one drop pad takes everything the player carries; fish, logs and planks each have a take pad with the good's badge. The market's counters stock all three goods (20 of each), with a log stack and a plank stack at their front corners. Customers ask for one good each: fish ($5) twice as often as logs ($3) or planks ($4), and planks only once the sawmill stands. A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of.
+
+### Sawmill
+
+A plot west of the storage, staked out with lumber and a sign, has a pay plate showing both prices: 30 logs and $400. Standing on it hands over the carried logs (they pile up on the plot) and pays the money, in any order; when both are in, the sawmill pops up: a log lean-to with a snowy board roof, open at the front, with a saw bench between a pile of logs and a pile of planks. It saws on its own: logs dropped on its input plate (up to 20 waiting) go through the saw one at a time, each giving 2 planks after 2 s (the blade spins up and the log slides through it), while the output plate has room (40 planks); the player picks planks up from the output plate and stores or sells them.
+
+### Tutorial, level 2
+
+Right after the house upgrade the arrows come back: chop 6 logs (three trees; the arrow stands beside the trunk of the nearest tree, or points at the storage's drop pad when the bag is too full to chop), then bring them to the sawmill's plot. That is the end of the tutorial.
 
 ## Open questions
 
-- Level 2 and beyond: new resources, recipes and upgrades, and what to build in the bigger settlement and the forest.
+- Level 2 and beyond: more buildings and recipes for the bigger settlement, workers for the forest and the sawmill, and what comes after wood.
 - Whether to add offline progress later (one capped calculation if so).

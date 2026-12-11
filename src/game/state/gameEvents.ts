@@ -40,4 +40,12 @@ export interface GameEvents {
     levelCompleted: { level: number };
     /** The map grew (the house upgrade): the reveal, the camera's pull-back and the banner. */
     mapExpanded: { from: MapLevel; level: MapLevel };
+    /** An axe hit while chopping a tree (index at the current map level). Feedback only. */
+    treeChopHit: { tree: number };
+    /** A tree came down; its logs went into `inventory`. */
+    treeFelled: { tree: number; inventory: InventoryId; amount: number };
+    /** A stump grew back into a tree. */
+    treeRegrown: { tree: number };
+    /** The sawmill sawed a log into planks. */
+    logSawn: { planks: number };
 }

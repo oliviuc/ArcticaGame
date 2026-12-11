@@ -1,7 +1,7 @@
 import type { Group } from "three";
-import { popScale } from "@/game/core/render/popIn";
+import { popScale } from "./popIn";
 
-/** Seconds a newly built part of the market takes to pop up. */
+/** Seconds a newly built building (or part of one) takes to pop up. */
 const BUILD_SECONDS = 0.7;
 
 /** How far into its pop a part is; -1 while it is not shown. */

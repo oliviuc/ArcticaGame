@@ -2,10 +2,19 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { getPileCash } from "@/game/features/economy";
-import { addResource } from "@/game/features/inventory";
+import { addResource, getCount } from "@/game/features/inventory";
+import { buildSawmill } from "@/game/features/sawmill";
 import { distanceFromSettlement } from "@/game/features/terrain";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, AWAY, fishIn, placeAtBooth, placePlayer } from "@/game/root/simulate";
+import {
+    advanceSeconds,
+    AWAY,
+    fishIn,
+    placeAtBooth,
+    placePlayer,
+    reachLevel2,
+} from "@/game/root/simulate";
+import type { Game } from "@/game/state/game";
 import { countActiveCustomers } from ".";
 
 function operatingGame() {
@@ -118,5 +127,53 @@ describe("customers", () => {
         expect(front.remaining).toBe(2);
         expect(front.phase).toBe("queued");
         expect(getPileCash(game.store.getState(), "market")).toBe(5);
+    });
+
+    it("ask only for what the settlement sells: logs at level 2, planks once the sawmill stands", () => {
+        const asked = (game: Game) => {
+            const seen = new Set<string>();
+            for (let i = 0; i < 40; i++) {
+                advanceSeconds(game, 1.5);
+                for (const customer of game.world.customers.slots) {
+                    if (customer.phase !== "inactive") seen.add(customer.resource);
+                }
+                // Serve nobody, but keep the line moving.
+                game.world.customers.queues.booth_1.length = 0;
+                for (const customer of game.world.customers.slots) customer.phase = "inactive";
+            }
+            return [...seen].sort();
+        };
+        expect(asked(createGame({ seed: 11 }))).toEqual(["fish"]);
+        const levelTwo = createGame({ seed: 11 });
+        reachLevel2(levelTwo);
+        expect(asked(levelTwo)).toEqual(["fish", "log"]);
+        buildSawmill(levelTwo);
+        expect(asked(levelTwo)).toEqual(["fish", "log", "plank"]);
+    });
+
+    it("wait for what they asked for once someone has seen them, however long it takes", () => {
+        const game = createGame({ seed: 7 });
+        reachLevel2(game);
+        placeAtBooth(game, "booth_1");
+        addResource(game, "booth:booth_1", "fish", 20);
+        advanceSeconds(game, 0.1);
+        const front = game.world.customers.slots[game.world.customers.queues.booth_1[0] ?? -1];
+        if (!front) throw new Error("no customer");
+        front.resource = "log";
+        front.order = front.remaining = 2;
+        advanceSeconds(game, 15); // they reach the counter: the player sees them
+        expect(front.phase).toBe("queued");
+        expect(fishIn(game, "booth:booth_1")).toBe(20); // fish isn't what they want
+
+        placePlayer(game, AWAY); // off to fetch logs
+        advanceSeconds(game, 4 * BALANCE.customers.patienceSeconds);
+        expect(game.world.customers.queues.booth_1[0]).toBe(front.slot);
+
+        addResource(game, "player", "log", 2);
+        placeAtBooth(game, "booth_1");
+        advanceSeconds(game, 2);
+        expect(getCount(game.store.getState(), "booth:booth_1", "log")).toBe(0);
+        expect(front.phase).toBe("leaving");
+        expect(game.store.getState().economy.cash.market).toBe(2 * 3);
     });
 });

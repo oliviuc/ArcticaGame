@@ -1,19 +1,35 @@
+import type { ResourceId } from "@/game/content/resources";
 import { cornerBracketsPath, drawIcon, PLATE_STYLE, roundedRectPath } from "./payPlateCanvas";
 import { UPGRADE_ARROW_ICON } from "./plateIcons";
+import { drawResourceIcon } from "./resourceIcons";
 
-/** Which way fish move through a transfer plate: into the storage or out of it. */
+/** Which way goods move through a transfer plate: into the building or out of it. */
 export type TransferDirection = "in" | "out";
 
+/** Which side of the plate its building stands on. */
+export type PlateSide = "north" | "east" | "south" | "west";
+
+/** Turn of the arrow (drawn pointing north, up the canvas) to point at each side. */
+const SIDE_ANGLE: Readonly<Record<PlateSide, number>> = {
+    north: 0,
+    east: Math.PI / 2,
+    south: Math.PI,
+    west: -Math.PI / 2,
+};
+
 /**
- * Draws a transfer plate (fish into or out of the store): the pay plates' see-through slab
- * and corner marks and one big arrow in the pad's colour: towards the storage to put fish
- * in, away from it to take them out. No text. Brighter while the player stands on it.
+ * Draws a transfer plate (goods into or out of a building): the pay plates' see-through slab
+ * and corner marks and one big arrow in the pad's colour: towards the building (on
+ * `buildingSide`) to put things in, away from it to take them out. Where plates hand out different goods, a badge in the
+ * corner shows which (`badge`). No text. Brighter while the player stands on it.
  */
 export function drawTransferPlate(
     ctx: CanvasRenderingContext2D,
     direction: TransferDirection,
+    buildingSide: PlateSide,
     color: string,
     active: boolean,
+    badge: ResourceId | null,
 ): void {
     const { width: w, height: h } = ctx.canvas;
     const s = h / 230;
@@ -42,12 +58,27 @@ export function drawTransferPlate(
     ctx.shadowColor = PLATE_STYLE.shadow;
     ctx.shadowOffsetY = 2 * s;
     ctx.shadowBlur = 6 * s;
-    // The storage is west of its pads: "in" points at it, "out" points away from it.
     ctx.save();
     ctx.translate(w / 2, h / 2);
-    ctx.rotate(direction === "in" ? -Math.PI / 2 : Math.PI / 2);
+    ctx.rotate(SIDE_ANGLE[buildingSide] + (direction === "in" ? 0 : Math.PI));
     ctx.translate(-w / 2, -h / 2);
     ctx.fillStyle = color;
     drawIcon(ctx, UPGRADE_ARROW_ICON, w / 2, h / 2, 130 * s);
     ctx.restore();
+
+    if (badge) {
+        // A white disc in the top-left corner with the good's icon.
+        const radius = 34 * s;
+        const bx = inset + radius + 6 * s;
+        const by = inset + radius + 6 * s;
+        ctx.beginPath();
+        ctx.arc(bx, by, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 5 * s;
+        ctx.stroke();
+        drawResourceIcon(ctx, badge, bx, by, radius * 1.45);
+    }
 }

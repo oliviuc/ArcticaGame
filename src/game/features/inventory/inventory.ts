@@ -1,4 +1,4 @@
-import type { ResourceId } from "@/game/content/resources";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { isWholeAmount } from "@/game/core/math/amount";
 import { fail, OK, type Result } from "@/game/core/result";
 import type { Game } from "@/game/state/game";
@@ -9,8 +9,27 @@ export type RemoveFailure = "invalid_amount" | "insufficient";
 export type TransferFailure = AddFailure | RemoveFailure | "same_inventory";
 export type CapacityFailure = "invalid_amount" | "below_contents";
 
-export function createInventory(capacity: number, items: ResourceCounts = {}): Inventory {
-    return { capacity, items };
+/** An inventory holding up to `capacity` units in all; with `limits`, only those resources, each up to its limit. */
+export function createInventory(
+    capacity: number,
+    items: ResourceCounts = {},
+    limits?: ResourceCounts,
+): Inventory {
+    return limits ? { capacity, limits, items } : { capacity, items };
+}
+
+/** An inventory holding only the resources in `limits`, each up to its limit (capacity: their sum). */
+export function createLimitedInventory(
+    limits: ResourceCounts,
+    items: ResourceCounts = {},
+): Inventory {
+    return createInventory(sumOf(limits), items, limits);
+}
+
+function sumOf(counts: ResourceCounts): number {
+    let total = 0;
+    for (const value of Object.values(counts)) total += value;
+    return total;
 }
 
 export function getInventory(state: GameState, id: InventoryId): Inventory {
@@ -22,25 +41,52 @@ function countOf(inventory: Inventory, resource: ResourceId): number {
 }
 
 function totalOf(inventory: Inventory): number {
-    let total = 0;
-    for (const value of Object.values(inventory.items)) total += value;
-    return total;
+    return sumOf(inventory.items);
 }
 
 function freeSpaceOf(inventory: Inventory): number {
     return inventory.capacity - totalOf(inventory);
 }
 
+/** Room for one more resource: the free space in all, and below that resource's limit. */
+function roomFor(inventory: Inventory, resource: ResourceId): number {
+    const free = freeSpaceOf(inventory);
+    if (!inventory.limits) return free;
+    return Math.min(free, (inventory.limits[resource] ?? 0) - countOf(inventory, resource));
+}
+
 export function getCount(state: GameState, id: InventoryId, resource: ResourceId): number {
     return countOf(state.inventories[id], resource);
 }
 
+/** Units of every resource together. */
+export function getTotal(state: GameState, id: InventoryId): number {
+    return totalOf(state.inventories[id]);
+}
+
+/** Free space in all, whatever the resource. */
 export function getFreeSpace(state: GameState, id: InventoryId): number {
     return freeSpaceOf(state.inventories[id]);
 }
 
+/** How many more of `resource` fit (0 for a resource it doesn't hold). */
+export function getFreeSpaceFor(state: GameState, id: InventoryId, resource: ResourceId): number {
+    return Math.max(roomFor(state.inventories[id], resource), 0);
+}
+
+/** Most of `resource` the inventory can ever hold (its limit, or its whole capacity). */
+export function getLimit(state: GameState, id: InventoryId, resource: ResourceId): number {
+    const inventory = state.inventories[id];
+    return inventory.limits ? (inventory.limits[resource] ?? 0) : inventory.capacity;
+}
+
+/** Whether the inventory holds `resource` at all (a counter sells it, the storage keeps it). */
+export function acceptsResource(state: GameState, id: InventoryId, resource: ResourceId): boolean {
+    return getLimit(state, id, resource) > 0;
+}
+
 function withCount(inventory: Inventory, resource: ResourceId, count: number): Inventory {
-    return { capacity: inventory.capacity, items: { ...inventory.items, [resource]: count } };
+    return { ...inventory, items: { ...inventory.items, [resource]: count } };
 }
 
 /** Creates units from nothing (gathering). Fails without changes if they don't all fit. */
@@ -52,7 +98,7 @@ export function addResource(
 ): Result<AddFailure> {
     if (!isWholeAmount(amount)) return fail("invalid_amount");
     const inventory = game.store.getState().inventories[id];
-    if (freeSpaceOf(inventory) < amount) return fail("full");
+    if (roomFor(inventory, resource) < amount) return fail("full");
     game.store.setState((s) => ({
         inventories: {
             ...s.inventories,
@@ -79,6 +125,37 @@ export function removeResource(
     return OK;
 }
 
+/**
+ * Turns `amount` of one resource in `from` into `made` of another in `to` (the sawmill: a log
+ * into planks). Atomic: fails without changes if the input is short or the output doesn't fit.
+ */
+export function convertResource(
+    game: Game,
+    from: InventoryId,
+    resource: ResourceId,
+    amount: number,
+    to: InventoryId,
+    product: ResourceId,
+    made: number,
+): Result<AddFailure | RemoveFailure | "same_inventory"> {
+    if (!isWholeAmount(amount) || !isWholeAmount(made)) return fail("invalid_amount");
+    if (from === to) return fail("same_inventory");
+    const { inventories } = game.store.getState();
+    const source = inventories[from];
+    const target = inventories[to];
+    const have = countOf(source, resource);
+    if (have < amount) return fail("insufficient");
+    if (roomFor(target, product) < made) return fail("full");
+    game.store.setState((s) => ({
+        inventories: {
+            ...s.inventories,
+            [from]: withCount(source, resource, have - amount),
+            [to]: withCount(target, product, countOf(target, product) + made),
+        },
+    }));
+    return OK;
+}
+
 /** Changes how much an inventory holds (upgrades). Never drops below what it already holds. */
 export function setCapacity(
     game: Game,
@@ -89,7 +166,30 @@ export function setCapacity(
     const inventory = game.store.getState().inventories[id];
     if (totalOf(inventory) > capacity) return fail("below_contents");
     game.store.setState((s) => ({
-        inventories: { ...s.inventories, [id]: { capacity, items: inventory.items } },
+        inventories: { ...s.inventories, [id]: { ...inventory, capacity } },
+    }));
+    return OK;
+}
+
+/**
+ * Changes which resources an inventory holds and how many of each (the storage and the counters
+ * as the map grows); its capacity becomes their sum. Never below what it already holds.
+ */
+export function setLimits(
+    game: Game,
+    id: InventoryId,
+    limits: ResourceCounts,
+): Result<CapacityFailure> {
+    for (const limit of Object.values(limits)) {
+        if (!Number.isInteger(limit) || limit < 0) return fail("invalid_amount");
+    }
+    const capacity = sumOf(limits);
+    const inventory = game.store.getState().inventories[id];
+    for (const resource of RESOURCE_IDS) {
+        if (countOf(inventory, resource) > (limits[resource] ?? 0)) return fail("below_contents");
+    }
+    game.store.setState((s) => ({
+        inventories: { ...s.inventories, [id]: { capacity, limits, items: inventory.items } },
     }));
     return OK;
 }
@@ -112,7 +212,7 @@ export function transferResource(
     const target = inventories[to];
     const have = countOf(source, resource);
     if (have < amount) return fail("insufficient");
-    if (freeSpaceOf(target) < amount) return fail("full");
+    if (roomFor(target, resource) < amount) return fail("full");
     game.store.setState((s) => ({
         inventories: {
             ...s.inventories,
@@ -148,11 +248,51 @@ export function stepTransferStream(
     to: InventoryId,
     resource: ResourceId,
 ): Readonly<TransferStreamResult> {
+    return stepStream(game, timer, dt, interval, from, to, resource);
+}
+
+/**
+ * Like `stepTransferStream`, for whatever `from` holds that `to` takes: one unit at a time,
+ * resources in content order (unloading a mixed bag into the storage or onto a counter).
+ */
+export function stepTransferAnyStream(
+    game: Game,
+    timer: number,
+    dt: number,
+    interval: number,
+    from: InventoryId,
+    to: InventoryId,
+): Readonly<TransferStreamResult> {
+    return stepStream(game, timer, dt, interval, from, to, null);
+}
+
+/** The first resource `from` holds that fits in `to`, if any. */
+function movableResource(state: GameState, from: InventoryId, to: InventoryId): ResourceId | null {
+    const source = state.inventories[from];
+    const target = state.inventories[to];
+    for (const resource of RESOURCE_IDS) {
+        if (countOf(source, resource) > 0 && roomFor(target, resource) > 0) return resource;
+    }
+    return null;
+}
+
+function stepStream(
+    game: Game,
+    timer: number,
+    dt: number,
+    interval: number,
+    from: InventoryId,
+    to: InventoryId,
+    only: ResourceId | null,
+): Readonly<TransferStreamResult> {
     let t = timer + dt;
     streamResult.moved = 0;
     streamResult.blocked = null;
     while (t >= interval) {
-        const result = transferResource(game, from, to, resource, 1);
+        const resource = only ?? movableResource(game.store.getState(), from, to);
+        const result = resource
+            ? transferResource(game, from, to, resource, 1)
+            : fail(totalOf(game.store.getState().inventories[from]) > 0 ? "full" : "insufficient");
         if (!result.ok) {
             streamResult.blocked = result.reason;
             t = 0;

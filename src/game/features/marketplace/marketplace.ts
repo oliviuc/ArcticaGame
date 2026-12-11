@@ -1,17 +1,40 @@
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, type BoothId } from "@/game/content/buildings";
+import { BOOTH_IDS, BOOTH_TYPE, boothLimits, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
+import type { MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { recordFrom } from "@/game/core/records";
 import { fail, OK, type Result } from "@/game/core/result";
-import { boothInventoryId, stepTransferStream } from "@/game/features/inventory";
+import {
+    boothInventoryId,
+    createLimitedInventory,
+    setLimits,
+    stepTransferAnyStream,
+    type CapacityFailure,
+} from "@/game/features/inventory";
 import { isPlayerWithin, markPlayerBusy, PLAYER_INVENTORY } from "@/game/features/player";
 import { addObstacle, boxAround } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
-import type { GameState, MarketplaceState } from "@/game/state/gameState";
+import type { GameState, Inventory, MarketplaceState } from "@/game/state/gameState";
 import type { BoothRuntime, MarketplaceWorld } from "@/game/state/gameWorld";
 
+/** Most of each good on sale one counter holds. */
 export const BOOTH_CAPACITY = BOOTH_TYPE.capacity;
+
+/** An empty counter for a new game at `level`. */
+export function createBoothInventory(level: MapLevel): Inventory {
+    return createLimitedInventory(boothLimits(level));
+}
+
+/** The map grew: every counter (built or not) also sells the new level's goods. */
+export function stockMarketGoods(game: Game, level: MapLevel): Result<CapacityFailure> {
+    const limits = boothLimits(level);
+    for (const booth of BOOTH_IDS) {
+        const result = setLimits(game, boothInventoryId(booth), limits);
+        if (!result.ok) return result;
+    }
+    return OK;
+}
 
 export function createMarketplaceState(): MarketplaceState {
     return { built: BOOTH_IDS.filter((id) => BOOTHS[id].initiallyBuilt) };
@@ -111,7 +134,10 @@ export function isBoothOpen(game: Game, booth: BoothId): boolean {
     );
 }
 
-/** Player operating booths: restock from what they carry while standing behind the counter. */
+/**
+ * Player operating booths: restock the counter with everything they carry that it sells while
+ * standing behind it.
+ */
 export function marketplaceSystem(game: Game, dt: number): void {
     const state = game.store.getState();
     for (const booth of BOOTH_IDS) {
@@ -126,14 +152,13 @@ export function marketplaceSystem(game: Game, dt: number): void {
         }
         runtime.playerOperating = true;
         markPlayerBusy(game, "working");
-        const result = stepTransferStream(
+        const result = stepTransferAnyStream(
             game,
             runtime.restockTimer,
             dt,
             BALANCE.transfers.interval,
             PLAYER_INVENTORY,
             boothInventoryId(booth),
-            "fish",
         );
         runtime.restockTimer = result.timer;
     }

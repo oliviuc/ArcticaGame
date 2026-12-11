@@ -1,4 +1,4 @@
-import { BALANCE } from "@/game/content/balance";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 import { isWithin } from "@/game/core/math/vec2";
@@ -61,6 +61,32 @@ export function isPlayerWithin(game: Game, point: Point, radius: number): boolea
 /** Interaction systems report work; walking keeps priority for animation. */
 export function markPlayerBusy(game: Game, activity: Exclude<PlayerActivity, "walking">): void {
     if (game.world.player.activity === "idle") game.world.player.activity = activity;
+}
+
+/** Moving less than this share of a full step's walk counts as held in place. */
+const HELD_SHARE = 0.35;
+
+/**
+ * The player stays put this step: standing still, or walking into something solid (a tree)
+ * and getting nowhere.
+ */
+export function isPlayerHeldInPlace(game: Game): boolean {
+    const { x, z, prevX, prevZ } = game.world.player;
+    return Math.hypot(x - prevX, z - prevZ) < BALANCE.player.walkSpeed * STEP_SECONDS * HELD_SHARE;
+}
+
+/**
+ * Work done against something the player may be pushing into (chopping a tree): while held in
+ * place, marks the activity even over walking, and turns the player to `point`.
+ */
+export function markPlayerWorkingAt(
+    game: Game,
+    activity: Exclude<PlayerActivity, "walking">,
+    point: Point,
+): void {
+    if (!isPlayerHeldInPlace(game)) return;
+    game.world.player.activity = activity;
+    faceTowards(game.world.player, point);
 }
 
 /** Turns the player towards a point while they stand still and work. */

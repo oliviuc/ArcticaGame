@@ -1,7 +1,7 @@
 import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { WORKER_IDS, WORKERS, type WorkerId } from "@/game/content/workers";
-import { addResource, getFreeSpace } from "@/game/features/inventory";
+import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import {
     facePlayerTowards,
     getPlayerActivity,
@@ -22,7 +22,13 @@ for (const worker of WORKER_IDS) {
 }
 
 export function createGatheringWorld(): GatheringWorld {
-    return { playerSpot: null, playerProgress: 0, playerBlockedFull: false };
+    return {
+        playerSpot: null,
+        playerProgress: 0,
+        playerBlockedFull: false,
+        choppingTree: -1,
+        chopProgress: 0,
+    };
 }
 
 /** The worker whose workplace the spot is, if any. */
@@ -69,7 +75,8 @@ export function stepGathering(
     amount: number,
 ): Readonly<GatherStepResult> {
     stepResult.gathered = false;
-    const free = getFreeSpace(game.store.getState(), inventory);
+    const resource = GATHER_SPOTS[spot].resource;
+    const free = getFreeSpaceFor(game.store.getState(), inventory, resource);
     stepResult.full = free <= 0;
     if (stepResult.full) {
         stepResult.progress = 0;
@@ -77,7 +84,6 @@ export function stepGathering(
     }
     let next = progress + dt;
     if (next >= interval) {
-        const resource = GATHER_SPOTS[spot].resource;
         const caught = Math.min(amount, free);
         if (addResource(game, inventory, resource, caught).ok) {
             stepResult.gathered = true;

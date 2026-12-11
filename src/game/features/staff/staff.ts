@@ -10,13 +10,11 @@ import {
     takeStride,
 } from "@/game/core/movement/mover";
 import { fail, OK, type Result } from "@/game/core/result";
-import { boothInventoryId, getCount } from "@/game/features/inventory";
 import { getBoothPoints, setBoothStaffed } from "@/game/features/marketplace";
-import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import type { StaffWorld, WorkerEntity } from "@/game/state/gameWorld";
 import { stepGatherer } from "./gathererWorker";
-import { stepSeller } from "./sellerWorker";
+import { isSellerOutOfStock, stepSeller } from "./sellerWorker";
 import { isWorkerHired } from "./staffState";
 
 export function createStaffWorld(): StaffWorld {
@@ -77,19 +75,17 @@ export function staffSystem(game: Game, dt: number): void {
 }
 
 /** Why a worker is stuck waiting, shown above their head. */
-export type WorkerStatus = "storageFull" | "noFish";
+export type WorkerStatus = "storageFull" | "noStock";
 
 /** A worker's status while they are stuck waiting on something, else null. */
 export function getWorkerStatus(game: Game, worker: WorkerId): WorkerStatus | null {
     const entity = getWorkerEntity(game, worker);
     if (!entity) return null;
     if (entity.phase === "waitingForSpace") return "storageFull";
-    if (entity.phase === "waitingAtStorage") return "noFish";
+    if (entity.phase === "waitingAtStorage") return "noStock";
     const def = WORKERS[worker];
     if (entity.phase === "selling" && def.type === "salesperson") {
-        const state = game.store.getState();
-        const boothEmpty = getCount(state, boothInventoryId(def.booth), "fish") === 0;
-        if (boothEmpty && getCount(state, STORAGE_INVENTORY, "fish") === 0) return "noFish";
+        if (isSellerOutOfStock(game.store.getState(), def)) return "noStock";
     }
     return null;
 }

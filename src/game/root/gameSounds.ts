@@ -1,3 +1,4 @@
+import { MAP } from "@/game/content/map";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
@@ -5,7 +6,7 @@ import type { InventoryId } from "@/game/state/gameState";
 
 /**
  * Every sound effect and its tuning, in one place. Soft, bubbly and short: one pop for
- * resources, cash and payments, chimes for sales and purchases. Sources: public/ASSETS.md.
+ * resources, cash and payments, chimes for sales and purchases, wood knocks for the forest. Sources: public/ASSETS.md.
  */
 const SOUNDS = {
     /**
@@ -59,6 +60,24 @@ const SOUNDS = {
     /** Under `unlock`: a payment-confirmed sound, very quiet. */
     purchase: { src: "/audio/purchase.mp3", volume: 0.05, maxVoices: 1 },
     full: { src: "/audio/full.mp3", volume: 0.4, maxVoices: 1 },
+    /** Each axe hit on a tree: a short, woody knock. */
+    chop: {
+        src: "/audio/chop.mp3",
+        volume: 0.45,
+        minIntervalMs: 120,
+        pitchJitter: 0.08,
+        maxVoices: 2,
+    },
+    /** A tree comes down: a soft whoosh and a thud in the snow. */
+    treeFall: { src: "/audio/tree-fall.mp3", volume: 0.5, pitchJitter: 0.06, maxVoices: 1 },
+    /** The sawmill cuts a log; heard only near it. */
+    saw: {
+        src: "/audio/saw.mp3",
+        volume: 0.16,
+        minIntervalMs: 300,
+        pitchJitter: 0.05,
+        maxVoices: 1,
+    },
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
 } as const satisfies Record<string, SoundDef>;
 
@@ -66,6 +85,8 @@ const SOUNDS = {
 const TUNING = {
     /** Other people's footsteps fade out over this many metres from the player. */
     footstepRange: 30,
+    /** The saw fades out over this many metres from the sawmill. */
+    sawRange: 25,
     /** Playback rate per foot, so steps alternate a little in pitch. */
     footRate: { left: 0.94, right: 1.04 },
 } as const;
@@ -105,6 +126,13 @@ function popFor(byPlayer: boolean): "pop" | "workerPop" {
 
 const isPlayer = (inventory: InventoryId) => inventory === PLAYER_INVENTORY;
 
+/** 1 at the player, falling to 0 at `range` metres away (squared, so it fades softly). */
+function closenessToPlayer(game: Game, x: number, z: number, range: number): number {
+    const { x: px, z: pz } = game.world.player;
+    const closeness = 1 - Math.hypot(x - px, z - pz) / range;
+    return closeness > 0 ? closeness * closeness : 0;
+}
+
 /** Plays feedback sounds for simulation events until disposed. */
 export function connectGameSounds(game: Game, options: { muted: boolean }): GameSounds {
     const player = createSoundPlayer(SOUNDS);
@@ -122,13 +150,20 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         ),
         game.events.on("personStepped", ({ foot, x, z }) => {
             // Only people near the player are heard, fading out to nothing at the range.
-            const { x: px, z: pz } = game.world.player;
-            const closeness = 1 - Math.hypot(x - px, z - pz) / TUNING.footstepRange;
+            const closeness = closenessToPlayer(game, x, z, TUNING.footstepRange);
             if (closeness <= 0) return;
-            player.play("personFootstep", {
-                rate: TUNING.footRate[foot],
-                volume: closeness * closeness,
-            });
+            player.play("personFootstep", { rate: TUNING.footRate[foot], volume: closeness });
+        }),
+        game.events.on("treeChopHit", () => player.play("chop")),
+        // The fall, and the pop of its logs landing in the bag.
+        game.events.on("treeFelled", ({ inventory }) => {
+            player.play("treeFall");
+            player.play(popFor(isPlayer(inventory)));
+        }),
+        game.events.on("logSawn", () => {
+            const { x, z } = MAP.sawmill.center;
+            const closeness = closenessToPlayer(game, x, z, TUNING.sawRange);
+            if (closeness > 0) player.play("saw", { volume: closeness });
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         // One pop per step of the collection, so it runs and climbs like unloading fish.

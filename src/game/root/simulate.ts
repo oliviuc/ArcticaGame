@@ -1,8 +1,11 @@
 import { STEP_SECONDS } from "@/game/content/balance";
 import type { BoothId } from "@/game/content/buildings";
+import { PURCHASES } from "@/game/content/purchases";
 import type { Point } from "@/game/core/math/vec2";
+import { earnMoney } from "@/game/features/economy";
 import { getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
+import { payTowardsPurchase } from "@/game/features/purchases";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 import { stepGame } from "./createGame";
@@ -33,4 +36,19 @@ export function placeAtBooth(game: Game, booth: BoothId): void {
 /** Fish held by an inventory. */
 export function fishIn(game: Game, inventory: InventoryId): number {
     return getCount(game.store.getState(), inventory, "fish");
+}
+
+/**
+ * Buys the house upgrade (on top of a paid first fisherman), so the map, the storage and the
+ * market grow to level 2 as in play. Leaves the wallet as it was.
+ */
+export function reachLevel2(game: Game): void {
+    const { paid } = game.store.getState().purchases;
+    game.store.setState({
+        purchases: { paid: { ...paid, fisherman_1: PURCHASES.fisherman_1.cost } },
+    });
+    const cost = PURCHASES.house_level_2.cost;
+    earnMoney(game, cost);
+    const result = payTowardsPurchase(game, "house_level_2", cost);
+    if (!result.ok) throw new Error(`house upgrade failed: ${result.reason}`);
 }

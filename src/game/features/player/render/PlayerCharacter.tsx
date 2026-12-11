@@ -5,7 +5,7 @@ import { useTranslation } from "@/game/core/i18n/i18n";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
 import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation } from "@/game/core/render/models";
-import { ResourceStack } from "@/game/core/render/ResourceStack";
+import { CarriedStack } from "@/game/core/render/CarriedStack";
 import { BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { isPlayerBlockedFull } from "@/game/features/gathering";
@@ -21,12 +21,18 @@ const ANIMATIONS: Readonly<Record<PlayerActivity, CharacterAnimation>> = {
     idle: "idle",
     walking: "walk",
     fishing: "holding-right",
+    chopping: "attack-melee-right",
     working: "interact-right",
 };
 
+/** One axe swing per hit the simulation counts (BALANCE.forest.chopHits). */
+const LOOP_SECONDS = {
+    "attack-melee-right": BALANCE.forest.chopSeconds / BALANCE.forest.chopHits,
+} as const;
+
 /**
- * A "FULL" tag while the player stands at a dock with a full bag. Catch progress is shown on
- * the dock's ice ring (gathering's FishingSpots).
+ * A "FULL" tag while the player stands at a dock or a tree with a full bag. Catch progress is
+ * shown on the dock's ice ring (gathering's FishingSpots), chopping progress at the tree.
  */
 function PlayerStatus({ game }: { game: Game }) {
     const { t } = useTranslation();
@@ -48,12 +54,11 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
         out.animation = ANIMATIONS[getPlayerActivity(game)];
     };
     return (
-        <AnimatedCharacter model="soldier" pose={pose}>
-            <ResourceStack
-                resource="fish"
+        <AnimatedCharacter model="soldier" pose={pose} loopSeconds={LOOP_SECONDS}>
+            <CarriedStack
                 capacity={BALANCE.player.carryCapacity}
                 layout={BACK_STACK}
-                count={() => getCount(game.store.getState(), PLAYER_INVENTORY, "fish")}
+                count={(resource) => getCount(game.store.getState(), PLAYER_INVENTORY, resource)}
             />
             <PlayerStatus game={game} />
         </AnimatedCharacter>

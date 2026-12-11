@@ -8,9 +8,10 @@ import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/Animat
 import { GROUND_MARKER } from "@/game/core/render/groundMarkers";
 import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
 import type { CharacterModelId } from "@/game/core/render/models";
-import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
+import { RESOURCE_IDS } from "@/game/content/resources";
 import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
+import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
 import type { SceneProps } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
 
@@ -22,18 +23,39 @@ const CUSTOMER_MODELS: readonly CharacterModelId[] = [
     "shopperD",
 ];
 
-/** Above a customer's head: how many fish they still want. */
+/** Above a customer's head: what they want and how many they still want. */
 const BUBBLE_Y = 2.35;
 
 function OrderBubble({ customer }: { customer: CustomerEntity }) {
     const text = useLiveText(() => customer.remaining, String);
+    // The slot is reused by customers wanting other things: show only the current one's icon.
+    const icons = useRef<(HTMLSpanElement | null)[]>([]);
+    const shown = useRef<string | null>(null);
+    useFrame(() => {
+        if (shown.current === customer.resource) return;
+        shown.current = customer.resource;
+        RESOURCE_IDS.forEach((resource, i) => {
+            const icon = icons.current[i];
+            if (icon) icon.hidden = resource !== customer.resource;
+        });
+    });
     return (
         <WorldLabel
             y={BUBBLE_Y}
             isVisible={() => customer.phase === "approaching" || customer.phase === "queued"}
         >
             <div className="order-bubble">
-                <span aria-hidden>{RESOURCE_VISUALS.fish.icon}</span>
+                {RESOURCE_IDS.map((resource, i) => (
+                    <span
+                        key={resource}
+                        className="order-bubble__icon"
+                        ref={(icon) => {
+                            icons.current[i] = icon;
+                        }}
+                    >
+                        <ResourceIcon resource={resource} />
+                    </span>
+                ))}
                 <span ref={text} />
             </div>
         </WorldLabel>

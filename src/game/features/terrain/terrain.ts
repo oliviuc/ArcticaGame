@@ -13,6 +13,7 @@ import type { GameState, TerrainState } from "@/game/state/gameState";
 import type { Box, TerrainWorld } from "@/game/state/gameWorld";
 import { MAP_SHAPES, type GateFrame } from "./mapShapes";
 import type { Tree } from "./forest";
+import { createForestWorld, resetForest } from "./forestState";
 
 /** The pond's open water, which nobody walks into. */
 const POND = createConvexPolygon(MAP.pond.shore);
@@ -33,11 +34,15 @@ export function getMapLevel(state: GameState): MapLevel {
     return state.terrain.level;
 }
 
-/** Grows the map (the house, the fence, the world) to `level`. Never shrinks it. */
+/**
+ * Grows the map (the house, the fence, the world) to `level`. Never shrinks it. The new level
+ * has its own forest, so every tree stands.
+ */
 export function expandMap(game: Game, level: MapLevel): Result<ExpandFailure> {
     const from = getMapLevel(game.store.getState());
     if (level <= from) return fail("not_bigger");
     game.store.setState({ terrain: { level } });
+    resetForest(game);
     game.events.emit("mapExpanded", { from, level });
     return OK;
 }
@@ -63,6 +68,7 @@ export function createTerrainWorld(): TerrainWorld {
         obstacles: [
             boxAround(storage.center.x, storage.center.z, storage.halfWidth, storage.halfDepth),
         ],
+        forest: createForestWorld(),
     };
 }
 
@@ -96,8 +102,16 @@ function pushOutOfBox(point: { x: number; z: number }, radius: number, box: Box)
     else point.z = box.maxZ + radius;
 }
 
-function pushOutOfTrees(mover: Mover, radius: number, trees: readonly Tree[]): void {
-    for (const tree of trees) {
+/** Stumps (felled trees, flagged 1 in `felled`) are walked over. */
+function pushOutOfTrees(
+    mover: Mover,
+    radius: number,
+    trees: readonly Tree[],
+    felled: Uint8Array,
+): void {
+    for (let i = 0; i < trees.length; i++) {
+        const tree = trees[i];
+        if (!tree || felled[i] === 1) continue;
         const dx = mover.x - tree.x;
         const dz = mover.z - tree.z;
         const reach = radius + tree.radius;
@@ -172,7 +186,7 @@ export function constrainToTerrain(game: Game, mover: Mover, radius: number): vo
     pushOutOfBox(mover, radius, house);
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
-    pushOutOfTrees(mover, radius, trees);
+    pushOutOfTrees(mover, radius, trees, game.world.terrain.forest.felled);
     keepOffFence(mover, radius, level);
     keepInsideWorld(mover, radius, level);
 }

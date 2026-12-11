@@ -13,7 +13,7 @@ import { isMoving } from "@/game/core/movement/mover";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
 import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models";
-import { ResourceStack } from "@/game/core/render/ResourceStack";
+import { CarriedStack } from "@/game/core/render/CarriedStack";
 import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
@@ -48,7 +48,7 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
 
 const STATUS_TEXT = {
     storageFull: "world.storageFull",
-    noFish: "world.noFish",
+    noStock: "world.noStock",
 } as const satisfies Record<WorkerStatus, string>;
 
 /** A short status shown only while a worker is stuck waiting on something. */
@@ -78,11 +78,10 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     };
     return (
         <AnimatedCharacter model={WORKER_MODELS[def.type]} pose={pose}>
-            <ResourceStack
-                resource="fish"
+            <CarriedStack
                 capacity={capacity}
                 layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}
-                count={() => getCount(game.store.getState(), inventory, "fish")}
+                count={(resource) => getCount(game.store.getState(), inventory, resource)}
             />
             <StatusLabel game={game} worker={worker} />
         </AnimatedCharacter>

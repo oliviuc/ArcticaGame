@@ -22,7 +22,7 @@ import {
     createStallSectionGeometry,
     STALL,
 } from "./marketStallGeometry";
-import { animatePop, createPop, type Pop } from "./popWhenBuilt";
+import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
 
 /** Canvas pixels per metre of sign. */
 const SIGN_PIXELS_PER_METRE = 360;

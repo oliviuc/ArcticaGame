@@ -1,3 +1,6 @@
+/** Seconds to catch a fish; chopping a tree takes as long. */
+const CATCH_SECONDS = 1.5;
+
 /**
  * Global tuning numbers that don't belong to one building, worker or purchase.
  * Everything here is in seconds, metres, metres/second or money.
@@ -12,7 +15,7 @@ export const BALANCE = {
     player: {
         walkSpeed: 5,
         carryCapacity: 10,
-        fishingInterval: 1.5,
+        fishingInterval: CATCH_SECONDS,
         /** Fish caught every `fishingInterval`. */
         catchAmount: 1,
         /** Collision radius against buildings. */
@@ -49,6 +52,20 @@ export const BALANCE = {
         emptyBoothPenalty: 1.5,
         /** ...plus up to this much randomness, so equal booths share customers. */
         choiceJitter: 0.1,
+        /** How often each good is asked for, relative to the others on sale. */
+        orderShares: { fish: 2, log: 1, plank: 1 },
+    },
+    /** Chopping the forest's trees (map level 2). */
+    forest: {
+        /** Standing at a tree chops it down in this long. */
+        chopSeconds: CATCH_SECONDS,
+        logsPerTree: 2,
+        /** Axe hits per tree: feedback only (sound, effects). */
+        chopHits: 3,
+        /** A felled tree leaves a stump that grows back into a tree after this long. */
+        regrowSeconds: 180,
+        /** The player chops a tree when this close to its trunk's solid edge and not walking past. */
+        chopReach: 0.6,
     },
     cash: {
         /** The player picks up a cash pile's money within this distance of its centre. */

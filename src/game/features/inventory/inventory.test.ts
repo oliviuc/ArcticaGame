@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createGame } from "@/game/root/createGame";
 import {
+    acceptsResource,
     addResource,
+    convertResource,
     getCount,
     getFreeSpace,
+    getFreeSpaceFor,
     removeResource,
     setCapacity,
+    setLimits,
+    stepTransferAnyStream,
     stepTransferStream,
     transferResource,
 } from ".";
@@ -90,5 +95,73 @@ describe("inventory", () => {
         expect(moved).toBe(3);
         expect(getCount(game.store.getState(), "storage", "fish")).toBe(3);
         expect(getCount(game.store.getState(), "player", "fish")).toBe(0);
+    });
+
+    it("keeps each resource of a limited inventory within its own limit", () => {
+        const game = createGame();
+        const state = () => game.store.getState();
+        // At map level 1 the storage keeps only fish.
+        expect(acceptsResource(state(), "storage", "fish")).toBe(true);
+        expect(acceptsResource(state(), "storage", "log")).toBe(false);
+        expect(addResource(game, "storage", "log", 1)).toEqual({ ok: false, reason: "full" });
+
+        expect(setLimits(game, "storage", { fish: 100, log: 3 }).ok).toBe(true);
+        expect(state().inventories.storage.capacity).toBe(103);
+        expect(addResource(game, "storage", "log", 3).ok).toBe(true);
+        expect(getFreeSpaceFor(state(), "storage", "log")).toBe(0);
+        expect(getFreeSpaceFor(state(), "storage", "fish")).toBe(100);
+        expect(addResource(game, "storage", "log", 1)).toEqual({ ok: false, reason: "full" });
+        expect(getCount(state(), "storage", "log")).toBe(3);
+    });
+
+    it("never lowers a limit below what is held", () => {
+        const game = createGame();
+        setLimits(game, "storage", { fish: 100, log: 10 });
+        addResource(game, "storage", "log", 5);
+        expect(setLimits(game, "storage", { fish: 100, log: 4 })).toEqual({
+            ok: false,
+            reason: "below_contents",
+        });
+        expect(setLimits(game, "storage", { fish: 100 })).toEqual({
+            ok: false,
+            reason: "below_contents",
+        });
+        expect(game.store.getState().inventories.storage.limits).toEqual({ fish: 100, log: 10 });
+    });
+
+    it("converts atomically: all of the input into all of the output, or nothing", () => {
+        const game = createGame();
+        const state = () => game.store.getState();
+        addResource(game, "sawmill:logs", "log", 2);
+        expect(
+            convertResource(game, "sawmill:logs", "log", 1, "sawmill:planks", "plank", 2),
+        ).toEqual({ ok: true });
+        expect(getCount(state(), "sawmill:logs", "log")).toBe(1);
+        expect(getCount(state(), "sawmill:planks", "plank")).toBe(2);
+
+        // The planks plate is nearly full: nothing is sawn and the log stays.
+        addResource(game, "sawmill:planks", "plank", getFreeSpace(state(), "sawmill:planks") - 1);
+        expect(
+            convertResource(game, "sawmill:logs", "log", 1, "sawmill:planks", "plank", 2),
+        ).toEqual({ ok: false, reason: "full" });
+        expect(getCount(state(), "sawmill:logs", "log")).toBe(1);
+    });
+
+    it("unloads a mixed bag one unit at a time, skipping what the target doesn't take", () => {
+        const game = createGame();
+        const state = () => game.store.getState();
+        addResource(game, "player", "fish", 2);
+        addResource(game, "player", "log", 2);
+        let timer = 0;
+        let blocked = null;
+        for (let i = 0; i < 20; i++) {
+            const result = stepTransferAnyStream(game, timer, 0.05, 0.1, "player", "storage");
+            timer = result.timer;
+            blocked = result.blocked ?? blocked;
+        }
+        // Level 1's storage keeps no logs: they stay in the bag.
+        expect(getCount(state(), "storage", "fish")).toBe(2);
+        expect(getCount(state(), "player", "log")).toBe(2);
+        expect(blocked).toBe("full");
     });
 });

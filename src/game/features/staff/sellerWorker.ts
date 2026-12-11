@@ -1,17 +1,22 @@
 import { BALANCE } from "@/game/content/balance";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { WORKER_TYPES, type SellerWorkerDef } from "@/game/content/workers";
 import { followRoute, walkTo } from "@/game/core/movement/mover";
 import { isBoothServing } from "@/game/features/customers";
 import {
+    acceptsResource,
     boothInventoryId,
     getCount,
-    getFreeSpace,
+    getFreeSpaceFor,
+    getTotal,
+    stepTransferAnyStream,
     stepTransferStream,
     workerInventoryId,
 } from "@/game/features/inventory";
 import { getBoothPoints, setSellerPresent } from "@/game/features/marketplace";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
+import type { GameState, InventoryId } from "@/game/state/gameState";
 import type { SellerEntity } from "@/game/state/gameWorld";
 import { sendToStorage, startAtStorage, startPhase } from "./workerRoutines";
 
@@ -20,10 +25,63 @@ function sendToBooth(entity: SellerEntity, def: SellerWorkerDef): void {
     walkTo(entity, getBoothPoints(def.booth).operator);
 }
 
+/** Whether the salesperson carries anything the counter has room for. */
+function canUnload(state: GameState, carrier: InventoryId, booth: InventoryId): boolean {
+    for (const resource of RESOURCE_IDS) {
+        if (getCount(state, carrier, resource) > 0 && getFreeSpaceFor(state, booth, resource) > 0)
+            return true;
+    }
+    return false;
+}
+
+/** Some good the counter sells has run down to `threshold` and the storage has more of it. */
+function isRunningLow(state: GameState, booth: InventoryId, threshold: number): boolean {
+    for (const resource of RESOURCE_IDS) {
+        if (!acceptsResource(state, booth, resource)) continue;
+        if (getCount(state, booth, resource) > threshold) continue;
+        if (getCount(state, STORAGE_INVENTORY, resource) > 0) return true;
+    }
+    return false;
+}
+
 /**
- * Salesperson cycle: sell at the booth until stock falls to the restock threshold, finish the
- * current customer, fetch fish from storage, restock, repeat. If storage is empty they keep
- * selling what's left and wait at the booth (or at storage when both are empty).
+ * The good to take from storage next: of those the storage has, the one the counter has most room
+ * for beyond what the salesperson already carries; null when none is wanted.
+ */
+function goodToFetch(
+    state: GameState,
+    carrier: InventoryId,
+    booth: InventoryId,
+): ResourceId | null {
+    let best: ResourceId | null = null;
+    let bestShort = 0;
+    for (const resource of RESOURCE_IDS) {
+        if (getCount(state, STORAGE_INVENTORY, resource) === 0) continue;
+        const short = getFreeSpaceFor(state, booth, resource) - getCount(state, carrier, resource);
+        if (short > bestShort) {
+            best = resource;
+            bestShort = short;
+        }
+    }
+    return best;
+}
+
+/** The counter is empty and the storage has none of what it sells. */
+export function isSellerOutOfStock(state: GameState, def: SellerWorkerDef): boolean {
+    const booth = boothInventoryId(def.booth);
+    if (getTotal(state, booth) > 0) return false;
+    for (const resource of RESOURCE_IDS) {
+        if (acceptsResource(state, booth, resource) && getCount(state, STORAGE_INVENTORY, resource))
+            return false;
+    }
+    return true;
+}
+
+/**
+ * Salesperson cycle: sell at the booth until a good on sale falls to the restock threshold,
+ * finish the current customer, fetch goods from storage (what the counter is shortest of first),
+ * restock, repeat. If storage is empty they keep selling what's left and wait at the booth (or at
+ * storage when both are empty).
  */
 export function stepSeller(
     game: Game,
@@ -35,10 +93,7 @@ export function stepSeller(
     const inventory = workerInventoryId(entity.id);
     const boothInventory = boothInventoryId(def.booth);
     const state = game.store.getState();
-    const carried = getCount(state, inventory, "fish");
-    const stock = getCount(state, boothInventory, "fish");
-    const boothSpace = getFreeSpace(state, boothInventory);
-    const inStorage = getCount(state, STORAGE_INVENTORY, "fish");
+    const carried = getTotal(state, inventory);
     const interval = BALANCE.transfers.interval;
 
     switch (entity.phase) {
@@ -50,25 +105,23 @@ export function stepSeller(
             break;
         }
         case "restocking": {
-            const result = stepTransferStream(
+            const result = stepTransferAnyStream(
                 game,
                 entity.timer,
                 dt,
                 interval,
                 inventory,
                 boothInventory,
-                "fish",
             );
             entity.timer = result.timer;
             if (result.blocked || carried - result.moved <= 0) startPhase(entity, "selling");
             break;
         }
         case "selling": {
-            if (carried > 0 && boothSpace > 0) {
+            if (canUnload(state, inventory, boothInventory)) {
                 startPhase(entity, "restocking");
             } else if (
-                stock <= type.restockThreshold &&
-                inStorage > 0 &&
+                isRunningLow(state, boothInventory, type.restockThreshold) &&
                 !isBoothServing(game, def.booth)
             ) {
                 sendToStorage(entity, def);
@@ -81,12 +134,11 @@ export function stepSeller(
         }
         case "collecting":
         case "waitingAtStorage": {
-            const wanted = Math.min(type.capacity, boothSpace) - carried;
-            if (wanted <= 0) {
-                sendToBooth(entity, def);
-            } else if (inStorage === 0) {
-                // Nothing to fetch: deliver what we have, or wait here if the booth is empty too.
-                if (carried > 0 || stock > 0) sendToBooth(entity, def);
+            const good =
+                carried < type.capacity ? goodToFetch(state, inventory, boothInventory) : null;
+            if (!good) {
+                // Nothing (more) to fetch: deliver what we have, or wait here if the booth is empty too.
+                if (carried > 0 || getTotal(state, boothInventory) > 0) sendToBooth(entity, def);
                 else entity.phase = "waitingAtStorage";
             } else {
                 entity.phase = "collecting";
@@ -97,10 +149,9 @@ export function stepSeller(
                     interval,
                     STORAGE_INVENTORY,
                     inventory,
-                    "fish",
+                    good,
                 );
                 entity.timer = result.timer;
-                if (result.moved >= wanted) sendToBooth(entity, def);
             }
             break;
         }

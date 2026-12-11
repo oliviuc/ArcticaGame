@@ -1,9 +1,15 @@
 import { keysOf } from "@/game/core/records";
 import type { Point } from "@/game/core/math/vec2";
 import type { CashPileId } from "./cashPiles";
+import { MAP_LEVELS, type MapLevel } from "./mapLevels";
+import type { ResourceId } from "./resources";
+
+/** How many of each resource something can hold. */
+export type ResourceLimits = { readonly [R in ResourceId]?: number };
 
 export interface StorageDef {
-    readonly capacity: number;
+    /** Most of each resource kept, once the map level trades it (`MapLevelDef.goods`). */
+    readonly capacity: { readonly [R in ResourceId]: number };
 }
 
 /**
@@ -21,13 +27,50 @@ export interface BoothDef {
 
 /** Shared numbers for every booth (counter). */
 export const BOOTH_TYPE = {
+    /** Most of each good on sale a counter holds. */
     capacity: 20,
     transactionSeconds: 0.5,
 } as const;
 
 export const STORAGE = {
-    capacity: 100,
+    capacity: { fish: 100, log: 100, plank: 200 },
 } as const satisfies StorageDef;
+
+/** What the storage keeps at a map level: a limit for each good the settlement trades. */
+export function storageLimits(level: MapLevel): ResourceLimits {
+    return limitsFor(MAP_LEVELS[level].goods, (resource) => STORAGE.capacity[resource]);
+}
+
+/** What one market counter holds at a map level: the same amount of each good on sale. */
+export function boothLimits(level: MapLevel): ResourceLimits {
+    return limitsFor(MAP_LEVELS[level].goods, () => BOOTH_TYPE.capacity);
+}
+
+function limitsFor(
+    goods: readonly ResourceId[],
+    limit: (resource: ResourceId) => number,
+): ResourceLimits {
+    const limits: { [R in ResourceId]?: number } = {};
+    for (const resource of goods) limits[resource] = limit(resource);
+    return limits;
+}
+
+/** Buildings put up through a purchase paid partly in materials (logs). */
+export type ConstructionId = "sawmill";
+export const CONSTRUCTION_IDS: readonly ConstructionId[] = ["sawmill"];
+
+/**
+ * The sawmill (map level 2): logs dropped on its input plate are sawn by themselves into planks,
+ * which pile up on its output plate. Positions are in `MAP.sawmill`.
+ */
+export const SAWMILL = {
+    /** Most logs waiting to be sawn, and planks waiting to be picked up. */
+    logCapacity: 20,
+    plankCapacity: 40,
+    /** Seconds to saw one log. */
+    sawSeconds: 2,
+    planksPerLog: 2,
+} as const;
 
 export const BOOTHS = {
     booth_1: {

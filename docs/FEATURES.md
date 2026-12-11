@@ -14,14 +14,14 @@ Conventions used below:
 
 ### inventory (`src/game/features/inventory/`)
 
-Responsibility: every resource container (player bag, storage, booths, workers). Counts never go negative or over capacity, and all moves go through one transfer function.
+Responsibility: every resource container (player bag, storage, booths, workers, the sawmill's piles, a construction site). Counts never go negative or over capacity, and all moves go through one transfer function. A bag holds any mix of goods up to its `capacity`; a building's inventory has per-resource `limits` (it holds only those goods, each up to its limit; `capacity` is their sum).
 
 Public API:
 
-- Commands: `addResource(game, inv, resource, n) → Result`, `removeResource(...) → Result`, `transferResource(game, from, to, resource, n) → Result` (atomic), `setCapacity(game, inv, capacity) → Result<"invalid_amount" | "below_contents">` (upgrades), `stepTransferStream(game, timer, dt, interval, from, to, resource)` (one unit per interval; returns a reused `{ timer, moved, blocked }`)
-- Queries: `getInventory`, `getCount`, `getFreeSpace` (state), `createInventory`, `boothInventoryId(booth)`, `workerInventoryId(worker)` (the inventory id of a booth or employee)
+- Commands: `addResource(game, inv, resource, n) → Result`, `removeResource(...) → Result`, `transferResource(game, from, to, resource, n) → Result` (atomic), `convertResource(game, from, resource, n, to, product, m) → Result` (atomic: n units out, m of another good in; the sawmill), `setCapacity(game, inv, capacity)` (bag upgrades) and `setLimits(game, inv, limits)` (a building keeping more goods) `→ Result<"invalid_amount" | "below_contents">`, `stepTransferStream(game, timer, dt, interval, from, to, resource)` (one unit per interval; returns a reused `{ timer, moved, blocked }`), `stepTransferAnyStream(...)` (the same for whatever `from` holds that `to` takes: drop pads, restocking a counter)
+- Queries: `getInventory`, `getCount`, `getTotal`, `getFreeSpace`, `getFreeSpaceFor(state, inv, resource)` (room left for one good, under both its limit and the capacity), `getLimit`, `acceptsResource` (state); `createInventory(capacity, items, limits?)`, `createLimitedInventory(limits, items?)`; `boothInventoryId(booth)`, `workerInventoryId(worker)`, `siteInventoryId(building)` (the inventory id of a booth, an employee or a construction site)
 - Events: `resourceTransferred { from, to, resource, amount }`
-- Render: `TransferFx` (pooled flying fish for transfers and catches)
+- Render: `TransferFx` (a pool of flying units per resource, each drawn as its own model: transfers, catches, and the logs jumping from a felled tree to the bag)
 
 Depends on: core
 
@@ -46,77 +46,83 @@ Collision (`terrain.ts`, player only): the house box of the level, obstacle boxe
 `mapShapes.ts` builds each level's shapes once at load (`MAP_SHAPES`: settlement polygon, world, house box, gate frames, trees); `forest.ts` grows the trees from a fixed seed on a jittered grid, keeping free a walk all round the fence, a straight path out of each side gate, and a margin at the world's edge.
 
 - Events: `mapExpanded { from, level }` (the house upgrade). Drives the reveal, which is presentation only (the bigger map is playable at once): the new house springs up squashed-wide, a golden ring and a wave run out from it (`render/mapReveal.ts` timing, `useMapReveal.ts`), the old fence, bushes and cliffs sink and the new ones and the trees spring up with a bounce (`render/RevealProps.tsx` instanced, `render/revealMaterial.ts` vertex shader for the merged fence and bushes), confetti and snow puffs burst from the house and each new gate (`render/RevealEffects.tsx`), the camera pulls back over the whole settlement (`core/render/cameraShot.ts`, read by `CameraRig`; walking cuts it short), and `ui/AreaUnlockedBanner` stamps "New area unlocked!". A map loaded already big skips it. The shared overshoot curve is `core/render/popIn.ts`
-- Commands: `addObstacle(game, box)`, `expandMap(game, level) → Result<"not_bigger">` (applied by the house upgrade; never shrinks)
-- Queries: `getMapLevel(state)`, `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `distanceFromSettlement(level, x, z)` (negative inside the fence). The water surface height is `MAP.pond.waterY`
-- Render: `Terrain({ game })` (redraws on a level change: snow with the pond cut out, narrow pale cobbled paths only where they are needed (a walk behind the market from the docks' shore, with the house door and the storage joining it, the customers' road and lanes, and a stretch up to each counter where its queue forms; `render/pathLayout.ts`), drawn as round-ended strips (`render/ribbonGeometry.ts`) whose vertex alpha fades them into the snow along ragged edges and under drifts, all merged into one transparent mesh, trodden paths out of the side gates, snow-capped berry bushes along the inside of the fence (`render/bushLayout.ts`, one merged mesh per level), snowy rock cliff walls in straight rows around the level's world (`render/sceneryLayout.ts`, merged in 36 m squares, with a gap for the road south of the south gate), decor), `House` (the level-1 hut or the level-2 log cabin, see-through around the player), `Fence` (a palisade of pointed stakes along the settlement's outline, with lantern posts every ≤ 6.5 m and an always-open gate at each of the level's gates; layout in `render/fenceLayout.ts` (`FENCE` sizes, `FENCE_LAYOUTS` per level, `FENCE_OUTER_EDGE`), drawn as two merged meshes by `render/fenceGeometry.ts`), `Forest` (the trees, merged in 16 m squares, each see-through around the player and culled on its own), `Pond` (sunken water, ice wall, glassy bevelled ice floes rocking on the water, swimming fish; a few thin white wave streaks drifting over the water, white waves rolling in to the shore and froth at its edge (from a per-vertex shore distance) from a patched standard material (`render/pondWater.ts`, one shared time uniform); shape, colours and wave settings in `render/pondVisuals.ts`); the snow and cobble surfaces are tiling colour + normal-map pairs painted once on a canvas at load (`render/groundTextures.ts`), with world-metre UVs so they run on unbroken across every ground mesh
+- Commands: `addObstacle(game, box)`, `expandMap(game, level) → Result<"not_bigger">` (applied by the house upgrade; never shrinks; grows a fresh forest), `fellTree(game, tree) → Result<"unknown_tree" | "already_felled">`
+- Queries: `getMapLevel(state)`, `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `distanceFromSettlement(level, x, z)` (negative inside the fence), `getForestTrees(game)` (the level's trees by index), `isTreeStanding(game, tree)`, `findNearestStandingTree(game, x, z, maxEdgeDistance)` (measured to the trunk's edge; -1 if none), `getForestVersion(game)` (goes up when a tree falls or grows back). The water surface height is `MAP.pond.waterY`
+- Forest state (`forestState.ts`): which trees are felled and when each grows back, in `GameWorld` (`terrain.forest`). A felled tree is a stump the player walks through; after `BALANCE.forest.regrowSeconds` it grows back, waiting while the player stands on the spot. Not saved: a reload, like a new map level, starts with every tree standing
+- System: `forestSystem` (regrowth)
+- Events: `treeFelled { tree, inventory, amount }` (from gathering's chopping), `treeRegrown { tree }`
+- Render: `Terrain({ game })` (redraws on a level change: snow with the pond cut out, narrow pale cobbled paths only where they are needed (a walk behind the market from the docks' shore, with the house door and the storage joining it, the customers' road and lanes, and a stretch up to each counter where its queue forms; `render/pathLayout.ts`), drawn as round-ended strips (`render/ribbonGeometry.ts`) whose vertex alpha fades them into the snow along ragged edges and under drifts, all merged into one transparent mesh, trodden paths out of the side gates, snow-capped berry bushes along the inside of the fence (`render/bushLayout.ts`, one merged mesh per level), snowy rock cliff walls in straight rows around the level's world (`render/sceneryLayout.ts`, merged in 36 m squares, with a gap for the road south of the south gate), decor), `House` (the level-1 hut or the level-2 log cabin, see-through around the player), `Fence` (a palisade of pointed stakes along the settlement's outline, with lantern posts every ≤ 6.5 m and an always-open gate at each of the level's gates; layout in `render/fenceLayout.ts` (`FENCE` sizes, `FENCE_LAYOUTS` per level, `FENCE_OUTER_EDGE`), drawn as two merged meshes by `render/fenceGeometry.ts`), `Forest` (the trees, merged in 16 m squares, each see-through around the player and culled on its own; a square re-merges without a tree when it falls or with it when it grows back; instanced stumps, and up to three felled trees toppling away from the player, then sinking into the snow), `Pond` (sunken water, ice wall, glassy bevelled ice floes rocking on the water, swimming fish; a few thin white wave streaks drifting over the water, white waves rolling in to the shore and froth at its edge (from a per-vertex shore distance) from a patched standard material (`render/pondWater.ts`, one shared time uniform); shape, colours and wave settings in `render/pondVisuals.ts`); the snow and cobble surfaces are tiling colour + normal-map pairs painted once on a canvas at load (`render/groundTextures.ts`), with world-metre UVs so they run on unbroken across every ground mesh
 
 Depends on: core, content
 
 ### player (`src/game/features/player/`)
 
-Responsibility: the player character's movement and activity (`idle | walking | fishing | working`).
+Responsibility: the player character's movement and activity (`idle | walking | fishing | chopping | working`).
 
 - Commands: `setMoveIntent(game, x, z)` (unit circle, from joystick or keys)
 - Events: `playerStepped { foot }` (every `BALANCE.strideLength` metres really walked, alternating feet; drives the footstep sound). Employees and customers emit `personStepped { foot }` the same way (from `staffSystem` and `customersSystem`, using `takeStride` in `core/movement/mover.ts`)
 - Queries: `getPlayerActivity(game)`, `isPlayerWalking(game)`, `isPlayerWithin(game, point, radius)`, `PLAYER_INVENTORY`
-- Helpers for interaction systems: `markPlayerBusy(game, activity)`, `facePlayerTowards(game, point)`
+- Helpers for interaction systems: `markPlayerBusy(game, activity)`, `facePlayerTowards(game, point)`, `isPlayerHeldInPlace(game)` (they barely moved this step: standing still or walking into something), `markPlayerWorkingAt(game, activity, point)` (marks the activity even over walking and turns them to the point: chopping a tree they walk into)
 - System: `playerMovementSystem`
-- Render/UI: `PlayerCharacter`, `CameraRig` (+ `CAMERA_FOV`), `ui/Joystick`, `ui/useKeyboardMovement`, `ui/CarriedResources` (one HUD row per resource in content, shown only while carried, icon from `RESOURCE_VISUALS`)
+- Render/UI: `PlayerCharacter` (the axe swing, `attack-melee-right`, loops once per chop hit while chopping; carried goods on the back via `CarriedStack`), `CameraRig` (+ `CAMERA_FOV`), `ui/Joystick`, `ui/useKeyboardMovement`, `ui/CarriedResources` (one HUD row per resource in content, shown only while carried, icon from `ResourceIcon`; "MAX" once the bag as a whole is full)
 
 Depends on: terrain
 
 ### gathering (`src/game/features/gathering/`)
 
-Responsibility: the shared gathering mechanic (one unit per interval into an inventory, sources never run out) and the player's automatic fishing, which only runs while they stand still. Every spot (`content/gatherSpots.ts`: where the gatherer stands and the `source` they face) belongs to one fisherman; the player fishes at any spot whose fisherman isn't hired yet.
+Responsibility: the shared gathering mechanic (one unit per interval into an inventory, sources never run out), the player's automatic fishing, which only runs while they stand still, and their automatic chopping (`chopping.ts`). Every spot (`content/gatherSpots.ts`: where the gatherer stands and the `source` they face) belongs to one fisherman; the player fishes at any spot whose fisherman isn't hired yet.
+
+Chopping: staying within `BALANCE.player.radius + BALANCE.forest.chopReach` of a standing tree's trunk (standing still or walking into it) chops it: `chopHits` axe hits over `chopSeconds` (the same 1.5 s as a catch), then it falls and `logsPerTree` (2) logs go in the bag, fewer if fewer fit. Walking on restarts it; a full bag stops it (with one `inventoryFull`).
 
 - Commands: `stepGathering(game, spot, inventory, progress, dt, interval, amount)` (`amount` per catch, fewer if only fewer fit; used by the player and fishermen)
-- Queries: `getSpotOwner(spot)` (the fisherman it belongs to), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot in `GATHER_SPOT_IDS` order, nearest the market first, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`, `isPlayerBlockedFull(game)` (at a spot but the bag is full)
-- System: `playerGatheringSystem`
-- Events: `resourceGathered { spot, inventory, resource, amount }`, `inventoryFull { inventory }` (once per stay)
-- Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring of whoever fishes there (player or fisherman) refills with their catch progress; dock layout in `render/dockLayout.ts`)
+- Queries: `getSpotOwner(spot)` (the fisherman it belongs to), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot in `GATHER_SPOT_IDS` order, nearest the market first, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`, `isPlayerBlockedFull(game)` (at a spot or a tree but the bag is full), `getPlayerChoppingTree(game)` (-1 when none), `getPlayerChopProgress(game)` (0..1)
+- Systems: `playerGatheringSystem`, `playerChoppingSystem`
+- Events: `resourceGathered { spot, inventory, resource, amount }`, `inventoryFull { inventory }` (once per stay), `treeChopHit { tree }` (each axe hit), `treeFelled` (terrain's event, emitted here)
+- Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring of whoever fishes there (player or fisherman) refills with their catch progress; dock layout in `render/dockLayout.ts`), `ChopRing` (a yellow ring at the player's feet filling while they chop; the trunk itself is hidden under its branches)
 
-Depends on: inventory, player, terrain (render only). Reads `state.staff.hired` directly to know which spots are taken, because staff depends on gathering.
+Depends on: inventory, player, terrain. Reads `state.staff.hired` directly to know which spots are taken, because staff depends on gathering.
 
 ### storage (`src/game/features/storage/`)
 
-Responsibility: the shared fish store (capacity 100) and its two player pads: drop (player → storage) and take (storage → player), one fish per 0.1 s after a short dwell.
+Responsibility: the shared store and its player pads, one unit per 0.1 s after a short dwell. It keeps the map level's goods, each up to its own limit (`STORAGE.capacity`: 100 fish; from level 2 also 100 logs and 200 planks). One drop pad unloads everything the player carries that it keeps; each good has its own take pad.
 
-- Queries: `STORAGE_INVENTORY`, `STORAGE_CAPACITY`, `getStorageSlot("gatherer" | "seller", index)`
+- Commands: `upgradeStorage(game, level) → Result` (the house upgrade: keeps the new level's goods and lays the wood piles), `addWoodPileObstacle(game)` (at load)
+- Queries: `STORAGE_INVENTORY`, `createStorageInventory(level)`, `storesResource(state, resource)`, `hasWoodPiles(state)`, `getStorageSlot("gatherer" | "seller", index)`
 - System: `storageSystem`
-- Render: `StorageYard` (the two pads are `TransferPlate`s: no text, one big arrow pointing at the storage to put in (blue) and away from it to take (orange); they light up while the player stands on one)
+- Render: `StorageYard` (the shelter with the fish pile; at level 2 the log and plank piles on pallets beside it, each with a stock label. The pads are `TransferPlate`s: no text, one big arrow pointing at the store to put in (blue) and away from it to take (orange), with the good's badge where take pads hand out different goods; they light up while the player stands on one)
 
-Depends on: inventory, player
+Depends on: inventory, player, terrain
 
 ### marketplace (`src/game/features/marketplace/`)
 
-Responsibility: the market's counters ("booths": built set, positions, stock) and who operates them. The market is one stall that starts with one counter (`booth_1`); the `booth_2` purchase extends it by a section (`MARKET_SECTION_WIDTH`) with a second counter. Both counters pay into the market's one cash pile (`BoothDef.cashPile`). The player restocks and operates a counter by standing behind it.
+Responsibility: the market's counters ("booths": built set, positions, stock) and who operates them. The market is one stall that starts with one counter (`booth_1`); the `booth_2` purchase extends it by a section (`MARKET_SECTION_WIDTH`) with a second counter. Both counters pay into the market's one cash pile (`BoothDef.cashPile`). Each counter stocks the map level's goods (`MapLevelDef.goods`), 20 of each. The player restocks (everything they carry that the counter takes) and operates a counter by standing behind it.
 
-- Commands: `buildBooth(game, booth) → Result<"already_built">`, `setBoothStaffed(game, booth)`, `setSellerPresent(game, booth, present)`, `addBuiltBoothObstacles(game)`
-- Queries: `isBoothBuilt(state, booth)`, `countBuiltBooths(state)`, `isBoothOperated(game, booth)`, `isBoothOpen(game, booth)`, `getBoothPoints(booth)` (counter, operator, front, exitLane), `getQueueSlotZ(booth, index)`, `getBoothRuntime(game, booth)`, `BOOTH_CAPACITY`
+- Commands: `buildBooth(game, booth) → Result<"already_built">`, `setBoothStaffed(game, booth)`, `setSellerPresent(game, booth, present)`, `addBuiltBoothObstacles(game)`, `stockMarketGoods(game, level)` (the house upgrade: counters take the new level's goods)
+- Queries: `isBoothBuilt(state, booth)`, `countBuiltBooths(state)`, `isBoothOperated(game, booth)`, `isBoothOpen(game, booth)`, `getBoothPoints(booth)` (counter, operator, front, exitLane), `getQueueSlotZ(booth, index)`, `getBoothRuntime(game, booth)`, `createBoothInventory(level)`, `BOOTH_CAPACITY` (per good)
 - System: `marketplaceSystem`
-- Render: `Booths` (per counter: crates, the fish on display, the stock label and the sell spot) with `MarketStall`: one procedural stall section per built counter (wooden counter, deck, low side walls, a red and white striped awning with a scalloped edge, glowing bulbs and snow; `render/marketStallGeometry.ts`) and a snowy sign with the localised market name (`world.market`) centred over the built sections. New sections and the wider sign pop up (`render/popWhenBuilt.ts`); the stall is see-through around the player
+- Render: `Booths` (per counter: crates, the fish on display, at level 2 a log and a plank stack at its front corners, a stock label with a chip per good and the sell spot) with `MarketStall`: one procedural stall section per built counter (wooden counter, deck, low side walls, a red and white striped awning with a scalloped edge, glowing bulbs and snow; `render/marketStallGeometry.ts`) and a snowy sign with the localised market name (`world.market`) centred over the built sections. New sections and the wider sign pop up (`core/render/popWhenBuilt.ts`); the stall is see-through around the player
 
 Depends on: inventory, player, terrain
 
 ### customers (`src/game/features/customers/`)
 
-Responsibility: a fixed pool of 40 customers who walk up the road from out of sight and in through the gate in the south fence (`MAP.gate`, `MAP.customerRoad`), queue (max 5 per booth), buy 1–3 fish over 0.5 s per transaction when the booth is operated, and leave back out through the gate. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths. `render/ServeRings` draws a `core/render/ProgressRing` at each booth operator spot showing sale progress.
+Responsibility: a fixed pool of 40 customers who walk up the road from out of sight and in through the gate in the south fence (`MAP.gate`, `MAP.customerRoad`), queue (max 5 per booth), buy 1–3 of one good over 0.5 s per transaction when the booth is operated, and leave back out through the gate. Each picks its good at random, weighted by `BALANCE.customers.orderShares`, among the goods the market trades: the map level's goods, and a good made in a building (`ResourceDef.madeAt`: planks at the sawmill) only once that building stands. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. A customer who was at the front while someone operated the counter waits there until they get everything, however long restocking takes (`CustomerEntity.promised`); one who reached the front of an unattended counter and was never seen gives up after 5 s. Spawn rate rises with built booths. `render/ServeRings` draws a `core/render/ProgressRing` at each booth operator spot showing sale progress.
 
 - Queries: `isBoothServing(game, booth)`, `getServeProgress(game, booth)`, `countActiveCustomers(game)`
 - System: `customersSystem`
 - Events: `saleCompleted { booth, customerSlot, quantity, money }`
-- Render: `Customers`
+- Render: `Customers` (the order bubble shows the good's icon)
 
-Depends on: marketplace, inventory, economy
+Depends on: marketplace, inventory, economy, sawmill
 
 ### staff (`src/game/features/staff/`)
 
 Responsibility: hired employees as explicit state machines.
 
 - Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Three of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side. Levels 1–3 (`WORKER_TYPES.fisherman.levels`: fish per catch and bag size); a level is bought on the fisherman's plate (purchases).
-- Salesperson: `walkingToBooth → selling ⇄ restocking`, and when stock is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Waits instead of shuttling when storage is empty.
+- Salesperson: `walkingToBooth → selling ⇄ restocking`, and when any good the counter sells is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Fetches the good the counter is shortest of, among those the storage has. Waits instead of shuttling when storage has none of what the counter needs.
 - Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks out of the house door, `MAP.houseDoor`), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level" | "below_contents">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
-- Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `getWorkerStatus(game, worker)` (`"storageFull" | "noFish"` while stuck waiting, else null), `getGathererCatchProgress(game, worker)` (0..1 while fishing, else null)
+- Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `getWorkerStatus(game, worker)` (`"storageFull" | "noStock"` while stuck waiting, else null), `getGathererCatchProgress(game, worker)` (0..1 while fishing, else null)
 - Files: `staff.ts` (hiring, the system, queries), `staffState.ts` (the saved slice), `workerLevels.ts` (upgrades), `workerRoutines.ts` (shared phase steps), `gathererWorker.ts` / `sellerWorker.ts` (one state machine each)
 - System: `staffSystem`
 - Render: `Workers`
@@ -136,25 +142,25 @@ Depends on: marketplace, staff
 
 ### purchases (`src/game/features/purchases/`)
 
-Responsibility: in-world pay plates. Standing still on an available plate with money to spend loads it for `BALANCE.purchases.holdSeconds` (0.5 s), then pays gradually (a full price drains in ~1.6 s). Walking resets the wait, so crossing a plate never pays. Partial payments are saved; it never deducts more than the remaining cost or more than the player has. Completing a purchase applies its effect (build a booth, hire a worker, upgrade one, or upgrade the house, which grows the map: `expandMap`), and nothing more is paid until the player steps off that plate, so the next plate in the same place (an upgrade after a hire) needs a new stay.
+Responsibility: in-world pay plates. Standing still on an available plate with money to spend loads it for `BALANCE.purchases.holdSeconds` (0.5 s), then pays gradually (a full price drains in ~1.6 s). Walking resets the wait, so crossing a plate never pays. Partial payments are saved; it never deducts more than the remaining cost or more than the player has. A purchase with `materials` (the sawmill: 30 logs and $400) also needs those goods: standing on its plate streams the player's logs into its construction site's inventory (`siteInventoryId(building)`, saved like any inventory), one per transfer interval, whether or not money is due. It completes once both are in. Completing a purchase applies its effect (build a booth, hire a worker, upgrade one, upgrade the house, which grows the map (`expandMap`) and makes the storage and counters keep the new level's goods, or construct a building (`buildSawmill`)), and nothing more is paid until the player steps off that plate, so the next plate in the same place (an upgrade after a hire) needs a new stay.
 
 - Commands: `payTowardsPurchase(game, purchase, amount) → Result<"invalid_amount" | "unavailable" | "overpay" | "insufficient_funds">`
-- Queries: `getPaid`, `getRemainingCost`, `isPurchaseAvailable` (state), `getPurchaseHold(game, purchase)` (0..1 of the wait, for the plate)
+- Queries: `getPaid`, `getRemainingCost`, `getMaterialsBrought`, `getRemainingMaterials`, `isPurchaseAvailable` (state), `getPurchaseHold(game, purchase)` (0..1 of the wait, for the plate), `createSiteInventory(building)`
 - System: `purchasesSystem`
 - Events: `purchasePaid { purchase, amount }`, `purchaseCompleted { purchase }`
-- Render: `PurchasePads` (a `PayPlate` per purchase, plus the construction site on empty booth plots)
+- Render: `PurchasePads` (a `PayPlate` per purchase, a bigger one showing both the materials and the money still due for a material purchase; the construction site on empty booth plots, and on the sawmill's plot while it can be bought: bare ground staked out to its footprint, lumber, a sign and the logs brought so far)
 
-Depends on: economy, marketplace, player, progression, staff, terrain
+Depends on: economy, inventory, marketplace, player, progression, sawmill, staff, storage, terrain
 
 ### tutorial (`src/game/features/tutorial/`)
 
-Responsibility: in-world guidance: catch fish → sell → collect the cash → hire the first fisherman, then it is done (players have the hang of it by then). The step is saved; a save on a retired step (`hire_salesperson`) loads as done. "Fish" always points at the free dock nearest the market.
+Responsibility: in-world guidance: catch fish → sell → collect the cash → hire the first fisherman, then it pauses (`done`; players have the hang of it by then). Once the map reaches level 2 it picks up again: chop `TUTORIAL_LOGS` (6) logs (pointing beside the trunk of the tree nearest the player, or at the storage's drop pad when the bag is too full to chop), then take them to the sawmill's plot, then it is `finished`. A sawmill already built skips straight to `finished`. The step is saved; a save on a retired step (`hire_salesperson`) loads as done. "Fish" always points at the free dock nearest the market.
 
-- Queries: `getTutorialTarget(state)` (where the guide points; null once done)
+- Queries: `getTutorialTarget(game)` (where the guide points; null while done or finished)
 - System: `tutorialSystem`
 - Render: `GuideArrow`, the only guidance (no text): a trail of chunky golden chevrons (one instanced mesh, shadow-casting) flowing on the snow from the player towards the target, with a shine running along it (at most ~7 m, stopping short of it), and a spinning arrow bouncing over the target (squashing as it lands) with two rings pulsing out under it. Shapes in `guideShapes.ts`
 
-Depends on: economy, gathering, inventory, marketplace, player, purchases, staff, storage
+Depends on: economy, gathering, inventory, marketplace, player, purchases, sawmill, staff, storage, terrain
 
 ### persistence (`src/game/features/persistence/`)
 
@@ -164,18 +170,36 @@ Responsibility: the versioned save format (rules: `.claude/skills/persistence/SK
 - Version 2 adds `economy.cash` (uncollected money per pile); version 1 saves migrate with empty piles
 - Version 3 adds `staff.levels` (upgraded workers); version 2 saves migrate with everyone at level 1. Restoring also takes levels from paid upgrades and sizes upgraded workers' bags before their contents
 - Version 4 adds `terrain.level` (the map level); version 3 saves migrate at level 1. An unknown level restores as 1, and a paid house upgrade always restores its level
+- Version 5 adds `sawmill.built`; version 4 saves migrate unbuilt. Inventories keep their content limits (the storage and counters are sized by the map level), counts are clamped per good, and a completed construction always restores its building
 
 Depends on: content only
+
+## Level 2: Forest and sawmill
+
+The house upgrade grows the map (terrain), opens the forest to chopping (gathering, terrain), makes the storage and counters keep logs and planks (storage, marketplace), lets customers order them (customers) and offers the sawmill (purchases, sawmill), with the tutorial's level-2 steps.
+
+### sawmill (`src/game/features/sawmill/`)
+
+Responsibility: the sawmill, built on its plot west of the storage with 30 logs and $400 (purchases). It saws on its own: logs put on its input plate (`MAP.sawmill.inputPad`) wait in `SAWMILL_LOGS` (up to `SAWMILL.logCapacity`, 20); one log at a time becomes `SAWMILL.planksPerLog` (2) planks every `SAWMILL.sawSeconds` (2 s), while `SAWMILL_PLANKS` has room (40); the output plate (`outputPad`) hands the planks to the player. Plates work like the storage's (dwell, then one unit per transfer interval); the player keeps the idle pose and turns to the mill. The building is solid once built.
+
+- Commands: `buildSawmill(game) → Result<"already_built">` (the construction's effect), `addBuiltSawmillObstacle(game)` (at load)
+- Queries: `isSawmillBuilt(state)`, `isConstructionBuilt(state, building)`, `getSawProgress(game)` (0..1), `isSawing(game)`, `SAWMILL_LOGS`, `SAWMILL_PLANKS`, `createSawmillState`, `createSawmillWorld`, `createSawmillLogsInventory`, `createSawmillPlanksInventory`
+- System: `sawmillSystem`
+- Events: `logSawn { planks }`
+- Render: `Sawmill` (mounted only once built; pops up): a procedural log lean-to (`render/sawmillGeometry.ts`: log walls, a board roof with snow on its upper half, one merged see-through mesh) open at the front, with the saw bench in the middle (its blade spins up while a log slides through it), the waiting logs on the left and the planks on the right, their stock labels, and the two `TransferPlate`s (logs in, planks out)
+
+Depends on: inventory, player, terrain
 
 ## Game root (`src/game/root/`)
 
 Not a feature; composes them.
 
 - `createGame({ seed, save })`, `stepGame(game, dt)`, `SYSTEMS`, `createNewGameState()`
-- `simulate.ts` (tests and tools): `advanceSeconds(game, s)`, `placePlayer(game, point)`, `placeAtBooth(game, booth)`, `fishIn(game, inventory)`, `AWAY` (a point where the player triggers nothing)
+- `simulate.ts` (tests and tools): `advanceSeconds(game, s)`, `placePlayer(game, point)`, `placeAtBooth(game, booth)`, `fishIn(game, inventory)`, `reachLevel2(game)` (buys the house upgrade as in play), `AWAY` (a point where the player triggers nothing)
+- `inventoryAnchors.ts`: where each inventory is in the world for flying units (`createAnchorResolver(game, clock)`, by inventory and resource: the storage's fish shelter or wood piles, the sawmill's piles, the construction plot, counters, backs)
 - `gameRuntime.ts`: fixed-step loop, render clock and autosave (every 3 sim seconds, on page hide, and on unmount) into a `SaveTarget { write, clear }`; `discardSave()` stops saving for good and deletes the save
 - Storage: `browserStorage.ts` (the only `localStorage` access: `readItem`, `writeItem`, `removeItem`, failures are results), `saveStorage.ts` (`loadSave`, `writeSave`, `clearSave`), `deviceSettings.ts` (sound and language, under their own keys)
-- `gameSounds.ts`: `connectGameSounds(game, { muted })`. Event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table; `playUi(id)` plays menu feedback (`UI_FEEDBACK`: sound and vibration per id)
+- `gameSounds.ts`: `connectGameSounds(game, { muted })`. Event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table (an axe knock per chop hit, a whoosh and thud when a tree falls, the saw heard within 25 m of the sawmill); `playUi(id)` plays menu feedback (`UI_FEEDBACK`: sound and vibration per id)
 - `GameMenu.tsx`: top-right menu (sound, language, restart with confirmation; icons in `menuIcons.tsx`). The root pauses the canvas while it is open; restart discards the save and reloads behind a fading loading screen
 - `debugHandle.ts`: dev-only `window.__arcticGame` (`advance`, `placePlayer`, `move`, `grantMoney`, `reset`) used by Playwright
 
@@ -197,21 +221,23 @@ Not features; generic pieces to reuse before writing new ones.
 - Amounts (`math/amount.ts`): `isWholeAmount(n)` (validation for every Result command), `amountPerStep(total, seconds, dt)` (a steady drain that finishes in about `seconds`)
 - Noise (`random/hashNoise.ts`): `hashNoise(n, scale, offset)`, stable per-index variation for render layouts (not gameplay; that uses the seeded RNG)
 - Interpolation (`render/interpolate.ts`): `interpolateMover(mover, alpha, out)`, `progressBetweenSteps(progress, seconds, alpha)` (smooth rings between steps), `lerp`, `damp`
-- Ground markers (`render/groundMarkers.ts`): `GROUND_MARKER` (heights and render orders of pads, plates and rings, so they never fight) and `MARKER_COLORS` (fish, take, sell)
-- `ProgressRing` (a filling ring on the ground; `RingFillGeometry` + `setRingFill` for rings drawn by a parent), `GroundPad`, `PayPlate`, `TransferPlate` (the pay plates' slab and corner marks with one arrow, for handing fish over; `transferPlateCanvas.ts`)
-- Labels: `WorldLabel` (DOM chip above a point), `StockLabel` (resource icon + count/capacity, warning colour when empty or full), `useLiveText(read, format, decorate?)` (rewrites a label's text only when the value or language changes)
-- Stacks: `UnitStack` (any instanced pile, laid out by a `StackLayout`), `ResourceStack` (a resource's units)
+- Ground markers (`render/groundMarkers.ts`): `GROUND_MARKER` (heights and render orders of pads, plates and rings, so they never fight) and `MARKER_COLORS` (fish, take, sell, chop)
+- `ProgressRing` (a filling ring on the ground; `RingFillGeometry` + `setRingFill` for rings drawn by a parent), `GroundPad`, `PayPlate`, `TransferPlate` (the pay plates' slab and corner marks with one arrow, for handing goods over: `direction` in or out, `buildingSide` where the building stands (west by default, the storage), an optional `badge` with the good's icon; `transferPlateCanvas.ts`)
+- Labels: `WorldLabel` (DOM chip above a point), `StockLabel` (a chip per resource: icon + count/capacity, warning colour when empty or full, hidden while the resource has no room), `useLiveText(read, format, decorate?)` (rewrites a label's text only when the value or language changes)
+- Resource icons: `RESOURCE_VISUALS` (`render/resourceVisuals.ts`: emoji or drawn `picture` (planks: no emoji fits), model, stacking), `ui/ResourceIcon` (HUD and labels; inline SVG for a picture), `drawResourceIcon(ctx, resource, x, y, size)` (`render/resourceIcons.ts`, for canvas textures)
+- Stacks: `UnitStack` (any instanced pile, laid out by a `StackLayout`), `ResourceStack` (a resource's units), `CarriedStack` (what a character carries, one stack per good, piled up their back)
+- `animatePop(group, shown, pop, delta, instant)` (`render/popWhenBuilt.ts`): a building or part of one pops up when it appears (market sections, the sawmill)
 - Flying effects (`render/arcFlights.ts`): `createFlightPool`, `launchFlight`, `advanceFlight`, `arcPosition`; a fixed pool of arcs shared by `TransferFx` and `CashFx`
 - `createTransformScratch()`: reused position/rotation/scale/matrix objects for writing instance matrices without allocating
-- `paintGeometry(geometry, color)` (`render/paintGeometry.ts`): one colour on every vertex, for flat-coloured parts merged into one `vertexColors` mesh (cash bundles, the fence)
+- `paintGeometry(geometry, color)` (`render/paintGeometry.ts`): one colour on every vertex, for flat-coloured parts merged into one `vertexColors` mesh (cash bundles, the fence); `placePart(part, color, x, y, z, rotX?, rotY?, rotZ?)` and `mergeParts(parts)` build a procedural building from such parts (the market stall, the sawmill)
 - `chunkPieces(pieces, size)` (`render/propChunks.ts`): groups static props by square on the ground, one `MergedProps` per square, so scenery spread over the whole map (rock walls, the forest) is culled per square instead of drawn whole
 
 ## Pay plates (`src/game/core/render/PayPlate.tsx`)
 
 Not a feature; the one look for every place the player pays. A see-through dark slab on the ground with white rounded corner marks, a white icon for what it buys, and the price still due (green when affordable). Upgrade plates add a green up-arrow badge to the icon. No text, so plates need no translation. While the player stands still before paying, the frame is traced solid clockwise from the top (the loading); the paid share fills the slab from the bottom.
 
-- `PayPlate({ x, z, width, depth, icon, upgrade?, read })`: `icon` is a `PlateIcon` (`plateIcons.ts`: single-path vector glyph and its viewBox size, drawn with a cached `Path2D`); `upgrade` adds the badge; `read(view)` fills a reused `PayPlateView` every frame (`visible`, `price`, `hold` 0..1, `paid` 0..1, `affordable`)
-- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = a person with a banknote, booth = storefront, house upgrade = house (with the upgrade badge); a worker upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
+- `PayPlate({ x, z, width, depth, icon, upgrade?, read })`: `icon` is a `PlateIcon` (`plateIcons.ts`: single-path vector glyph and its viewBox size, drawn with a cached `Path2D`); `upgrade` adds the badge; `read(view)` fills a reused `PayPlateView` every frame (`visible`, `price`, `hold` 0..1, `paid` 0..1, `affordable`, and for a material purchase `material`, `materials` still due and `materialsAtHand`, drawn as a second row)
+- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = a person with a banknote, booth = storefront, house upgrade = house (with the upgrade badge), sawmill = saw blade; a worker upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
 - Drawn into a small canvas texture (`payPlateCanvas.ts`: `drawPayPlate`, `PLATE_STYLE`, `PLATE_PIXELS_PER_METRE`), redrawn only when something it shows changes
 - The paying rule (stand still, 0.5 s wait, step off after a purchase) lives in purchases; a new kind of payment reuses both
 
@@ -219,7 +245,7 @@ Not a feature; the one look for every place the player pays. A see-through dark 
 
 Not a feature; a rendering helper. When a building hides most of the player, a soft round cut opens in it around them: only its outer surface is drawn there, at 20%, over what is behind the building. Its insides never show.
 
-- `MergedProps` takes `seeThrough` to opt a building in (the house, storage shelter, each square of forest; the market stall uses `SeeThroughMeshes` directly); it renders `SeeThroughMeshes`, which measures every frame how much of the player the building hides and draws the depth pass only while the cut is open
+- `MergedProps` takes `seeThrough` to opt a building in (the house, storage shelter, each square of forest; the market stall and the sawmill use `SeeThroughMeshes` directly); it renders `SeeThroughMeshes`, which measures every frame how much of the player the building hides and draws the depth pass only while the cut is open
 - `ResourceStack` takes `insideSeeThrough` for stock kept inside such a building (the storage pile), so the cut never shows it; other meshes can use `getSeeThroughContentsMaterial(material)` with render order `SEE_THROUGH_RENDER_ORDER.contents`
 - `setSeeThroughTarget(x, z)`: called every frame by `CameraRig` with the interpolated player position
 - Lower level: `createSeeThroughBuilding(parts)` (one building's materials, triangle BVHs and how open its cut is), `hiddenShare` (0-1 of the player's body hidden), `updateSeeThrough`, `getSeeThroughDepthMaterial()`

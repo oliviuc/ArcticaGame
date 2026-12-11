@@ -1,7 +1,13 @@
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
-import { RESOURCES } from "@/game/content/resources";
+import { getMapLevelDef } from "@/game/content/mapLevels";
+import {
+    RESOURCE_IDS,
+    RESOURCES,
+    type ResourceDef,
+    type ResourceId,
+} from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
 import {
     beginStep,
@@ -23,7 +29,10 @@ import {
     isBoothOpen,
     isBoothOperated,
 } from "@/game/features/marketplace";
+import { isConstructionBuilt } from "@/game/features/sawmill";
+import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
+import type { GameState } from "@/game/state/gameState";
 import type { CustomerEntity, CustomersWorld } from "@/game/state/gameWorld";
 
 const { entrance, exit, enterLaneZ, exitLaneZ } = MAP.customerRoad;
@@ -51,9 +60,11 @@ function createCustomer(slot: number): CustomerEntity {
         phase: "inactive",
         booth: "booth_1",
         queueIndex: 0,
+        resource: "fish",
         order: 0,
         remaining: 0,
         waited: 0,
+        promised: false,
     };
 }
 
@@ -75,10 +86,37 @@ function spawnInterval(game: Game): number {
 }
 
 /**
- * Built booth with room in line; prefers short queues, booths someone operates and booths
- * that have stock. Customers come whether or not anyone is at the market.
+ * Whether customers ask for `resource`: the counters sell it (the map level trades it) and the
+ * building it is made in, if any, stands.
  */
-function chooseBooth(game: Game): BoothId | null {
+function isOrderable(state: GameState, resource: ResourceId): boolean {
+    if (!getMapLevelDef(getMapLevel(state)).goods.includes(resource)) return false;
+    const { madeAt }: ResourceDef = RESOURCES[resource];
+    return madeAt === undefined || isConstructionBuilt(state, madeAt);
+}
+
+/** What the next customer wants: one of the orderable goods, by their `orderShares`. */
+function chooseOrder(game: Game): ResourceId {
+    const state = game.store.getState();
+    const shares = BALANCE.customers.orderShares;
+    let total = 0;
+    for (const resource of RESOURCE_IDS) {
+        if (isOrderable(state, resource)) total += shares[resource];
+    }
+    let roll = game.rng.next() * total;
+    for (const resource of RESOURCE_IDS) {
+        if (!isOrderable(state, resource)) continue;
+        roll -= shares[resource];
+        if (roll < 0) return resource;
+    }
+    return "fish";
+}
+
+/**
+ * Built booth with room in line; prefers short queues, booths someone operates and booths
+ * that have what the customer wants. Customers come whether or not anyone is at the market.
+ */
+function chooseBooth(game: Game, resource: ResourceId): BoothId | null {
     const { queues } = game.world.customers;
     const state = game.store.getState();
     let best: BoothId | null = null;
@@ -87,7 +125,7 @@ function chooseBooth(game: Game): BoothId | null {
         if (!isBoothBuilt(state, booth)) continue;
         const length = queues[booth].length;
         if (length >= BALANCE.customers.maxQueue) continue;
-        const stock = getCount(state, boothInventoryId(booth), "fish");
+        const stock = getCount(state, boothInventoryId(booth), resource);
         const { emptyBoothPenalty, choiceJitter } = BALANCE.customers;
         const unavailable = !isBoothOpen(game, booth) || stock <= 0;
         const score =
@@ -109,16 +147,19 @@ function trySpawn(game: Game): boolean {
     const world = game.world.customers;
     const customer = findFreeSlot(world);
     if (!customer) return false;
-    const booth = chooseBooth(game);
+    const resource = chooseOrder(game);
+    const booth = chooseBooth(game, resource);
     if (!booth) return false;
     const queue = world.queues[booth];
     customer.serial = world.nextSerial++;
     customer.phase = "approaching";
     customer.booth = booth;
     customer.queueIndex = queue.length;
+    customer.resource = resource;
     customer.order = game.rng.int(BALANCE.customers.orderMin, BALANCE.customers.orderMax);
     customer.remaining = customer.order;
     customer.waited = 0;
+    customer.promised = false;
     customer.x = customer.prevX = entrance.x;
     customer.z = customer.prevZ = entrance.z;
     customer.heading = customer.prevHeading = Math.PI; // walking north, up the road
@@ -184,31 +225,33 @@ export function isBoothServing(game: Game, booth: BoothId): boolean {
     return game.world.customers.serveTimers[booth] > 0;
 }
 
-/** Serves the customer at the front of each operated booth, one transaction at a time. */
+/**
+ * Serves the customer at the front of each operated booth, one transaction at a time, with what
+ * they asked for. Once someone behind the counter has seen them they wait for it however long it
+ * takes; a customer nobody came to serve gives up after a while, so people keep coming and going
+ * while the market is left alone.
+ */
 function stepServing(game: Game, dt: number): void {
     const world = game.world.customers;
     const state = game.store.getState();
     for (const booth of BOOTH_IDS) {
         const front = world.slots[world.queues[booth][0] ?? -1];
-        const inventory = boothInventoryId(booth);
-        const stock = getCount(state, inventory, "fish");
-        const ready =
+        const waiting =
             front !== undefined &&
             front.phase === "queued" &&
             isAtTarget(front) &&
-            isBoothBuilt(state, booth) &&
-            isBoothOperated(game, booth) &&
-            stock > 0;
-        if (!ready) {
+            isBoothBuilt(state, booth);
+        if (!front || !waiting) {
             world.serveTimers[booth] = 0;
-            // With nobody at the counter the line gives up one customer at a time, so people
-            // keep coming and going.
-            if (
-                front &&
-                front.phase === "queued" &&
-                isAtTarget(front) &&
-                !isBoothOperated(game, booth)
-            ) {
+            continue;
+        }
+        const operated = isBoothOperated(game, booth);
+        if (operated) front.promised = true;
+        const inventory = boothInventoryId(booth);
+        const stock = getCount(state, inventory, front.resource);
+        if (!operated || stock <= 0) {
+            world.serveTimers[booth] = 0;
+            if (!operated && !front.promised) {
                 front.waited += dt;
                 if (front.waited >= BALANCE.customers.patienceSeconds) leaveQueue(game, booth);
             }
@@ -218,8 +261,8 @@ function stepServing(game: Game, dt: number): void {
         if (world.serveTimers[booth] < BOOTH_TYPE.transactionSeconds) continue;
         world.serveTimers[booth] = 0;
         const quantity = Math.min(front.remaining, stock);
-        if (!removeResource(game, inventory, "fish", quantity).ok) continue;
-        const money = quantity * RESOURCES.fish.sellPrice;
+        if (!removeResource(game, inventory, front.resource, quantity).ok) continue;
+        const money = quantity * RESOURCES[front.resource].sellPrice;
         // The payment lands on the booth's cash pile; the player collects it from there.
         depositCash(game, BOOTHS[booth].cashPile, money);
         front.remaining -= quantity;

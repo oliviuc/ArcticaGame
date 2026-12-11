@@ -45,7 +45,7 @@ export const PATHS: readonly PathDef[] = [
     // The storage's pads down to it.
     {
         points: [
-            { x: storage.takePad.x + 1.2, z: storage.takePad.z + 0.2 },
+            { x: storage.takePads.fish.x + 1.2, z: storage.takePads.fish.z + 0.2 },
             { x: -5.9, z: 1.4 },
             { x: -5.4, z: 3.5 },
             { x: -4.8, z: marketWalkZ + 0.1 },

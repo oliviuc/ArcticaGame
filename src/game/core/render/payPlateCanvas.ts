@@ -1,5 +1,7 @@
+import type { ResourceId } from "@/game/content/resources";
 import { CASH_COLORS } from "./cashVisuals";
 import { plateIconPath, UPGRADE_ARROW_ICON, type PlateIcon } from "./plateIcons";
+import { drawResourceIcon } from "./resourceIcons";
 
 /** Everything a pay plate shows. Filled in by its owner every frame (no allocation). */
 export interface PayPlateView {
@@ -12,6 +14,12 @@ export interface PayPlateView {
     paid: number;
     /** The wallet covers the price: the price shows in green. */
     affordable: boolean;
+    /** What else it is paid in (logs), if anything. */
+    material: ResourceId | null;
+    /** Units of `material` still to bring. */
+    materials: number;
+    /** The player carries some of it: the count shows in green. */
+    materialsAtHand: boolean;
 }
 
 /** Canvas pixels per metre of plate. Sharp at the game's zoom on a 3x phone screen. */
@@ -128,7 +136,7 @@ export function drawIcon(
 /**
  * Draws a whole plate into its canvas: slab, paid share rising from the bottom, corner marks
  * with the loading trace around the frame, the icon (with an upgrade badge for
- * upgrades), then the price.
+ * upgrades), then the materials still to bring, if any, and the price.
  */
 export function drawPayPlate(
     ctx: CanvasRenderingContext2D,
@@ -179,9 +187,13 @@ export function drawPayPlate(
     ctx.shadowOffsetY = 2 * s;
     ctx.shadowBlur = 6 * s;
     ctx.fillStyle = PLATE_STYLE.text;
-    const iconSize = (upgrade ? 104 : 120) * s;
+    // Paid in materials as well: a smaller icon and two rows, materials over money.
+    const materialRow = view.material !== null && view.materials > 0;
+    const priceRow = !materialRow || view.price > 0;
+    const twoRows = materialRow && priceRow;
+    const iconSize = (twoRows ? 84 : upgrade ? 104 : 120) * s;
     const iconX = w / 2;
-    const iconY = h * (upgrade ? 0.36 : 0.4);
+    const iconY = h * (twoRows ? 0.28 : upgrade ? 0.36 : 0.4);
     drawIcon(ctx, icon, iconX, iconY, iconSize);
 
     if (upgrade) {
@@ -201,19 +213,48 @@ export function drawPayPlate(
         drawIcon(ctx, UPGRADE_ARROW_ICON, bx, by, radius * 1.5);
     }
 
-    // Price row: cash icon, then the amount, centred together.
+    const row = { inset, s, w };
+    if (materialRow && view.material) {
+        drawRow(ctx, row, h * (twoRows ? 0.6 : 0.81), view.materials.toString(), {
+            draw: (left, y, size) =>
+                drawResourceIcon(ctx, view.material ?? "log", left + size / 2, y, size),
+            ready: view.materialsAtHand,
+        });
+    }
+    if (priceRow) {
+        drawRow(ctx, row, h * (twoRows ? 0.83 : 0.81), price, {
+            draw: (left, y, size) => drawCashIcon(ctx, left, y - size * 0.35, size),
+            ready: view.affordable,
+        });
+    }
+}
+
+interface RowIcon {
+    /** Draws the row's icon, `size` px wide, from `left`, centred on `y`. */
+    readonly draw: (left: number, y: number, size: number) => void;
+    /** The player can put this in: the amount shows in green. */
+    readonly ready: boolean;
+}
+
+/** One "icon amount" row, centred across the plate. */
+function drawRow(
+    ctx: CanvasRenderingContext2D,
+    { inset, s, w }: { inset: number; s: number; w: number },
+    rowY: number,
+    amount: string,
+    icon: RowIcon,
+): void {
     const maxWidth = w - 2 * inset - 24 * s;
-    const cashWidth = 56 * s;
+    const iconWidth = 56 * s;
     const gap = 8 * s;
     ctx.font = `800 ${54 * s}px ${CANVAS_FONT}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    const textWidth = Math.min(ctx.measureText(price).width, maxWidth - cashWidth - gap);
-    const left = (w - cashWidth - gap - textWidth) / 2;
-    const rowY = h * 0.81;
+    const textWidth = Math.min(ctx.measureText(amount).width, maxWidth - iconWidth - gap);
+    const left = (w - iconWidth - gap - textWidth) / 2;
     ctx.shadowColor = "transparent";
-    drawCashIcon(ctx, left, rowY - cashWidth * 0.35, cashWidth);
+    icon.draw(left, rowY, iconWidth);
     ctx.shadowColor = PLATE_STYLE.shadow;
-    ctx.fillStyle = view.affordable ? PLATE_STYLE.priceAffordable : PLATE_STYLE.priceShort;
-    ctx.fillText(price, left + cashWidth + gap, rowY, maxWidth - cashWidth - gap);
+    ctx.fillStyle = icon.ready ? PLATE_STYLE.priceAffordable : PLATE_STYLE.priceShort;
+    ctx.fillText(amount, left + iconWidth + gap, rowY, maxWidth - iconWidth - gap);
 }

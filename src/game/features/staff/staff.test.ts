@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addResource } from "@/game/features/inventory";
+import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, fishIn } from "@/game/root/simulate";
+import { advanceSeconds, fishIn, reachLevel2 } from "@/game/root/simulate";
 import {
     getGathererCatchProgress,
     getWorkerEntity,
@@ -64,7 +64,7 @@ describe("worker status", () => {
         const game = createGame();
         hireWorker(game, "salesperson_1");
         advanceSeconds(game, 20);
-        expect(getWorkerStatus(game, "salesperson_1")).toBe("noFish");
+        expect(getWorkerStatus(game, "salesperson_1")).toBe("noStock");
         addResource(game, "storage", "fish", 10);
         advanceSeconds(game, 0.1);
         expect(getWorkerStatus(game, "salesperson_1")).toBeNull();
@@ -171,5 +171,20 @@ describe("salesperson", () => {
         }
         expect(leftMidSale).toBe(false);
         expect(game.store.getState().economy.totalEarned).toBeGreaterThan(0);
+    });
+
+    it("restocks every good on sale at level 2, what the counter is shortest of first", () => {
+        const game = createGame({ seed: 3 });
+        reachLevel2(game);
+        for (const resource of ["fish", "log", "plank"] as const) {
+            addResource(game, "storage", resource, 30);
+        }
+        hireWorker(game, "salesperson_1");
+        advanceSeconds(game, 25);
+        // Some of each good left the storage for the counter.
+        const state = game.store.getState();
+        for (const resource of ["fish", "log", "plank"] as const) {
+            expect(getCount(state, "storage", resource)).toBeLessThan(27);
+        }
     });
 });

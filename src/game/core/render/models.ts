@@ -18,7 +18,13 @@ const CHARACTER_MODELS = {
 export type CharacterModelId = keyof typeof CHARACTER_MODELS;
 
 export type CharacterAnimation =
-    "idle" | "walk" | "interact-right" | "holding-right" | "emote-yes" | "pick-up";
+    | "idle"
+    | "walk"
+    | "interact-right"
+    | "holding-right"
+    | "emote-yes"
+    | "pick-up"
+    | "attack-melee-right";
 
 /** Draco is not used; meshopt is decoded in JS without extra downloads. */
 const USE_DRACO = false;

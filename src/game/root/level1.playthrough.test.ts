@@ -28,7 +28,7 @@ function targetOf(game: Game, plan: Plan): Point {
     switch (plan.kind) {
         case "fish": {
             const spot = findFreeGatherSpot(game.store.getState());
-            return spot ? GATHER_SPOTS[spot].position : MAP.storage.takePad;
+            return spot ? GATHER_SPOTS[spot].position : MAP.storage.takePads.fish;
         }
         case "sell":
             return getBoothPoints(plan.booth).operator;

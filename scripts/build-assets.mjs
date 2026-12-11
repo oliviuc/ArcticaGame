@@ -8,7 +8,7 @@
 // (see docs/ARCHITECTURE.md, "Palette textures stay PNG").
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { Document, NodeIO } from "@gltf-transform/core";
+import { Document, getBounds, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import {
     clearNodeTransform,
@@ -54,6 +54,7 @@ const KEEP_ANIMATIONS = new Set([
     "holding-right",
     "emote-yes",
     "pick-up",
+    "attack-melee-right",
 ]);
 
 /** [pack, model, optional scale override]. The output node is named after the model. */
@@ -89,6 +90,8 @@ const PROPS = [
     ["survival-kit", "signpost-single"],
     ["survival-kit", "resource-planks"],
     ["survival-kit", "resource-wood"],
+    ["survival-kit", "tree-log"], // a 2.7 m log; carried ones are drawn smaller (resourceVisuals)
+    ["survival-kit", "workbench"],
     ["survival-kit", "floor-old"],
     ["survival-kit", "campfire-pit"],
     ["mini-market", "freezer"],
@@ -140,6 +143,9 @@ async function buildCharacter([pack, model]) {
     return file;
 }
 
+/** Props the kit centres on their middle: their origin is moved to the bottom centre. */
+const GROUND_ORIGIN = new Set(["tree-log"]);
+
 /** One prop: flatten its hierarchy, bake scale, join into a single mesh node named `model`. */
 async function loadProp([pack, model, scaleOverride]) {
     const document = await io.read(source(pack, model));
@@ -147,6 +153,7 @@ async function loadProp([pack, model, scaleOverride]) {
     const scene = document.getRoot().getDefaultScene();
     const scale = scaleOverride ?? PACK_SCALE[pack];
     const wrapper = document.createNode(model).setScale([scale, scale, scale]);
+    if (GROUND_ORIGIN.has(model)) wrapper.setTranslation([0, -getBounds(scene).min[1] * scale, 0]);
     for (const child of scene.listChildren()) {
         scene.removeChild(child);
         wrapper.addChild(child);

@@ -5,7 +5,8 @@ import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
 import { createGame, createNewGameState } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer } from "@/game/root/simulate";
+import { isSawmillBuilt } from "@/game/features/sawmill";
+import { advanceSeconds, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import { createSave, parseSave, restoreState, SAVE_VERSION } from ".";
 
 function roundTrip(save: unknown) {
@@ -106,6 +107,60 @@ describe("persistence", () => {
         const unpaid = parseSave({ ...save, purchases: { paid: {} }, terrain: { level: 7 } });
         if (!unpaid.ok) throw new Error(unpaid.reason);
         expect(restoreState(unpaid.save, createNewGameState()).terrain.level).toBe(1);
+    });
+
+    it("keeps level 2's goods, the sawmill and what lies on its plates", () => {
+        const game = createGame();
+        reachLevel2(game);
+        addResource(game, "storage", "log", 60);
+        addResource(game, "storage", "plank", 150);
+        addResource(game, "booth:booth_1", "plank", 12);
+        addResource(game, "site:sawmill", "log", 30);
+        earnMoney(game, PURCHASES.sawmill.cost);
+        payTowardsPurchase(game, "sawmill", PURCHASES.sawmill.cost);
+        addResource(game, "sawmill:logs", "log", 5);
+        addResource(game, "sawmill:planks", "plank", 8);
+        expect(isSawmillBuilt(game.store.getState())).toBe(true);
+
+        const restored = roundTrip(createSave(game.store.getState()));
+        const state = restored.store.getState();
+        expect(state.sawmill).toEqual({ built: true });
+        expect(state.inventories.storage.items).toMatchObject({ log: 60, plank: 150 });
+        expect(state.inventories.storage.limits).toEqual({ fish: 100, log: 100, plank: 200 });
+        expect(state.inventories["booth:booth_1"].items.plank).toBe(12);
+        expect(state.inventories["sawmill:logs"].items.log).toBe(5);
+        expect(state.inventories["sawmill:planks"].items.plank).toBe(8);
+        // The mill is solid again.
+        expect(restored.world.terrain.obstacles.length).toBe(game.world.terrain.obstacles.length);
+    });
+
+    it("builds the sawmill whose money and logs are all in, and drops goods a level doesn't keep", () => {
+        const save = createSave(createNewGameState());
+        const parsed = parseSave({
+            ...save,
+            purchases: {
+                paid: { fisherman_1: 50, house_level_2: 2000, sawmill: PURCHASES.sawmill.cost },
+            },
+            inventories: { ...save.inventories, "site:sawmill": { log: 99 } },
+        });
+        if (!parsed.ok) throw new Error(parsed.reason);
+        const state = restoreState(parsed.save, createNewGameState());
+        expect(state.sawmill.built).toBe(true);
+        expect(state.inventories["site:sawmill"].items.log).toBe(30);
+
+        const levelOne = parseSave({ ...save, inventories: { storage: { fish: 5, log: 40 } } });
+        if (!levelOne.ok) throw new Error(levelOne.reason);
+        const items = restoreState(levelOne.save, createNewGameState()).inventories.storage.items;
+        expect(items.fish).toBe(5);
+        expect(items.log ?? 0).toBe(0);
+    });
+
+    it("migrates version 4 saves, from before the sawmill", () => {
+        const v4 = { ...createSave(createNewGameState()), version: 4, sawmill: undefined };
+        const parsed = parseSave(JSON.parse(JSON.stringify(v4)));
+        if (!parsed.ok) throw new Error(parsed.reason);
+        expect(parsed.save.version).toBe(SAVE_VERSION);
+        expect(parsed.save.sawmill).toEqual({ built: false });
     });
 
     it("migrates version 3 saves to map level 1", () => {

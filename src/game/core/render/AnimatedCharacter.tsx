@@ -24,6 +24,8 @@ interface AnimatedCharacterProps {
     children?: ReactNode;
     /** Real shadow-map shadows (2 extra draw calls). Crowds use a blob shadow instead. */
     castShadow?: boolean;
+    /** Seconds one loop of an animation takes, where it must keep time with the simulation. */
+    loopSeconds?: Readonly<Partial<Record<CharacterAnimation, number>>>;
 }
 
 const FADE_SECONDS = 0.18;
@@ -43,6 +45,7 @@ export function AnimatedCharacter({
     pose,
     children,
     castShadow = true,
+    loopSeconds,
 }: AnimatedCharacterProps) {
     const gltf = useCharacterGltf(model);
     const scene = useMemo(() => {
@@ -74,7 +77,9 @@ export function AnimatedCharacter({
         if (p.animation === currentName.current) return;
         const next = actions[p.animation];
         if (!next) return;
-        next.reset().fadeIn(FADE_SECONDS).play();
+        const seconds = loopSeconds?.[p.animation];
+        const timeScale = seconds ? next.getClip().duration / seconds : 1;
+        next.reset().setEffectiveTimeScale(timeScale).fadeIn(FADE_SECONDS).play();
         current.current?.fadeOut(FADE_SECONDS);
         current.current = next;
         currentName.current = p.animation;

@@ -14,7 +14,7 @@ export const en = {
         /** Tag over the player when the bag is full. */
         full: "FULL",
         storageFull: "Storage full",
-        noFish: "No fish",
+        noStock: "Out of stock",
         /** The sign over the market stall. */
         market: "Market",
     },

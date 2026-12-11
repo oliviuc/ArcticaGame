@@ -1,9 +1,12 @@
 export {
     createPurchasesState,
     createPurchasesWorld,
+    createSiteInventory,
+    getMaterialsBrought,
     getPaid,
     getPurchaseHold,
     getRemainingCost,
+    getRemainingMaterials,
     isPurchaseAvailable,
     payTowardsPurchase,
     purchasesSystem,

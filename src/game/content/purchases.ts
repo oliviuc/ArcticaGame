@@ -1,7 +1,8 @@
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
-import type { BoothId } from "./buildings";
+import type { BoothId, ConstructionId } from "./buildings";
 import type { MapLevel } from "./mapLevels";
+import type { ResourceId } from "./resources";
 import type { WorkerId } from "./workers";
 
 /** Named moments in progression that can gate purchases. */
@@ -13,13 +14,21 @@ export type PurchaseEffect =
     /** Raises a hired worker to `level` (see the type's `levels` in workers.ts). */
     | { readonly kind: "upgrade"; readonly worker: WorkerId; readonly level: number }
     /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
-    | { readonly kind: "expand"; readonly level: MapLevel };
+    | { readonly kind: "expand"; readonly level: MapLevel }
+    /** Puts up a building paid for with materials as well as money. */
+    | { readonly kind: "construct"; readonly building: ConstructionId };
 
 export type PurchaseRequirement =
     { readonly purchase: PurchaseId } | { readonly milestone: MilestoneId };
 
 export interface PurchaseDef {
+    /** Money to pay. */
     readonly cost: number;
+    /**
+     * Resources to bring as well (constructions only): the player drops them on the plate,
+     * which keeps them, while paying. The purchase completes once both are in.
+     */
+    readonly materials?: { readonly resource: ResourceId; readonly amount: number };
     /** Centre of the pad the player stands on to pay. */
     readonly position: Point;
     readonly radius: number;
@@ -131,13 +140,26 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "expand", level: 2 },
     },
+    /**
+     * In front of the sawmill's plot (MAP.sawmill), between where its plates will be, in the
+     * bigger settlement. Built with logs and money.
+     */
+    sawmill: {
+        cost: 400,
+        materials: { resource: "log", amount: 30 },
+        position: { x: -20, z: -9.8 },
+        radius: 1.2,
+        requires: [{ purchase: "house_level_2" }],
+        effect: { kind: "construct", building: "sawmill" },
+    },
 } as const;
 
 export type PurchaseId = keyof typeof PURCHASE_DATA;
 
 /**
  * Everything the player can buy, with pads placed in the world. Hires and booths complete
- * level 1; worker upgrades are optional; the house upgrade opens once the first fisherman is hired.
+ * level 1; worker upgrades are optional; the house upgrade (once the first fisherman is hired)
+ * opens map level 2, where the sawmill is built.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

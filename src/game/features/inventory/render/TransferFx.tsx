@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { InstancedMesh, Matrix4, Vector3 } from "three";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import {
     advanceFlight,
     arcPosition,
@@ -12,13 +13,18 @@ import {
     type ArcFlight,
 } from "@/game/core/render/arcFlights";
 import { getPropMesh, useProps } from "@/game/core/render/models";
-import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
+import { RESOURCE_VISUALS, type ResourceVisual } from "@/game/core/render/resourceVisuals";
 import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
+import { getForestTrees } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 
-/** Writes the current world position of an inventory's holder into `out`. */
-type AnchorResolver = (inventory: InventoryId, out: Vector3) => boolean;
+/** Writes the current world position of an inventory's holder of `resource` into `out`. */
+export type AnchorResolver = (
+    inventory: InventoryId,
+    resource: ResourceId,
+    out: Vector3,
+) => boolean;
 type SourceResolver = (spot: GatherSpotId, out: Vector3) => void;
 
 interface TransferFxProps extends SceneProps {
@@ -31,20 +37,22 @@ type UnitFlight = ArcFlight<{ holder: InventoryId }>;
 
 /** Flying units: pool size, seconds in the air, arc heights (m) and tumbling (rad/flight). */
 const TRANSFER_FX = {
-    poolSize: 48,
+    poolSize: 32,
     transfer: { seconds: 0.3, arc: 1.1 },
-    /** Each extra fish of one catch flies a little later and higher, so they separate. */
+    /** Each extra unit of one catch (or one felled tree) flies a little later and higher, so they separate. */
     catch: { seconds: 0.45, arc: 2.2, extraSeconds: 0.1, extraArc: 0.5 },
     spin: { yaw: 6, roll: 4 },
 } as const;
 
-/** Every unit that moves today is a fish. */
-const UNIT = RESOURCE_VISUALS.fish;
+/** Logs leave a felled tree from about this high up its trunk. */
+const TRUNK_HEIGHT = 1;
 
 /** Advances every active flight and writes the visible ones into the instanced mesh. */
 function drawFlights(
     mesh: InstancedMesh,
     flights: readonly UnitFlight[],
+    unit: ResourceVisual,
+    resource: ResourceId,
     scratch: TransformScratch,
     delta: number,
     resolveAnchor: AnchorResolver,
@@ -53,16 +61,16 @@ function drawFlights(
     let count = 0;
     for (const flight of flights) {
         if (!flight.active || !advanceFlight(flight, delta)) continue;
-        if (!resolveAnchor(flight.data.holder, flight.to)) {
+        if (!resolveAnchor(flight.data.holder, resource, flight.to)) {
             flight.active = false;
             continue;
         }
         const { t } = flight;
         arcPosition(flight, scratch.position);
         scratch.euler.set(
-            UNIT.flat[0],
-            flight.spin + t * TRANSFER_FX.spin.yaw,
-            t * TRANSFER_FX.spin.roll,
+            unit.flat[0],
+            unit.flat[1] + flight.spin + t * TRANSFER_FX.spin.yaw,
+            unit.flat[2] + t * TRANSFER_FX.spin.roll,
         );
         scratch.quaternion.setFromEuler(scratch.euler);
         scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
@@ -72,13 +80,16 @@ function drawFlights(
     mesh.instanceMatrix.needsUpdate = true;
 }
 
-/**
- * Units flying between holders: storage, booths, characters and fishing holes.
- * A fixed pool of flights in one instanced draw call; purely visual.
- */
-export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxProps) {
+/** One resource's flying units, in one instanced draw call. */
+function ResourceFlights({
+    game,
+    resource,
+    resolveAnchor,
+    resolveSource,
+}: TransferFxProps & { resource: ResourceId }) {
+    const unit = RESOURCE_VISUALS[resource];
     const { nodes } = useProps();
-    const { geometry, material, matrix } = getPropMesh(nodes, UNIT.prop);
+    const { geometry, material, matrix } = getPropMesh(nodes, unit.prop);
     const ref = useRef<InstancedMesh>(null);
     const flights = useMemo(
         () =>
@@ -89,19 +100,13 @@ export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxPro
     );
     const scratch = useMemo(() => {
         const s = createTransformScratch();
-        s.scale.setScalar(UNIT.scale); // the same size as in stacks
+        s.scale.setScalar(unit.scale); // the same size as in stacks
         return s;
-    }, []);
+    }, [unit]);
 
     useEffect(() => {
-        const offTransfer = game.events.on("resourceTransferred", ({ from, to }) => {
-            const { seconds, arc } = TRANSFER_FX.transfer;
-            const flight = launchFlight(flights, seconds, arc);
-            if (!flight) return;
-            flight.data.holder = to;
-            if (!resolveAnchor(from, flight.from)) flight.active = false;
-        });
-        const offGather = game.events.on("resourceGathered", ({ spot, inventory, amount }) => {
+        /** A burst of `amount` units from `from` (filled by `place`) to `holder`. */
+        const burst = (amount: number, holder: InventoryId, place: (out: Vector3) => void) => {
             const { seconds, arc, extraSeconds, extraArc } = TRANSFER_FX.catch;
             for (let i = 0; i < amount; i++) {
                 const flight = launchFlight(
@@ -110,18 +115,37 @@ export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxPro
                     arc + i * extraArc,
                 );
                 if (!flight) return;
-                flight.data.holder = inventory;
-                resolveSource(spot, flight.from);
+                flight.data.holder = holder;
+                place(flight.from);
             }
+        };
+        const offTransfer = game.events.on("resourceTransferred", ({ from, to, resource: r }) => {
+            if (r !== resource) return;
+            const { seconds, arc } = TRANSFER_FX.transfer;
+            const flight = launchFlight(flights, seconds, arc);
+            if (!flight) return;
+            flight.data.holder = to;
+            if (!resolveAnchor(from, resource, flight.from)) flight.active = false;
+        });
+        const offGather = game.events.on("resourceGathered", (event) => {
+            if (event.resource !== resource) return;
+            burst(event.amount, event.inventory, (out) => resolveSource(event.spot, out));
+        });
+        const offFelled = game.events.on("treeFelled", ({ tree, inventory, amount }) => {
+            const at = getForestTrees(game)[tree];
+            if (resource !== "log" || !at) return;
+            burst(amount, inventory, (out) => out.set(at.x, TRUNK_HEIGHT, at.z));
         });
         return () => {
             offTransfer();
             offGather();
+            offFelled();
         };
-    }, [game, flights, resolveAnchor, resolveSource]);
+    }, [game, resource, flights, resolveAnchor, resolveSource]);
 
     useFrame((_, delta) => {
-        if (ref.current) drawFlights(ref.current, flights, scratch, delta, resolveAnchor, matrix);
+        const mesh = ref.current;
+        if (mesh) drawFlights(mesh, flights, unit, resource, scratch, delta, resolveAnchor, matrix);
     });
 
     return (
@@ -130,5 +154,19 @@ export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxPro
             args={[geometry, material, TRANSFER_FX.poolSize]}
             frustumCulled={false}
         />
+    );
+}
+
+/**
+ * Units flying between holders: storage, booths, characters, the sawmill, fishing holes and
+ * felled trees. A fixed pool of flights per resource; purely visual.
+ */
+export function TransferFx(props: TransferFxProps) {
+    return (
+        <>
+            {RESOURCE_IDS.map((resource) => (
+                <ResourceFlights key={resource} resource={resource} {...props} />
+            ))}
+        </>
     );
 }

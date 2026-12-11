@@ -3,15 +3,17 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
+import { useStore } from "zustand";
 import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
+import { RESOURCE_IDS } from "@/game/content/resources";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { Prop } from "@/game/core/render/Prop";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { StockLabel } from "@/game/core/render/StockLabel";
 import type { StackLayout } from "@/game/core/render/UnitStack";
-import { boothInventoryId, getCount } from "@/game/features/inventory";
+import { acceptsResource, boothInventoryId, getCount, getLimit } from "@/game/features/inventory";
 import {
     BOOTH_CAPACITY,
     getBoothPoints,
@@ -21,7 +23,7 @@ import {
 import type { SceneProps } from "@/game/state/game";
 import { STALL } from "./marketStallGeometry";
 import { MarketStall } from "./MarketStall";
-import { animatePop, createPop, type Pop } from "./popWhenBuilt";
+import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
 
 /**
  * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), 2 x 2 per layer;
@@ -36,27 +38,76 @@ const DISPLAY_LAYOUT = {
     yawJitter: 0.12,
 } satisfies StackLayout;
 
+/**
+ * Where the counter sells wood (map level 2), logs and plank bundles for sale stand at its front
+ * corners, running back towards it, in place of the barrel and the crate. They show at most
+ * `shown` units (the label gives the exact count).
+ */
+const WOOD_DISPLAY = {
+    log: {
+        layout: {
+            columns: 2,
+            rows: 1,
+            spacingX: 0.25,
+            spacingZ: 0,
+            origin: [-1.42, 0, 0.75],
+            yaw: Math.PI / 2,
+        } satisfies StackLayout,
+        shown: 10,
+    },
+    plank: {
+        layout: {
+            columns: 1,
+            rows: 1,
+            spacingX: 0,
+            spacingZ: 0,
+            origin: [1.42, 0, 0.75],
+            yaw: Math.PI / 2,
+            yawJitter: 0.06,
+        } satisfies StackLayout,
+        shown: 10,
+    },
+} as const;
+
 /** The stock label floats above the stall, over its counter. */
 const STOCK_LABEL = { y: 5, z: STALL.backZ } as const;
 
-/** What stands on and beside one counter: crates and the fish for sale. */
+/** What stands on and beside one counter: the goods for sale, and crates where no wood is sold. */
 function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
+    const inventory = boothInventoryId(booth);
+    const sellsWood = useStore(game.store, (s) => acceptsResource(s, inventory, "log"));
     useFrame((_, delta) => {
         if (!group.current) return;
         const built = isBoothBuilt(game.store.getState(), booth);
         animatePop(group.current, built, pop.current, delta, game.world.time < 1);
     });
+    const count = (resource: "fish" | "log" | "plank") => () =>
+        getCount(game.store.getState(), inventory, resource);
     return (
         <group ref={group}>
-            <Prop id="barrel-open" position={[-1.45, 0, 0.75]} />
-            <Prop id="box-open" position={[1.4, 0, 0.75]} rotation-y={0.3} />
+            {sellsWood ? (
+                (["log", "plank"] as const).map((resource) => (
+                    <ResourceStack
+                        key={resource}
+                        resource={resource}
+                        capacity={WOOD_DISPLAY[resource].shown}
+                        layout={WOOD_DISPLAY[resource].layout}
+                        count={count(resource)}
+                    />
+                ))
+            ) : (
+                <>
+                    <Prop id="barrel-open" position={[-1.45, 0, 0.75]} />
+                    <Prop id="box-open" position={[1.4, 0, 0.75]} rotation-y={0.3} />
+                </>
+            )}
             <ResourceStack
                 resource="fish"
                 capacity={BOOTH_CAPACITY}
                 layout={DISPLAY_LAYOUT}
-                count={() => getCount(game.store.getState(), boothInventoryId(booth), "fish")}
+                count={count("fish")}
             />
         </group>
     );
@@ -91,13 +142,19 @@ export function Booths({ game }: SceneProps) {
                             <BoothModel game={game} booth={booth} />
                             <group position={[0, 0, STOCK_LABEL.z]}>
                                 <StockLabel
-                                    resource="fish"
-                                    capacity={BOOTH_CAPACITY}
-                                    count={() =>
+                                    resources={RESOURCE_IDS}
+                                    capacity={(resource) =>
+                                        getLimit(
+                                            game.store.getState(),
+                                            boothInventoryId(booth),
+                                            resource,
+                                        )
+                                    }
+                                    count={(resource) =>
                                         getCount(
                                             game.store.getState(),
                                             boothInventoryId(booth),
-                                            "fish",
+                                            resource,
                                         )
                                     }
                                     y={STOCK_LABEL.y}

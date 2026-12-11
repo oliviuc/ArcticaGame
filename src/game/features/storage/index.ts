@@ -1,7 +1,11 @@
 export {
+    addWoodPileObstacle,
+    createStorageInventory,
     createStorageWorld,
     getStorageSlot,
-    STORAGE_CAPACITY,
+    hasWoodPiles,
     STORAGE_INVENTORY,
     storageSystem,
+    storesResource,
+    upgradeStorage,
 } from "./storage";

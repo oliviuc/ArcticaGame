@@ -17,4 +17,6 @@ export const MARKER_COLORS = {
     take: "#ffb340",
     /** Selling at a booth. */
     sell: "#5ee38a",
+    /** Chopping a tree. */
+    chop: "#ffd45c",
 } as const;

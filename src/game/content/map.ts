@@ -1,4 +1,5 @@
 import type { Point } from "@/game/core/math/vec2";
+import type { ResourceId } from "./resources";
 
 /**
  * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
@@ -52,10 +53,24 @@ export const MAP = {
         center: { x: -10, z: -2.6 },
         halfWidth: 1.6,
         halfDepth: 1.3,
-        /** Player pads on the east face: stand on one to drop fish off or pick fish up. */
+        /**
+         * Player pads east of it: the drop pad unloads everything carried, and each take pad
+         * hands out one resource. Logs and planks only once the map level trades them.
+         */
         dropPad: { x: -7.4, z: -3.6 },
-        takePad: { x: -7.4, z: -1.5 },
+        takePads: {
+            fish: { x: -7.4, z: -1.5 },
+            log: { x: -5.3, z: -3.6 },
+            plank: { x: -5.3, z: -1.5 },
+        } satisfies Record<ResourceId, Point>,
         padRadius: 0.95,
+        /**
+         * Once the storage keeps wood (map level 2), logs and planks lie in open piles just east
+         * of their take pads, solid together out to `woodPileHalfWidth` / `woodPileHalfDepth`.
+         */
+        woodPiles: { log: { x: -3.75, z: -3.6 }, plank: { x: -3.75, z: -1.5 } },
+        woodPileHalfWidth: 0.75,
+        woodPileHalfDepth: 1,
         /** Where each fisherman stands to unload (west side, towards the docks). */
         gathererSlots: [
             { x: -12.4, z: -3.6 },
@@ -68,6 +83,23 @@ export const MAP = {
             { x: -9.8, z: -0.6 },
             { x: -8.6, z: -0.6 },
         ],
+    },
+
+    /**
+     * The sawmill (map level 2), north-west of the storage on the way to the west and north
+     * gates: a solid box with two plates on its front (south) face, logs in on the west and
+     * planks out on the east. Its construction plate (purchases) sits on its plot. Inside its
+     * open front, the waiting logs lie behind the input plate and the planks behind the output.
+     */
+    sawmill: {
+        center: { x: -20, z: -12.4 },
+        halfWidth: 2.8,
+        halfDepth: 1.6,
+        inputPad: { x: -21.6, z: -9.6 },
+        outputPad: { x: -18.4, z: -9.6 },
+        padRadius: 0.95,
+        logPile: { x: -21.9, z: -11.55 },
+        plankPile: { x: -18.05, z: -11.55 },
     },
 
     market: {
