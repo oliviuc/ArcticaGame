@@ -2,107 +2,58 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Euler, Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
-import { BOOTHS } from "@/game/content/buildings";
-import { CASH_PILES } from "@/game/content/cashPiles";
+import type { InstancedMesh, Vector3 } from "three";
+import { BOOTH_IDS, BOOTHS } from "@/game/content/buildings";
+import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { PURCHASES } from "@/game/content/purchases";
+import {
+    advanceFlight,
+    arcPosition,
+    createFlightPool,
+    launchFlight,
+    type ArcFlight,
+} from "@/game/core/render/arcFlights";
 import { getCashBundle } from "@/game/core/render/cashVisuals";
-import { lerp } from "@/game/core/render/interpolate";
+import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
+import { getPileCash } from "@/game/features/economy";
 import type { Game, RenderClock, SceneProps } from "@/game/state/game";
-import { getPileCash } from "../cashPiles";
-import { bundlesFor, CASH_FX, CASH_PILE_VISUAL, pileTopFor } from "./cashRenderConfig";
+import { bundlesFor, CASH_FX, CASH_PILE_VISUAL, pileTopFor } from "./cashPileVisuals";
 
-interface Flight {
-    active: boolean;
-    t: number;
-    duration: number;
-    arc: number;
-    spin: number;
-    from: Vector3;
-    to: Vector3;
-    /** Lands on the player, who may be moving: `to` is refreshed every frame. */
-    toPlayer: boolean;
+/** Bills landing on the player, who may be moving, refresh `to` every frame. */
+type BillFlight = ArcFlight<{ toPlayer: boolean }>;
+
+/** Where each pile's bills are thrown from: its booth's counter line. */
+const COUNTER_Z = new Map<CashPileId, number>(
+    BOOTH_IDS.map((booth) => [BOOTHS[booth].cashPile, BOOTHS[booth].position.z]),
+);
+
+function playerChest(game: Game, clock: RenderClock, pose: GroundPose, out: Vector3): void {
+    interpolateMover(game.world.player, clock.alpha, pose);
+    out.set(pose.x, CASH_FX.characterHeight, pose.z);
 }
 
-function createScratch() {
-    return {
-        position: new Vector3(),
-        scale: new Vector3(1, 1, 1),
-        euler: new Euler(),
-        quaternion: new Quaternion(),
-        matrix: new Matrix4(),
-    };
-}
-
-type Scratch = ReturnType<typeof createScratch>;
-
-function createFlights(): Flight[] {
-    return Array.from({ length: CASH_FX.poolSize }, () => ({
-        active: false,
-        t: 0,
-        duration: 0.3,
-        arc: 0,
-        spin: 0,
-        from: new Vector3(),
-        to: new Vector3(),
-        toPlayer: false,
-    }));
-}
-
-/** Takes a free flight from the pool (or none when every bill is in the air). */
-function launch(
-    flights: Flight[],
-    duration: number,
-    arc: number,
-    toPlayer: boolean,
-    delay = 0,
-): Flight | null {
-    const flight = flights.find((f) => !f.active);
-    if (!flight) return null;
-    flight.active = true;
-    flight.t = -delay / duration;
-    flight.duration = duration;
-    flight.arc = arc;
-    flight.spin = Math.random() * Math.PI * 2;
-    flight.toPlayer = toPlayer;
-    return flight;
-}
-
-function playerChest(game: Game, clock: RenderClock, out: Vector3): Vector3 {
-    const p = game.world.player;
-    return out.set(
-        lerp(p.prevX, p.x, clock.alpha),
-        CASH_FX.characterHeight,
-        lerp(p.prevZ, p.z, clock.alpha),
-    );
+/** Up to ±scatter/2 m, so a cascade of bills doesn't stack on one line. */
+function scatter(): number {
+    return (Math.random() - 0.5) * CASH_FX.deposit.scatter;
 }
 
 function drawFlights(
     mesh: InstancedMesh,
-    flights: Flight[],
-    scratch: Scratch,
+    flights: readonly BillFlight[],
+    scratch: TransformScratch,
     delta: number,
-    game: Game,
-    clock: RenderClock,
+    chest: (out: Vector3) => void,
 ): void {
     let count = 0;
     for (const flight of flights) {
-        if (!flight.active) continue;
-        flight.t += delta / flight.duration;
-        if (flight.t >= 1) {
-            flight.active = false;
-            continue;
-        }
-        // A bill still waiting for its turn in a cascade is not drawn yet.
-        if (flight.t < 0) continue;
-        if (flight.toPlayer) playerChest(game, clock, flight.to);
-        const t = flight.t;
-        scratch.position.lerpVectors(flight.from, flight.to, t);
-        scratch.position.y += Math.sin(t * Math.PI) * flight.arc;
-        scratch.euler.set(Math.sin(t * Math.PI) * 0.6, flight.spin + t * CASH_FX.spin, 0);
+        if (!flight.active || !advanceFlight(flight, delta)) continue;
+        if (flight.data.toPlayer) chest(flight.to);
+        const { t } = flight;
+        arcPosition(flight, scratch.position);
+        scratch.euler.set(Math.sin(t * Math.PI) * CASH_FX.tilt, flight.spin + t * CASH_FX.spin, 0);
         scratch.quaternion.setFromEuler(scratch.euler);
-        // Bills shrink a little as they reach a character, like being pocketed.
-        scratch.scale.setScalar(flight.toPlayer ? 1 - t * 0.35 : 1);
+        scratch.scale.setScalar(flight.data.toPlayer ? 1 - t * CASH_FX.collect.shrink : 1);
         scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
         mesh.setMatrixAt(count++, scratch.matrix);
     }
@@ -111,72 +62,75 @@ function drawFlights(
 }
 
 /**
- * Bills in the air: dropping onto a pile when a business earns, flying from a pile to the
- * player while they collect, and from the player to a pad while they pay. A fixed pool in
- * one instanced draw call; purely visual.
+ * Bills in the air: thrown from the counter onto a pile when a business earns, flying from a
+ * pile to the player while they collect, and from the player to a pad while they pay. A
+ * fixed pool in one instanced draw call; purely visual.
  */
 export function CashFx({ game, clock }: SceneProps) {
     const { geometry, material } = getCashBundle();
     const ref = useRef<InstancedMesh>(null);
-    const flights = useMemo(() => createFlights(), []);
-    const scratch = useMemo(() => createScratch(), []);
+    const flights = useMemo(
+        () => createFlightPool(CASH_FX.poolSize, (): BillFlight["data"] => ({ toPlayer: false })),
+        [],
+    );
+    const scratch = useMemo(() => createTransformScratch(), []);
+    const chest = useMemo(() => {
+        const pose: GroundPose = { x: 0, z: 0, heading: 0 };
+        return (out: Vector3) => playerChest(game, clock, pose, out);
+    }, [game, clock]);
 
     useEffect(() => {
         let lastPayment = -Infinity;
         const offDeposit = game.events.on("cashDeposited", ({ pile, amount }) => {
             const { deposit } = CASH_FX;
             const { x, z } = CASH_PILES[pile].position;
-            const booth = Object.values(BOOTHS).find((b) => b.cashPile === pile);
-            const counterZ = booth ? booth.position.z : z;
+            const counterZ = COUNTER_Z.get(pile) ?? z;
             const before = getPileCash(game.store.getState(), pile) - amount;
-            // One bill per drawn bundle sold, thrown from the counter in a quick cascade;
-            // each lands on the height the pile reaches with it.
+            // One bill per drawn bundle sold; each lands on the height the pile reaches with it.
             const bills = Math.min(
                 deposit.maxBills,
                 Math.max(1, Math.ceil(amount / CASH_PILE_VISUAL.dollarsPerBundle)),
             );
             for (let i = 0; i < bills; i++) {
-                const flight = launch(
-                    flights,
-                    deposit.seconds,
-                    deposit.arc,
-                    false,
-                    i * deposit.staggerSeconds,
-                );
+                const delay = i * deposit.staggerSeconds;
+                const flight = launchFlight(flights, deposit.seconds, deposit.arc, delay);
                 if (!flight) return;
-                flight.from.set(x + (Math.random() - 0.5) * 0.5, deposit.startHeight, counterZ);
+                flight.data.toPlayer = false;
+                flight.from.set(x + scatter(), deposit.startHeight, counterZ);
                 const landed = before + ((i + 1) * amount) / bills;
-                const top = Math.max(pileTopFor(landed), bundlesFor(landed) > 0 ? 0.05 : 0);
-                flight.to.set(x + (Math.random() - 0.5) * 0.5, top, z);
+                const floor = bundlesFor(landed) > 0 ? deposit.minLandingHeight : 0;
+                flight.to.set(x + scatter(), Math.max(pileTopFor(landed), floor), z);
             }
         });
         const offCollect = game.events.on("cashCollected", ({ pile, remaining }) => {
-            const flight = launch(flights, CASH_FX.collect.seconds, CASH_FX.collect.arc, true);
+            const flight = launchFlight(flights, CASH_FX.collect.seconds, CASH_FX.collect.arc);
             if (!flight) return;
             const { x, z } = CASH_PILES[pile].position;
+            flight.data.toPlayer = true;
             flight.from.set(x, pileTopFor(remaining), z);
-            playerChest(game, clock, flight.to);
+            chest(flight.to);
         });
         const offPay = game.events.on("purchasePaid", ({ purchase }) => {
             const { payment } = CASH_FX;
             const now = performance.now();
             if (now - lastPayment < payment.minIntervalMs) return;
             lastPayment = now;
-            const flight = launch(flights, payment.seconds, payment.arc, false);
+            const flight = launchFlight(flights, payment.seconds, payment.arc);
             if (!flight) return;
             const { x, z } = PURCHASES[purchase].position;
-            playerChest(game, clock, flight.from);
-            flight.to.set(x, 0.1, z);
+            flight.data.toPlayer = false;
+            chest(flight.from);
+            flight.to.set(x, payment.landingHeight, z);
         });
         return () => {
             offDeposit();
             offCollect();
             offPay();
         };
-    }, [game, clock, flights]);
+    }, [game, flights, chest]);
 
     useFrame((_, delta) => {
-        if (ref.current) drawFlights(ref.current, flights, scratch, delta, game, clock);
+        if (ref.current) drawFlights(ref.current, flights, scratch, delta, chest);
     });
 
     return (

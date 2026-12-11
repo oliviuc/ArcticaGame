@@ -1,34 +1,22 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
-import { formatNumber, i18n } from "@/game/core/i18n/i18n";
+import { formatNumber } from "@/game/core/i18n/i18n";
 import { CASH_BUNDLE, getCashBundle } from "@/game/core/render/cashVisuals";
 import { UnitStack, type StackUnit } from "@/game/core/render/UnitStack";
+import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { CashIcon } from "@/game/core/ui/CashIcon";
-import type { Game, SceneProps } from "@/game/state/game";
-import { getPileCash } from "../cashPiles";
-import { bundlesFor, CASH_PILE_VISUAL, MAX_PILE_BUNDLES } from "./cashRenderConfig";
+import { getPileCash } from "@/game/features/economy";
+import type { SceneProps } from "@/game/state/game";
+import { bundlesFor, CASH_PILE_VISUAL, MAX_PILE_BUNDLES } from "./cashPileVisuals";
 
-function PileLabel({ game, pile }: { game: Game; pile: CashPileId }) {
-    const text = useRef<HTMLSpanElement>(null);
-    const last = useRef({ amount: -1, language: "" });
-    useFrame(() => {
-        const amount = getPileCash(game.store.getState(), pile);
-        const { language } = i18n;
-        if (!text.current) return;
-        if (amount === last.current.amount && language === last.current.language) return;
-        last.current.amount = amount;
-        last.current.language = language;
-        text.current.textContent = formatNumber(amount);
-    });
+function PileLabel({ game, pile }: Pick<SceneProps, "game"> & { pile: CashPileId }) {
+    const amount = () => getPileCash(game.store.getState(), pile);
+    const text = useLiveText(amount, formatNumber);
     return (
-        <WorldLabel
-            y={CASH_PILE_VISUAL.labelHeight}
-            isVisible={() => getPileCash(game.store.getState(), pile) > 0}
-        >
+        <WorldLabel y={CASH_PILE_VISUAL.labelHeight} isVisible={() => amount() > 0}>
             <div className="label-chip cash-chip">
                 <CashIcon />
                 <span ref={text} />

@@ -3,20 +3,20 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
-import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { maxWorkerLevel, WORKERS } from "@/game/content/workers";
 import { PayPlate, type PayPlateView } from "@/game/core/render/PayPlate";
 import type { PlateIcon } from "@/game/core/render/plateIcons";
 import { Prop } from "@/game/core/render/Prop";
+import { getMoney } from "@/game/features/economy";
 import { isBoothBuilt } from "@/game/features/marketplace";
 import {
     getPaid,
     getPurchaseHold,
     getRemainingCost,
     isPurchaseAvailable,
-    PURCHASE_IDS,
 } from "@/game/features/purchases";
-import type { Game, SceneProps } from "@/game/state/game";
+import type { SceneProps } from "@/game/state/game";
 import { BOOTH_PLATE_ICON, PURCHASE_PLATE, WORKER_PLATE_ICONS } from "./purchaseVisuals";
 
 /** The plate's icon: the worker it hires or upgrades, or the booth it builds. */
@@ -27,7 +27,7 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
         : WORKER_PLATE_ICONS[WORKERS[effect.worker].type];
 }
 
-function PurchasePlate({ game, purchase }: { game: Game; purchase: PurchaseId }) {
+function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase: PurchaseId }) {
     const def = PURCHASES[purchase];
     const { effect } = def;
     const read = (view: PayPlateView) => {
@@ -37,7 +37,7 @@ function PurchasePlate({ game, purchase }: { game: Game; purchase: PurchaseId })
         view.price = getRemainingCost(state, purchase);
         view.paid = getPaid(state, purchase) / def.cost;
         view.hold = getPurchaseHold(game, purchase);
-        view.affordable = state.economy.money >= view.price;
+        view.affordable = getMoney(state) >= view.price;
     };
     return (
         <PayPlate
@@ -54,7 +54,7 @@ function PurchasePlate({ game, purchase }: { game: Game; purchase: PurchaseId })
 }
 
 /** Lumber and a sign on empty booth plots, so future booths are visible before they unlock. */
-function ConstructionSite({ game, purchase }: { game: Game; purchase: PurchaseId }) {
+function ConstructionSite({ game, purchase }: Pick<SceneProps, "game"> & { purchase: PurchaseId }) {
     const def = PURCHASES[purchase];
     const group = useRef<Group>(null);
     useFrame(() => {

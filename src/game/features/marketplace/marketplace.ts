@@ -4,18 +4,14 @@ import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 import { recordFrom } from "@/game/core/records";
 import { fail, OK, type Result } from "@/game/core/result";
-import { stepTransferStream } from "@/game/features/inventory";
+import { boothInventoryId, stepTransferStream } from "@/game/features/inventory";
 import { isPlayerWithin, markPlayerBusy, PLAYER_INVENTORY } from "@/game/features/player";
 import { addObstacle, boxAround } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
-import type { GameState, InventoryId, MarketplaceState } from "@/game/state/gameState";
+import type { GameState, MarketplaceState } from "@/game/state/gameState";
 import type { BoothRuntime, MarketplaceWorld } from "@/game/state/gameWorld";
 
 export const BOOTH_CAPACITY = BOOTH_TYPE.capacity;
-
-export function boothInventoryId(booth: BoothId): InventoryId {
-    return `booth:${booth}`;
-}
 
 export function createMarketplaceState(): MarketplaceState {
     return { built: BOOTH_IDS.filter((id) => BOOTHS[id].initiallyBuilt) };
@@ -42,12 +38,12 @@ export interface BoothPoints {
 
 const BOOTH_POINTS = recordFrom(BOOTH_IDS, (id): BoothPoints => {
     const { x, z } = BOOTHS[id].position;
-    const { operatorOffsetZ, frontOffsetZ, exitLaneOffsetX } = MAP.market;
+    const { operatorOffsetZ, frontOffsetZ, exitLaneOffsetX, exitLaneOffsetZ } = MAP.market;
     return {
         counter: { x, z },
         operator: { x, z: z + operatorOffsetZ },
         front: { x, z: z + frontOffsetZ },
-        exitLane: { x: x + exitLaneOffsetX, z: z + frontOffsetZ + 0.4 },
+        exitLane: { x: x + exitLaneOffsetX, z: z + frontOffsetZ + exitLaneOffsetZ },
     };
 });
 
@@ -62,6 +58,10 @@ export function getQueueSlotZ(booth: BoothId, index: number): number {
 
 export function isBoothBuilt(state: GameState, booth: BoothId): boolean {
     return state.marketplace.built.includes(booth);
+}
+
+export function countBuiltBooths(state: GameState): number {
+    return state.marketplace.built.length;
 }
 
 function counterBox(booth: BoothId) {

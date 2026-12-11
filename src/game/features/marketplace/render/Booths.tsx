@@ -7,15 +7,15 @@ import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { GroundPad } from "@/game/core/render/GroundPad";
+import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { Prop } from "@/game/core/render/Prop";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
-import { getCount } from "@/game/features/inventory";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
-import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
+import { StockLabel } from "@/game/core/render/StockLabel";
+import type { StackLayout } from "@/game/core/render/UnitStack";
+import { boothInventoryId, getCount } from "@/game/features/inventory";
 import {
     BOOTH_CAPACITY,
-    boothInventoryId,
     getBoothPoints,
     getBoothRuntime,
     getQueueSlotZ,
@@ -29,13 +29,13 @@ const DISPLAY_LAYOUT = {
     rows: 2,
     spacingX: 0.85,
     spacingZ: 0.6,
-    origin: [0, 1, -0.18] as const,
-    yaw: 0,
-};
+    origin: [0, 1, -0.18],
+} satisfies StackLayout;
 
 const BUILD_SECONDS = 0.7;
 /** The shelter sits behind the seller; the stock sign hangs on its roof. */
 const SHELTER_Z = -2.6;
+const STOCK_LABEL_Y = 2.9;
 /** See-through when the player walks behind it. */
 const SHELTER: readonly PropPiece[] = [
     { id: "structure-roof", x: 0, z: SHELTER_Z, scale: [1.9, 1.45, 1] },
@@ -45,26 +45,6 @@ const SHELTER: readonly PropPiece[] = [
 function popScale(t: number): number {
     if (t >= 1) return 1;
     return Math.sin(t * Math.PI * 0.5) * (1 + 0.25 * Math.sin(t * Math.PI));
-}
-
-function StockLabel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
-    const text = useRef<HTMLSpanElement>(null);
-    const last = useRef(-1);
-    useFrame(() => {
-        const count = getCount(game.store.getState(), boothInventoryId(booth), "fish");
-        if (count === last.current || !text.current) return;
-        last.current = count;
-        text.current.textContent = `${count}/${BOOTH_CAPACITY}`;
-        text.current.parentElement?.classList.toggle("is-empty", count === 0);
-    });
-    return (
-        <WorldLabel y={2.9} isVisible={() => isBoothBuilt(game.store.getState(), booth)}>
-            <div className="label-chip">
-                <span aria-hidden>{RESOURCE_VISUALS.fish.icon}</span>
-                <span ref={text}>0/{BOOTH_CAPACITY}</span>
-            </div>
-        </WorldLabel>
-    );
 }
 
 function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
@@ -95,19 +75,17 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
             <Prop id="freezer" position={[0, 0, 0]} />
             <Prop id="barrel-open" position={[-1.5, 0, -0.4]} />
             <Prop id="box-open" position={[1.45, 0, -0.3]} rotation-y={0.3} />
-            <group>
-                <ResourceStack
-                    resource="fish"
-                    capacity={BOOTH_CAPACITY}
-                    layout={DISPLAY_LAYOUT}
-                    count={() => getCount(game.store.getState(), boothInventoryId(booth), "fish")}
-                />
-            </group>
+            <ResourceStack
+                resource="fish"
+                capacity={BOOTH_CAPACITY}
+                layout={DISPLAY_LAYOUT}
+                count={() => getCount(game.store.getState(), boothInventoryId(booth), "fish")}
+            />
         </group>
     );
 }
 
-/** Rope-line posts marking where the queue forms. */
+/** A trodden lane marking where the queue forms. */
 function QueueMarkers({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
     const group = useRef<Group>(null);
     useFrame(() => {
@@ -137,7 +115,7 @@ function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothI
             x={operator.x}
             z={operator.z}
             radius={MAP.market.operatorZoneRadius}
-            color="#5ee38a"
+            color={MARKER_COLORS.sell}
             isVisible={() => isBoothBuilt(game.store.getState(), booth) && !runtime.staffed}
             isActive={() => runtime.playerOperating}
         />
@@ -155,7 +133,20 @@ export function Booths({ game }: SceneProps) {
                         <group position={[x, 0, z]}>
                             <BoothModel game={game} booth={booth} />
                             <group position={[0, 0, SHELTER_Z]}>
-                                <StockLabel game={game} booth={booth} />
+                                <StockLabel
+                                    resource="fish"
+                                    capacity={BOOTH_CAPACITY}
+                                    count={() =>
+                                        getCount(
+                                            game.store.getState(),
+                                            boothInventoryId(booth),
+                                            "fish",
+                                        )
+                                    }
+                                    y={STOCK_LABEL_Y}
+                                    warnWhen="empty"
+                                    isVisible={() => isBoothBuilt(game.store.getState(), booth)}
+                                />
                             </group>
                         </group>
                         <QueueMarkers game={game} booth={booth} />

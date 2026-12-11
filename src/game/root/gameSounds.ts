@@ -1,10 +1,11 @@
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
+import type { InventoryId } from "@/game/state/gameState";
 
 /**
- * Every sound effect and its tuning, in one place. Soft, bubbly and short: pops for
- * one pop for resources, cash and payments, a chime for purchases. Sources: public/ASSETS.md.
+ * Every sound effect and its tuning, in one place. Soft, bubbly and short: one pop for
+ * resources, cash and payments, chimes for sales and purchases. Sources: public/ASSETS.md.
  */
 const SOUNDS = {
     /**
@@ -65,43 +66,59 @@ const SOUNDS = {
 const TUNING = {
     /** Other people's footsteps fade out over this many metres from the player. */
     footstepRange: 30,
+    /** Playback rate per foot, so steps alternate a little in pitch. */
+    footRate: { left: 0.94, right: 1.04 },
 } as const;
 
-/** Menu and button feedback, reusing the game's sounds at other pitches so it all matches. */
-const UI_SOUNDS = {
+/**
+ * Menu and button feedback: the game's sounds at other pitches so it all matches, plus a
+ * light vibration (milliseconds) where phones support it.
+ */
+const UI_FEEDBACK = {
     /** The menu pops open / closes. */
-    open: { sound: "pop", rate: 1.2 },
-    close: { sound: "pop", rate: 0.85 },
+    open: { sound: "pop", rate: 1.2, vibrateMs: 8 },
+    close: { sound: "pop", rate: 0.85, vibrateMs: 8 },
     /** A switch or a choice (sound, language). */
-    toggle: { sound: "pop", rate: 1.15 },
-    select: { sound: "pop", rate: 1.25 },
+    toggle: { sound: "pop", rate: 1.15, vibrateMs: 8 },
+    select: { sound: "pop", rate: 1.25, vibrateMs: 8 },
     /** The restart question appears / is confirmed. */
-    warn: { sound: "full", rate: 1.1 },
-    confirm: { sound: "unlock", rate: 1 },
-} as const satisfies Record<string, { sound: keyof typeof SOUNDS; rate: number }>;
+    warn: { sound: "full", rate: 1.1, vibrateMs: 14 },
+    confirm: { sound: "unlock", rate: 1, vibrateMs: 20 },
+} as const satisfies Record<
+    string,
+    { sound: keyof typeof SOUNDS; rate: number; vibrateMs: number }
+>;
 
-export type UiSoundId = keyof typeof UI_SOUNDS;
+export type UiFeedbackId = keyof typeof UI_FEEDBACK;
 
 export interface GameSounds {
     setMuted(muted: boolean): void;
-    playUi(id: UiSoundId): void;
+    /** A UI sound and a light tap (Android; iOS Safari has no vibration API). */
+    playUi(id: UiFeedbackId): void;
     dispose(): void;
 }
 
+/** The player's own handovers get the full pop; employees' get the quieter one. */
+function popFor(byPlayer: boolean): "pop" | "workerPop" {
+    return byPlayer ? "pop" : "workerPop";
+}
+
+const isPlayer = (inventory: InventoryId) => inventory === PLAYER_INVENTORY;
+
 /** Plays feedback sounds for simulation events until disposed. */
-export function connectGameSounds(game: Game): GameSounds {
+export function connectGameSounds(game: Game, options: { muted: boolean }): GameSounds {
     const player = createSoundPlayer(SOUNDS);
+    player.setMuted(options.muted);
 
     const subscriptions = [
-        game.events.on("resourceGathered", ({ inventory }) => {
-            player.play(inventory === PLAYER_INVENTORY ? "pop" : "workerPop");
-        }),
-        game.events.on("resourceTransferred", ({ from, to }) => {
-            const byPlayer = from === PLAYER_INVENTORY || to === PLAYER_INVENTORY;
-            player.play(byPlayer ? "pop" : "workerPop");
-        }),
+        game.events.on("resourceGathered", ({ inventory }) =>
+            player.play(popFor(isPlayer(inventory))),
+        ),
+        game.events.on("resourceTransferred", ({ from, to }) =>
+            player.play(popFor(isPlayer(from) || isPlayer(to))),
+        ),
         game.events.on("playerStepped", ({ foot }) =>
-            player.play("footstep", { rate: foot === "left" ? 0.94 : 1.04 }),
+            player.play("footstep", { rate: TUNING.footRate[foot] }),
         ),
         game.events.on("personStepped", ({ foot, x, z }) => {
             // Only people near the player are heard, fading out to nothing at the range.
@@ -109,7 +126,7 @@ export function connectGameSounds(game: Game): GameSounds {
             const closeness = 1 - Math.hypot(x - px, z - pz) / TUNING.footstepRange;
             if (closeness <= 0) return;
             player.play("personFootstep", {
-                rate: foot === "left" ? 0.94 : 1.04,
+                rate: TUNING.footRate[foot],
                 volume: closeness * closeness,
             });
         }),
@@ -129,8 +146,9 @@ export function connectGameSounds(game: Game): GameSounds {
     return {
         setMuted: (muted: boolean) => player.setMuted(muted),
         playUi(id) {
-            const { sound, rate } = UI_SOUNDS[id];
+            const { sound, rate, vibrateMs } = UI_FEEDBACK[id];
             player.play(sound, { rate });
+            if ("vibrate" in navigator) navigator.vibrate(vibrateMs);
         },
         dispose() {
             for (const off of subscriptions) off();

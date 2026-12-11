@@ -1,9 +1,9 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { Group } from "three";
-import { lerp } from "@/game/core/render/interpolate";
+import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
 import { getTutorialTarget } from "@/game/features/tutorial";
 import type { SceneProps } from "@/game/state/game";
 
@@ -12,6 +12,9 @@ const ARROW_COLOR = "#ffcc00";
 const ARRIVED_DISTANCE = 1.4;
 /** Show the ground pointer at the player only when the target is farther than this. */
 const POINTER_DISTANCE = 4;
+/** The arrow over the target bounces between these heights and turns slowly. */
+const MARKER = { height: 2.6, bounce: 0.5, bounceSpeed: 3, turnSpeed: 1.5 } as const;
+const POINTER_HEIGHT = 0.06;
 
 /**
  * Tutorial guidance in the world: a bouncing arrow over the target and a pointer at the
@@ -20,23 +23,23 @@ const POINTER_DISTANCE = 4;
 export function GuideArrow({ game, clock }: SceneProps) {
     const marker = useRef<Group>(null);
     const pointer = useRef<Group>(null);
+    const player = useMemo<GroundPose>(() => ({ x: 0, z: 0, heading: 0 }), []);
 
     useFrame(({ clock: time }) => {
         const m = marker.current;
         const p = pointer.current;
         if (!m || !p) return;
         const target = getTutorialTarget(game.store.getState());
-        const player = game.world.player;
-        const px = lerp(player.prevX, player.x, clock.alpha);
-        const pz = lerp(player.prevZ, player.z, clock.alpha);
+        const { x: px, z: pz } = interpolateMover(game.world.player, clock.alpha, player);
         const distance = target ? Math.hypot(target.x - px, target.z - pz) : 0;
         const show = target !== null && distance > ARRIVED_DISTANCE;
         m.visible = show;
         p.visible = show && distance > POINTER_DISTANCE;
         if (!target || !show) return;
-        m.position.set(target.x, 2.6 + Math.abs(Math.sin(time.elapsedTime * 3)) * 0.5, target.z);
-        m.rotation.y = time.elapsedTime * 1.5;
-        p.position.set(px, 0.06, pz);
+        const bounce = Math.abs(Math.sin(time.elapsedTime * MARKER.bounceSpeed)) * MARKER.bounce;
+        m.position.set(target.x, MARKER.height + bounce, target.z);
+        m.rotation.y = time.elapsedTime * MARKER.turnSpeed;
+        p.position.set(px, POINTER_HEIGHT, pz);
         p.rotation.y = Math.atan2(target.x - px, target.z - pz);
     });
 

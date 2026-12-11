@@ -3,9 +3,9 @@
 import { useMemo } from "react";
 import type { ResourceId } from "@/game/content/resources";
 import { getPropMesh, useProps } from "./models";
-import { RESOURCE_VISUALS, type StackLayout } from "./resourceVisuals";
+import { RESOURCE_VISUALS } from "./resourceVisuals";
 import { getSeeThroughContentsMaterial, SEE_THROUGH_RENDER_ORDER } from "./seeThrough";
-import { UnitStack, type StackUnit } from "./UnitStack";
+import { UnitStack, type StackLayout, type StackUnit } from "./UnitStack";
 
 interface ResourceStackProps {
     readonly resource: ResourceId;

@@ -40,7 +40,7 @@ import { damp } from "./interpolate";
  */
 
 /** Look and timing of the cut (lengths in metres at the player's distance from the camera). */
-export const SEE_THROUGH = {
+const SEE_THROUGH = {
     /** Circle radius around the player's chest, on screen, once fully open. */
     radius: 2.4,
     /** Outer share of the radius that fades softly back to solid. */
@@ -58,7 +58,7 @@ export const SEE_THROUGH = {
 } as const;
 
 /**
- * Draw order in three's transparent pass: after everything else there (ground pads use 1-2),
+ * Draw order in three's transparent pass: after everything else there (ground markers),
  * so it all shows through the cut. Depth passes first, then the buildings, then their contents.
  */
 export const SEE_THROUGH_RENDER_ORDER = { depth: 10, building: 11, contents: 12 } as const;

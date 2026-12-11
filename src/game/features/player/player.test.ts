@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer } from "@/game/root/simulate";
-import { getBoothPoints } from "@/game/features/marketplace";
+import { advanceSeconds, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { hireWorker } from "@/game/features/staff";
+import type { Game } from "@/game/state/game";
 import { setMoveIntent } from ".";
 
-function countSteps(game: ReturnType<typeof createGame>) {
+function countSteps(game: Game) {
     const feet: string[] = [];
     game.events.on("playerStepped", ({ foot }) => feet.push(foot));
     return feet;
@@ -61,7 +61,7 @@ describe("footsteps of other people", () => {
 
     it("customers step as they walk in", () => {
         const game = createGame({ seed: 7 });
-        placePlayer(game, getBoothPoints("booth_1").operator); // an open booth brings customers
+        placeAtBooth(game, "booth_1"); // an open booth brings customers
         let steps = 0;
         game.events.on("personStepped", () => steps++);
         advanceSeconds(game, 30);

@@ -1,12 +1,13 @@
 export {
-    createStaffState,
     createStaffWorld,
+    getGathererCatchProgress,
     getWorkerEntity,
+    getWorkerStatus,
     hireWorker,
-    isWorkerHired,
     restoreWorkers,
     staffSystem,
-    workerInventoryId,
 } from "./staff";
-export { getWorkerLevel, upgradeWorker } from "./workerLevels";
+export type { WorkerStatus } from "./staff";
+export { createStaffState, getWorkerLevel, isWorkerHired } from "./staffState";
+export { upgradeWorker } from "./workerLevels";
 export type { UpgradeFailure } from "./workerLevels";

@@ -2,15 +2,12 @@
 
 import { useState } from "react";
 import { useStore } from "zustand";
-import { RESOURCES, type ResourceId } from "@/game/content/resources";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { useTranslation } from "@/game/core/i18n/i18n";
-import { keysOf } from "@/game/core/records";
 import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
 import { getCount, getInventory } from "@/game/features/inventory";
+import { PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
-import { PLAYER_INVENTORY } from "../player";
-
-const RESOURCE_IDS = keysOf(RESOURCES);
 
 /**
  * One resource the player carries: icon and count/capacity, red with "MAX" when the bag is
@@ -32,16 +29,14 @@ function CarriedResource({ game, resource }: { game: Game; resource: ResourceId 
             data-testid={`carry-${resource}`}
             data-count={count}
         >
-            <div className="hud-carry-slot__inner">
-                <div className={`hud-chip hud-carry${full ? " is-full" : ""}`}>
-                    <span className="hud-chip__icon" aria-hidden>
-                        {RESOURCE_VISUALS[resource].icon}
-                    </span>
-                    <span>
-                        {shown}/{capacity}
-                    </span>
-                    {full && <span className="hud-carry__max">{t("hud.max")}</span>}
-                </div>
+            <div className={`hud-chip hud-carry${full ? " is-full" : ""}`}>
+                <span className="hud-chip__icon" aria-hidden>
+                    {RESOURCE_VISUALS[resource].icon}
+                </span>
+                <span>
+                    {shown}/{capacity}
+                </span>
+                {full && <span className="hud-carry__max">{t("hud.max")}</span>}
             </div>
         </div>
     );

@@ -1,13 +1,14 @@
 import { BOOTH_IDS } from "@/game/content/buildings";
 import type { MilestoneId } from "@/game/content/purchases";
-import { keysOf } from "@/game/core/records";
-import { WORKERS } from "@/game/content/workers";
+import { WORKER_IDS } from "@/game/content/workers";
+import { getTotalEarned } from "@/game/features/economy";
 import { isBoothBuilt } from "@/game/features/marketplace";
 import { isWorkerHired } from "@/game/features/staff";
 import type { Game } from "@/game/state/game";
 import type { GameState, ProgressionState } from "@/game/state/gameState";
 
-const WORKER_IDS = keysOf(WORKERS);
+/** The level being played. The game has one so far. */
+export const CURRENT_LEVEL = 1;
 
 export function createProgressionState(): ProgressionState {
     return { levelComplete: false };
@@ -16,12 +17,12 @@ export function createProgressionState(): ProgressionState {
 export function isMilestoneReached(state: GameState, milestone: MilestoneId): boolean {
     switch (milestone) {
         case "first_sale":
-            return state.economy.totalEarned > 0;
+            return getTotalEarned(state) > 0;
     }
 }
 
 /** Level 1 goal: every booth built and every employee hired. */
-export function isFishingBusinessComplete(state: GameState): boolean {
+function isFishingBusinessComplete(state: GameState): boolean {
     return getFishingBusinessProgress(state) >= 1;
 }
 
@@ -38,5 +39,5 @@ export function progressionSystem(game: Game): void {
     const state = game.store.getState();
     if (state.progression.levelComplete || !isFishingBusinessComplete(state)) return;
     game.store.setState({ progression: { levelComplete: true } });
-    game.events.emit("levelCompleted", { level: 1 });
+    game.events.emit("levelCompleted", { level: CURRENT_LEVEL });
 }

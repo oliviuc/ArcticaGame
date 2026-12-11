@@ -1,29 +1,31 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
 import {
     maxWorkerLevel,
+    WORKER_IDS,
+    WORKER_TYPES,
     workerCapacity,
     WORKERS,
-    WORKER_TYPES,
     type WorkerId,
 } from "@/game/content/workers";
 import { i18n } from "@/game/core/i18n/i18n";
-import { keysOf } from "@/game/core/records";
+import { isMoving } from "@/game/core/movement/mover";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
-import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/resourceVisuals";
+import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
-import { getCount } from "@/game/features/inventory";
-import { getWorkerEntity, workerInventoryId } from "@/game/features/staff";
-import { STORAGE_INVENTORY } from "@/game/features/storage";
+import { getCount, workerInventoryId } from "@/game/features/inventory";
+import { getWorkerEntity, getWorkerStatus, type WorkerStatus } from "@/game/features/staff";
 import type { Game, SceneProps } from "@/game/state/game";
 import type { WorkerEntity } from "@/game/state/gameWorld";
 
-const WORKER_IDS = keysOf(WORKERS);
+/** Above a worker's head, clear of their fish stack. */
+const STATUS_Y = 2.5;
+/** Most units on a single-column back stack; bigger loads use two columns. */
+const NARROW_STACK_MAX = 10;
 
 const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId>> = {
     fisherman: "fisher",
@@ -31,7 +33,7 @@ const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId
 };
 
 function animationFor(entity: WorkerEntity): CharacterAnimation {
-    if (entity.x !== entity.prevX || entity.z !== entity.prevZ) return "walk";
+    if (isMoving(entity)) return "walk";
     switch (entity.phase) {
         case "gathering":
             return "holding-right";
@@ -44,39 +46,17 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
     }
 }
 
-type WorkerStatus = "world.storageFull" | "world.noFish";
+const STATUS_TEXT = {
+    storageFull: "world.storageFull",
+    noFish: "world.noFish",
+} as const satisfies Record<WorkerStatus, string>;
 
-/** A short status (text key) shown only when a worker is stuck waiting on something. */
-function statusFor(game: Game, entity: WorkerEntity): WorkerStatus | null {
-    if (entity.phase === "waitingForSpace") return "world.storageFull";
-    if (entity.phase === "waitingAtStorage") return "world.noFish";
-    if (entity.kind === "seller" && entity.phase === "selling") {
-        const def = WORKERS[entity.id];
-        if (def.type !== "salesperson") return null;
-        const state = game.store.getState();
-        const stock = getCount(state, `booth:${def.booth}`, "fish");
-        if (stock === 0 && getCount(state, STORAGE_INVENTORY, "fish") === 0) return "world.noFish";
-    }
-    return null;
-}
-
+/** A short status shown only while a worker is stuck waiting on something. */
 function StatusLabel({ game, worker }: { game: Game; worker: WorkerId }) {
-    const text = useRef<HTMLSpanElement>(null);
-    const status = useRef<WorkerStatus | null>(null);
-    const language = useRef("");
-    const read = () => {
-        const entity = getWorkerEntity(game, worker);
-        return entity ? statusFor(game, entity) : null;
-    };
-    useFrame(() => {
-        const next = read();
-        if (next === status.current && i18n.language === language.current) return;
-        status.current = next;
-        language.current = i18n.language;
-        if (text.current) text.current.textContent = next ? i18n.t(next) : "";
-    });
+    const status = () => getWorkerStatus(game, worker);
+    const text = useLiveText(status, (value) => (value ? i18n.t(STATUS_TEXT[value]) : ""));
     return (
-        <WorldLabel y={2.5} isVisible={() => status.current !== null}>
+        <WorldLabel y={STATUS_Y} isVisible={() => status() !== null}>
             <div className="status-bubble">
                 <span aria-hidden>⚠️</span> <span ref={text} />
             </div>
@@ -88,16 +68,12 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     const def = WORKERS[worker];
     /** Room for the most the worker will ever carry (their last upgrade level). */
     const capacity = workerCapacity(worker, maxWorkerLevel(worker));
-    const ground = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
-    const inventory = workerInventoryId({ id: worker });
+    const inventory = workerInventoryId(worker);
     const pose = (out: CharacterPose) => {
         const entity = getWorkerEntity(game, worker);
         out.visible = entity !== undefined;
         if (!entity) return;
-        interpolateMover(entity, clock.alpha, ground.current);
-        out.x = ground.current.x;
-        out.z = ground.current.z;
-        out.heading = ground.current.heading;
+        interpolateMover(entity, clock.alpha, out);
         out.animation = animationFor(entity);
     };
     return (
@@ -105,7 +81,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
             <ResourceStack
                 resource="fish"
                 capacity={capacity}
-                layout={capacity > 10 ? WIDE_BACK_STACK : BACK_STACK}
+                layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}
                 count={() => getCount(game.store.getState(), inventory, "fish")}
             />
             <StatusLabel game={game} worker={worker} />

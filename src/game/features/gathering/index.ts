@@ -1,10 +1,11 @@
 export {
     createGatheringWorld,
     findFreeGatherSpot,
-    GATHER_SPOT_IDS,
     getPlayerCatchProgress,
     getPlayerFishingSpot,
+    getSpotOwner,
     isGatherSpotFree,
+    isPlayerBlockedFull,
     playerGatheringSystem,
     stepGathering,
 } from "./gathering";

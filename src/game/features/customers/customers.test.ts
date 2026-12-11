@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { getPileCash } from "@/game/features/economy";
-import { addResource, getCount } from "@/game/features/inventory";
-import { getBoothPoints } from "@/game/features/marketplace";
+import { addResource } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer } from "@/game/root/simulate";
+import { advanceSeconds, AWAY, fishIn, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { countActiveCustomers } from ".";
 
 function operatingGame() {
     const game = createGame({ seed: 7 });
-    placePlayer(game, getBoothPoints("booth_1").operator);
+    placeAtBooth(game, "booth_1");
     return game;
 }
 
@@ -41,14 +40,14 @@ describe("customers", () => {
         const game = operatingGame();
         advanceSeconds(game, 15); // let a queue form
         addResource(game, "booth:booth_1", "fish", 20);
-        placePlayer(game, { x: 0, z: 0 }); // walk away: no operator
+        placePlayer(game, AWAY); // walk away: no operator
         advanceSeconds(game, 5);
         expect(game.store.getState().economy.totalEarned).toBe(0);
 
-        placePlayer(game, getBoothPoints("booth_1").operator);
+        placeAtBooth(game, "booth_1");
         advanceSeconds(game, 10);
         const state = game.store.getState();
-        const sold = 20 - getCount(state, "booth:booth_1", "fish");
+        const sold = 20 - fishIn(game, "booth:booth_1");
         expect(sold).toBeGreaterThan(0);
         // Payments wait on the booth's cash pile; the wallet only grows when collected.
         expect(getPileCash(state, "booth_1")).toBe(sold * 5);
@@ -62,7 +61,7 @@ describe("customers", () => {
         game.events.on("saleCompleted", () => sales++);
         advanceSeconds(game, 18); // the first customer walks in from the west edge
         expect(sales).toBeGreaterThan(0);
-        placePlayer(game, { x: 0, z: 0 });
+        placePlayer(game, AWAY);
         advanceSeconds(game, 60); // booth closed: queued customers wait, served ones leave
         const leaving = game.world.customers.slots.filter((c) => c.phase === "leaving");
         expect(leaving).toHaveLength(0);

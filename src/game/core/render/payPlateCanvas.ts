@@ -21,7 +21,7 @@ const FONT =
     'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 /** Look of every pay plate: see-through dark slab (soft on the snow), white corner marks, white icon, price. */
-export const PLATE_STYLE = {
+const PLATE_STYLE = {
     background: "rgba(40, 48, 60, 0.34)",
     paidFill: "rgba(108, 193, 91, 0.38)",
     border: "rgba(255, 255, 255, 0.7)",

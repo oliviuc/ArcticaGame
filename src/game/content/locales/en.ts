@@ -1,4 +1,4 @@
-import type { TutorialHintStep } from "../tutorial";
+import type { TutorialHintStep } from "@/game/content/tutorial";
 
 /**
  * English text: the reference catalog. Every other language must have the same keys

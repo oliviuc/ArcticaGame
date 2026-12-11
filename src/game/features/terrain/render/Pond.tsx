@@ -21,7 +21,6 @@ import {
     POND_FLOES,
     POND_SHORE,
     POND_WALL_BOTTOM_Y,
-    POND_WATER_Y,
     type ShorePoint,
 } from "./pondVisuals";
 
@@ -109,7 +108,7 @@ function createWater(): BufferGeometry {
     const depth = maxZ - minZ + 2;
     const geometry = new PlaneGeometry(width, depth, Math.ceil(width * 2), Math.ceil(depth * 2));
     geometry.rotateX(-Math.PI / 2);
-    geometry.translate((minX + maxX) / 2, POND_WATER_Y, (minZ + maxZ) / 2);
+    geometry.translate((minX + maxX) / 2, MAP.pond.waterY, (minZ + maxZ) / 2);
     const position = geometry.getAttribute("position");
     const colors = new Float32Array(position.count * 3);
     const shallow = new Color(POND_COLORS.shallow);
@@ -134,7 +133,7 @@ function Floes() {
         if (!m) return;
         const dummy = new Object3D();
         POND_FLOES.forEach((floe, i) => {
-            dummy.position.set(floe.x, POND_WATER_Y + 0.08, floe.z);
+            dummy.position.set(floe.x, MAP.pond.waterY + 0.08, floe.z);
             dummy.rotation.set(0, floe.rotation, 0);
             dummy.scale.set(floe.radius, 1, floe.radius * 0.8);
             dummy.updateMatrix();
@@ -175,13 +174,15 @@ function SwimmingFish() {
         if (!m) return;
         const t = clock.elapsedTime;
         const { dummy, matrix, flatten } = fishScratch;
-        POND_FISH.forEach((loop, i) => {
+        for (let i = 0; i < POND_FISH.length; i++) {
+            const loop = POND_FISH[i];
+            if (!loop) continue;
             const angle = loop.phase + t * loop.speed;
             const vx = -Math.sin(angle) * loop.radiusX * loop.speed;
             const vz = Math.cos(angle) * loop.radiusZ * loop.speed;
             dummy.position.set(
                 loop.x + Math.cos(angle) * loop.radiusX,
-                POND_WATER_Y + 0.02,
+                MAP.pond.waterY + 0.02,
                 loop.z + Math.sin(angle) * loop.radiusZ,
             );
             // The model's head points along -x; wiggle the tail a little.
@@ -190,7 +191,7 @@ function SwimmingFish() {
             dummy.updateMatrix();
             matrix.multiplyMatrices(dummy.matrix, flatten).multiply(fish.matrix);
             m.setMatrixAt(i, matrix);
-        });
+        }
         m.instanceMatrix.needsUpdate = true;
     });
 
@@ -220,7 +221,7 @@ export function Pond() {
             water: createWater(),
             wall: createWall(POND_SHORE),
             lip: createBand(POND_SHORE, 0, POND_COLORS.lipWidth, 0.014),
-            shoreIce: createBand(POND_SHORE, -POND_COLORS.shoreIceWidth, 0, POND_WATER_Y + 0.01),
+            shoreIce: createBand(POND_SHORE, -POND_COLORS.shoreIceWidth, 0, MAP.pond.waterY + 0.01),
         }),
         [],
     );

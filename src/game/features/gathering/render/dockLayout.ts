@@ -1,5 +1,4 @@
-import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
-import { keysOf } from "@/game/core/records";
+import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import type { PropPiece } from "@/game/core/render/MergedProps";
 
 interface Vec3 {
@@ -59,7 +58,7 @@ export function dockPose(spot: GatherSpotId): DockPose {
 /** Planks, rod holders and barrels for every dock, merged into one static mesh. */
 function dockPieces(): PropPiece[] {
     const pieces: PropPiece[] = [];
-    for (const spot of keysOf(GATHER_SPOTS)) {
+    for (const spot of GATHER_SPOT_IDS) {
         const { position } = GATHER_SPOTS[spot];
         const pose = dockPose(spot);
         for (const along of DOCK.plankCentres) {

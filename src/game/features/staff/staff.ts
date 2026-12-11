@@ -2,27 +2,25 @@ import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { BALANCE } from "@/game/content/balance";
 import { MAP, ROUTES } from "@/game/content/map";
 import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
-import { beginStep, createRouteWalker, setRoute, takeStride } from "@/game/core/movement/mover";
+import {
+    beginStep,
+    createRouteWalker,
+    NO_ROUTE,
+    setRoute,
+    takeStride,
+} from "@/game/core/movement/mover";
 import { fail, OK, type Result } from "@/game/core/result";
+import { boothInventoryId, getCount } from "@/game/features/inventory";
 import { getBoothPoints, setBoothStaffed } from "@/game/features/marketplace";
+import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
-import type { GameState, StaffState } from "@/game/state/gameState";
 import type { StaffWorld, WorkerEntity } from "@/game/state/gameWorld";
-import { stepGatherer, workerInventoryId } from "./gathererWorker";
+import { stepGatherer } from "./gathererWorker";
 import { stepSeller } from "./sellerWorker";
-
-export { workerInventoryId };
-
-export function createStaffState(): StaffState {
-    return { hired: [], levels: {} };
-}
+import { isWorkerHired } from "./staffState";
 
 export function createStaffWorld(): StaffWorld {
     return { workers: [] };
-}
-
-export function isWorkerHired(state: GameState, worker: WorkerId): boolean {
-    return state.staff.hired.includes(worker);
 }
 
 /** Workplace position: the fishing spot or the booth's operator spot. */
@@ -47,7 +45,7 @@ function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
         kind === "gatherer"
             ? { ...walker, id: worker, kind, phase: "walkingToSpot", timer: 0 }
             : { ...walker, id: worker, kind, phase: "walkingToBooth", timer: 0 };
-    setRoute(entity, arriving ? ROUTES[def.arrivalRoute] : [], workplace.x, workplace.z);
+    setRoute(entity, arriving ? ROUTES[def.arrivalRoute] : NO_ROUTE, workplace.x, workplace.z);
     game.world.staff.workers.push(entity);
     if (def.type === "salesperson") setBoothStaffed(game, def.booth);
 }
@@ -78,6 +76,34 @@ export function staffSystem(game: Game, dt: number): void {
     }
 }
 
+/** Why a worker is stuck waiting, shown above their head. */
+export type WorkerStatus = "storageFull" | "noFish";
+
+/** A worker's status while they are stuck waiting on something, else null. */
+export function getWorkerStatus(game: Game, worker: WorkerId): WorkerStatus | null {
+    const entity = getWorkerEntity(game, worker);
+    if (!entity) return null;
+    if (entity.phase === "waitingForSpace") return "storageFull";
+    if (entity.phase === "waitingAtStorage") return "noFish";
+    const def = WORKERS[worker];
+    if (entity.phase === "selling" && def.type === "salesperson") {
+        const state = game.store.getState();
+        const boothEmpty = getCount(state, boothInventoryId(def.booth), "fish") === 0;
+        if (boothEmpty && getCount(state, STORAGE_INVENTORY, "fish") === 0) return "noFish";
+    }
+    return null;
+}
+
+/** 0..1 progress of a gatherer's current catch, or null while they aren't gathering. */
+export function getGathererCatchProgress(game: Game, worker: WorkerId): number | null {
+    const entity = getWorkerEntity(game, worker);
+    const def = WORKERS[worker];
+    if (entity?.phase !== "gathering" || def.type !== "fisherman") return null;
+    return entity.timer / WORKER_TYPES[def.type].gatherInterval;
+}
+
+/** The hired worker's entity, or undefined while they aren't hired. */
 export function getWorkerEntity(game: Game, worker: WorkerId): WorkerEntity | undefined {
-    return game.world.staff.workers.find((entity) => entity.id === worker);
+    for (const entity of game.world.staff.workers) if (entity.id === worker) return entity;
+    return undefined;
 }

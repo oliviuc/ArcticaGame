@@ -14,9 +14,9 @@ import {
 } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
 import { depositCash } from "@/game/features/economy";
-import { getCount, removeResource } from "@/game/features/inventory";
+import { boothInventoryId, getCount, removeResource } from "@/game/features/inventory";
 import {
-    boothInventoryId,
+    countBuiltBooths,
     getBoothPoints,
     getQueueSlotZ,
     isBoothBuilt,
@@ -64,13 +64,13 @@ export function createCustomersWorld(): CustomersWorld {
 }
 
 function spawnInterval(game: Game): number {
-    const built = game.store.getState().marketplace.built.length;
+    const built = countBuiltBooths(game.store.getState());
     const table = BALANCE.customers.spawnIntervalByBooths;
     return table[Math.min(Math.max(built, 1), table.length) - 1] ?? table[0];
 }
 
 /** Open booth with room in line; prefers short queues and booths that have stock. */
-export function chooseBooth(game: Game): BoothId | null {
+function chooseBooth(game: Game): BoothId | null {
     const { queues } = game.world.customers;
     const state = game.store.getState();
     let best: BoothId | null = null;
@@ -80,7 +80,8 @@ export function chooseBooth(game: Game): BoothId | null {
         const length = queues[booth].length;
         if (length >= BALANCE.customers.maxQueue) continue;
         const stock = getCount(state, boothInventoryId(booth), "fish");
-        const score = length + (stock > 0 ? 0 : 1.5) + game.rng.next() * 0.1;
+        const { emptyBoothPenalty, choiceJitter } = BALANCE.customers;
+        const score = length + (stock > 0 ? 0 : emptyBoothPenalty) + game.rng.next() * choiceJitter;
         if (score < bestScore) {
             bestScore = score;
             best = booth;
@@ -120,7 +121,7 @@ function trySpawn(game: Game): boolean {
     return true;
 }
 
-function spawnSystem(game: Game, dt: number): void {
+function stepSpawning(game: Game, dt: number): void {
     const world = game.world.customers;
     const interval = spawnInterval(game);
     world.spawnTimer = Math.min(world.spawnTimer + dt, interval);
@@ -172,8 +173,8 @@ export function isBoothServing(game: Game, booth: BoothId): boolean {
     return game.world.customers.serveTimers[booth] > 0;
 }
 
-/** Serves the customer at the front of each operated booth: one transaction per second. */
-function serveSystem(game: Game, dt: number): void {
+/** Serves the customer at the front of each operated booth, one transaction at a time. */
+function stepServing(game: Game, dt: number): void {
     const world = game.world.customers;
     const state = game.store.getState();
     for (const booth of BOOTH_IDS) {
@@ -209,14 +210,14 @@ export function customersSystem(game: Game, dt: number): void {
     for (const customer of game.world.customers.slots) {
         if (customer.phase !== "inactive") beginStep(customer);
     }
-    spawnSystem(game, dt);
+    stepSpawning(game, dt);
     for (const customer of game.world.customers.slots) {
         moveCustomer(customer, dt);
         if (customer.phase === "inactive") continue;
         const foot = takeStride(customer, BALANCE.strideLength);
         if (foot) game.events.emit("personStepped", { foot, x: customer.x, z: customer.z });
     }
-    serveSystem(game, dt);
+    stepServing(game, dt);
 }
 
 /** 0..1 progress of the booth's running transaction, for the counter progress ring. */

@@ -34,11 +34,6 @@ body {
         env(safe-area-inset-left);
     box-sizing: border-box;
     background: var(--shell-bg);
-}
-
-/* ---------- Game: canvas and overlays ---------- */
-
-.game-shell {
     font-family:
         ui-rounded,
         "SF Pro Rounded",
@@ -53,10 +48,15 @@ body {
     --accent: #ffb020;
     --good: #2fb36a;
     --bad: #e5484d;
-    /* Currency colours: mirror CASH_COLORS in src/game/core/render/cashVisuals.ts. */
-    --cash-paper: #6cc15b;
+    /* Currency ink: mirrors CASH_COLORS in src/game/core/render/cashVisuals.ts. */
     --cash-ink: #2f6f33;
+    /* Overshooting ease for things that pop in. */
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    /* Top edge of the HUD and the menu button, below the notch. */
+    --hud-top: calc(env(safe-area-inset-top) + 10px);
 }
+
+/* ---------- Game: canvas and overlays ---------- */
 
 .game-canvas {
     position: absolute !important;
@@ -125,7 +125,7 @@ body {
     position: absolute;
     inset: 0 0 auto 0;
     z-index: 60;
-    padding: calc(env(safe-area-inset-top) + 10px) 12px 0;
+    padding: var(--hud-top) 12px 0;
     pointer-events: none;
     display: grid;
     gap: 8px;
@@ -203,7 +203,7 @@ body {
     transition:
         margin-bottom 180ms ease,
         opacity 140ms ease,
-        transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+        transform 220ms var(--spring),
         visibility 0s;
 }
 
@@ -290,11 +290,6 @@ body {
 
 /* ---------- Menu (top right) ---------- */
 
-.game-shell {
-    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --menu-top: calc(env(safe-area-inset-top) + 10px);
-}
-
 .game-menu {
     position: absolute;
     inset: 0;
@@ -320,7 +315,7 @@ body {
 /* Hamburger that folds into an X. */
 .menu-toggle {
     position: absolute;
-    top: var(--menu-top);
+    top: var(--hud-top);
     right: 12px;
     display: grid;
     place-items: center;
@@ -371,12 +366,12 @@ body {
 /* The panel grows out of the button with a springy overshoot; its rows follow in turn. */
 .game-menu__panel {
     position: absolute;
-    top: calc(var(--menu-top) + 60px);
+    top: calc(var(--hud-top) + 60px);
     right: 12px;
     display: grid;
     gap: 10px;
     width: min(320px, calc(100% - 24px));
-    max-height: calc(100% - var(--menu-top) - 72px - env(safe-area-inset-bottom));
+    max-height: calc(100% - var(--hud-top) - 72px - env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
     touch-action: pan-y;
@@ -912,8 +907,7 @@ body {
     box-shadow: 0 2px 6px rgb(16 50 74 / 0.25);
 }
 
-.label-chip.is-full,
-.label-chip.is-empty {
+.label-chip.is-warning {
     background: var(--bad);
     color: #fff;
 }

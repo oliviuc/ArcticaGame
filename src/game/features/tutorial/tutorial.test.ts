@@ -4,10 +4,8 @@ import { PURCHASES } from "@/game/content/purchases";
 import { depositCash } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer } from "@/game/root/simulate";
+import { advanceSeconds, AWAY, placePlayer } from "@/game/root/simulate";
 import { getTutorialHintStep, getTutorialTarget } from ".";
-
-const AWAY = { x: 0, z: 0 };
 
 describe("tutorial", () => {
     it("asks the player to collect their first earnings before hiring", () => {

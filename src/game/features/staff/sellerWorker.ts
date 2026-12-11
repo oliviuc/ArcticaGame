@@ -1,37 +1,23 @@
 import { BALANCE } from "@/game/content/balance";
-import { MAP } from "@/game/content/map";
 import { WORKER_TYPES, type SellerWorkerDef } from "@/game/content/workers";
-import { followRoute, headingTowards, setRoute } from "@/game/core/movement/mover";
+import { followRoute, walkTo } from "@/game/core/movement/mover";
 import { isBoothServing } from "@/game/features/customers";
-import { getCount, stepTransferStream } from "@/game/features/inventory";
 import {
-    BOOTH_CAPACITY,
     boothInventoryId,
-    getBoothPoints,
-    setSellerPresent,
-} from "@/game/features/marketplace";
-import { getStorageSlot, STORAGE_INVENTORY } from "@/game/features/storage";
+    getCount,
+    getFreeSpace,
+    stepTransferStream,
+    workerInventoryId,
+} from "@/game/features/inventory";
+import { getBoothPoints, setSellerPresent } from "@/game/features/marketplace";
+import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import type { SellerEntity } from "@/game/state/gameWorld";
-import { workerInventoryId } from "./gathererWorker";
+import { sendToStorage, startAtStorage, startPhase } from "./workerRoutines";
 
-const NO_WAYPOINTS = [] as const;
-
-export function sendSellerToBooth(entity: SellerEntity, def: SellerWorkerDef): void {
-    const { operator } = getBoothPoints(def.booth);
+function sendToBooth(entity: SellerEntity, def: SellerWorkerDef): void {
     entity.phase = "walkingToBooth";
-    setRoute(entity, NO_WAYPOINTS, operator.x, operator.z);
-}
-
-function sendToStorage(entity: SellerEntity, def: SellerWorkerDef): void {
-    const slot = getStorageSlot("seller", def.storageSlot);
-    entity.phase = "walkingToStorage";
-    setRoute(entity, NO_WAYPOINTS, slot.x, slot.z);
-}
-
-function startPhase(entity: SellerEntity, phase: SellerEntity["phase"]): void {
-    entity.phase = phase;
-    entity.timer = 0;
+    walkTo(entity, getBoothPoints(def.booth).operator);
 }
 
 /**
@@ -46,11 +32,12 @@ export function stepSeller(
     dt: number,
 ): void {
     const type = WORKER_TYPES[def.type];
-    const inventory = workerInventoryId(entity);
+    const inventory = workerInventoryId(entity.id);
     const boothInventory = boothInventoryId(def.booth);
     const state = game.store.getState();
     const carried = getCount(state, inventory, "fish");
     const stock = getCount(state, boothInventory, "fish");
+    const boothSpace = getFreeSpace(state, boothInventory);
     const inStorage = getCount(state, STORAGE_INVENTORY, "fish");
     const interval = BALANCE.transfers.interval;
 
@@ -77,7 +64,7 @@ export function stepSeller(
             break;
         }
         case "selling": {
-            if (carried > 0 && stock < BOOTH_CAPACITY) {
+            if (carried > 0 && boothSpace > 0) {
                 startPhase(entity, "restocking");
             } else if (
                 stock <= type.restockThreshold &&
@@ -89,25 +76,17 @@ export function stepSeller(
             break;
         }
         case "walkingToStorage": {
-            if (followRoute(entity, type.walkSpeed, dt)) {
-                startPhase(entity, "collecting");
-                entity.heading = headingTowards(
-                    entity.x,
-                    entity.z,
-                    MAP.storage.center.x,
-                    MAP.storage.center.z,
-                );
-            }
+            if (followRoute(entity, type.walkSpeed, dt)) startAtStorage(entity, "collecting");
             break;
         }
         case "collecting":
         case "waitingAtStorage": {
-            const wanted = Math.min(type.capacity, BOOTH_CAPACITY - stock) - carried;
+            const wanted = Math.min(type.capacity, boothSpace) - carried;
             if (wanted <= 0) {
-                sendSellerToBooth(entity, def);
+                sendToBooth(entity, def);
             } else if (inStorage === 0) {
                 // Nothing to fetch: deliver what we have, or wait here if the booth is empty too.
-                if (carried > 0 || stock > 0) sendSellerToBooth(entity, def);
+                if (carried > 0 || stock > 0) sendToBooth(entity, def);
                 else entity.phase = "waitingAtStorage";
             } else {
                 entity.phase = "collecting";
@@ -121,7 +100,7 @@ export function stepSeller(
                     "fish",
                 );
                 entity.timer = result.timer;
-                if (result.moved >= wanted) sendSellerToBooth(entity, def);
+                if (result.moved >= wanted) sendToBooth(entity, def);
             }
             break;
         }

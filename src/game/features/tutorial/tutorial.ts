@@ -1,14 +1,19 @@
 import { BOOTHS } from "@/game/content/buildings";
-import { CASH_PILE_IDS, CASH_PILES } from "@/game/content/cashPiles";
+import { CASH_PILES } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import type { TutorialHintStep, TutorialStepId } from "@/game/content/tutorial";
 import type { Point } from "@/game/core/math/vec2";
-import { getPileCash, getUncollectedCash } from "@/game/features/economy";
+import {
+    getFullestPile,
+    getMoney,
+    getTotalEarned,
+    getUncollectedCash,
+} from "@/game/features/economy";
 import { findFreeGatherSpot } from "@/game/features/gathering";
-import { getCount } from "@/game/features/inventory";
-import { boothInventoryId, getBoothPoints } from "@/game/features/marketplace";
+import { boothInventoryId, getCount } from "@/game/features/inventory";
+import { getBoothPoints } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getRemainingCost, isPurchaseAvailable } from "@/game/features/purchases";
 import { isWorkerHired } from "@/game/features/staff";
@@ -25,13 +30,13 @@ export function createTutorialState(): TutorialState {
 function nextStep(state: GameState): TutorialStepId | null {
     switch (state.tutorial.step) {
         case "catch_fish":
-            return getCount(state, PLAYER_INVENTORY, "fish") > 0 || state.economy.totalEarned > 0
+            return getCount(state, PLAYER_INVENTORY, "fish") > 0 || getTotalEarned(state) > 0
                 ? "sell_fish"
                 : null;
         case "sell_fish":
-            return state.economy.totalEarned > 0 ? "collect_cash" : null;
+            return getTotalEarned(state) > 0 ? "collect_cash" : null;
         case "collect_cash":
-            return state.economy.money > 0 || isWorkerHired(state, "fisherman_1")
+            return getMoney(state) > 0 || isWorkerHired(state, "fisherman_1")
                 ? "hire_fisherman"
                 : null;
         case "hire_fisherman":
@@ -73,24 +78,16 @@ function earningTarget(state: GameState): Point {
     return fishingTarget(state);
 }
 
-/** The pile holding the most uncollected cash, if any has some. */
+/** Where the most uncollected cash waits, if any pile has some. */
 function fullestPile(state: GameState): Point | null {
-    let best: Point | null = null;
-    let most = 0;
-    for (const pile of CASH_PILE_IDS) {
-        const cash = getPileCash(state, pile);
-        if (cash > most) {
-            most = cash;
-            best = CASH_PILES[pile].position;
-        }
-    }
-    return best;
+    const pile = getFullestPile(state);
+    return pile ? CASH_PILES[pile].position : null;
 }
 
 /** The pad when affordable, else the cash that would make it affordable, else earn more. */
 function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
     const cost = getRemainingCost(state, purchase);
-    const { money } = state.economy;
+    const money = getMoney(state);
     if (isPurchaseAvailable(state, purchase) && money >= cost) return PURCHASES[purchase].position;
     if (money + getUncollectedCash(state) >= cost)
         return fullestPile(state) ?? earningTarget(state);

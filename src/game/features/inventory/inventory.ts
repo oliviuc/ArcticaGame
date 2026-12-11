@@ -1,4 +1,5 @@
 import type { ResourceId } from "@/game/content/resources";
+import { isWholeAmount } from "@/game/core/math/amount";
 import { fail, OK, type Result } from "@/game/core/result";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory, InventoryId, ResourceCounts } from "@/game/state/gameState";
@@ -16,17 +17,17 @@ export function getInventory(state: GameState, id: InventoryId): Inventory {
     return state.inventories[id];
 }
 
-export function countOf(inventory: Inventory, resource: ResourceId): number {
+function countOf(inventory: Inventory, resource: ResourceId): number {
     return inventory.items[resource] ?? 0;
 }
 
-export function totalOf(inventory: Inventory): number {
+function totalOf(inventory: Inventory): number {
     let total = 0;
     for (const value of Object.values(inventory.items)) total += value;
     return total;
 }
 
-export function freeSpaceOf(inventory: Inventory): number {
+function freeSpaceOf(inventory: Inventory): number {
     return inventory.capacity - totalOf(inventory);
 }
 
@@ -36,10 +37,6 @@ export function getCount(state: GameState, id: InventoryId, resource: ResourceId
 
 export function getFreeSpace(state: GameState, id: InventoryId): number {
     return freeSpaceOf(state.inventories[id]);
-}
-
-function isValidAmount(amount: number): boolean {
-    return Number.isInteger(amount) && amount > 0;
 }
 
 function withCount(inventory: Inventory, resource: ResourceId, count: number): Inventory {
@@ -53,7 +50,7 @@ export function addResource(
     resource: ResourceId,
     amount: number,
 ): Result<AddFailure> {
-    if (!isValidAmount(amount)) return fail("invalid_amount");
+    if (!isWholeAmount(amount)) return fail("invalid_amount");
     const inventory = game.store.getState().inventories[id];
     if (freeSpaceOf(inventory) < amount) return fail("full");
     game.store.setState((s) => ({
@@ -72,7 +69,7 @@ export function removeResource(
     resource: ResourceId,
     amount: number,
 ): Result<RemoveFailure> {
-    if (!isValidAmount(amount)) return fail("invalid_amount");
+    if (!isWholeAmount(amount)) return fail("invalid_amount");
     const inventory = game.store.getState().inventories[id];
     const have = countOf(inventory, resource);
     if (have < amount) return fail("insufficient");
@@ -108,7 +105,7 @@ export function transferResource(
     resource: ResourceId,
     amount: number,
 ): Result<TransferFailure> {
-    if (!isValidAmount(amount)) return fail("invalid_amount");
+    if (!isWholeAmount(amount)) return fail("invalid_amount");
     if (from === to) return fail("same_inventory");
     const { inventories } = game.store.getState();
     const source = inventories[from];

@@ -1,19 +1,21 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
 import { BALANCE } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
-import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation } from "@/game/core/render/models";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
-import { getFreeSpace, getCount } from "@/game/features/inventory";
-import { PLAYER_INVENTORY } from "@/game/features/player";
+import { isPlayerBlockedFull } from "@/game/features/gathering";
+import { getCount, getFreeSpace } from "@/game/features/inventory";
+import { getPlayerActivity, PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game, SceneProps } from "@/game/state/game";
 import type { PlayerActivity } from "@/game/state/gameWorld";
+
+/** Above the player's head, clear of their fish stack. */
+const STATUS_Y = 2.55;
 
 const ANIMATIONS: Readonly<Record<PlayerActivity, CharacterAnimation>> = {
     idle: "idle",
@@ -28,34 +30,22 @@ const ANIMATIONS: Readonly<Record<PlayerActivity, CharacterAnimation>> = {
  */
 function PlayerStatus({ game }: { game: Game }) {
     const { t } = useTranslation();
-    const full = useRef<HTMLDivElement>(null);
-    useFrame(() => {
-        const isFull =
-            getFreeSpace(game.store.getState(), PLAYER_INVENTORY) === 0 &&
-            game.world.gathering.playerBlockedFull;
-        if (full.current) full.current.style.display = isFull ? "" : "none";
-    });
+    const isFull = () =>
+        isPlayerBlockedFull(game) && getFreeSpace(game.store.getState(), PLAYER_INVENTORY) === 0;
     return (
-        <WorldLabel y={2.55}>
+        <WorldLabel y={STATUS_Y} isVisible={isFull}>
             <div className="player-status">
-                <div ref={full} className="full-tag" style={{ display: "none" }}>
-                    {t("world.full")}
-                </div>
+                <div className="full-tag">{t("world.full")}</div>
             </div>
         </WorldLabel>
     );
 }
 
 export function PlayerCharacter({ game, clock }: SceneProps) {
-    const ground = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const pose = (out: CharacterPose) => {
-        const player = game.world.player;
-        interpolateMover(player, clock.alpha, ground.current);
+        interpolateMover(game.world.player, clock.alpha, out);
         out.visible = true;
-        out.x = ground.current.x;
-        out.z = ground.current.z;
-        out.heading = ground.current.heading;
-        out.animation = ANIMATIONS[player.activity];
+        out.animation = ANIMATIONS[getPlayerActivity(game)];
     };
     return (
         <AnimatedCharacter model="soldier" pose={pose}>

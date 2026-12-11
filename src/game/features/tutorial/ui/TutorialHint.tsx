@@ -3,7 +3,7 @@
 import { useStore } from "zustand";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import type { Game } from "@/game/state/game";
-import { getTutorialHintStep } from "../tutorial";
+import { getTutorialHintStep } from "@/game/features/tutorial";
 
 /** The current tutorial step as one short line under the HUD. Gone once the tutorial ends. */
 export function TutorialHint({ game }: { game: Game }) {

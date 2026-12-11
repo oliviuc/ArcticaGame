@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addResource, getCount } from "@/game/features/inventory";
+import { addResource } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds } from "@/game/root/simulate";
-import { getWorkerEntity, getWorkerLevel, hireWorker, upgradeWorker } from ".";
-
-function fishIn(game: ReturnType<typeof createGame>, id: Parameters<typeof getCount>[1]) {
-    return getCount(game.store.getState(), id, "fish");
-}
+import { advanceSeconds, fishIn } from "@/game/root/simulate";
+import {
+    getGathererCatchProgress,
+    getWorkerEntity,
+    getWorkerLevel,
+    getWorkerStatus,
+    hireWorker,
+    upgradeWorker,
+} from ".";
 
 describe("fisherman", () => {
     it("walks out, fishes until full, and delivers to storage", () => {
@@ -26,6 +29,8 @@ describe("fisherman", () => {
         advanceSeconds(game, 40);
         const worker = getWorkerEntity(game, "fisherman_1");
         expect(worker?.phase).toBe("waitingForSpace");
+        expect(getWorkerStatus(game, "fisherman_1")).toBe("storageFull");
+        expect(getGathererCatchProgress(game, "fisherman_1")).toBeNull();
         expect(fishIn(game, "worker:fisherman_1")).toBe(5);
         expect(fishIn(game, "storage")).toBe(100);
 
@@ -41,6 +46,28 @@ describe("fisherman", () => {
         expect(fishIn(game, "storage")).toBe(95);
         advanceSeconds(game, 6);
         expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("gathering");
+        expect(getWorkerStatus(game, "fisherman_1")).toBeNull();
+        const progress = getGathererCatchProgress(game, "fisherman_1");
+        expect(progress).toBeGreaterThanOrEqual(0);
+        expect(progress).toBeLessThan(1);
+    });
+});
+
+describe("worker status", () => {
+    it("is empty for workers who aren't hired", () => {
+        const game = createGame();
+        expect(getWorkerStatus(game, "salesperson_1")).toBeNull();
+        expect(getGathererCatchProgress(game, "fisherman_1")).toBeNull();
+    });
+
+    it("shows a salesperson with no fish anywhere to sell", () => {
+        const game = createGame();
+        hireWorker(game, "salesperson_1");
+        advanceSeconds(game, 20);
+        expect(getWorkerStatus(game, "salesperson_1")).toBe("noFish");
+        addResource(game, "storage", "fish", 10);
+        advanceSeconds(game, 0.1);
+        expect(getWorkerStatus(game, "salesperson_1")).toBeNull();
     });
 });
 

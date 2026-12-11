@@ -19,10 +19,6 @@ export function createStorageWorld(): StorageWorld {
     return { activePad: null, dwell: 0, transferTimer: 0 };
 }
 
-export function getStoragePadPosition(pad: StoragePad): Point {
-    return pad === "drop" ? MAP.storage.dropPad : MAP.storage.takePad;
-}
-
 /** Where a worker of the given kind stands to unload or load at storage. */
 export function getStorageSlot(kind: "gatherer" | "seller", index: number): Point {
     const slots = kind === "gatherer" ? MAP.storage.gathererSlots : MAP.storage.sellerSlots;

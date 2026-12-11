@@ -1,17 +1,17 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
 import { MAP } from "@/game/content/map";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { GroundPad } from "@/game/core/render/GroundPad";
+import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
+import { ResourceStack } from "@/game/core/render/ResourceStack";
+import { StockLabel } from "@/game/core/render/StockLabel";
+import type { StackLayout } from "@/game/core/render/UnitStack";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { getCount } from "@/game/features/inventory";
-import { ResourceStack } from "@/game/core/render/ResourceStack";
-import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
-import type { SceneProps } from "@/game/state/game";
 import { STORAGE_CAPACITY, STORAGE_INVENTORY } from "@/game/features/storage";
+import type { SceneProps } from "@/game/state/game";
 
 const { center, dropPad, takePad, padRadius } = MAP.storage;
 
@@ -21,28 +21,9 @@ const PILE_LAYOUT = {
     rows: 6,
     spacingX: 0.95,
     spacingZ: 0.56,
-    origin: [0, 0.32, -0.18] as const,
-};
-
-function StorageLabel({ game }: Pick<SceneProps, "game">) {
-    const text = useRef<HTMLSpanElement>(null);
-    const last = useRef(-1);
-    useFrame(() => {
-        const count = getCount(game.store.getState(), STORAGE_INVENTORY, "fish");
-        if (count === last.current || !text.current) return;
-        last.current = count;
-        text.current.textContent = `${count}/${STORAGE_CAPACITY}`;
-        text.current.parentElement?.classList.toggle("is-full", count >= STORAGE_CAPACITY);
-    });
-    return (
-        <WorldLabel y={3.6}>
-            <div className="label-chip">
-                <span aria-hidden>{RESOURCE_VISUALS.fish.icon}</span>
-                <span ref={text}>0/{STORAGE_CAPACITY}</span>
-            </div>
-        </WorldLabel>
-    );
-}
+    origin: [0, 0.32, -0.18],
+} satisfies StackLayout;
+const STOCK_LABEL_Y = 3.6;
 
 function PadLabel({ icon, text }: { icon: string; text: "world.store" | "world.take" }) {
     const { t } = useTranslation();
@@ -70,6 +51,7 @@ const SHELTER: readonly PropPiece[] = [
 /** The shared fish store: shelter, pile sized by the stored amount, and the player pads. */
 export function StorageYard({ game }: SceneProps) {
     const playerOn = (pad: "drop" | "take") => () => game.world.storage.activePad === pad;
+    const stored = () => getCount(game.store.getState(), STORAGE_INVENTORY, "fish");
     return (
         <group>
             <group position={[center.x, 0, center.z]}>
@@ -79,24 +61,30 @@ export function StorageYard({ game }: SceneProps) {
                         resource="fish"
                         capacity={STORAGE_CAPACITY}
                         layout={PILE_LAYOUT}
-                        count={() => getCount(game.store.getState(), STORAGE_INVENTORY, "fish")}
+                        count={stored}
                         insideSeeThrough
                     />
                 </group>
-                <StorageLabel game={game} />
+                <StockLabel
+                    resource="fish"
+                    capacity={STORAGE_CAPACITY}
+                    count={stored}
+                    y={STOCK_LABEL_Y}
+                    warnWhen="full"
+                />
             </group>
             <GroundPad
                 x={dropPad.x}
                 z={dropPad.z}
                 radius={padRadius}
-                color="#3fb0ff"
+                color={MARKER_COLORS.fish}
                 isActive={playerOn("drop")}
             />
             <GroundPad
                 x={takePad.x}
                 z={takePad.z}
                 radius={padRadius}
-                color="#ffb340"
+                color={MARKER_COLORS.take}
                 isActive={playerOn("take")}
             />
             <group position={[dropPad.x, 0, dropPad.z]}>

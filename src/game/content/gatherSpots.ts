@@ -1,4 +1,5 @@
 import type { Point } from "@/game/core/math/vec2";
+import { keysOf } from "@/game/core/records";
 import type { ResourceId } from "./resources";
 
 export interface GatherSpotDef {
@@ -44,3 +45,4 @@ export const GATHER_SPOTS = {
 } as const satisfies Record<string, GatherSpotDef>;
 
 export type GatherSpotId = keyof typeof GATHER_SPOTS;
+export const GATHER_SPOT_IDS = keysOf(GATHER_SPOTS);

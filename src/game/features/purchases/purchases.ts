@@ -1,17 +1,20 @@
 import { BALANCE } from "@/game/content/balance";
-import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
-import { keysOf } from "@/game/core/records";
+import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { amountPerStep, isWholeAmount } from "@/game/core/math/amount";
 import { fail, OK, type Result } from "@/game/core/result";
-import { spendMoney } from "@/game/features/economy";
+import { getMoney, spendMoney } from "@/game/features/economy";
 import { buildBooth } from "@/game/features/marketplace";
-import { facePlayerTowards, isPlayerWithin, markPlayerBusy } from "@/game/features/player";
+import {
+    facePlayerTowards,
+    isPlayerWalking,
+    isPlayerWithin,
+    markPlayerBusy,
+} from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
 import { hireWorker, upgradeWorker } from "@/game/features/staff";
 import type { Game } from "@/game/state/game";
 import type { GameState, PurchasesState } from "@/game/state/gameState";
 import type { PurchasesWorld } from "@/game/state/gameWorld";
-
-export const PURCHASE_IDS = keysOf(PURCHASES);
 
 export type PayFailure = "invalid_amount" | "unavailable" | "insufficient_funds" | "overpay";
 
@@ -31,20 +34,27 @@ export function getRemainingCost(state: GameState, purchase: PurchaseId): number
     return Math.max(0, PURCHASES[purchase].cost - getPaid(state, purchase));
 }
 
-export function isPurchaseComplete(state: GameState, purchase: PurchaseId): boolean {
+function isPurchaseComplete(state: GameState, purchase: PurchaseId): boolean {
     return getRemainingCost(state, purchase) === 0;
 }
 
 /** Shown in the world and payable: requirements met and not yet bought. */
 export function isPurchaseAvailable(state: GameState, purchase: PurchaseId): boolean {
     if (isPurchaseComplete(state, purchase)) return false;
-    return PURCHASES[purchase].requires.every((requirement) =>
-        "purchase" in requirement
-            ? isPurchaseComplete(state, requirement.purchase)
-            : isMilestoneReached(state, requirement.milestone),
-    );
+    for (const requirement of PURCHASES[purchase].requires) {
+        const met =
+            "purchase" in requirement
+                ? isPurchaseComplete(state, requirement.purchase)
+                : isMilestoneReached(state, requirement.milestone);
+        if (!met) return false;
+    }
+    return true;
 }
 
+/**
+ * Content guarantees each effect can apply (requirements chain hires before upgrades, and a
+ * purchase completes only once), so their results are not checked here.
+ */
 function applyEffect(game: Game, purchase: PurchaseId): void {
     const effect = PURCHASES[purchase].effect;
     switch (effect.kind) {
@@ -70,7 +80,7 @@ export function payTowardsPurchase(
     amount: number,
 ): Result<PayFailure> {
     const state = game.store.getState();
-    if (!Number.isInteger(amount) || amount <= 0) return fail("invalid_amount");
+    if (!isWholeAmount(amount)) return fail("invalid_amount");
     if (!isPurchaseAvailable(state, purchase)) return fail("unavailable");
     if (amount > getRemainingCost(state, purchase)) return fail("overpay");
     const spent = spendMoney(game, amount);
@@ -91,8 +101,8 @@ function padUnderPlayer(game: Game, state: GameState): PurchaseId | null {
     for (const purchase of PURCHASE_IDS) {
         const def = PURCHASES[purchase];
         if (
-            isPurchaseAvailable(state, purchase) &&
-            isPlayerWithin(game, def.position, def.radius)
+            isPlayerWithin(game, def.position, def.radius) &&
+            isPurchaseAvailable(state, purchase)
         ) {
             return purchase;
         }
@@ -119,15 +129,15 @@ export function purchasesSystem(game: Game, dt: number): void {
         world.justCompleted = null;
     }
     if (!pad) return;
-    if (game.world.player.activity === "walking" || state.economy.money <= 0) {
+    const money = getMoney(state);
+    if (isPlayerWalking(game) || money <= 0) {
         world.dwell = 0;
         return;
     }
     world.dwell += dt;
     if (world.dwell < BALANCE.purchases.holdSeconds) return;
-    const cost = PURCHASES[pad].cost;
-    const rate = Math.max(1, Math.ceil((cost * dt) / BALANCE.purchases.fillSeconds));
-    const amount = Math.min(rate, getRemainingCost(state, pad), state.economy.money);
+    const rate = amountPerStep(PURCHASES[pad].cost, BALANCE.purchases.fillSeconds, dt);
+    const amount = Math.min(rate, getRemainingCost(state, pad), money);
     if (payTowardsPurchase(game, pad, amount).ok) {
         markPlayerBusy(game, "working");
         facePlayerTowards(game, PURCHASES[pad].position);

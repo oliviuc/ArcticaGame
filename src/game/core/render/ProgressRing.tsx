@@ -3,6 +3,27 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { DoubleSide, type Group, type Mesh } from "three";
+import { GROUND_MARKER } from "./groundMarkers";
+
+/** Segments in every progress ring; the fill is drawn one whole segment at a time. */
+export const RING_SEGMENTS = 48;
+const FADED_OPACITY = 0.35;
+
+/**
+ * The geometry of a ring that fills clockwise from the top. Put it on a mesh laid face-down
+ * (`rotation-x={Math.PI / 2}`) so increasing angles run clockwise on screen, then drive it
+ * with `setRingFill`.
+ */
+export function RingFillGeometry({ inner, outer }: { inner: number; outer: number }) {
+    return <ringGeometry args={[inner, outer, RING_SEGMENTS, 1, -Math.PI / 2, Math.PI * 2]} />;
+}
+
+/** Shows the first `progress` (0..1) of a `RingFillGeometry`; hides the mesh at 0. */
+export function setRingFill(mesh: Mesh, progress: number): void {
+    const segments = Math.round(Math.min(Math.max(progress, 0), 1) * RING_SEGMENTS);
+    mesh.visible = segments > 0;
+    mesh.geometry.setDrawRange(0, segments * 6); // two triangles per segment
+}
 
 interface ProgressRingProps {
     readonly x: number;
@@ -17,9 +38,6 @@ interface ProgressRingProps {
     readonly progress: () => number | null;
 }
 
-const SEGMENTS = 48;
-const FADED_OPACITY = 0.35;
-
 /**
  * A loading ring on the ground around a spot (like the fishing hole's ice ring, but readable
  * on snow): faded when idle, filling clockwise as the work there progresses.
@@ -33,15 +51,13 @@ export function ProgressRing({ x, z, inner, outer, color, progress }: ProgressRi
         if (!g || !f) return;
         const value = progress();
         g.visible = value !== null;
-        if (value === null) return;
-        const segments = Math.round(Math.min(Math.max(value, 0), 1) * SEGMENTS);
-        f.visible = segments > 0;
-        f.geometry.setDrawRange(0, segments * 6); // two triangles per segment
+        if (value !== null) setRingFill(f, value);
     });
+    const { height, renderOrder } = GROUND_MARKER;
     return (
-        <group ref={group} position={[x, 0.04, z]} visible={false}>
-            <mesh rotation-x={-Math.PI / 2} renderOrder={3}>
-                <ringGeometry args={[inner, outer, SEGMENTS]} />
+        <group ref={group} position={[x, height.ring, z]} visible={false}>
+            <mesh rotation-x={-Math.PI / 2} renderOrder={renderOrder.ringBase}>
+                <ringGeometry args={[inner, outer, RING_SEGMENTS]} />
                 <meshBasicMaterial
                     color={color}
                     transparent
@@ -50,9 +66,13 @@ export function ProgressRing({ x, z, inner, outer, color, progress }: ProgressRi
                     toneMapped={false}
                 />
             </mesh>
-            {/* Laid face-down (+PI/2) so increasing angles run clockwise on screen. */}
-            <mesh ref={fill} position-y={0.005} rotation-x={Math.PI / 2} renderOrder={4}>
-                <ringGeometry args={[inner, outer, SEGMENTS, 1, -Math.PI / 2, Math.PI * 2]} />
+            <mesh
+                ref={fill}
+                position-y={0.005}
+                rotation-x={Math.PI / 2}
+                renderOrder={renderOrder.ringFill}
+            >
+                <RingFillGeometry inner={inner} outer={outer} />
                 <meshBasicMaterial
                     color={color}
                     side={DoubleSide}

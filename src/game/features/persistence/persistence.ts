@@ -1,10 +1,11 @@
 import { BOOTHS, type BoothId } from "@/game/content/buildings";
 import { CASH_PILES } from "@/game/content/cashPiles";
-import { PURCHASES } from "@/game/content/purchases";
+import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
 import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
 import { maxWorkerLevel, workerCapacity, WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
+import { workerInventoryId } from "@/game/features/inventory";
 import type {
     CashPiles,
     GameState,
@@ -102,7 +103,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const [worker, level] of Object.entries(save.staff.levels)) {
         if (isKeyOf(WORKERS, worker)) raiseLevel(worker, level);
     }
-    for (const purchase of keysOf(PURCHASES)) {
+    for (const purchase of PURCHASE_IDS) {
         if (!isComplete(purchase)) continue;
         const effect = PURCHASES[purchase].effect;
         if (effect.kind === "build") built.add(effect.booth);
@@ -116,7 +117,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const [worker, level] of levels) {
         if (!hired.has(worker)) continue;
         staffLevels[worker] = level;
-        capacities.set(`worker:${worker}`, workerCapacity(worker, level));
+        capacities.set(workerInventoryId(worker), workerCapacity(worker, level));
     }
     const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) => {
         const capacity = capacities.get(id) ?? fresh.inventories[id].capacity;

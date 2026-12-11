@@ -3,9 +3,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Matrix4, type InstancedMesh } from "three";
+import { isMoving } from "@/game/core/movement/mover";
 import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
+import { GROUND_MARKER } from "@/game/core/render/groundMarkers";
 import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
 import type { CharacterModelId } from "@/game/core/render/models";
+import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
+import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import type { SceneProps } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
@@ -18,38 +22,30 @@ const CUSTOMER_MODELS: readonly CharacterModelId[] = [
     "shopperD",
 ];
 
+/** Above a customer's head: how many fish they still want. */
+const BUBBLE_Y = 2.35;
+
 function OrderBubble({ customer }: { customer: CustomerEntity }) {
-    const text = useRef<HTMLSpanElement>(null);
-    const last = useRef(-1);
-    useFrame(() => {
-        if (customer.remaining === last.current || !text.current) return;
-        last.current = customer.remaining;
-        text.current.textContent = `${customer.remaining}`;
-    });
+    const text = useLiveText(() => customer.remaining, String);
     return (
         <WorldLabel
-            y={2.35}
+            y={BUBBLE_Y}
             isVisible={() => customer.phase === "approaching" || customer.phase === "queued"}
         >
             <div className="order-bubble">
-                <span aria-hidden>🐟</span>
-                <span ref={text}>{customer.remaining}</span>
+                <span aria-hidden>{RESOURCE_VISUALS.fish.icon}</span>
+                <span ref={text} />
             </div>
         </WorldLabel>
     );
 }
 
 function Customer({ clock, customer }: Pick<SceneProps, "clock"> & { customer: CustomerEntity }) {
-    const ground = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const pose = (out: CharacterPose) => {
         out.visible = customer.phase !== "inactive";
         if (!out.visible) return;
-        interpolateMover(customer, clock.alpha, ground.current);
-        out.x = ground.current.x;
-        out.z = ground.current.z;
-        out.heading = ground.current.heading;
-        const moving = customer.x !== customer.prevX || customer.z !== customer.prevZ;
-        out.animation = moving ? "walk" : "idle";
+        interpolateMover(customer, clock.alpha, out);
+        out.animation = isMoving(customer) ? "walk" : "idle";
     };
     return (
         <AnimatedCharacter
@@ -76,7 +72,8 @@ function drawShadows(
     for (const customer of slots) {
         if (customer.phase === "inactive") continue;
         interpolateMover(customer, alpha, pose);
-        mesh.setMatrixAt(count++, matrix.makeTranslation(pose.x, 0.03, pose.z).multiply(flat));
+        const y = GROUND_MARKER.height.pad;
+        mesh.setMatrixAt(count++, matrix.makeTranslation(pose.x, y, pose.z).multiply(flat));
     }
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
@@ -84,7 +81,7 @@ function drawShadows(
 
 /**
  * Soft round shadows for the whole crowd in one draw call. Measured: real shadow-map shadows
- * for 20 customers cost 40 draw calls and pushed a busy market over the 150 budget.
+ * cost 2 draw calls per customer and pushed a busy market over the 150 budget.
  */
 function CustomerShadows({ game, clock }: SceneProps) {
     const ref = useRef<InstancedMesh>(null);

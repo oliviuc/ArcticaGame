@@ -8,7 +8,8 @@ import {
     useTranslation,
     type Language,
 } from "@/game/core/i18n/i18n";
-import type { UiSoundId } from "./gameSounds";
+import type { UiFeedbackId } from "./gameSounds";
+import { GlobeIcon, RestartIcon, SoundIcon } from "./menuIcons";
 
 interface GameMenuProps {
     readonly open: boolean;
@@ -18,43 +19,8 @@ interface GameMenuProps {
     readonly onLanguageChange: (language: Language) => void;
     /** Called once the player confirmed; the save is wiped and a new game starts. */
     readonly onRestart: () => void;
-    readonly playSound: (id: UiSoundId) => void;
-}
-
-/** A light tap where phones support it (Android). iOS Safari has no vibration API. */
-function haptic(ms = 8) {
-    if ("vibrate" in navigator) navigator.vibrate(ms);
-}
-
-function SoundIcon({ muted }: { muted: boolean }) {
-    return (
-        <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" strokeLinejoin="round" />
-            {muted ? (
-                <path d="M16 9.5l5 5m0-5l-5 5" />
-            ) : (
-                <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11" />
-            )}
-        </svg>
-    );
-}
-
-function GlobeIcon() {
-    return (
-        <svg viewBox="0 0 24 24" aria-hidden>
-            <circle cx="12" cy="12" r="8.5" />
-            <path d="M3.5 12h17M12 3.5c-2.6 2.5-3.6 5.3-3.6 8.5s1 6 3.6 8.5c2.6-2.5 3.6-5.3 3.6-8.5S14.6 6 12 3.5z" />
-        </svg>
-    );
-}
-
-function RestartIcon() {
-    return (
-        <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M5 12a7 7 0 1 0 2.1-5" />
-            <path d="M5.5 3.5v4h4" />
-        </svg>
-    );
+    /** A sound and a light tap for each interaction. */
+    readonly playFeedback: (id: UiFeedbackId) => void;
 }
 
 /**
@@ -68,7 +34,7 @@ export function GameMenu({
     onMutedChange,
     onLanguageChange,
     onRestart,
-    playSound,
+    playFeedback,
 }: GameMenuProps) {
     const { t } = useTranslation();
     const language = useLanguage();
@@ -86,8 +52,7 @@ export function GameMenu({
     }
 
     const setOpen = (next: boolean) => {
-        playSound(next ? "open" : "close");
-        haptic();
+        playFeedback(next ? "open" : "close");
         onOpenChange(next);
     };
 
@@ -104,12 +69,12 @@ export function GameMenu({
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== "Escape") return;
             event.preventDefault();
-            playSound("close");
+            playFeedback("close");
             onOpenChange(false);
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [open, onOpenChange, playSound]);
+    }, [open, onOpenChange, playFeedback]);
 
     const languageIndex = LANGUAGE_IDS.indexOf(language);
 
@@ -175,8 +140,7 @@ export function GameMenu({
                         data-testid="menu-sound"
                         onClick={() => {
                             onMutedChange(!muted);
-                            playSound("toggle"); // after unmuting, so turning sound on is heard
-                            haptic();
+                            playFeedback("toggle"); // after unmuting, so turning sound on is heard
                         }}
                     >
                         <span className="menu-switch__knob" />
@@ -217,8 +181,7 @@ export function GameMenu({
                                 onClick={() => {
                                     if (id === language) return;
                                     onLanguageChange(id);
-                                    playSound("select");
-                                    haptic();
+                                    playFeedback("select");
                                 }}
                             >
                                 {LANGUAGES[id]}
@@ -235,8 +198,7 @@ export function GameMenu({
                         data-testid="menu-restart"
                         onClick={() => {
                             setConfirming(!confirming);
-                            playSound(confirming ? "close" : "warn");
-                            haptic(confirming ? 8 : 14);
+                            playFeedback(confirming ? "close" : "warn");
                         }}
                     >
                         <span className="menu-button__icon">
@@ -256,8 +218,7 @@ export function GameMenu({
                                     className="menu-button menu-button--neutral"
                                     onClick={() => {
                                         setConfirming(false);
-                                        playSound("close");
-                                        haptic();
+                                        playFeedback("close");
                                     }}
                                 >
                                     {t("menu.cancel")}
@@ -267,8 +228,7 @@ export function GameMenu({
                                     className="menu-button menu-button--danger"
                                     data-testid="menu-restart-confirm"
                                     onClick={() => {
-                                        playSound("confirm");
-                                        haptic(20);
+                                        playFeedback("confirm");
                                         onRestart();
                                     }}
                                 >

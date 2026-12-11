@@ -5,4 +5,3 @@ export {
     createTerrainWorld,
     distanceFromPond,
 } from "./terrain";
-export { POND_WATER_Y } from "./render/pondVisuals";

@@ -1,11 +1,14 @@
 import type { Vector3 } from "three";
-import { BOOTHS } from "@/game/content/buildings";
+import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
-import { isKeyOf } from "@/game/core/records";
-import { lerp } from "@/game/core/render/interpolate";
-import { WORKERS } from "@/game/content/workers";
+import { WORKER_IDS, type WorkerId } from "@/game/content/workers";
+import type { Mover } from "@/game/core/movement/mover";
+import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { boothInventoryId, workerInventoryId } from "@/game/features/inventory";
+import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getWorkerEntity } from "@/game/features/staff";
+import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game, RenderClock } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 
@@ -14,38 +17,43 @@ const BACK_HEIGHT = 1.6;
 const STORAGE_HEIGHT = 0.9;
 const COUNTER_HEIGHT = 1.3;
 
+const BOOTH_BY_INVENTORY = new Map<InventoryId, BoothId>(
+    BOOTH_IDS.map((booth) => [boothInventoryId(booth), booth]),
+);
+const WORKER_BY_INVENTORY = new Map<InventoryId, WorkerId>(
+    WORKER_IDS.map((worker) => [workerInventoryId(worker), worker]),
+);
+
 /**
  * Where each inventory "is" in the world right now, for transfer effects. Composes several
- * features' positions, so it lives in the game root.
+ * features' positions, so it lives in the game root. Allocation-free per call.
  */
 export function createAnchorResolver(game: Game, clock: RenderClock) {
+    const pose: GroundPose = { x: 0, z: 0, heading: 0 };
+    const onBack = (mover: Mover, out: Vector3) => {
+        interpolateMover(mover, clock.alpha, pose);
+        out.set(pose.x, BACK_HEIGHT, pose.z);
+    };
     return (inventory: InventoryId, out: Vector3): boolean => {
-        if (inventory === "player") {
-            const p = game.world.player;
-            out.set(lerp(p.prevX, p.x, clock.alpha), BACK_HEIGHT, lerp(p.prevZ, p.z, clock.alpha));
+        if (inventory === PLAYER_INVENTORY) {
+            onBack(game.world.player, out);
             return true;
         }
-        if (inventory === "storage") {
+        if (inventory === STORAGE_INVENTORY) {
             out.set(MAP.storage.center.x, STORAGE_HEIGHT, MAP.storage.center.z);
             return true;
         }
-        const [kind, id] = inventory.split(":");
-        if (kind === "booth" && id && isKeyOf(BOOTHS, id)) {
-            const { x, z } = BOOTHS[id].position;
+        const booth = BOOTH_BY_INVENTORY.get(inventory);
+        if (booth) {
+            const { x, z } = BOOTHS[booth].position;
             out.set(x, COUNTER_HEIGHT, z);
             return true;
         }
-        if (kind === "worker" && id && isKeyOf(WORKERS, id)) {
-            const entity = getWorkerEntity(game, id);
-            if (!entity) return false;
-            out.set(
-                lerp(entity.prevX, entity.x, clock.alpha),
-                BACK_HEIGHT,
-                lerp(entity.prevZ, entity.z, clock.alpha),
-            );
-            return true;
-        }
-        return false;
+        const worker = WORKER_BY_INVENTORY.get(inventory);
+        const entity = worker && getWorkerEntity(game, worker);
+        if (!entity) return false;
+        onBack(entity, out);
+        return true;
     };
 }
 

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Group } from "three";
 import { BOOTHS } from "@/game/content/buildings";
 import { PURCHASES } from "@/game/content/purchases";
+import { formatNumber } from "@/game/core/i18n/i18n";
 import { useLabelPortal } from "@/game/core/render/useLabelPortal";
 import { CashIcon } from "@/game/core/ui/CashIcon";
 import type { SceneProps } from "@/game/state/game";
@@ -13,6 +14,8 @@ import type { SceneProps } from "@/game/state/game";
 const POOL_SIZE = 8;
 const LIFETIME = 1.1;
 const RISE = 1.4;
+/** Share of the lifetime after which a popup fades out. */
+const FADE_FROM = 0.7;
 /** Start heights: above a booth's stock label, or above a pad's price card. */
 const START_HEIGHT = { cash: 4.1, done: 3.2 } as const;
 
@@ -26,6 +29,40 @@ interface Popup {
     kind: PopupKind;
     text: string;
     dirty: boolean;
+}
+
+/** Rises and fades every active popup; writes the DOM only for popups that changed. */
+function updatePopups(
+    popups: readonly Popup[],
+    groups: readonly (Group | null)[],
+    labels: readonly (HTMLDivElement | null)[],
+    texts: readonly (HTMLSpanElement | null)[],
+    delta: number,
+): void {
+    for (let i = 0; i < popups.length; i++) {
+        const popup = popups[i];
+        const group = groups[i];
+        const label = labels[i];
+        const text = texts[i];
+        if (!popup || !group || !label || !text) continue;
+        if (popup.dirty) {
+            popup.dirty = false;
+            text.textContent = popup.text;
+            label.classList.toggle("is-done", popup.kind === "done");
+            label.style.display = "";
+            label.style.opacity = "1";
+        }
+        if (!popup.active) continue;
+        popup.age += delta;
+        const t = popup.age / LIFETIME;
+        if (t >= 1) {
+            popup.active = false;
+            label.style.display = "none";
+            continue;
+        }
+        group.position.set(popup.x, START_HEIGHT[popup.kind] + t * RISE, popup.z);
+        if (t > FADE_FROM) label.style.opacity = String(1 - (t - FADE_FROM) / (1 - FADE_FROM));
+    }
 }
 
 /**
@@ -59,7 +96,7 @@ export function MoneyPopups({ game }: SceneProps) {
         };
         const offSale = game.events.on("saleCompleted", ({ booth, money }) => {
             const { x, z } = BOOTHS[booth].position;
-            show(x, z, "cash", `+${money}`);
+            show(x, z, "cash", `+${formatNumber(money)}`);
         });
         const offBuy = game.events.on("purchaseCompleted", ({ purchase }) => {
             const { x, z } = PURCHASES[purchase].position;
@@ -72,28 +109,7 @@ export function MoneyPopups({ game }: SceneProps) {
     }, [game, popups]);
 
     useFrame((_, delta) => {
-        popups.forEach((popup, i) => {
-            const group = groups.current[i];
-            const label = labels.current[i];
-            const text = texts.current[i];
-            if (!group || !label || !text) return;
-            if (popup.dirty) {
-                popup.dirty = false;
-                text.textContent = popup.text;
-                label.classList.toggle("is-done", popup.kind === "done");
-                label.style.display = "";
-            }
-            if (!popup.active) return;
-            popup.age += delta;
-            const t = popup.age / LIFETIME;
-            if (t >= 1) {
-                popup.active = false;
-                label.style.display = "none";
-                return;
-            }
-            group.position.set(popup.x, START_HEIGHT[popup.kind] + t * RISE, popup.z);
-            label.style.opacity = `${t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3}`;
-        });
+        updatePopups(popups, groups.current, labels.current, texts.current, delta);
     });
 
     return (

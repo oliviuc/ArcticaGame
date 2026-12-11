@@ -14,18 +14,16 @@ import { installDebugHandle } from "./debugHandle";
 import { GameCanvas } from "./GameCanvas";
 import { GameMenu } from "./GameMenu";
 import { createGameRuntime, type GameRuntime } from "./gameRuntime";
-import { connectGameSounds, type GameSounds, type UiSoundId } from "./gameSounds";
-import { Hud } from "./Hud";
-import { LoadingOverlay, LoadingScreen } from "./LoadingOverlay";
 import {
-    clearSave,
     loadLanguageSetting,
     loadMutedSetting,
-    loadSave,
     writeLanguageSetting,
     writeMutedSetting,
-    writeSave,
-} from "./saveStorage";
+} from "./deviceSettings";
+import { connectGameSounds, type GameSounds, type UiFeedbackId } from "./gameSounds";
+import { Hud } from "./Hud";
+import { LoadingOverlay, LoadingScreen } from "./LoadingOverlay";
+import { clearSave, loadSave, writeSave } from "./saveStorage";
 
 /**
  * Applies the language (the player's choice, else the browser's) before anything renders,
@@ -40,7 +38,7 @@ function startRuntime(): GameRuntime {
         seed: Date.now() % 2147483647,
         save: loaded.kind === "loaded" ? loaded.save : undefined,
     });
-    return createGameRuntime(game, writeSave);
+    return createGameRuntime(game, { write: writeSave, clear: clearSave });
 }
 
 const isPageHidden = () => document.visibilityState === "hidden";
@@ -78,8 +76,10 @@ export function Game() {
         };
     }, [runtime]);
 
+    // Connected once per runtime; later mute changes go through `changeMuted`.
+    const initiallyMuted = useRef(muted);
     useEffect(() => {
-        const connection = connectGameSounds(runtime.game);
+        const connection = connectGameSounds(runtime.game, { muted: initiallyMuted.current });
         sounds.current = connection;
         return () => {
             connection.dispose();
@@ -88,28 +88,23 @@ export function Game() {
     }, [runtime]);
 
     useEffect(() => {
-        sounds.current?.setMuted(muted);
-        writeMutedSetting(muted);
-    }, [muted]);
-
-    useEffect(() => {
         document.documentElement.lang = language;
     }, [language]);
 
     useEffect(() => installDebugHandle(runtime), [runtime]);
 
-    const playUiSound = useCallback((id: UiSoundId) => sounds.current?.playUi(id), []);
+    const playUiFeedback = useCallback((id: UiFeedbackId) => sounds.current?.playUi(id), []);
 
-    // Applied immediately (not only in the effect above) so the switch's own click is heard.
+    // Applied at once, so the switch's own click is heard after unmuting.
     const changeMuted = useCallback((next: boolean) => {
         sounds.current?.setMuted(next);
+        writeMutedSetting(next);
         setMuted(next);
     }, []);
 
     // Nothing is saved from here on; the new game starts after the screen fades over the old.
     const restart = useCallback(() => {
-        runtime.stopSaving();
-        clearSave();
+        runtime.discardSave();
         setMenuOpen(false);
         setRestarting(true);
     }, [runtime]);
@@ -129,7 +124,7 @@ export function Game() {
                 onMutedChange={changeMuted}
                 onLanguageChange={changeLanguage}
                 onRestart={restart}
-                playSound={playUiSound}
+                playFeedback={playUiFeedback}
             />
             <LoadingOverlay />
             {restarting && <LoadingScreen onCovered={() => window.location.reload()} />}

@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, SRGBColorSpace, type Mesh, type MeshBasicMaterial } from "three";
 import { formatNumber, i18n } from "@/game/core/i18n/i18n";
+import { GROUND_MARKER } from "./groundMarkers";
 import { drawPayPlate, PLATE_PIXELS_PER_METRE, type PayPlateView } from "./payPlateCanvas";
 import type { PlateIcon } from "./plateIcons";
 
@@ -119,9 +120,9 @@ export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: Pa
     return (
         <mesh
             ref={mesh}
-            position={[x, 0.03, z]}
+            position={[x, GROUND_MARKER.height.plate, z]}
             rotation-x={-Math.PI / 2}
-            renderOrder={1}
+            renderOrder={GROUND_MARKER.renderOrder.plate}
             visible={false}
         >
             <planeGeometry args={[width, depth]} />

@@ -1,3 +1,4 @@
+import { keysOf } from "@/game/core/records";
 import type { BoothId } from "./buildings";
 import type { GatherSpotId } from "./gatherSpots";
 import type { RouteId } from "./map";
@@ -118,6 +119,7 @@ export const WORKERS = {
 } as const satisfies Record<string, WorkerDef>;
 
 export type WorkerId = keyof typeof WORKERS;
+export const WORKER_IDS = keysOf(WORKERS);
 
 /** Highest level a worker can reach. Sellers have a single level. */
 export function maxWorkerLevel(worker: WorkerId): number {

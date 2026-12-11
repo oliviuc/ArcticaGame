@@ -1,28 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS } from "@/game/content/buildings";
-import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
+import { BOOTH_IDS, type BoothId } from "@/game/content/buildings";
+import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
-import { PURCHASES } from "@/game/content/purchases";
+import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import type { Point } from "@/game/core/math/vec2";
-import { getPileCash, getUncollectedCash } from "@/game/features/economy";
+import { getFullestPile, getMoney, getPileCash, getUncollectedCash } from "@/game/features/economy";
 import { findFreeGatherSpot } from "@/game/features/gathering";
-import { getCount, getFreeSpace } from "@/game/features/inventory";
-import { boothInventoryId, getBoothPoints, getBoothRuntime } from "@/game/features/marketplace";
-import { setMoveIntent } from "@/game/features/player";
-import { getRemainingCost, isPurchaseAvailable, PURCHASE_IDS } from "@/game/features/purchases";
+import { boothInventoryId, getCount, getFreeSpace } from "@/game/features/inventory";
+import { getBoothPoints, getBoothRuntime, isBoothBuilt } from "@/game/features/marketplace";
+import { PLAYER_INVENTORY, setMoveIntent } from "@/game/features/player";
+import { getRemainingCost, isPurchaseAvailable } from "@/game/features/purchases";
+import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
-import { createGame } from "./createGame";
-import { STEP_SECONDS } from "./simulate";
-import { stepGame } from "./createGame";
+import { createGame, stepGame } from "./createGame";
+import { advanceSeconds } from "./simulate";
 
 type Plan =
     | { kind: "fish" }
-    | { kind: "sell"; booth: (typeof BOOTH_IDS)[number] }
+    | { kind: "sell"; booth: BoothId }
     | { kind: "drop" }
     | { kind: "collect"; pile: CashPileId }
-    | { kind: "buy"; purchase: (typeof PURCHASE_IDS)[number] };
+    | { kind: "buy"; purchase: PurchaseId };
 
 function targetOf(game: Game, plan: Plan): Point {
     switch (plan.kind) {
@@ -103,13 +103,6 @@ function nextWaypoint(game: Game, target: Point): Point {
     return target;
 }
 
-function fullestPile(game: Game): CashPileId | null {
-    const state = game.store.getState();
-    const piles = CASH_PILE_IDS.filter((pile) => getPileCash(state, pile) > 0);
-    piles.sort((a, b) => getPileCash(state, b) - getPileCash(state, a));
-    return piles[0] ?? null;
-}
-
 /**
  * A simple player: buys what it can afford, collects cash when that makes something
  * affordable, otherwise fishes and sells by hand (collecting on the way to the pond).
@@ -120,17 +113,18 @@ function decide(game: Game): Plan {
     const available = PURCHASE_IDS.filter(
         (id) => PURCHASES[id].effect.kind !== "upgrade" && isPurchaseAvailable(state, id),
     ).sort((a, b) => getRemainingCost(state, a) - getRemainingCost(state, b));
-    const affordable = available.filter((id) => state.economy.money >= getRemainingCost(state, id));
+    const money = getMoney(state);
+    const affordable = available.filter((id) => money >= getRemainingCost(state, id));
     if (affordable[0]) return { kind: "buy", purchase: affordable[0] };
-    const pile = fullestPile(game);
+    const pile = getFullestPile(state);
     const cheapest = available[0];
-    const wealth = state.economy.money + getUncollectedCash(state);
+    const wealth = money + getUncollectedCash(state);
     if (pile && cheapest && wealth >= getRemainingCost(state, cheapest)) {
         return { kind: "collect", pile };
     }
-    const carried = getCount(state, "player", "fish");
+    const carried = getCount(state, PLAYER_INVENTORY, "fish");
     const unstaffed = BOOTH_IDS.find(
-        (b) => state.marketplace.built.includes(b) && !getBoothRuntime(game, b).staffed,
+        (b) => isBoothBuilt(state, b) && !getBoothRuntime(game, b).staffed,
     );
     if (carried > 0) return unstaffed ? { kind: "sell", booth: unstaffed } : { kind: "drop" };
     if (unstaffed && getCount(state, boothInventoryId(unstaffed), "fish") > 0) {
@@ -143,18 +137,21 @@ function isPlanDone(game: Game, plan: Plan): boolean {
     const state = game.store.getState();
     switch (plan.kind) {
         case "fish":
-            return getFreeSpace(state, "player") === 0;
+            return getFreeSpace(state, PLAYER_INVENTORY) === 0;
         case "sell":
             return (
-                getCount(state, "player", "fish") === 0 &&
+                getCount(state, PLAYER_INVENTORY, "fish") === 0 &&
                 getCount(state, boothInventoryId(plan.booth), "fish") === 0
             );
         case "drop":
-            return getCount(state, "player", "fish") === 0 || getFreeSpace(state, "storage") === 0;
+            return (
+                getCount(state, PLAYER_INVENTORY, "fish") === 0 ||
+                getFreeSpace(state, STORAGE_INVENTORY) === 0
+            );
         case "collect":
             return getPileCash(state, plan.pile) === 0;
         case "buy":
-            return !isPurchaseAvailable(state, plan.purchase) || state.economy.money === 0;
+            return !isPurchaseAvailable(state, plan.purchase) || getMoney(state) === 0;
     }
 }
 
@@ -201,7 +198,7 @@ describe("level 1 playthrough", () => {
         // Then it runs on its own: money keeps piling up at the booths with the player idle.
         setMoveIntent(game, 0, 0);
         const before = game.store.getState().economy;
-        for (let i = 0; i < 120 * 20; i++) stepGame(game, STEP_SECONDS);
+        advanceSeconds(game, 120);
         const after = game.store.getState().economy;
         expect(after.totalEarned - before.totalEarned).toBeGreaterThan(200);
         expect(getUncollectedCash(game.store.getState())).toBeGreaterThan(200);

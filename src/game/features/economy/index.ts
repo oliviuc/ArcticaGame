@@ -1,10 +1,11 @@
-export { createEconomyState, earnMoney, getMoney, spendMoney } from "./economy";
+export { createEconomyState, earnMoney, getMoney, getTotalEarned, spendMoney } from "./economy";
 export type { SpendFailure } from "./economy";
 export {
     cashCollectionSystem,
     collectCash,
     createEconomyWorld,
     depositCash,
+    getFullestPile,
     getPileCash,
     getUncollectedCash,
 } from "./cashPiles";

@@ -1,4 +1,5 @@
 import type { Point } from "@/game/core/math/vec2";
+import { keysOf } from "@/game/core/records";
 import type { BoothId } from "./buildings";
 import type { WorkerId } from "./workers";
 
@@ -157,3 +158,5 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
  * complete the level; upgrades are optional.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
+
+export const PURCHASE_IDS = keysOf(PURCHASES);

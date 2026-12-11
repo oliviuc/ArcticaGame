@@ -1,8 +1,8 @@
 export {
     addBuiltBoothObstacles,
     BOOTH_CAPACITY,
-    boothInventoryId,
     buildBooth,
+    countBuiltBooths,
     createMarketplaceState,
     createMarketplaceWorld,
     getBoothPoints,

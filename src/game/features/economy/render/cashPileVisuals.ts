@@ -1,5 +1,5 @@
 import { CASH_BUNDLE } from "@/game/core/render/cashVisuals";
-import type { StackLayout } from "@/game/core/render/resourceVisuals";
+import type { StackLayout } from "@/game/core/render/UnitStack";
 
 /**
  * Visual tuning for physical money. The amount on a pile is exact gameplay state; these only
@@ -43,10 +43,26 @@ export function pileTopFor(amount: number): number {
 /** Flying bills: seconds in the air, arc height (m) and how often payments throw one. */
 export const CASH_FX = {
     poolSize: 40,
-    deposit: { seconds: 0.4, arc: 1.2, startHeight: 1.3, staggerSeconds: 0.07, maxBills: 4 },
-    collect: { seconds: 0.3, arc: 0.9 },
-    payment: { seconds: 0.3, arc: 1.1, minIntervalMs: 90 },
+    /**
+     * A sale throws one bill per drawn bundle (at most `maxBills`) from the counter, a
+     * cascade `staggerSeconds` apart, scattered up to `scatter` m sideways.
+     */
+    deposit: {
+        seconds: 0.4,
+        arc: 1.2,
+        startHeight: 1.3,
+        staggerSeconds: 0.07,
+        maxBills: 4,
+        scatter: 0.5,
+        /** Bills land at least this high, so the first one lands on the ground, not in it. */
+        minLandingHeight: 0.05,
+    },
+    /** Bills shrink by this share as they reach the player, like being pocketed. */
+    collect: { seconds: 0.3, arc: 0.9, shrink: 0.35 },
+    payment: { seconds: 0.3, arc: 1.1, minIntervalMs: 90, landingHeight: 0.1 },
     /** Where bills reach a character (chest height). */
     characterHeight: 1.2,
+    /** Turns per flight around Y (radians), and the peak forward tilt mid-air. */
     spin: 7,
+    tilt: 0.6,
 } as const;

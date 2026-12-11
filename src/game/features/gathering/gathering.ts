@@ -1,10 +1,11 @@
 import { BALANCE } from "@/game/content/balance";
-import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
-import { WORKERS, type WorkerId } from "@/game/content/workers";
-import { keysOf } from "@/game/core/records";
+import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
+import { WORKER_IDS, WORKERS, type WorkerId } from "@/game/content/workers";
 import { addResource, getFreeSpace } from "@/game/features/inventory";
 import {
     facePlayerTowards,
+    getPlayerActivity,
+    isPlayerWalking,
     isPlayerWithin,
     markPlayerBusy,
     PLAYER_INVENTORY,
@@ -13,18 +14,20 @@ import type { Game } from "@/game/state/game";
 import type { GameState, InventoryId } from "@/game/state/gameState";
 import type { GatheringWorld } from "@/game/state/gameWorld";
 
-/** Spots in content order, which is also the order the player is guided to them. */
-export const GATHER_SPOT_IDS = keysOf(GATHER_SPOTS);
-
 /** The worker each spot belongs to (content), if any. */
 const SPOT_OWNERS: Partial<Record<GatherSpotId, WorkerId>> = {};
-for (const worker of keysOf(WORKERS)) {
+for (const worker of WORKER_IDS) {
     const def = WORKERS[worker];
     if (def.type === "fisherman") SPOT_OWNERS[def.spot] = worker;
 }
 
 export function createGatheringWorld(): GatheringWorld {
     return { playerSpot: null, playerProgress: 0, playerBlockedFull: false };
+}
+
+/** The worker whose workplace the spot is, if any. */
+export function getSpotOwner(spot: GatherSpotId): WorkerId | undefined {
+    return SPOT_OWNERS[spot];
 }
 
 /**
@@ -38,7 +41,8 @@ export function isGatherSpotFree(state: GameState, spot: GatherSpotId): boolean 
 
 /** The first free spot in content order (nearest the market), or null once all are taken. */
 export function findFreeGatherSpot(state: GameState): GatherSpotId | null {
-    return GATHER_SPOT_IDS.find((spot) => isGatherSpotFree(state, spot)) ?? null;
+    for (const spot of GATHER_SPOT_IDS) if (isGatherSpotFree(state, spot)) return spot;
+    return null;
 }
 
 export interface GatherStepResult {
@@ -105,7 +109,7 @@ export function playerGatheringSystem(game: Game, dt: number): void {
         state.playerBlockedFull = false;
     }
     if (!spot) return;
-    if (game.world.player.activity === "walking") {
+    if (isPlayerWalking(game)) {
         // Fishing needs the player to stand still; moving restarts the catch.
         state.playerProgress = 0;
         return;
@@ -134,7 +138,12 @@ export function playerGatheringSystem(game: Game, dt: number): void {
 
 /** The spot the player is fishing at right now, if any. */
 export function getPlayerFishingSpot(game: Game): GatherSpotId | null {
-    return game.world.player.activity === "fishing" ? game.world.gathering.playerSpot : null;
+    return getPlayerActivity(game) === "fishing" ? game.world.gathering.playerSpot : null;
+}
+
+/** The player stands at a spot but can't catch anything: their bag is full. */
+export function isPlayerBlockedFull(game: Game): boolean {
+    return game.world.gathering.playerBlockedFull;
 }
 
 /** 0..1 progress of the player's current catch, for the progress ring. */

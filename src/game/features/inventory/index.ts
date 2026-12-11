@@ -1,15 +1,12 @@
 export {
     addResource,
-    countOf,
     createInventory,
-    freeSpaceOf,
     getCount,
     getFreeSpace,
     getInventory,
     removeResource,
     setCapacity,
     stepTransferStream,
-    totalOf,
     transferResource,
 } from "./inventory";
 export type {
@@ -19,3 +16,4 @@ export type {
     TransferFailure,
     TransferStreamResult,
 } from "./inventory";
+export { boothInventoryId, workerInventoryId } from "./inventoryIds";

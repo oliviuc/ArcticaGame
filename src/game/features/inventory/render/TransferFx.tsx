@@ -2,89 +2,68 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Euler, Matrix4, Quaternion, Vector3, type InstancedMesh } from "three";
+import type { InstancedMesh, Matrix4, Vector3 } from "three";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
+import {
+    advanceFlight,
+    arcPosition,
+    createFlightPool,
+    launchFlight,
+    type ArcFlight,
+} from "@/game/core/render/arcFlights";
 import { getPropMesh, useProps } from "@/game/core/render/models";
+import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
+import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
 import type { SceneProps } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
-import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
 
 /** Writes the current world position of an inventory's holder into `out`. */
-export type AnchorResolver = (inventory: InventoryId, out: Vector3) => boolean;
-export type SourceResolver = (spot: GatherSpotId, out: Vector3) => void;
+type AnchorResolver = (inventory: InventoryId, out: Vector3) => boolean;
+type SourceResolver = (spot: GatherSpotId, out: Vector3) => void;
 
 interface TransferFxProps extends SceneProps {
     readonly resolveAnchor: AnchorResolver;
     readonly resolveSource: SourceResolver;
 }
 
-interface Flight {
-    active: boolean;
-    from: Vector3;
-    to: InventoryId;
-    t: number;
-    duration: number;
-    arc: number;
-    spin: number;
-}
+/** Flights land on an inventory's holder, who may be moving: `to` is refreshed every frame. */
+type UnitFlight = ArcFlight<{ holder: InventoryId }>;
 
-const POOL_SIZE = 48;
+/** Flying units: pool size, seconds in the air, arc heights (m) and tumbling (rad/flight). */
+const TRANSFER_FX = {
+    poolSize: 48,
+    transfer: { seconds: 0.3, arc: 1.1 },
+    /** Each extra fish of one catch flies a little later and higher, so they separate. */
+    catch: { seconds: 0.45, arc: 2.2, extraSeconds: 0.1, extraArc: 0.5 },
+    spin: { yaw: 6, roll: 4 },
+} as const;
 
-function createScratch() {
-    return {
-        target: new Vector3(),
-        position: new Vector3(),
-        scale: new Vector3(1, 1, 1),
-        euler: new Euler(),
-        quaternion: new Quaternion(),
-        matrix: new Matrix4(),
-    };
-}
-
-type Scratch = ReturnType<typeof createScratch>;
-
-function launchFlight(
-    flights: Flight[],
-    to: InventoryId,
-    duration: number,
-    arc: number,
-): Flight | null {
-    const flight = flights.find((f) => !f.active);
-    if (!flight) return null;
-    flight.active = true;
-    flight.to = to;
-    flight.t = 0;
-    flight.duration = duration;
-    flight.arc = arc;
-    flight.spin = Math.random() * Math.PI;
-    return flight;
-}
-
-function cancelFlight(flight: Flight): void {
-    flight.active = false;
-}
+/** Every unit that moves today is a fish. */
+const UNIT = RESOURCE_VISUALS.fish;
 
 /** Advances every active flight and writes the visible ones into the instanced mesh. */
 function drawFlights(
     mesh: InstancedMesh,
-    flights: Flight[],
-    scratch: Scratch,
+    flights: readonly UnitFlight[],
+    scratch: TransformScratch,
     delta: number,
     resolveAnchor: AnchorResolver,
     propMatrix: Matrix4,
 ): void {
     let count = 0;
     for (const flight of flights) {
-        if (!flight.active) continue;
-        flight.t += delta / flight.duration;
-        if (flight.t >= 1 || !resolveAnchor(flight.to, scratch.target)) {
+        if (!flight.active || !advanceFlight(flight, delta)) continue;
+        if (!resolveAnchor(flight.data.holder, flight.to)) {
             flight.active = false;
             continue;
         }
-        const t = flight.t;
-        scratch.position.lerpVectors(flight.from, scratch.target, t);
-        scratch.position.y += Math.sin(t * Math.PI) * flight.arc;
-        scratch.euler.set(Math.PI / 2, flight.spin + t * 6, t * 4);
+        const { t } = flight;
+        arcPosition(flight, scratch.position);
+        scratch.euler.set(
+            UNIT.flat[0],
+            flight.spin + t * TRANSFER_FX.spin.yaw,
+            t * TRANSFER_FX.spin.roll,
+        );
         scratch.quaternion.setFromEuler(scratch.euler);
         scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
         mesh.setMatrixAt(count++, scratch.matrix.multiply(propMatrix));
@@ -99,33 +78,40 @@ function drawFlights(
  */
 export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxProps) {
     const { nodes } = useProps();
-    const { geometry, material, matrix } = getPropMesh(nodes, RESOURCE_VISUALS.fish.prop);
+    const { geometry, material, matrix } = getPropMesh(nodes, UNIT.prop);
     const ref = useRef<InstancedMesh>(null);
-    const flights = useMemo<Flight[]>(
+    const flights = useMemo(
         () =>
-            Array.from({ length: POOL_SIZE }, () => ({
-                active: false,
-                from: new Vector3(),
-                to: "player" as InventoryId,
-                t: 0,
-                duration: 0.3,
-                arc: 1,
-                spin: 0,
+            createFlightPool(TRANSFER_FX.poolSize, (): UnitFlight["data"] => ({
+                holder: "player",
             })),
         [],
     );
-    const scratch = useMemo(() => createScratch(), []);
+    const scratch = useMemo(() => {
+        const s = createTransformScratch();
+        s.scale.setScalar(UNIT.scale); // the same size as in stacks
+        return s;
+    }, []);
 
     useEffect(() => {
         const offTransfer = game.events.on("resourceTransferred", ({ from, to }) => {
-            const flight = launchFlight(flights, to, 0.3, 1.1);
-            if (flight && !resolveAnchor(from, flight.from)) cancelFlight(flight);
+            const { seconds, arc } = TRANSFER_FX.transfer;
+            const flight = launchFlight(flights, seconds, arc);
+            if (!flight) return;
+            flight.data.holder = to;
+            if (!resolveAnchor(from, flight.from)) flight.active = false;
         });
         const offGather = game.events.on("resourceGathered", ({ spot, inventory, amount }) => {
-            // One fish per unit caught; each flies a little later and higher so they separate.
+            const { seconds, arc, extraSeconds, extraArc } = TRANSFER_FX.catch;
             for (let i = 0; i < amount; i++) {
-                const flight = launchFlight(flights, inventory, 0.45 + i * 0.1, 2.2 + i * 0.5);
-                if (flight) resolveSource(spot, flight.from);
+                const flight = launchFlight(
+                    flights,
+                    seconds + i * extraSeconds,
+                    arc + i * extraArc,
+                );
+                if (!flight) return;
+                flight.data.holder = inventory;
+                resolveSource(spot, flight.from);
             }
         });
         return () => {
@@ -138,5 +124,11 @@ export function TransferFx({ game, resolveAnchor, resolveSource }: TransferFxPro
         if (ref.current) drawFlights(ref.current, flights, scratch, delta, resolveAnchor, matrix);
     });
 
-    return <instancedMesh ref={ref} args={[geometry, material, POOL_SIZE]} frustumCulled={false} />;
+    return (
+        <instancedMesh
+            ref={ref}
+            args={[geometry, material, TRANSFER_FX.poolSize]}
+            frustumCulled={false}
+        />
+    );
 }

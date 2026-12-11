@@ -1,5 +1,5 @@
 /** Render quality tiers from docs/PERFORMANCE.md. Lowered automatically when FPS drops. */
-export const QUALITY_TIERS = [
+const QUALITY_TIERS = [
     { id: "low", maxDpr: 1, shadowMapSize: 0 },
     { id: "medium", maxDpr: 1.5, shadowMapSize: 1024 },
     { id: "high", maxDpr: 2, shadowMapSize: 2048 },

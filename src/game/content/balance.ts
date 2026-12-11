@@ -17,6 +17,8 @@ export const BALANCE = {
         catchAmount: 1,
         /** Collision radius against buildings. */
         radius: 0.45,
+        /** Joystick/keyboard input below this strength counts as standing still. */
+        moveDeadzone: 0.05,
     },
     /** Metres anyone walks between footsteps (one foot at a time). */
     strideLength: 1.3,
@@ -41,6 +43,10 @@ export const BALANCE = {
         maxQueue: 5,
         maxActive: 40,
         walkSpeed: 3,
+        /** Choosing a booth: queue length, plus this for a booth with no stock... */
+        emptyBoothPenalty: 1.5,
+        /** ...plus up to this much randomness, so equal booths share customers. */
+        choiceJitter: 0.1,
     },
     cash: {
         /** The player picks up a cash pile's money within this distance of its centre. */
@@ -54,3 +60,6 @@ export const BALANCE = {
     /** Sim seconds between automatic saves. */
     autosaveInterval: 3,
 } as const;
+
+/** Length of one fixed simulation step, in seconds. */
+export const STEP_SECONDS = 1 / BALANCE.simulation.stepsPerSecond;

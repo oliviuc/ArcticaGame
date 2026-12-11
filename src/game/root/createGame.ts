@@ -1,10 +1,10 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS, STORAGE } from "@/game/content/buildings";
-import { workerCapacity, WORKERS } from "@/game/content/workers";
+import { BOOTH_IDS } from "@/game/content/buildings";
+import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
-import { keysOf, recordFrom } from "@/game/core/records";
+import { recordFrom } from "@/game/core/records";
 import { createCustomersWorld, customersSystem } from "@/game/features/customers";
 import {
     cashCollectionSystem,
@@ -12,7 +12,7 @@ import {
     createEconomyWorld,
 } from "@/game/features/economy";
 import { createGatheringWorld, playerGatheringSystem } from "@/game/features/gathering";
-import { createInventory } from "@/game/features/inventory";
+import { boothInventoryId, createInventory, workerInventoryId } from "@/game/features/inventory";
 import {
     addBuiltBoothObstacles,
     BOOTH_CAPACITY,
@@ -21,7 +21,7 @@ import {
     marketplaceSystem,
 } from "@/game/features/marketplace";
 import { restoreState, type CurrentSave } from "@/game/features/persistence";
-import { createPlayerWorld, playerMovementSystem } from "@/game/features/player";
+import { createPlayerWorld, PLAYER_INVENTORY, playerMovementSystem } from "@/game/features/player";
 import { createProgressionState, progressionSystem } from "@/game/features/progression";
 import {
     createPurchasesState,
@@ -34,7 +34,12 @@ import {
     restoreWorkers,
     staffSystem,
 } from "@/game/features/staff";
-import { createStorageWorld, storageSystem } from "@/game/features/storage";
+import {
+    createStorageWorld,
+    STORAGE_CAPACITY,
+    STORAGE_INVENTORY,
+    storageSystem,
+} from "@/game/features/storage";
 import { createTerrainWorld } from "@/game/features/terrain";
 import { createTutorialState, tutorialSystem } from "@/game/features/tutorial";
 import type { Game, GameSystem } from "@/game/state/game";
@@ -67,12 +72,12 @@ export function stepGame(game: Game, dt: number): void {
 
 function createInventories(): InventoriesState {
     const capacities = new Map<InventoryId, number>([
-        ["player", BALANCE.player.carryCapacity],
-        ["storage", STORAGE.capacity],
+        [PLAYER_INVENTORY, BALANCE.player.carryCapacity],
+        [STORAGE_INVENTORY, STORAGE_CAPACITY],
     ]);
-    for (const booth of BOOTH_IDS) capacities.set(`booth:${booth}`, BOOTH_CAPACITY);
-    for (const worker of keysOf(WORKERS)) {
-        capacities.set(`worker:${worker}`, workerCapacity(worker, 1));
+    for (const booth of BOOTH_IDS) capacities.set(boothInventoryId(booth), BOOTH_CAPACITY);
+    for (const worker of WORKER_IDS) {
+        capacities.set(workerInventoryId(worker), workerCapacity(worker, 1));
     }
     return recordFrom([...capacities.keys()], (id) => createInventory(capacities.get(id) ?? 0));
 }

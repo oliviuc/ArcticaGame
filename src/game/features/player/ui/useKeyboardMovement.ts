@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { Game } from "@/game/state/game";
-import { setMoveIntent } from "../player";
+import { setMoveIntent } from "@/game/features/player";
 
 /** Key → direction on the ground: x is east, z is south (towards the camera). */
 const KEY_DIRECTIONS: Readonly<Record<string, readonly [number, number]>> = {

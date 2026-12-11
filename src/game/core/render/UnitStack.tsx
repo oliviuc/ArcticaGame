@@ -2,16 +2,22 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import {
-    Euler,
-    Matrix4,
-    Quaternion,
-    Vector3,
-    type BufferGeometry,
-    type InstancedMesh,
-    type Material,
-} from "three";
-import type { StackLayout } from "./resourceVisuals";
+import type { BufferGeometry, InstancedMesh, Material, Matrix4 } from "three";
+import { createTransformScratch, type TransformScratch } from "./transformScratch";
+
+/** How units are arranged in a stack, relative to its parent. */
+export interface StackLayout {
+    readonly columns: number;
+    readonly rows: number;
+    readonly spacingX: number;
+    readonly spacingZ: number;
+    /** Centre of the bottom layer. */
+    readonly origin: readonly [number, number, number];
+    /** Extra rotation around Y applied to each unit. */
+    readonly yaw?: number;
+    /** Up to this much (radians) of fixed per-unit yaw variation, for a hand-stacked look. */
+    readonly yawJitter?: number;
+}
 
 /** One kind of stackable unit (a fish, a cash bundle...). */
 export interface StackUnit {
@@ -45,25 +51,13 @@ function wobble(index: number): number {
     return ((index * 7919) % 13) / 6 - 1;
 }
 
-function createScratch() {
-    return {
-        matrix: new Matrix4(),
-        position: new Vector3(),
-        scale: new Vector3(),
-        euler: new Euler(),
-        rotation: new Quaternion(),
-    };
-}
-
-type Scratch = ReturnType<typeof createScratch>;
-
 function placeUnit(
     mesh: InstancedMesh,
     index: number,
     scale: number,
     unit: StackUnit,
     layout: StackLayout,
-    scratch: Scratch,
+    scratch: TransformScratch,
 ): void {
     const perLayer = layout.columns * layout.rows;
     const layer = Math.floor(index / perLayer);
@@ -77,9 +71,9 @@ function placeUnit(
     );
     const yaw = (layout.yaw ?? 0) + wobble(index) * (layout.yawJitter ?? 0);
     scratch.euler.set(unit.flat[0], unit.flat[1] + yaw, unit.flat[2]);
-    scratch.rotation.setFromEuler(scratch.euler);
+    scratch.quaternion.setFromEuler(scratch.euler);
     scratch.scale.setScalar(scale * (unit.scale ?? 1));
-    scratch.matrix.compose(scratch.position, scratch.rotation, scratch.scale);
+    scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
     if (unit.matrix) scratch.matrix.multiply(unit.matrix);
     mesh.setMatrixAt(index, scratch.matrix);
 }
@@ -99,7 +93,7 @@ export function UnitStack({
     const ref = useRef<InstancedMesh>(null);
     const shown = useRef(-1);
     const popAge = useRef(POP_SECONDS);
-    const scratch = useMemo(() => createScratch(), []);
+    const scratch = useMemo(() => createTransformScratch(), []);
 
     useFrame((_, delta) => {
         const mesh = ref.current;

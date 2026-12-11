@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group, MeshBasicMaterial } from "three";
+import { GROUND_MARKER } from "./groundMarkers";
 
 interface GroundPadProps {
     readonly x: number;
@@ -35,8 +36,8 @@ export function GroundPad({ x, z, radius, color, isActive, isVisible }: GroundPa
     });
 
     return (
-        <group ref={group} position={[x, 0.03, z]}>
-            <mesh rotation-x={-Math.PI / 2} renderOrder={1}>
+        <group ref={group} position={[x, GROUND_MARKER.height.pad, z]}>
+            <mesh rotation-x={-Math.PI / 2} renderOrder={GROUND_MARKER.renderOrder.padFill}>
                 <circleGeometry args={[radius, 40]} />
                 <meshBasicMaterial
                     ref={fill}
@@ -47,7 +48,7 @@ export function GroundPad({ x, z, radius, color, isActive, isVisible }: GroundPa
                     toneMapped={false}
                 />
             </mesh>
-            <mesh rotation-x={-Math.PI / 2} renderOrder={2}>
+            <mesh rotation-x={-Math.PI / 2} renderOrder={GROUND_MARKER.renderOrder.padEdge}>
                 <ringGeometry args={[radius - 0.1, radius, 48]} />
                 <meshBasicMaterial
                     color={color}

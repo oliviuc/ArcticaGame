@@ -2,10 +2,10 @@ import { useGLTF } from "@react-three/drei";
 import { Matrix4, type Material, type Mesh, type Object3D } from "three";
 
 /** All static props, one mesh node per id (built by scripts/build-assets.mjs). */
-export const PROPS_URL = "/models/props.glb";
+const PROPS_URL = "/models/props.glb";
 
 /** Animated characters. All share the same rig and animation names. */
-export const CHARACTER_MODELS = {
+const CHARACTER_MODELS = {
     soldier: "/models/characters/character-soldier.glb",
     fisher: "/models/characters/character-male-b.glb",
     clerk: "/models/characters/character-employee.glb",

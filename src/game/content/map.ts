@@ -1,7 +1,5 @@
 import type { Point } from "@/game/core/math/vec2";
 
-export type { Point };
-
 /**
  * Level 1 layout in metres. x grows to the right of the screen, z grows towards the camera
  * (down the screen). The base is at the top, the storage to its west, the fishing pond in the
@@ -22,6 +20,8 @@ export const MAP = {
     },
 
     pond: {
+        /** Height of the open water, below the snow inside a short ice wall (visual only). */
+        waterY: -0.3,
         /**
          * Open water: a convex polygon nobody walks into. Its north-east edge is a straight shore
          * 0.5 m beyond the docks (GATHER_SPOTS), so people fishing stand right at the water.
@@ -74,8 +74,10 @@ export const MAP = {
         /** The first customer in line stands this far in front of the counter. */
         frontOffsetZ: 1.5,
         queueSpacing: 1.25,
-        /** Served customers leave down a lane this far to the side of their queue. */
+        /** Served customers leave down a lane this far to the side of their queue... */
         exitLaneOffsetX: 1.8,
+        /** ...starting this far in front of where they were served. */
+        exitLaneOffsetZ: 0.4,
     },
 
     customerRoad: {

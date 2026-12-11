@@ -2,11 +2,10 @@ import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
 import type { GameRuntime } from "./gameRuntime";
-import { clearSave } from "./saveStorage";
 import { advanceSeconds, placePlayer } from "./simulate";
 
 /** Development-only controls for browser tests and manual checks (`window.__arcticGame`). */
-export interface DebugHandle {
+interface DebugHandle {
     readonly game: Game;
     advance(seconds: number): void;
     placePlayer(x: number, z: number): void;
@@ -33,8 +32,7 @@ export function installDebugHandle(runtime: GameRuntime): () => void {
         move: (x, z) => setMoveIntent(game, x, z),
         grantMoney: (amount) => earnMoney(game, amount),
         reset() {
-            runtime.stopSaving();
-            clearSave();
+            runtime.discardSave();
             window.location.reload();
         },
     };

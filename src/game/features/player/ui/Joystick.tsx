@@ -3,7 +3,7 @@
 import { useDrag } from "@use-gesture/react";
 import { useRef } from "react";
 import type { Game } from "@/game/state/game";
-import { setMoveIntent } from "../player";
+import { setMoveIntent } from "@/game/features/player";
 
 /** Knob travel in CSS pixels; full speed at the edge. */
 const RADIUS = 52;

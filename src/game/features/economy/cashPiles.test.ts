@@ -3,13 +3,12 @@ import { BALANCE } from "@/game/content/balance";
 import { CASH_PILES } from "@/game/content/cashPiles";
 import { isPurchaseAvailable } from "@/game/features/purchases";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer } from "@/game/root/simulate";
+import { advanceSeconds, AWAY, placePlayer } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { collectCash, depositCash, getPileCash, getUncollectedCash } from ".";
+import { collectCash, depositCash, getFullestPile, getPileCash, getUncollectedCash } from ".";
 
 const PILE = "booth_1";
 const AT_PILE = CASH_PILES[PILE].position;
-const AWAY = { x: 0, z: 0 };
 
 /** Wallet plus every pile: what has been earned and not spent. */
 function moneyInGame(game: Game): number {
@@ -39,6 +38,17 @@ describe("cash piles", () => {
         expect(collectCash(game, PILE, 6)).toEqual({ ok: false, reason: "insufficient_cash" });
         expect(collectCash(game, PILE, -1)).toEqual({ ok: false, reason: "invalid_amount" });
         expect(moneyInGame(game)).toBe(5);
+    });
+
+    it("know which pile holds the most (the first on a tie), or none when all are empty", () => {
+        const game = createGame();
+        placePlayer(game, AWAY);
+        expect(getFullestPile(game.store.getState())).toBeNull();
+        depositCash(game, "booth_2", 20);
+        depositCash(game, "booth_3", 20);
+        expect(getFullestPile(game.store.getState())).toBe("booth_2");
+        depositCash(game, "booth_1", 25);
+        expect(getFullestPile(game.store.getState())).toBe("booth_1");
     });
 
     it("never expire and keep growing while nobody collects them", () => {

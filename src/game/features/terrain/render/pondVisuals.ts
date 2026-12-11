@@ -1,8 +1,7 @@
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
+import { hashNoise } from "@/game/core/random/hashNoise";
 
-/** The open water sits this far below the snow, inside a short wall of ice. */
-export const POND_WATER_Y = -0.3;
 /** The ice wall around the water reaches down to here (below the surface). */
 export const POND_WALL_BOTTOM_Y = -0.55;
 
@@ -25,8 +24,7 @@ export const POND_COLORS = {
 
 /** Deterministic noise so the shore is identical on every load. */
 function hash(n: number): number {
-    const s = Math.sin(n * 91.7 + 47.3) * 43758.5453;
-    return s - Math.floor(s);
+    return hashNoise(n, 91.7, 47.3);
 }
 
 /** Cuts every corner (Chaikin), so the convex shore gets rounded ends. */

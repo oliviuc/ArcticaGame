@@ -1,4 +1,5 @@
 import type { ResourceId } from "@/game/content/resources";
+import type { StackLayout } from "./UnitStack";
 
 export interface ResourceVisual {
     /** Emoji shown in the HUD and on world labels. */
@@ -16,20 +17,6 @@ export interface ResourceVisual {
 export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
     fish: { icon: "🐟", prop: "fish", flat: [Math.PI / 2, 0, 0], thickness: 0.22, scale: 4 / 3 },
 };
-
-/** How units are arranged in a stack, relative to its parent. */
-export interface StackLayout {
-    readonly columns: number;
-    readonly rows: number;
-    readonly spacingX: number;
-    readonly spacingZ: number;
-    /** Centre of the bottom layer. */
-    readonly origin: readonly [number, number, number];
-    /** Extra rotation around Y applied to each unit. */
-    readonly yaw?: number;
-    /** Up to this much (radians) of fixed per-unit yaw variation, for a hand-stacked look. */
-    readonly yawJitter?: number;
-}
 
 /** On a character's back (characters face +z). */
 export const BACK_STACK: StackLayout = {

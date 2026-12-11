@@ -1,10 +1,9 @@
-import { BALANCE } from "@/game/content/balance";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { createFixedStepLoop } from "@/game/core/loop/fixedStepLoop";
 import { createSave, type CurrentSave } from "@/game/features/persistence";
 import type { Game, RenderClock } from "@/game/state/game";
 import type { GameState } from "@/game/state/gameState";
 import { stepGame } from "./createGame";
-import { STEP_SECONDS } from "./simulate";
 
 /** Everything the browser needs to drive one game: the fixed-step loop, render clock, saving. */
 export interface GameRuntime {
@@ -14,15 +13,17 @@ export interface GameRuntime {
     frame(delta: number): void;
     /** Saves now if anything changed since the last save (page hide, tab switch). */
     save(): void;
-    /** Stops all further saves, e.g. before wiping the save and reloading. */
-    stopSaving(): void;
+    /** Stops saving for good and deletes the save, before reloading into a new game. */
+    discardSave(): void;
 }
 
-/** `persist` returns false when the save could not be written; it is retried next time. */
-export function createGameRuntime(
-    game: Game,
-    persist: (save: CurrentSave) => boolean,
-): GameRuntime {
+/** Where saves go. `write` returns false when it failed; it is retried next time. */
+export interface SaveTarget {
+    write(save: CurrentSave): boolean;
+    clear(): void;
+}
+
+export function createGameRuntime(game: Game, target: SaveTarget): GameRuntime {
     const clock = { alpha: 0 };
     const loop = createFixedStepLoop({
         stepSeconds: STEP_SECONDS,
@@ -37,7 +38,7 @@ export function createGameRuntime(
     const save = () => {
         const state = game.store.getState();
         if (!saving || state === lastSaved) return;
-        if (persist(createSave(state))) lastSaved = state;
+        if (target.write(createSave(state))) lastSaved = state;
     };
 
     return {
@@ -53,8 +54,10 @@ export function createGameRuntime(
             }
         },
         save,
-        stopSaving() {
+        discardSave() {
+            // Stop first, or the next autosave would write the old game back.
             saving = false;
+            target.clear();
         },
     };
 }

@@ -1,12 +1,12 @@
 import type { Point } from "@/game/core/math/vec2";
 
+export type Foot = "left" | "right";
+
 /**
  * Position and facing of something that walks on the ground plane. `prev*` hold the values
  * from the start of the current step so rendering can interpolate between steps.
  * `heading` is the rotation around +Y; 0 faces +z.
  */
-export type Foot = "left" | "right";
-
 export interface Mover {
     x: number;
     z: number;
@@ -28,7 +28,8 @@ export interface RouteWalker extends Mover {
     targetZ: number;
 }
 
-const NO_ROUTE: readonly Point[] = [];
+/** An empty route: walk straight to the target. */
+export const NO_ROUTE: readonly Point[] = [];
 
 export function createMover(x: number, z: number, heading = 0): Mover {
     return {
@@ -73,8 +74,18 @@ export function takeStride(mover: Mover, strideLength: number): Foot | null {
     return foot;
 }
 
+/** Whether the mover changed position during the current step. */
+export function isMoving(mover: Mover): boolean {
+    return mover.x !== mover.prevX || mover.z !== mover.prevZ;
+}
+
 export function headingTowards(fromX: number, fromZ: number, toX: number, toZ: number): number {
     return Math.atan2(toX - fromX, toZ - fromZ);
+}
+
+/** Turns the mover to face a point. */
+export function faceTowards(mover: Mover, point: Point): void {
+    mover.heading = headingTowards(mover.x, mover.z, point.x, point.z);
 }
 
 /** Moves up to `maxDistance` towards (x, z) and faces that way. Returns true on arrival. */
@@ -104,6 +115,11 @@ export function setRoute(
     walker.routeIndex = 0;
     walker.targetX = targetX;
     walker.targetZ = targetZ;
+}
+
+/** Walk straight to a point. */
+export function walkTo(walker: RouteWalker, point: Point): void {
+    setRoute(walker, NO_ROUTE, point.x, point.z);
 }
 
 /** Moves along the route at `speed`. Returns true once standing on the final target. */

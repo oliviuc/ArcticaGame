@@ -1,3 +1,4 @@
+import { STEP_SECONDS } from "@/game/content/balance";
 import type { Mover } from "@/game/core/movement/mover";
 
 export function lerp(a: number, b: number, t: number): number {
@@ -5,11 +6,19 @@ export function lerp(a: number, b: number, t: number): number {
 }
 
 /** Interpolates angles along the shortest way round. */
-export function lerpAngle(a: number, b: number, t: number): number {
+function lerpAngle(a: number, b: number, t: number): number {
     let delta = (b - a) % (Math.PI * 2);
     if (delta > Math.PI) delta -= Math.PI * 2;
     if (delta < -Math.PI) delta += Math.PI * 2;
     return a + delta * t;
+}
+
+/**
+ * A timed task's 0..1 progress as of the last step, moved on by the render clock (`alpha`) so
+ * a progress ring fills smoothly between steps. `seconds` is the task's full duration.
+ */
+export function progressBetweenSteps(progress: number, seconds: number, alpha: number): number {
+    return progress + (alpha * STEP_SECONDS) / seconds;
 }
 
 /** Frame-rate independent exponential smoothing factor. */

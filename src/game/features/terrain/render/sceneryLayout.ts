@@ -1,11 +1,11 @@
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
+import { hashNoise } from "@/game/core/random/hashNoise";
 import type { PropPiece } from "@/game/core/render/MergedProps";
 
 /** Deterministic noise so decoration is identical on every load. */
 function hash(n: number): number {
-    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return s - Math.floor(s);
+    return hashNoise(n, 127.1, 311.7);
 }
 
 type RockId = "rocks-large" | "rocks-small";

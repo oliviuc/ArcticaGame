@@ -1,7 +1,7 @@
 export {
     createProgressionState,
+    CURRENT_LEVEL,
     getFishingBusinessProgress,
-    isFishingBusinessComplete,
     isMilestoneReached,
     progressionSystem,
 } from "./progression";

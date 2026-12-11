@@ -1,5 +1,6 @@
 import { BALANCE } from "@/game/content/balance";
 import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
+import { amountPerStep, isWholeAmount } from "@/game/core/math/amount";
 import { fail, OK, type Result } from "@/game/core/result";
 import { isPlayerWithin } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
@@ -24,6 +25,20 @@ export function getUncollectedCash(state: GameState): number {
     return total;
 }
 
+/** The pile holding the most uncollected cash, or null when every pile is empty. */
+export function getFullestPile(state: GameState): CashPileId | null {
+    let fullest: CashPileId | null = null;
+    let most = 0;
+    for (const pile of CASH_PILE_IDS) {
+        const cash = getPileCash(state, pile);
+        if (cash > most) {
+            most = cash;
+            fullest = pile;
+        }
+    }
+    return fullest;
+}
+
 /**
  * A business earned `amount`: it lands on the business's cash pile (not the wallet) and
  * counts as income straight away. The pile keeps growing while nobody collects it.
@@ -33,7 +48,7 @@ export function depositCash(
     pile: CashPileId,
     amount: number,
 ): Result<"invalid_amount"> {
-    if (!Number.isInteger(amount) || amount <= 0) return fail("invalid_amount");
+    if (!isWholeAmount(amount)) return fail("invalid_amount");
     game.store.setState((s) => ({
         economy: {
             ...s.economy,
@@ -47,7 +62,7 @@ export function depositCash(
 
 /** Moves exactly `amount` from a pile to the wallet in one update, or nothing. */
 export function collectCash(game: Game, pile: CashPileId, amount: number): Result<CollectFailure> {
-    if (!Number.isInteger(amount) || amount <= 0) return fail("invalid_amount");
+    if (!isWholeAmount(amount)) return fail("invalid_amount");
     const state = game.store.getState();
     const available = getPileCash(state, pile);
     if (available < amount) return fail("insufficient_cash");
@@ -91,10 +106,7 @@ export function cashCollectionSystem(game: Game, dt: number): void {
         const pile = pileUnderPlayer(game, state);
         world.collectingPile = pile;
         world.collectLeft = pile ? getPileCash(state, pile) : 0;
-        world.collectRate = Math.max(
-            1,
-            Math.ceil((world.collectLeft * dt) / collectSeconds(world.collectLeft)),
-        );
+        world.collectRate = amountPerStep(world.collectLeft, collectSeconds(world.collectLeft), dt);
     }
     const pile = world.collectingPile;
     if (!pile) return;

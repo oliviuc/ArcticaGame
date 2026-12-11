@@ -1,6 +1,8 @@
 export {
     createPlayerWorld,
     facePlayerTowards,
+    getPlayerActivity,
+    isPlayerWalking,
     isPlayerWithin,
     markPlayerBusy,
     PLAYER_INVENTORY,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
-import { GATHER_SPOTS } from "@/game/content/gatherSpots";
-import { keysOf } from "@/game/core/records";
+import { GATHER_SPOT_IDS, GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placePlayer } from "@/game/root/simulate";
@@ -22,7 +21,7 @@ describe("pond", () => {
     });
 
     it("lets every dock be reached on foot", () => {
-        for (const spot of keysOf(GATHER_SPOTS)) {
+        for (const spot of GATHER_SPOT_IDS) {
             const { position, source } = GATHER_SPOTS[spot];
             expect(distanceFromPond(position.x, position.z)).toBeGreaterThan(BALANCE.player.radius);
             expect(distanceFromPond(source.x, source.z)).toBeLessThan(-1); // hole in open water

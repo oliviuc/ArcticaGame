@@ -1,14 +1,15 @@
 "use client";
 
-import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTH_TYPE } from "@/game/content/buildings";
+import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
+import { progressBetweenSteps } from "@/game/core/render/interpolate";
 import { ProgressRing } from "@/game/core/render/ProgressRing";
+import { getServeProgress, isBoothServing } from "@/game/features/customers";
 import { getBoothPoints, isBoothBuilt, isBoothOperated } from "@/game/features/marketplace";
 import type { SceneProps } from "@/game/state/game";
-import { getServeProgress, isBoothServing } from "@/game/features/customers";
 
-const STEP_SECONDS = 1 / BALANCE.simulation.stepsPerSecond;
-const RING = { inner: 1.0, outer: 1.28, color: "#5ee38a" } as const;
+/** Wide enough to show around the counter's front edge. */
+const RING = { inner: 1.0, outer: 1.28 } as const;
 
 /**
  * A ring around the spot whoever runs each booth stands on (a hired salesperson or the
@@ -25,14 +26,15 @@ export function ServeRings({ game, clock }: SceneProps) {
                         x={operator.x}
                         z={operator.z}
                         {...RING}
+                        color={MARKER_COLORS.sell}
                         progress={() => {
                             if (!isBoothBuilt(game.store.getState(), booth)) return null;
                             if (!isBoothOperated(game, booth)) return null;
                             if (!isBoothServing(game, booth)) return 0;
-                            // Between steps the ring keeps filling, so it never stutters.
-                            return (
-                                getServeProgress(game, booth) +
-                                (clock.alpha * STEP_SECONDS) / BOOTH_TYPE.transactionSeconds
+                            return progressBetweenSteps(
+                                getServeProgress(game, booth),
+                                BOOTH_TYPE.transactionSeconds,
+                                clock.alpha,
                             );
                         }}
                     />

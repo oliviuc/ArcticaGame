@@ -5,7 +5,7 @@ import { useStore } from "zustand";
 import { formatNumber, useLanguage } from "@/game/core/i18n/i18n";
 import { CashIcon } from "@/game/core/ui/CashIcon";
 import type { Game } from "@/game/state/game";
-import { getMoney } from "../economy";
+import { getMoney } from "@/game/features/economy";
 
 /** Share of the remaining difference shown per frame while counting. */
 const COUNT_RATE = 0.18;

@@ -7,6 +7,7 @@ Conventions used below:
 - Commands take the `Game` (`src/game/state/game.ts`) and change state. Queries take `GameState` (store data) or `Game` (when they need per-step world data).
 - Systems are `(game, dt) => void`. They run once per fixed step in the order listed in `src/game/root/createGame.ts` (`SYSTEMS`).
 - Shared types live in `src/game/state/`: `GameState` (saved store slices), `GameWorld` (mutable per-step data), `GameEvents`.
+- Every content table has an id list in content order (`BOOTH_IDS`, `WORKER_IDS`, `RESOURCE_IDS`, `GATHER_SPOT_IDS`, `CASH_PILE_IDS`, `PURCHASE_IDS`); loop over those instead of `Object.keys`.
 - `render/` and `ui/` components are mounted only by `src/game/root/` and are not part of `index.ts`.
 
 ## Level 1: Fishing Business
@@ -18,7 +19,7 @@ Responsibility: every resource container (player bag, storage, booths, workers).
 Public API:
 
 - Commands: `addResource(game, inv, resource, n) → Result`, `removeResource(...) → Result`, `transferResource(game, from, to, resource, n) → Result` (atomic), `setCapacity(game, inv, capacity) → Result<"invalid_amount" | "below_contents">` (upgrades), `stepTransferStream(game, timer, dt, interval, from, to, resource)` (one unit per interval; returns a reused `{ timer, moved, blocked }`)
-- Queries: `getInventory`, `getCount`, `getFreeSpace` (state), `countOf`, `totalOf`, `freeSpaceOf` (inventory), `createInventory`
+- Queries: `getInventory`, `getCount`, `getFreeSpace` (state), `createInventory`, `boothInventoryId(booth)`, `workerInventoryId(worker)` (the inventory id of a booth or employee)
 - Events: `resourceTransferred { from, to, resource, amount }`
 - Render: `TransferFx` (pooled flying fish for transfers and catches)
 
@@ -29,10 +30,10 @@ Depends on: core
 Responsibility: all money. The wallet (the only spendable money) and cash piles, where businesses drop what they earn until the player walks over them. Every move is all-or-nothing, so money is never created, lost or credited twice. Reusable: a new business gets a `CASH_PILES` entry (`content/cashPiles.ts`) and calls `depositCash`.
 
 - Commands: `depositCash(game, pile, amount) → Result<"invalid_amount">` (income: pile and `totalEarned` grow, wallet doesn't), `collectCash(game, pile, amount) → Result<"invalid_amount" | "insufficient_cash">` (pile → wallet in one update), `spendMoney(game, amount) → Result<"invalid_amount" | "insufficient_funds">`, `earnMoney(game, amount)` (straight to the wallet: tools, tests, future rewards)
-- Queries: `getMoney(state)` (wallet), `getPileCash(state, pile)`, `getUncollectedCash(state)`
+- Queries: `getMoney(state)` (wallet), `getTotalEarned(state)`, `getPileCash(state, pile)`, `getUncollectedCash(state)`, `getFullestPile(state)` (null when every pile is empty)
 - System: `cashCollectionSystem` (walking within `BALANCE.cash.collectRadius` of a pile collects everything it held at that moment, a steady amount per step over 0.35–1.2 s, finishing even if the player walks on)
 - Events: `cashDeposited { pile, amount }`, `cashCollected { pile, amount, remaining }`
-- Render/UI: `CashPiles` (bundle stack + amount per pile), `CashFx` (a cascade of bills, one per $5 sold, thrown from the counter onto piles, flying to the player, flying into pads), `MoneyPopups` (+10 over booths, ✓ on pads), `ui/MoneyCounter`. Visual limits and speeds: `render/cashRenderConfig.ts`
+- Render/UI: `CashPiles` (bundle stack + amount per pile), `CashFx` (a cascade of bills, one per $5 sold, thrown from the counter onto piles, flying to the player, flying into pads), `MoneyPopups` (+10 over booths, ✓ on pads), `ui/MoneyCounter`. Visual limits and speeds: `render/cashPileVisuals.ts`
 
 Depends on: player
 
@@ -41,7 +42,7 @@ Depends on: player
 Responsibility: walkable area. Buildings are axis-aligned obstacle boxes and the pond (`MAP.pond.shore`) is a convex polygon; movers are pushed out of both and kept inside the map bounds.
 
 - Commands: `addObstacle(game, box)`
-- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `POND_WATER_Y` (render: height of the water surface)
+- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water). The water surface height is `MAP.pond.waterY`
 - Render: `Terrain` (snow with the pond cut out, roads, snowy rock cliff walls just outside `MAP.bounds` (built from the bounds in `render/sceneryLayout.ts`; nothing grows beyond them), decor), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
 
 Depends on: core, content
@@ -52,7 +53,7 @@ Responsibility: the player character's movement and activity (`idle | walking | 
 
 - Commands: `setMoveIntent(game, x, z)` (unit circle, from joystick or keys)
 - Events: `playerStepped { foot }` (every `BALANCE.strideLength` metres really walked, alternating feet; drives the footstep sound). Employees and customers emit `personStepped { foot }` the same way (from `staffSystem` and `customersSystem`, using `takeStride` in `core/movement/mover.ts`)
-- Queries: `isPlayerWithin(game, point, radius)`, `PLAYER_INVENTORY`
+- Queries: `getPlayerActivity(game)`, `isPlayerWalking(game)`, `isPlayerWithin(game, point, radius)`, `PLAYER_INVENTORY`
 - Helpers for interaction systems: `markPlayerBusy(game, activity)`, `facePlayerTowards(game, point)`
 - System: `playerMovementSystem`
 - Render/UI: `PlayerCharacter`, `CameraRig` (+ `CAMERA_FOV`), `ui/Joystick`, `ui/useKeyboardMovement`, `ui/CarriedResources` (one HUD row per resource in content, shown only while carried, icon from `RESOURCE_VISUALS`)
@@ -64,7 +65,7 @@ Depends on: terrain
 Responsibility: the shared gathering mechanic (one unit per interval into an inventory, sources never run out) and the player's automatic fishing, which only runs while they stand still. Every spot (`content/gatherSpots.ts`: where the gatherer stands and the `source` they face) belongs to one fisherman; the player fishes at any spot whose fisherman isn't hired yet.
 
 - Commands: `stepGathering(game, spot, inventory, progress, dt, interval, amount)` (`amount` per catch, fewer if only fewer fit; used by the player and fishermen)
-- Queries: `GATHER_SPOT_IDS` (content order = nearest the market first), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`
+- Queries: `getSpotOwner(spot)` (the fisherman it belongs to), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot in `GATHER_SPOT_IDS` order, nearest the market first, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`, `isPlayerBlockedFull(game)` (at a spot but the bag is full)
 - System: `playerGatheringSystem`
 - Events: `resourceGathered { spot, inventory, resource, amount }`, `inventoryFull { inventory }` (once per stay)
 - Render: `FishingSpots` (docks with rod, barrel and ice ring, line and bobber while someone fishes, a pad on each free dock; the ice ring of whoever fishes there (player or fisherman) refills with their catch progress; dock layout in `render/dockLayout.ts`)
@@ -75,7 +76,7 @@ Depends on: inventory, player, terrain (render only). Reads `state.staff.hired` 
 
 Responsibility: the shared fish store (capacity 100) and its two player pads: drop (player → storage) and take (storage → player), one fish per 0.1 s after a short dwell.
 
-- Queries: `STORAGE_INVENTORY`, `STORAGE_CAPACITY`, `getStorageSlot("gatherer" | "seller", index)`, `getStoragePadPosition(pad)`
+- Queries: `STORAGE_INVENTORY`, `STORAGE_CAPACITY`, `getStorageSlot("gatherer" | "seller", index)`
 - System: `storageSystem`
 - Render: `StorageYard`
 
@@ -86,7 +87,7 @@ Depends on: inventory, player
 Responsibility: booths (built set, positions, stock) and who operates them. The player restocks and operates a booth by standing behind its counter.
 
 - Commands: `buildBooth(game, booth) → Result<"already_built">`, `setBoothStaffed(game, booth)`, `setSellerPresent(game, booth, present)`, `addBuiltBoothObstacles(game)`
-- Queries: `isBoothBuilt(state, booth)`, `isBoothOperated(game, booth)`, `isBoothOpen(game, booth)`, `getBoothPoints(booth)` (counter, operator, front, exitLane), `getQueueSlotZ(booth, index)`, `getBoothRuntime(game, booth)`, `boothInventoryId(booth)`, `BOOTH_CAPACITY`
+- Queries: `isBoothBuilt(state, booth)`, `countBuiltBooths(state)`, `isBoothOperated(game, booth)`, `isBoothOpen(game, booth)`, `getBoothPoints(booth)` (counter, operator, front, exitLane), `getQueueSlotZ(booth, index)`, `getBoothRuntime(game, booth)`, `BOOTH_CAPACITY`
 - System: `marketplaceSystem`
 - Render: `Booths`
 
@@ -96,7 +97,7 @@ Depends on: inventory, player, terrain
 
 Responsibility: a fixed pool of 40 customers who walk in, queue (max 5 per booth), buy 1–3 fish over 0.5 s per transaction when the booth is operated, and leave. Payments go to the booth's cash pile (`depositCash`), not the wallet. Partial sales happen when stock runs short; customers never get angry. Spawn rate rises with built booths. `render/ServeRings` draws a `core/render/ProgressRing` at each booth operator spot showing sale progress.
 
-- Queries: `chooseBooth(game)`, `isBoothServing(game, booth)`, `getServeProgress(game, booth)`, `countActiveCustomers(game)`
+- Queries: `isBoothServing(game, booth)`, `getServeProgress(game, booth)`, `countActiveCustomers(game)`
 - System: `customersSystem`
 - Events: `saleCompleted { booth, customerSlot, quantity, money }`
 - Render: `Customers`
@@ -109,8 +110,9 @@ Responsibility: hired employees as explicit state machines.
 
 - Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Four of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side. Levels 1–3 (`WORKER_TYPES.fisherman.levels`: fish per catch and bag size); a level is bought on the fisherman's plate (purchases).
 - Salesperson: `walkingToBooth → selling ⇄ restocking`, and when stock is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Waits instead of shuttling when storage is empty.
-- Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks in from the cabin door), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
-- Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `workerInventoryId(worker)`
+- Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks in from the cabin door), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level" | "below_contents">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
+- Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `getWorkerStatus(game, worker)` (`"storageFull" | "noFish"` while stuck waiting, else null), `getGathererCatchProgress(game, worker)` (0..1 while fishing, else null)
+- Files: `staff.ts` (hiring, the system, queries), `staffState.ts` (the saved slice), `workerLevels.ts` (upgrades), `workerRoutines.ts` (shared phase steps), `gathererWorker.ts` / `sellerWorker.ts` (one state machine each)
 - System: `staffSystem`
 - Render: `Workers`
 
@@ -120,7 +122,7 @@ Depends on: marketplace, inventory, gathering, storage, customers
 
 Responsibility: milestones and level completion (all booths built and all employees hired).
 
-- Queries: `isMilestoneReached(state, milestone)`, `isFishingBusinessComplete(state)`, `getFishingBusinessProgress(state)` (0..1)
+- Queries: `CURRENT_LEVEL`, `isMilestoneReached(state, milestone)`, `getFishingBusinessProgress(state)` (0..1)
 - System: `progressionSystem` (sets `levelComplete` once)
 - Events: `levelCompleted { level }`
 - UI: `ui/LevelBadge`, `ui/LevelCompleteToast`
@@ -132,7 +134,7 @@ Depends on: marketplace, staff
 Responsibility: in-world pay plates. Standing still on an available plate with money to spend loads it for `BALANCE.purchases.holdSeconds` (0.5 s), then pays gradually (a full price drains in ~1.6 s). Walking resets the wait, so crossing a plate never pays. Partial payments are saved; it never deducts more than the remaining cost or more than the player has. Completing a purchase applies its effect (build a booth, hire a worker or upgrade one), and nothing more is paid until the player steps off that plate, so the next plate in the same place (an upgrade after a hire) needs a new stay.
 
 - Commands: `payTowardsPurchase(game, purchase, amount) → Result<"invalid_amount" | "unavailable" | "overpay" | "insufficient_funds">`
-- Queries: `PURCHASE_IDS`, `getPaid`, `getRemainingCost`, `isPurchaseComplete`, `isPurchaseAvailable` (state), `getPurchaseHold(game, purchase)` (0..1 of the wait, for the plate)
+- Queries: `getPaid`, `getRemainingCost`, `isPurchaseAvailable` (state), `getPurchaseHold(game, purchase)` (0..1 of the wait, for the plate)
 - System: `purchasesSystem`
 - Events: `purchasePaid { purchase, amount }`, `purchaseCompleted { purchase }`
 - Render: `PurchasePads` (a `PayPlate` per purchase, plus the construction site on empty booth plots)
@@ -164,10 +166,11 @@ Depends on: content only
 Not a feature; composes them.
 
 - `createGame({ seed, save })`, `stepGame(game, dt)`, `SYSTEMS`, `createNewGameState()`
-- `simulate.ts`: `advanceSeconds(game, s)`, `placePlayer(game, point)` (tests and tools)
-- `gameRuntime.ts`: fixed-step loop, render clock and autosave (every 3 sim seconds, on page hide, and on unmount)
-- `saveStorage.ts`: localStorage access with typed results (save, plus the sound and language device settings); `gameSounds.ts`: event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table, and `playUi(id)` for menu feedback (`UI_SOUNDS`)
-- `GameMenu.tsx`: top-right menu (sound, language, restart with confirmation). The root pauses the canvas while it is open; restart stops saving, clears the save and reloads behind a fading loading screen
+- `simulate.ts` (tests and tools): `advanceSeconds(game, s)`, `placePlayer(game, point)`, `placeAtBooth(game, booth)`, `fishIn(game, inventory)`, `AWAY` (a point where the player triggers nothing)
+- `gameRuntime.ts`: fixed-step loop, render clock and autosave (every 3 sim seconds, on page hide, and on unmount) into a `SaveTarget { write, clear }`; `discardSave()` stops saving for good and deletes the save
+- Storage: `browserStorage.ts` (the only `localStorage` access: `readItem`, `writeItem`, `removeItem`, failures are results), `saveStorage.ts` (`loadSave`, `writeSave`, `clearSave`), `deviceSettings.ts` (sound and language, under their own keys)
+- `gameSounds.ts`: `connectGameSounds(game, { muted })`. Event → sound, with every sound's file, volume, throttle, voice cap, pitch jitter and streak in one table; `playUi(id)` plays menu feedback (`UI_FEEDBACK`: sound and vibration per id)
+- `GameMenu.tsx`: top-right menu (sound, language, restart with confirmation; icons in `menuIcons.tsx`). The root pauses the canvas while it is open; restart discards the save and reloads behind a fading loading screen
 - `debugHandle.ts`: dev-only `window.__arcticGame` (`advance`, `placePlayer`, `move`, `grantMoney`, `reset`) used by Playwright
 
 ## Text and languages (`src/game/core/i18n/i18n.ts`)
@@ -178,6 +181,21 @@ Not a feature; the i18next setup every UI and world label uses. Catalogs: `src/g
 - `LANGUAGES` / `LANGUAGE_IDS` / `Language`, `isLanguage`, `detectLanguage(navigator.languages)`, `getLanguage()`, `setLanguage(language)` (synchronous), `useLanguage()`
 - `formatNumber(value)`: whole number with the current language's grouping. Labels that write text in `useFrame` also compare `i18n.language`, so they rewrite on a language change
 - Adding a language: a catalog typed `Messages` plus an entry in `LANGUAGES`
+
+## Shared building blocks (`src/game/core/`)
+
+Not features; generic pieces to reuse before writing new ones.
+
+- Movement (`movement/mover.ts`): `createMover`, `createRouteWalker`, `moveTowards`, `walkTo(walker, point)`, `setRoute`, `followRoute`, `isAtTarget`, `isMoving`, `faceTowards(mover, point)`, `takeStride` (footsteps), `NO_ROUTE`
+- Amounts (`math/amount.ts`): `isWholeAmount(n)` (validation for every Result command), `amountPerStep(total, seconds, dt)` (a steady drain that finishes in about `seconds`)
+- Noise (`random/hashNoise.ts`): `hashNoise(n, scale, offset)`, stable per-index variation for render layouts (not gameplay; that uses the seeded RNG)
+- Interpolation (`render/interpolate.ts`): `interpolateMover(mover, alpha, out)`, `progressBetweenSteps(progress, seconds, alpha)` (smooth rings between steps), `lerp`, `damp`
+- Ground markers (`render/groundMarkers.ts`): `GROUND_MARKER` (heights and render orders of pads, plates and rings, so they never fight) and `MARKER_COLORS` (fish, take, sell)
+- `ProgressRing` (a filling ring on the ground; `RingFillGeometry` + `setRingFill` for rings drawn by a parent), `GroundPad`, `PayPlate`
+- Labels: `WorldLabel` (DOM chip above a point), `StockLabel` (resource icon + count/capacity, warning colour when empty or full), `useLiveText(read, format, decorate?)` (rewrites a label's text only when the value or language changes)
+- Stacks: `UnitStack` (any instanced pile, laid out by a `StackLayout`), `ResourceStack` (a resource's units)
+- Flying effects (`render/arcFlights.ts`): `createFlightPool`, `launchFlight`, `advanceFlight`, `arcPosition`; a fixed pool of arcs shared by `TransferFx` and `CashFx`
+- `createTransformScratch()`: reused position/rotation/scale/matrix objects for writing instance matrices without allocating
 
 ## Pay plates (`src/game/core/render/PayPlate.tsx`)
 
