@@ -19,7 +19,7 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 1. **Fish**: stand still on any free dock (walking, even against the water's edge, restarts the catch). One fish every 1.5 s, carry up to 10, stacked on the back. The white ice ring around the dock's hole is the timer: it fades when the catch starts and fills back in clockwise until the fish is caught. "FULL" shows over the player when the bag is full.
 2. **Sell**: stand behind the market's counter. Carried fish restock the counter (max 20; drawn as 4/3-size fish stacked 2 x 2 per layer on the counter); queued customers buy while someone operates the counter. $5 per fish.
 3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the market's cash pile beside the stall (one pile for every counter), and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and the counters keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
-4. **Store**: the storage (capacity 100) has a drop pad and a take pad; fish move one at a time every 0.1 s.
+4. **Store**: the storage (capacity 100) has a drop pad and a take pad, drawn as see-through plates like the pay plates (one arrow pointing at the storage or away from it, no text); fish move one at a time every 0.1 s.
 5. **Invest**: every purchase has a pay plate on the ground (a see-through dark slab with white corner marks, an icon for what it buys and the price still due, green when affordable). Standing still on it loads it for 0.5 s (the frame traces solid, clockwise from the top), then it pays gradually from the wallet and fills from the bottom. Walking resets the wait, so crossing a plate never pays; after a purchase the player must step off before the next plate in the same place starts. Partial payments are kept.
 
 | Purchase               | Cost | Unlocks after                                                  |
@@ -33,7 +33,7 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 
 Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (Level 2 will let the market grow further, to sell other goods; not designed yet.)
 
-Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge and three level pips), one level at a time:
+Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge), one level at a time:
 
 | Level | Fish per catch (every 2 s) | Carries | Cost to reach |
 | ----- | -------------------------- | ------- | ------------- |

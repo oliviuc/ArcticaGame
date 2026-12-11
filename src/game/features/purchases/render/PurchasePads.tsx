@@ -3,9 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
-import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
-import { maxWorkerLevel, WORKERS } from "@/game/content/workers";
+import { WORKERS } from "@/game/content/workers";
 import { PayPlate, type PayPlateView } from "@/game/core/render/PayPlate";
 import type { PlateIcon } from "@/game/core/render/plateIcons";
 import { Prop } from "@/game/core/render/Prop";
@@ -39,23 +38,8 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
     }
 }
 
-/** Upgrade plates show the level now, out of how many there are. */
-function plateLevelOf(purchase: PurchaseId): { level: number; max: number } | null {
-    const effect = PURCHASES[purchase].effect;
-    switch (effect.kind) {
-        case "upgrade":
-            return { level: effect.level - 1, max: maxWorkerLevel(effect.worker) };
-        case "expand":
-            return { level: effect.level - 1, max: MAP_LEVEL_IDS.length };
-        case "hire":
-        case "build":
-            return null;
-    }
-}
-
 function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase: PurchaseId }) {
     const def = PURCHASES[purchase];
-    const plateLevel = plateLevelOf(purchase);
     const read = (view: PayPlateView) => {
         const state = game.store.getState();
         view.visible = isPurchaseAvailable(state, purchase);
@@ -72,8 +56,7 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
             width={PURCHASE_PLATE.width}
             depth={PURCHASE_PLATE.depth}
             icon={plateIconOf(purchase)}
-            level={plateLevel?.level}
-            maxLevel={plateLevel?.max}
+            upgrade={def.effect.kind === "upgrade" || def.effect.kind === "expand"}
             read={read}
         />
     );

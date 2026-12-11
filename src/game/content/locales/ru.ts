@@ -8,8 +8,6 @@ export const ru: Messages = {
         closeMenu: "Закрыть меню",
     },
     world: {
-        store: "Сложить",
-        take: "Взять",
         full: "ПОЛНО",
         storageFull: "Склад полон",
         noFish: "Нет рыбы",

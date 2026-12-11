@@ -83,7 +83,7 @@ Responsibility: the shared fish store (capacity 100) and its two player pads: dr
 
 - Queries: `STORAGE_INVENTORY`, `STORAGE_CAPACITY`, `getStorageSlot("gatherer" | "seller", index)`
 - System: `storageSystem`
-- Render: `StorageYard`
+- Render: `StorageYard` (the two pads are `TransferPlate`s: no text, one big arrow pointing at the storage to put in (blue) and away from it to take (orange); they light up while the player stands on one)
 
 Depends on: inventory, player
 
@@ -198,7 +198,7 @@ Not features; generic pieces to reuse before writing new ones.
 - Noise (`random/hashNoise.ts`): `hashNoise(n, scale, offset)`, stable per-index variation for render layouts (not gameplay; that uses the seeded RNG)
 - Interpolation (`render/interpolate.ts`): `interpolateMover(mover, alpha, out)`, `progressBetweenSteps(progress, seconds, alpha)` (smooth rings between steps), `lerp`, `damp`
 - Ground markers (`render/groundMarkers.ts`): `GROUND_MARKER` (heights and render orders of pads, plates and rings, so they never fight) and `MARKER_COLORS` (fish, take, sell)
-- `ProgressRing` (a filling ring on the ground; `RingFillGeometry` + `setRingFill` for rings drawn by a parent), `GroundPad`, `PayPlate`
+- `ProgressRing` (a filling ring on the ground; `RingFillGeometry` + `setRingFill` for rings drawn by a parent), `GroundPad`, `PayPlate`, `TransferPlate` (the pay plates' slab and corner marks with one arrow, for handing fish over; `transferPlateCanvas.ts`)
 - Labels: `WorldLabel` (DOM chip above a point), `StockLabel` (resource icon + count/capacity, warning colour when empty or full), `useLiveText(read, format, decorate?)` (rewrites a label's text only when the value or language changes)
 - Stacks: `UnitStack` (any instanced pile, laid out by a `StackLayout`), `ResourceStack` (a resource's units)
 - Flying effects (`render/arcFlights.ts`): `createFlightPool`, `launchFlight`, `advanceFlight`, `arcPosition`; a fixed pool of arcs shared by `TransferFx` and `CashFx`
@@ -208,10 +208,10 @@ Not features; generic pieces to reuse before writing new ones.
 
 ## Pay plates (`src/game/core/render/PayPlate.tsx`)
 
-Not a feature; the one look for every place the player pays. A see-through dark slab on the ground with white rounded corner marks, a white icon for what it buys, and the price still due (green when affordable). Upgrade plates add a green up-arrow badge to the icon and a pip per level (filled up to the current one). No text, so plates need no translation. While the player stands still before paying, the frame is traced solid clockwise from the top (the loading); the paid share fills the slab from the bottom.
+Not a feature; the one look for every place the player pays. A see-through dark slab on the ground with white rounded corner marks, a white icon for what it buys, and the price still due (green when affordable). Upgrade plates add a green up-arrow badge to the icon. No text, so plates need no translation. While the player stands still before paying, the frame is traced solid clockwise from the top (the loading); the paid share fills the slab from the bottom.
 
-- `PayPlate({ x, z, width, depth, icon, level?, maxLevel?, read })`: `icon` is a `PlateIcon` (`plateIcons.ts`: single-path vector glyph and its viewBox size, drawn with a cached `Path2D`); `level`/`maxLevel` only for upgrades; `read(view)` fills a reused `PayPlateView` every frame (`visible`, `price`, `hold` 0..1, `paid` 0..1, `affordable`)
-- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = a person with a banknote, booth = storefront, house upgrade = house (with level pips, like worker upgrades); a worker upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
+- `PayPlate({ x, z, width, depth, icon, upgrade?, read })`: `icon` is a `PlateIcon` (`plateIcons.ts`: single-path vector glyph and its viewBox size, drawn with a cached `Path2D`); `upgrade` adds the badge; `read(view)` fills a reused `PayPlateView` every frame (`visible`, `price`, `hold` 0..1, `paid` 0..1, `affordable`)
+- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = a person with a banknote, booth = storefront, house upgrade = house (with the upgrade badge); a worker upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
 - Drawn into a small canvas texture (`payPlateCanvas.ts`: `drawPayPlate`, `PLATE_STYLE`, `PLATE_PIXELS_PER_METRE`), redrawn only when something it shows changes
 - The paying rule (stand still, 0.5 s wait, step off after a purchase) lives in purchases; a new kind of payment reuses both
 

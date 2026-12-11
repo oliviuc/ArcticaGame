@@ -1,6 +1,6 @@
 /**
  * English text: the reference catalog. Every other language must have the same keys
- * (`Messages`). Content refers to text by id (`world.store`), never by English wording.
+ * (`Messages`). Content refers to text by id (`world.full`), never by English wording.
  * `{{name}}` is filled in by i18next.
  */
 export const en = {
@@ -11,9 +11,6 @@ export const en = {
         closeMenu: "Close menu",
     },
     world: {
-        /** Storage pads: put fish in, take fish out. */
-        store: "Store",
-        take: "Take",
         /** Tag over the player when the bag is full. */
         full: "FULL",
         storageFull: "Storage full",

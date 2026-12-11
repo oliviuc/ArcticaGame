@@ -1,19 +1,18 @@
 "use client";
 
 import { MAP } from "@/game/content/map";
-import { useTranslation } from "@/game/core/i18n/i18n";
-import { GroundPad } from "@/game/core/render/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { StockLabel } from "@/game/core/render/StockLabel";
 import type { StackLayout } from "@/game/core/render/UnitStack";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
+import { TransferPlate } from "@/game/core/render/TransferPlate";
 import { getCount } from "@/game/features/inventory";
 import { STORAGE_CAPACITY, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { SceneProps } from "@/game/state/game";
 
 const { center, dropPad, takePad, padRadius } = MAP.storage;
+const PLATE_SIZE = padRadius * 2;
 
 /** Fish pile: 3 x 6 per layer inside the shelter (clear of the barrels and crate), up to 100. */
 const PILE_LAYOUT = {
@@ -24,17 +23,6 @@ const PILE_LAYOUT = {
     origin: [0, 0.32, -0.18],
 } satisfies StackLayout;
 const STOCK_LABEL_Y = 3.6;
-
-function PadLabel({ icon, text }: { icon: string; text: "world.store" | "world.take" }) {
-    const { t } = useTranslation();
-    return (
-        <WorldLabel y={0.2}>
-            <div className="pad-label">
-                <span aria-hidden>{icon}</span> {t(text)}
-            </div>
-        </WorldLabel>
-    );
-}
 
 /** Floor boards, roof and clutter, relative to the storage centre. */
 const SHELTER: readonly PropPiece[] = [
@@ -73,26 +61,22 @@ export function StorageYard({ game }: SceneProps) {
                     warnWhen="full"
                 />
             </group>
-            <GroundPad
+            <TransferPlate
                 x={dropPad.x}
                 z={dropPad.z}
-                radius={padRadius}
+                size={PLATE_SIZE}
+                direction="in"
                 color={MARKER_COLORS.fish}
                 isActive={playerOn("drop")}
             />
-            <GroundPad
+            <TransferPlate
                 x={takePad.x}
                 z={takePad.z}
-                radius={padRadius}
+                size={PLATE_SIZE}
+                direction="out"
                 color={MARKER_COLORS.take}
                 isActive={playerOn("take")}
             />
-            <group position={[dropPad.x, 0, dropPad.z]}>
-                <PadLabel icon="⬇️" text="world.store" />
-            </group>
-            <group position={[takePad.x, 0, takePad.z]}>
-                <PadLabel icon="⬆️" text="world.take" />
-            </group>
         </group>
     );
 }

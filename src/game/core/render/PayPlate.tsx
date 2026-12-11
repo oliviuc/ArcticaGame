@@ -18,12 +18,8 @@ interface PayPlateProps {
     readonly depth: number;
     /** What paying gets: a worker, a building... */
     readonly icon: PlateIcon;
-    /**
-     * Upgrade plates only: the level now (1-based) and how many there are. Adds an up-arrow
-     * badge to the icon and a pip per level.
-     */
-    readonly level?: number;
-    readonly maxLevel?: number;
+    /** Upgrade plates add an up-arrow badge to the icon. */
+    readonly upgrade?: boolean;
     /** Polled every frame: fill in the view (visibility, price, progress). */
     readonly read: (view: PayPlateView) => void;
 }
@@ -40,7 +36,7 @@ const quantize = (value: number) => Math.round(Math.min(Math.max(value, 0), 1) *
  * the bottom as it is paid. Drawn into a small canvas texture, redrawn only when something it
  * shows changes.
  */
-export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: PayPlateProps) {
+export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: PayPlateProps) {
     const mesh = useRef<Mesh>(null);
     const material = useRef<MeshBasicMaterial>(null);
     const view = useRef<PayPlateView>({
@@ -52,7 +48,7 @@ export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: Pa
     });
     const drawn = useRef<{
         icon: PlateIcon | null;
-        level: number;
+        upgrade: boolean;
         language: string;
         price: number;
         hold: number;
@@ -60,7 +56,7 @@ export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: Pa
         affordable: boolean;
     }>({
         icon: null,
-        level: -1,
+        upgrade: false,
         language: "",
         price: -1,
         hold: -1,
@@ -91,7 +87,7 @@ export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: Pa
         const paid = quantize(v.paid);
         if (
             icon === last.icon &&
-            (level ?? 0) === last.level &&
+            upgrade === last.upgrade &&
             i18n.language === last.language &&
             v.price === last.price &&
             hold === last.hold &&
@@ -101,7 +97,7 @@ export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: Pa
             return;
         }
         last.icon = icon;
-        last.level = level ?? 0;
+        last.upgrade = upgrade;
         last.language = i18n.language;
         last.price = v.price;
         last.hold = hold;
@@ -109,11 +105,7 @@ export function PayPlate({ x, z, width, depth, icon, level, maxLevel, read }: Pa
         last.affordable = v.affordable;
         const map = material.current?.map;
         if (!ctx || !map) return;
-        const plateLevel =
-            level !== undefined && maxLevel !== undefined
-                ? { current: level, max: maxLevel }
-                : null;
-        drawPayPlate(ctx, icon, plateLevel, formatNumber(v.price), v);
+        drawPayPlate(ctx, icon, upgrade, formatNumber(v.price), v);
         map.needsUpdate = true;
     });
 

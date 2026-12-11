@@ -21,7 +21,7 @@ export const CANVAS_FONT =
     'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 /** Look of every pay plate: see-through dark slab (soft on the snow), white corner marks, white icon, price. */
-const PLATE_STYLE = {
+export const PLATE_STYLE = {
     background: "rgba(40, 48, 60, 0.34)",
     paidFill: "rgba(108, 193, 91, 0.38)",
     border: "rgba(255, 255, 255, 0.7)",
@@ -37,7 +37,7 @@ const PLATE_STYLE = {
  * Rounded rectangle starting at the middle of the top edge and running clockwise, so a dash
  * of length `perimeter * hold` traces the loading border from 12 o'clock.
  */
-function roundedRectPath(
+export function roundedRectPath(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
@@ -80,7 +80,7 @@ function drawCashIcon(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
 }
 
 /** Rounded corner marks of the inset frame, `arm` long past each corner's curve. */
-function cornerBracketsPath(
+export function cornerBracketsPath(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
@@ -111,7 +111,7 @@ function cornerBracketsPath(
 }
 
 /** Fills `icon` in the current fill style, `size` px square, centred on (cx, cy). */
-function drawIcon(
+export function drawIcon(
     ctx: CanvasRenderingContext2D,
     icon: PlateIcon,
     cx: number,
@@ -125,21 +125,15 @@ function drawIcon(
     ctx.restore();
 }
 
-/** For upgrade plates: the level now, out of how many there are. */
-export interface PlateLevel {
-    readonly current: number;
-    readonly max: number;
-}
-
 /**
  * Draws a whole plate into its canvas: slab, paid share rising from the bottom, corner marks
- * with the loading trace around the frame, the icon (with an upgrade badge and level pips for
+ * with the loading trace around the frame, the icon (with an upgrade badge for
  * upgrades), then the price.
  */
 export function drawPayPlate(
     ctx: CanvasRenderingContext2D,
     icon: PlateIcon,
-    level: PlateLevel | null,
+    upgrade: boolean,
     price: string,
     view: Readonly<PayPlateView>,
 ): void {
@@ -185,12 +179,12 @@ export function drawPayPlate(
     ctx.shadowOffsetY = 2 * s;
     ctx.shadowBlur = 6 * s;
     ctx.fillStyle = PLATE_STYLE.text;
-    const iconSize = (level ? 104 : 120) * s;
+    const iconSize = (upgrade ? 104 : 120) * s;
     const iconX = w / 2;
-    const iconY = h * (level ? 0.36 : 0.4);
+    const iconY = h * (upgrade ? 0.36 : 0.4);
     drawIcon(ctx, icon, iconX, iconY, iconSize);
 
-    if (level) {
+    if (upgrade) {
         // Badge: a green disc with an up arrow on the icon's top right.
         const bx = iconX + iconSize * 0.48;
         const by = iconY - iconSize * 0.36;
@@ -205,18 +199,6 @@ export function drawPayPlate(
         ctx.stroke();
         ctx.fillStyle = PLATE_STYLE.text;
         drawIcon(ctx, UPGRADE_ARROW_ICON, bx, by, radius * 1.5);
-        // Pips: one per level, filled up to the current one.
-        const spacing = 26 * s;
-        const py = h * 0.645;
-        const first = w / 2 - ((level.max - 1) * spacing) / 2;
-        ctx.shadowColor = PLATE_STYLE.shadow;
-        ctx.lineWidth = 3 * s;
-        for (let i = 0; i < level.max; i++) {
-            ctx.beginPath();
-            ctx.arc(first + i * spacing, py, 8 * s, 0, Math.PI * 2);
-            if (i < level.current) ctx.fill();
-            else ctx.stroke();
-        }
     }
 
     // Price row: cash icon, then the amount, centred together.

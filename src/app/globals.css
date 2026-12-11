@@ -951,7 +951,6 @@ body {
 .label-chip,
 .order-bubble,
 .status-bubble,
-.pad-label,
 .full-tag {
     display: inline-flex;
     align-items: center;
@@ -987,24 +986,8 @@ body {
     font-size: 13px;
 }
 
-.order-bubble::after {
-    content: "";
-    position: absolute;
-    left: -4px;
-    bottom: 3px;
-    border: 5px solid transparent;
-    border-left: 0;
-    border-right-color: var(--chip-bg);
-}
-
 .status-bubble {
     background: #fff4d6;
-    font-size: 11px;
-}
-
-.pad-label {
-    background: rgb(16 50 74 / 0.75);
-    color: #fff;
     font-size: 11px;
 }
 
