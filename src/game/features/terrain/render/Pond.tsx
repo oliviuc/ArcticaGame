@@ -1,15 +1,16 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
     BufferAttribute,
     BufferGeometry,
     Color,
-    CylinderGeometry,
+    ExtrudeGeometry,
     Matrix4,
     Object3D,
     PlaneGeometry,
+    Shape,
     type InstancedMesh,
 } from "three";
 import { MAP } from "@/game/content/map";
@@ -18,11 +19,13 @@ import { getPropMesh, useProps } from "@/game/core/render/models";
 import {
     POND_COLORS,
     POND_FISH,
+    POND_FLOE_BOB,
     POND_FLOES,
     POND_SHORE,
     POND_WALL_BOTTOM_Y,
     type ShorePoint,
 } from "./pondVisuals";
+import { createWaterMaterial, SHORE_DISTANCE_ATTRIBUTE, syncWaterTime } from "./pondWater";
 
 /** Index buffer for a closed strip of quads between ring A (0..n-1) and ring B (n..2n-1). */
 function stripIndices(n: number, flip: boolean): number[] {
@@ -111,45 +114,91 @@ function createWater(): BufferGeometry {
     geometry.translate((minX + maxX) / 2, MAP.pond.waterY, (minZ + maxZ) / 2);
     const position = geometry.getAttribute("position");
     const colors = new Float32Array(position.count * 3);
+    const shoreDistance = new Float32Array(position.count);
     const shallow = new Color(POND_COLORS.shallow);
     const deep = new Color(POND_COLORS.deep);
     const color = new Color();
     for (let i = 0; i < position.count; i++) {
         const inside = -signedDistance(polygon, position.getX(i), position.getZ(i));
+        shoreDistance[i] = inside;
         const t = Math.min(Math.max(inside / POND_COLORS.shallowWidth, 0), 1);
         color.lerpColors(shallow, deep, t * t * (3 - 2 * t));
         colors.set([color.r, color.g, color.b], i * 3);
     }
     geometry.setAttribute("color", new BufferAttribute(colors, 3));
+    geometry.setAttribute(SHORE_DISTANCE_ATTRIBUTE, new BufferAttribute(shoreDistance, 1));
     return geometry;
 }
 
+/** A chunky hexagonal block of ice of radius 1, its top at about y = 0.3, with rounded edges. */
+function createFloeGeometry(): ExtrudeGeometry {
+    const shape = new Shape();
+    for (let k = 0; k < 6; k++) {
+        const angle = (k / 6) * Math.PI * 2;
+        const x = Math.cos(angle) * 0.86;
+        const y = Math.sin(angle) * 0.86;
+        if (k === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    return new ExtrudeGeometry(shape, {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.1,
+        bevelSize: 0.14,
+        bevelSegments: 3,
+    })
+        .rotateX(-Math.PI / 2)
+        .translate(0, 0.1, 0);
+}
+
+const floeScratch = { dummy: new Object3D() };
+
+/** Rocks every floe gently on the water (cosmetic, render clock only). */
+function placeFloes(mesh: InstancedMesh, time: number): void {
+    const { dummy } = floeScratch;
+    POND_FLOES.forEach((floe, i) => {
+        const phase = time * POND_FLOE_BOB.speed + i * 1.7;
+        dummy.position.set(
+            floe.x,
+            MAP.pond.waterY - 0.06 + Math.sin(phase) * POND_FLOE_BOB.height,
+            floe.z,
+        );
+        dummy.rotation.set(
+            Math.sin(phase * 0.8 + 1) * POND_FLOE_BOB.tilt,
+            floe.rotation + Math.sin(phase * 0.3) * POND_FLOE_BOB.turn,
+            Math.cos(phase * 0.9) * POND_FLOE_BOB.tilt,
+        );
+        dummy.scale.set(floe.radius, 1, floe.radius * 0.8);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+}
+
+/** Glassy blocks of ice bobbing on the water: white tops, clear blue sides. */
 function Floes() {
     const mesh = useRef<InstancedMesh>(null);
-    const geometry = useMemo(() => new CylinderGeometry(1, 0.85, 0.32, 6), []);
+    const geometry = useMemo(() => createFloeGeometry(), []);
     useEffect(() => () => geometry.dispose(), [geometry]);
-    useLayoutEffect(() => {
-        const m = mesh.current;
-        if (!m) return;
-        const dummy = new Object3D();
-        POND_FLOES.forEach((floe, i) => {
-            dummy.position.set(floe.x, MAP.pond.waterY + 0.08, floe.z);
-            dummy.rotation.set(0, floe.rotation, 0);
-            dummy.scale.set(floe.radius, 1, floe.radius * 0.8);
-            dummy.updateMatrix();
-            m.setMatrixAt(i, dummy.matrix);
-        });
-        m.instanceMatrix.needsUpdate = true;
-        m.computeBoundingSphere();
-    }, []);
+    useFrame(({ clock }) => {
+        if (mesh.current) placeFloes(mesh.current, clock.elapsedTime);
+    });
     return (
         <instancedMesh
             ref={mesh}
             args={[geometry, undefined, POND_FLOES.length]}
+            frustumCulled={false}
             castShadow
             receiveShadow
         >
-            <meshStandardMaterial color={POND_COLORS.floe} roughness={0.5} flatShading />
+            <meshStandardMaterial attach="material-0" color={POND_COLORS.floe} roughness={0.3} />
+            <meshStandardMaterial
+                attach="material-1"
+                color={POND_COLORS.floeSide}
+                roughness={0.15}
+                metalness={0.1}
+            />
         </instancedMesh>
     );
 }
@@ -204,7 +253,7 @@ function SwimmingFish() {
             <meshBasicMaterial
                 color={POND_COLORS.fishShadow}
                 transparent
-                opacity={0.45}
+                opacity={0.55}
                 depthWrite={false}
             />
         </instancedMesh>
@@ -212,7 +261,8 @@ function SwimmingFish() {
 }
 
 /**
- * The fishing pond: water sunk below the snow inside a jagged wall of ice, floes and fish.
+ * The fishing pond: water sunk below the snow inside a jagged wall of ice, floes and fish,
+ * with wave streaks drifting over the surface and white waves rolling in to the shore.
  * The snow's hole for it is cut by the ground (Terrain).
  */
 export function Pond() {
@@ -231,11 +281,12 @@ export function Pond() {
         },
         [geometries],
     );
+    const waterMaterial = useMemo(() => createWaterMaterial(), []);
+    useEffect(() => () => waterMaterial.dispose(), [waterMaterial]);
+    useFrame(({ clock }) => syncWaterTime(clock.elapsedTime));
     return (
         <group>
-            <mesh geometry={geometries.water} receiveShadow>
-                <meshStandardMaterial vertexColors roughness={0.2} metalness={0.05} />
-            </mesh>
+            <mesh geometry={geometries.water} material={waterMaterial} receiveShadow />
             <mesh geometry={geometries.wall} receiveShadow>
                 <meshStandardMaterial vertexColors roughness={0.6} flatShading />
             </mesh>

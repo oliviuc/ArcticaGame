@@ -6,8 +6,8 @@ import { hashNoise } from "@/game/core/random/hashNoise";
 export const POND_WALL_BOTTOM_Y = -0.55;
 
 export const POND_COLORS = {
-    shallow: "#74d0ee",
-    deep: "#2f9fd0",
+    shallow: "#52c6f4",
+    deep: "#1583d6",
     /** Gradient from shallow to deep over this many metres from the shore. */
     shallowWidth: 2.4,
     wallTop: "#ffffff",
@@ -18,8 +18,10 @@ export const POND_COLORS = {
     /** Pale ice along the waterline, so the shore reads crisply on every side. */
     shoreIce: "#d2f1fb",
     shoreIceWidth: 0.28,
-    floe: "#f4fbff",
-    fishShadow: "#1f6f96",
+    floe: "#eef9ff",
+    /** The floes' clear blue sides. */
+    floeSide: "#7fd0f2",
+    fishShadow: "#0d5a9c",
 } as const;
 
 /** Deterministic noise so the shore is identical on every load. */
@@ -107,6 +109,9 @@ export interface FloePlacement {
     readonly rotation: number;
 }
 
+/** How the floes rock on the water: metres up and down, radians of tilt and turn, speed. */
+export const POND_FLOE_BOB = { height: 0.025, tilt: 0.035, turn: 0.06, speed: 1.1 } as const;
+
 /** Ice floes drifting on the pond, clear of the fishing holes. */
 export const POND_FLOES: readonly FloePlacement[] = [
     { x: -25.2, z: 2.2, radius: 1.3, rotation: 0.3 },
@@ -138,3 +143,19 @@ export const POND_FISH: readonly FishLoop[] = [
     { x: -21, z: 10.6, radiusX: 2.4, radiusZ: 1, speed: -0.28, phase: 1 },
     { x: -17.8, z: 6.6, radiusX: 1.4, radiusZ: 0.8, speed: 0.6, phase: 3 },
 ];
+
+/** The wave streaks and shore waves moving over the water (see pondWater.ts). */
+export const POND_SHIMMER = {
+    /** Streak bands per metre across the pond. */
+    bands: 1.1,
+    /** A streak's width, as a share of the gap between bands. */
+    lineWidth: 0.08,
+    /** Higher leaves fewer, shorter dashes of each band (0..1). */
+    dashFrom: 0.75,
+    /** How white the streaks are. */
+    streak: 0.1,
+    /** White waves rolling in to the shore, in metres inside the collision shore (the visible edge and its ice lie within ~0.5 m). */
+    foam: { far: 1.6, near: 0.5, width: 0.09, speed: 0.2, strength: 0.35 },
+    /** How fast it all drifts. */
+    speed: 1,
+} as const;
