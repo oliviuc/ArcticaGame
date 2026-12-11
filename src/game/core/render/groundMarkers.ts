@@ -5,8 +5,8 @@
  */
 export const GROUND_MARKER = {
     /** Lift above the snow, high enough to never z-fight with it. */
-    height: { pad: 0.03, plate: 0.03, ring: 0.04 },
-    renderOrder: { padFill: 1, padEdge: 2, plate: 1, ringBase: 3, ringFill: 4 },
+    height: { pad: 0.03, plate: 0.03, ring: 0.04, guide: 0.05 },
+    renderOrder: { padFill: 1, padEdge: 2, plate: 1, ringBase: 3, ringFill: 4, guide: 5 },
 } as const;
 
 /** Marker colours by what happens there. */

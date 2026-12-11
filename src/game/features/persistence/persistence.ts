@@ -83,6 +83,17 @@ function isTutorialStep(step: string): step is TutorialStepId {
     return TUTORIAL_STEPS.some((known) => known === step);
 }
 
+/** Steps the tutorial no longer has, and where a save at one of them carries on. */
+const RETIRED_TUTORIAL_STEPS: Readonly<Record<string, TutorialStepId>> = {
+    // The tutorial used to go on to the first salesperson; it now ends at the first fisherman.
+    hire_salesperson: "done",
+};
+
+function restoreTutorialStep(step: string, fresh: TutorialStepId): TutorialStepId {
+    if (isTutorialStep(step)) return step;
+    return RETIRED_TUTORIAL_STEPS[step] ?? fresh;
+}
+
 /**
  * Builds a consistent state from a validated save, on top of a fresh new-game state.
  * Unknown ids are dropped, numbers clamped to content limits (capacities and costs come from
@@ -150,7 +161,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         marketplace: { built: [...built] },
         staff: { hired: [...hired], levels: staffLevels },
         tutorial: {
-            step: isTutorialStep(save.tutorial.step) ? save.tutorial.step : fresh.tutorial.step,
+            step: restoreTutorialStep(save.tutorial.step, fresh.tutorial.step),
         },
         progression: { levelComplete: save.progression.levelComplete },
         terrain: { level: mapLevel },

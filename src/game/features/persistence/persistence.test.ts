@@ -156,7 +156,8 @@ describe("persistence", () => {
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.economy).toEqual({ money: 120, totalEarned: 300, cash: {} });
         expect(state.inventories.player.items).toEqual({ fish: 4 });
-        expect(state.tutorial.step).toBe("hire_salesperson");
+        // A step the tutorial no longer has: it had got past the first fisherman, so it's over.
+        expect(state.tutorial.step).toBe("done");
     });
 
     it("rejects data that is not a save", () => {

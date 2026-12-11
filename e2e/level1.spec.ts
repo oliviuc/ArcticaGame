@@ -51,6 +51,10 @@ async function standAt(page: Page, x: number, z: number, seconds: number) {
     );
 }
 
+/** The tutorial step the game is at (it shows no text, only arrows). */
+const tutorialStep = (page: Page) =>
+    page.evaluate(() => window.__arcticGame!.game.store.getState().tutorial.step);
+
 test("new game shows the HUD and the first tutorial step", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
@@ -59,7 +63,7 @@ test("new game shows the HUD and the first tutorial step", async ({ page }) => {
     // Nothing carried yet, so no resource indicator.
     await expect(page.getByTestId("carry-fish")).toBeHidden();
     await expect(page.getByTestId("level")).toContainText("Level 1");
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand on a dock to fish");
+    await expect.poll(() => tutorialStep(page)).toBe("catch_fish");
     expect(errors).toEqual([]);
 });
 
@@ -125,17 +129,17 @@ test("sales pile up as cash that the player walks over to collect", async ({ pag
 
     await standAt(page, ...DOCK_1, 16);
     await expect(page.getByTestId("carry-fish")).toHaveText(/10\/10\s*MAX/);
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Bring fish to your booth and sell");
+    await expect.poll(() => tutorialStep(page)).toBe("sell_fish");
 
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Walk over the cash to collect it");
+    await expect.poll(() => tutorialStep(page)).toBe("collect_cash");
     const selling = await economy(page);
     expect(selling.money).toBe(0); // nothing reaches the wallet by itself
     expect(selling.cash.booth_1).toBeGreaterThan(0);
     expect(selling.cash.booth_1).toBe(selling.totalEarned);
 
     await standAt(page, ...BOOTH_1_CASH, 1.5);
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a fisherman");
+    await expect.poll(() => tutorialStep(page)).toBe("hire_fisherman");
     const collected = await economy(page);
     expect(collected.money).toBeGreaterThanOrEqual(selling.totalEarned);
     expect(collected.money).toBe(collected.totalEarned); // all of it, exactly once
@@ -153,7 +157,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await standAt(page, ...BOOTH_1_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
     await standAt(page, -16.3, -0.65, 3); // fisherman 1's hiring pad, behind dock 3
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a salesperson");
+    await expect.poll(() => tutorialStep(page)).toBe("done");
 
     // Sell more and leave the money on the pile.
     await standAt(page, ...DOCK_1, 16);
@@ -165,7 +169,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await page.reload(); // saves on page hide
     await page.waitForFunction(() => window.__arcticGame !== undefined);
     await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Hire a salesperson");
+    await expect.poll(() => tutorialStep(page)).toBe("done");
     const hired = await page.evaluate(() => window.__arcticGame!.game.store.getState().staff.hired);
     expect(hired).toContain("fisherman_1");
     const after = await economy(page);
@@ -327,15 +331,13 @@ test("switching to Russian translates the game and is remembered", async ({ page
     await expect(page.getByRole("dialog", { name: "Меню" })).toBeVisible();
     await page.getByTestId("menu-resume").click();
 
-    // Money moved the tutorial on to hiring.
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Найми рыбака");
     await expect(page.getByTestId("level")).toContainText("Уровень 1");
     await expect(page.getByTestId("money")).toHaveText(/1\s250/);
     expect(await page.evaluate(() => document.documentElement.lang)).toBe("ru");
 
     await page.reload();
     await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Найми рыбака");
+    await expect(page.getByTestId("level")).toContainText("Уровень 1");
     await expect(page.getByRole("button", { name: "Открыть меню" })).toBeVisible();
     expect(errors).toEqual([]);
 });
@@ -363,6 +365,6 @@ test("restart asks first, then starts a brand-new game", async ({ page }) => {
     await page.waitForFunction(() => window.__arcticGame !== undefined);
     await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.getByTestId("money")).toHaveAttribute("data-value", "0");
-    await expect(page.getByTestId("tutorial-hint")).toHaveText("Stand on a dock to fish");
+    await expect.poll(() => tutorialStep(page)).toBe("catch_fish");
     expect(errors).toEqual([]);
 });

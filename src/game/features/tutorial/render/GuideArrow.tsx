@@ -1,79 +1,245 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import type { Group } from "three";
+import { useEffect, useMemo } from "react";
+import {
+    Color,
+    Group,
+    InstancedMesh,
+    Matrix4,
+    Mesh,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    Quaternion,
+    Vector3,
+} from "three";
+import type { Point } from "@/game/core/math/vec2";
+import { GROUND_MARKER } from "@/game/core/render/groundMarkers";
 import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
 import { getTutorialTarget } from "@/game/features/tutorial";
 import type { SceneProps } from "@/game/state/game";
+import { createChevronGeometry, createMarkerGeometry, createPulseGeometry } from "./guideShapes";
 
-const ARROW_COLOR = "#ffcc00";
+/** The scene is lit brightly, so the gold is deep to stay gold; the edges are darker to read as chunky. */
+const COLORS = { gold: "#f5a000", shine: "#fff0a0", glow: "#ff8a00", edge: "#c06a20" } as const;
 /** Hide the guide once the player is this close to the target. */
 const ARRIVED_DISTANCE = 1.4;
-/** Show the ground pointer at the player only when the target is farther than this. */
-const POINTER_DISTANCE = 4;
-/** The arrow over the target bounces between these heights and turns slowly. */
-const MARKER = { height: 2.6, bounce: 0.5, bounceSpeed: 3, turnSpeed: 1.5 } as const;
-const POINTER_HEIGHT = 0.06;
 
 /**
- * Tutorial guidance in the world: a bouncing arrow over the target and a pointer at the
- * player's feet aiming at it. Disappears when the tutorial is done.
+ * The trail of chevrons on the snow from the player towards the target, flowing forward with a
+ * shine running along it. Distances in metres from the player; it stops short of the target and
+ * never runs longer than `maxLength`, so it shows the way rather than drawing the whole route.
+ */
+const TRAIL = {
+    count: 7,
+    start: 1,
+    spacing: 1,
+    maxLength: 7,
+    /** Stops this far before the target, where the bouncing arrow takes over. */
+    stopShort: 1.2,
+    /** Metres per second the chevrons flow forward. */
+    speed: 2.2,
+    /** Each chevron grows in over this distance at the start and shrinks away at the end. */
+    fade: 0.8,
+    size: 1,
+    /** The shine: how tightly it is packed along the trail, how fast it runs, how much it lifts and swells a chevron. */
+    shine: { density: 1.6, speed: 7, hop: 0.1, swell: 0.22 },
+} as const;
+
+/** The arrow over the target: bounces (squashing as it lands) and spins; rings pulse out below. */
+const MARKER = {
+    height: 2.4,
+    bounce: 0.55,
+    bounceSpeed: 3.2,
+    turnSpeed: 1.6,
+    squash: 0.2,
+    rings: 2,
+    ringRadius: [0.5, 1.8] as const,
+    ringSpeed: 0.8,
+} as const;
+
+const scratch = {
+    matrix: new Matrix4(),
+    position: new Vector3(),
+    quaternion: new Quaternion(),
+    scale: new Vector3(),
+    up: new Vector3(0, 1, 0),
+    color: new Color(),
+    gold: new Color(COLORS.gold),
+    shine: new Color(COLORS.shine),
+};
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+    const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+    return t * t * (3 - 2 * t);
+}
+
+/**
+ * Lays the chevrons from (px, pz) along `heading`, `length` metres long, flowing forward with
+ * `time`. A chevron outside the trail is hidden (zero scale).
+ */
+function placeTrail(
+    mesh: InstancedMesh,
+    px: number,
+    pz: number,
+    heading: number,
+    length: number,
+    time: number,
+): void {
+    const { matrix, position, quaternion, scale, up, color, gold, shine } = scratch;
+    quaternion.setFromAxisAngle(up, heading);
+    const flow = (time * TRAIL.speed) % TRAIL.spacing;
+    const dx = Math.sin(heading);
+    const dz = Math.cos(heading);
+    for (let i = 0; i < TRAIL.count; i++) {
+        const along = TRAIL.start + i * TRAIL.spacing + flow;
+        const fade =
+            along > length
+                ? 0
+                : smoothstep(TRAIL.start, TRAIL.start + TRAIL.fade, along) *
+                  smoothstep(length, length - TRAIL.fade, along);
+        const wave = Math.sin(along * TRAIL.shine.density - time * TRAIL.shine.speed);
+        const lit = Math.max(wave, 0) ** 4;
+        position.set(
+            px + dx * along,
+            GROUND_MARKER.height.guide + lit * TRAIL.shine.hop,
+            pz + dz * along,
+        );
+        scale.setScalar(TRAIL.size * fade * (1 + lit * TRAIL.shine.swell));
+        mesh.setMatrixAt(i, matrix.compose(position, quaternion, scale));
+        mesh.setColorAt(i, color.copy(gold).lerp(shine, lit));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+}
+
+/** Bounces and spins the arrow over `target`, and sends the rings out from under it. */
+function placeMarker(
+    marker: Group,
+    rings: readonly Mesh<never, MeshBasicMaterial>[],
+    target: Point,
+    time: number,
+): void {
+    const bounce = Math.abs(Math.sin(time * MARKER.bounceSpeed));
+    // Squashed flat for a moment each time it lands, stretched a little as it springs up.
+    const squash = MARKER.squash * Math.exp(-bounce * 10);
+    marker.position.set(target.x, MARKER.height + bounce * MARKER.bounce, target.z);
+    marker.rotation.y = time * MARKER.turnSpeed;
+    marker.scale.set(1 + squash, 1 - squash, 1 + squash);
+    const [from, to] = MARKER.ringRadius;
+    rings.forEach((ring, k) => {
+        const age = (time * MARKER.ringSpeed + k / MARKER.rings) % 1;
+        ring.position.set(target.x, GROUND_MARKER.height.guide, target.z);
+        ring.scale.setScalar(from + (to - from) * age);
+        ring.material.opacity = 0.85 * (1 - age) * smoothstep(0, 0.15, age);
+    });
+}
+
+interface Guide {
+    readonly trail: InstancedMesh;
+    readonly marker: Group;
+    readonly rings: readonly Mesh<never, MeshBasicMaterial>[];
+    dispose(): void;
+}
+
+function createGuide(): Guide {
+    const glossy = {
+        roughness: 0.35,
+        emissive: COLORS.glow,
+        emissiveIntensity: 0.2,
+    } as const;
+    // Tinted per chevron by the shine: the top takes the tint as is, the edges darker.
+    const trail = new InstancedMesh(
+        createChevronGeometry(),
+        [
+            new MeshStandardMaterial({ color: "#ffffff", ...glossy }),
+            new MeshStandardMaterial({ color: COLORS.edge, ...glossy }),
+        ],
+        TRAIL.count,
+    );
+    trail.castShadow = true;
+    // It moves with the player; its bounds would be measured at the origin.
+    trail.frustumCulled = false;
+    trail.setColorAt(0, scratch.gold);
+
+    const marker = new Group();
+    const arrow = new Mesh(createMarkerGeometry(), [
+        new MeshStandardMaterial({ color: COLORS.gold, ...glossy }),
+        new MeshStandardMaterial({ color: COLORS.edge, ...glossy }),
+    ]);
+    arrow.castShadow = true;
+    marker.add(arrow);
+
+    const pulse = createPulseGeometry();
+    const rings = Array.from({ length: MARKER.rings }, () => {
+        const ring = new Mesh(
+            pulse,
+            new MeshBasicMaterial({
+                color: COLORS.gold,
+                transparent: true,
+                depthWrite: false,
+                toneMapped: false,
+            }),
+        ) as Mesh<never, MeshBasicMaterial>;
+        ring.renderOrder = GROUND_MARKER.renderOrder.guide;
+        return ring;
+    });
+
+    return {
+        trail,
+        marker,
+        rings,
+        dispose() {
+            trail.geometry.dispose();
+            for (const material of trail.material) material.dispose();
+            trail.dispose();
+            arrow.geometry.dispose();
+            for (const material of arrow.material) material.dispose();
+            pulse.dispose();
+            for (const ring of rings) ring.material.dispose();
+        },
+    };
+}
+
+/** Shows the arrow over `target` and the trail towards it, or hides everything. */
+function updateGuide(guide: Guide, target: Point | null, px: number, pz: number, time: number) {
+    const distance = target ? Math.hypot(target.x - px, target.z - pz) : 0;
+    const show = target !== null && distance > ARRIVED_DISTANCE;
+    const length = Math.min(distance - TRAIL.stopShort, TRAIL.maxLength);
+    guide.marker.visible = show;
+    for (const ring of guide.rings) ring.visible = show;
+    guide.trail.visible = show && length > TRAIL.start + TRAIL.fade;
+    if (!target || !show) return;
+    placeMarker(guide.marker, guide.rings, target, time);
+    if (guide.trail.visible) {
+        const heading = Math.atan2(target.x - px, target.z - pz);
+        placeTrail(guide.trail, px, pz, heading, length, time);
+    }
+}
+
+/**
+ * The tutorial's only guidance, no words: a trail of chunky chevrons flowing from the player's
+ * feet towards where to go next, with a shine running along it, and a bouncing, spinning arrow
+ * over the spot with rings pulsing out under it. Gone once the tutorial is done.
  */
 export function GuideArrow({ game, clock }: SceneProps) {
-    const marker = useRef<Group>(null);
-    const pointer = useRef<Group>(null);
     const player = useMemo<GroundPose>(() => ({ x: 0, z: 0, heading: 0 }), []);
+    const guide = useMemo(() => createGuide(), []);
+    useEffect(() => () => guide.dispose(), [guide]);
 
     useFrame(({ clock: time }) => {
-        const m = marker.current;
-        const p = pointer.current;
-        if (!m || !p) return;
         const target = getTutorialTarget(game.store.getState());
-        const { x: px, z: pz } = interpolateMover(game.world.player, clock.alpha, player);
-        const distance = target ? Math.hypot(target.x - px, target.z - pz) : 0;
-        const show = target !== null && distance > ARRIVED_DISTANCE;
-        m.visible = show;
-        p.visible = show && distance > POINTER_DISTANCE;
-        if (!target || !show) return;
-        const bounce = Math.abs(Math.sin(time.elapsedTime * MARKER.bounceSpeed)) * MARKER.bounce;
-        m.position.set(target.x, MARKER.height + bounce, target.z);
-        m.rotation.y = time.elapsedTime * MARKER.turnSpeed;
-        p.position.set(px, POINTER_HEIGHT, pz);
-        p.rotation.y = Math.atan2(target.x - px, target.z - pz);
+        const { x, z } = interpolateMover(game.world.player, clock.alpha, player);
+        updateGuide(guide, target, x, z, time.elapsedTime);
     });
 
     return (
         <group>
-            <group ref={marker}>
-                <mesh position={[0, 0.35, 0]} rotation-x={Math.PI}>
-                    <coneGeometry args={[0.45, 0.8, 4]} />
-                    <meshStandardMaterial
-                        color={ARROW_COLOR}
-                        emissive={ARROW_COLOR}
-                        emissiveIntensity={0.35}
-                    />
-                </mesh>
-                <mesh position={[0, 1.05, 0]}>
-                    <cylinderGeometry args={[0.16, 0.16, 0.7, 8]} />
-                    <meshStandardMaterial
-                        color={ARROW_COLOR}
-                        emissive={ARROW_COLOR}
-                        emissiveIntensity={0.35}
-                    />
-                </mesh>
-            </group>
-            <group ref={pointer}>
-                <mesh position={[0, 0, 1.6]} rotation={[-Math.PI / 2, 0, -Math.PI / 2]}>
-                    <circleGeometry args={[0.42, 3]} />
-                    <meshBasicMaterial
-                        color={ARROW_COLOR}
-                        transparent
-                        opacity={0.9}
-                        depthWrite={false}
-                    />
-                </mesh>
-            </group>
+            <primitive object={guide.marker} />
+            <primitive object={guide.trail} />
+            {guide.rings.map((ring, i) => (
+                <primitive key={i} object={ring} />
+            ))}
         </group>
     );
 }

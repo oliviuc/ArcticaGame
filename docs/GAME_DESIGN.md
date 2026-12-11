@@ -65,7 +65,7 @@ Walk in through the gate and queue at the booth with the shortest line (max 5 pe
 
 ### Tutorial
 
-In-world hints and a guide arrow: catch fish → sell fish → collect the cash → hire a fisherman → hire a salesperson. While saving up, the arrow points at the cash piles once collecting them would pay for the next hire. Progress is saved.
+No text, only arrows: a trail of chunky golden chevrons flowing from the player towards where to go, with a shine running along it, and a bouncing, spinning arrow over the spot with rings pulsing out under it. Catch fish → sell fish → collect the cash → hire the first fisherman; the tutorial ends there, since players have the hang of it by then. While saving up, the arrow points at the cash piles once collecting them would pay for the next hire. Progress is saved.
 
 ### Completion
 

@@ -148,11 +148,11 @@ Depends on: economy, marketplace, player, progression, staff, terrain
 
 ### tutorial (`src/game/features/tutorial/`)
 
-Responsibility: in-world guidance: catch fish → sell → collect the cash → hire a fisherman → hire a salesperson. The step is saved. "Fish" always points at the free dock nearest the market.
+Responsibility: in-world guidance: catch fish → sell → collect the cash → hire the first fisherman, then it is done (players have the hang of it by then). The step is saved; a save on a retired step (`hire_salesperson`) loads as done. "Fish" always points at the free dock nearest the market.
 
-- Queries: `getTutorialHintStep(state)` (the step whose hint shows, null once done; the UI translates it), `getTutorialTarget(state)` (where the guide arrow points)
+- Queries: `getTutorialTarget(state)` (where the guide points; null once done)
 - System: `tutorialSystem`
-- Render/UI: `GuideArrow`, `ui/TutorialHint`
+- Render: `GuideArrow`, the only guidance (no text): a trail of chunky golden chevrons (one instanced mesh, shadow-casting) flowing on the snow from the player towards the target, with a shine running along it (at most ~7 m, stopping short of it), and a spinning arrow bouncing over the target (squashing as it lands) with two rings pulsing out under it. Shapes in `guideShapes.ts`
 
 Depends on: economy, gathering, inventory, marketplace, player, purchases, staff, storage
 

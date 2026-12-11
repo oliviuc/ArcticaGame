@@ -3,7 +3,7 @@ import { CASH_PILES } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
-import type { TutorialHintStep, TutorialStepId } from "@/game/content/tutorial";
+import type { TutorialStepId } from "@/game/content/tutorial";
 import type { Point } from "@/game/core/math/vec2";
 import {
     getFullestPile,
@@ -40,9 +40,7 @@ function nextStep(state: GameState): TutorialStepId | null {
                 ? "hire_fisherman"
                 : null;
         case "hire_fisherman":
-            return isWorkerHired(state, "fisherman_1") ? "hire_salesperson" : null;
-        case "hire_salesperson":
-            return isWorkerHired(state, "salesperson_1") ? "done" : null;
+            return isWorkerHired(state, "fisherman_1") ? "done" : null;
         case "done":
             return null;
     }
@@ -55,12 +53,6 @@ export function tutorialSystem(game: Game): void {
         game.store.setState({ tutorial: { step } });
         step = nextStep(game.store.getState());
     }
-}
-
-/** The step whose hint line should show (text lives in the locale catalogs), or null when done. */
-export function getTutorialHintStep(state: GameState): TutorialHintStep | null {
-    const { step } = state.tutorial;
-    return step === "done" ? null : step;
 }
 
 /** The dock to fish at: the free one nearest the market (fishermen fill the far ones first). */
@@ -105,8 +97,6 @@ export function getTutorialTarget(state: GameState): Point | null {
             return fullestPile(state) ?? CASH_PILES[BOOTHS[FIRST_BOOTH].cashPile].position;
         case "hire_fisherman":
             return purchaseTarget(state, "fisherman_1");
-        case "hire_salesperson":
-            return purchaseTarget(state, "salesperson_1");
         case "done":
             return null;
     }

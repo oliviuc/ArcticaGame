@@ -7,7 +7,6 @@ import { useKeyboardMovement } from "@/game/features/player/ui/useKeyboardMoveme
 import { LevelBadge } from "@/game/features/progression/ui/LevelBadge";
 import { LevelCompleteToast } from "@/game/features/progression/ui/LevelCompleteToast";
 import { AreaUnlockedBanner } from "@/game/features/terrain/ui/AreaUnlockedBanner";
-import { TutorialHint } from "@/game/features/tutorial/ui/TutorialHint";
 import type { Game } from "@/game/state/game";
 
 /**
@@ -27,7 +26,6 @@ export function Hud({ game }: { game: Game }) {
                     </div>
                     <LevelBadge game={game} />
                 </div>
-                <TutorialHint game={game} />
             </div>
             <LevelCompleteToast game={game} />
             <AreaUnlockedBanner game={game} />

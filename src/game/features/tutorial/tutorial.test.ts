@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CASH_PILES } from "@/game/content/cashPiles";
 import { PURCHASES } from "@/game/content/purchases";
-import { depositCash } from "@/game/features/economy";
+import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, placePlayer } from "@/game/root/simulate";
-import { getTutorialHintStep, getTutorialTarget } from ".";
+import { getTutorialTarget } from ".";
 
 describe("tutorial", () => {
     it("asks the player to collect their first earnings before hiring", () => {
@@ -19,7 +19,6 @@ describe("tutorial", () => {
         advanceSeconds(game, 0.05);
         let state = game.store.getState();
         expect(state.tutorial.step).toBe("collect_cash");
-        expect(getTutorialHintStep(state)).toBe("collect_cash");
         expect(getTutorialTarget(state)).toEqual(CASH_PILES.booth_1.position);
 
         placePlayer(game, CASH_PILES.booth_1.position);
@@ -43,11 +42,21 @@ describe("tutorial", () => {
         expect(getTutorialTarget(game.store.getState())).toEqual(PURCHASES.fisherman_1.position);
     });
 
-    it("shows a hint for every step until the tutorial is done", () => {
+    it("ends once the first fisherman is hired", () => {
         const game = createGame();
-        expect(getTutorialHintStep(game.store.getState())).toBe("catch_fish");
+        placePlayer(game, AWAY);
+        game.store.setState({ tutorial: { step: "hire_fisherman" } });
+        earnMoney(game, PURCHASES.fisherman_1.cost);
+        placePlayer(game, PURCHASES.fisherman_1.position);
+        advanceSeconds(game, 3);
+        expect(game.store.getState().tutorial.step).toBe("done");
+        expect(getTutorialTarget(game.store.getState())).toBeNull();
+    });
+
+    it("points somewhere at every step until the tutorial is done", () => {
+        const game = createGame();
+        expect(getTutorialTarget(game.store.getState())).not.toBeNull();
         game.store.setState({ tutorial: { step: "done" } });
-        expect(getTutorialHintStep(game.store.getState())).toBeNull();
         expect(getTutorialTarget(game.store.getState())).toBeNull();
     });
 });
