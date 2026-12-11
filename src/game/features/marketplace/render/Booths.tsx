@@ -3,7 +3,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
-import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { GroundPad } from "@/game/core/render/GroundPad";
@@ -18,7 +17,6 @@ import {
     BOOTH_CAPACITY,
     getBoothPoints,
     getBoothRuntime,
-    getQueueSlotZ,
     isBoothBuilt,
 } from "@/game/features/marketplace";
 import type { SceneProps } from "@/game/state/game";
@@ -85,27 +83,6 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
     );
 }
 
-/** A trodden lane marking where the queue forms. */
-function QueueMarkers({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
-    const group = useRef<Group>(null);
-    useFrame(() => {
-        if (group.current) group.current.visible = isBoothBuilt(game.store.getState(), booth);
-    });
-    const x = getBoothPoints(booth).front.x;
-    const last = getQueueSlotZ(booth, BALANCE.customers.maxQueue - 1);
-    return (
-        <group ref={group}>
-            <mesh
-                position={[x, 0.02, (getQueueSlotZ(booth, 0) + last) / 2]}
-                rotation-x={-Math.PI / 2}
-            >
-                <planeGeometry args={[1.3, last - getQueueSlotZ(booth, 0) + 1.2]} />
-                <meshStandardMaterial color="#c9d6e2" roughness={1} />
-            </mesh>
-        </group>
-    );
-}
-
 /** Behind-the-counter spot: the player sells here when no salesperson is hired. */
 function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
     const { operator } = getBoothPoints(booth);
@@ -149,7 +126,6 @@ export function Booths({ game }: SceneProps) {
                                 />
                             </group>
                         </group>
-                        <QueueMarkers game={game} booth={booth} />
                         <OperatorPad game={game} booth={booth} />
                     </group>
                 );

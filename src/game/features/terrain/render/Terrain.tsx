@@ -1,35 +1,38 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { Path, Shape, ShapeGeometry } from "three";
+import { type BufferGeometry, Path, Shape, ShapeGeometry, Vector2 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useStore } from "zustand";
-import { MAP } from "@/game/content/map";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MergedProps } from "@/game/core/render/MergedProps";
 import type { SceneProps } from "@/game/state/game";
 import { getMapLevel } from "../terrain";
 import { getGateFrames } from "../mapShapes";
+import { Bushes } from "./Bushes";
 import { Fence } from "./Fence";
 import { Forest } from "./Forest";
 import { House } from "./House";
+import { createCobbleTextures, createSnowTextures } from "./groundTextures";
+import { PATHS } from "./pathLayout";
 import { Pond } from "./Pond";
 import { POND_SHORE } from "./pondVisuals";
+import { createRibbonGeometry } from "./ribbonGeometry";
 import { BOUNDARY_WALLS, DECOR } from "./sceneryLayout";
 
-const SNOW = "#eef4fa";
-const PACKED_SNOW = "#dbe4ee";
+/** Snow trodden into paths through the forest. */
+const PACKED_SNOW = "#d5dfea";
+const SNOW_RELIEF = new Vector2(1, 1);
 /** Reaches past the rock walls of the biggest map, whichever way the camera looks. */
 const GROUND_SIZE = 220;
-const MARKET_WIDTH = 20;
-const LANES_WIDTH = 3.6;
+/** Above the snow, well below pads and the pond's lip. */
+const PATH_HEIGHT = 0.012;
 /** Narrower than the gap kept free of trees (ForestDef.pathWidth). */
-const PATH_WIDTH = 3.2;
-/** From the lanes down past the gate, far beyond where customers appear. */
-const ROAD_LENGTH = 40;
+const FOREST_PATH_WIDTH = 3.2;
 
 /**
- * The snow: one flat sheet with the pond cut out of it. Built in the XY plane and laid flat,
- * so shape y is world -z.
+ * The snow: one flat sheet with the pond cut out. Built in the XY plane and laid flat, so shape
+ * y is world -z. Its UVs are world metres, which the snow texture tiles over.
  */
 function createSnowGeometry(): ShapeGeometry {
     const half = GROUND_SIZE / 2;
@@ -46,70 +49,95 @@ function createSnowGeometry(): ShapeGeometry {
     return new ShapeGeometry(snow);
 }
 
-function Ground() {
-    const { customerRoad, gate } = MAP;
-    const lanesZ = (customerRoad.enterLaneZ + customerRoad.exitLaneZ) / 2;
-    const snow = useMemo(() => createSnowGeometry(), []);
-    useEffect(() => () => snow.dispose(), [snow]);
-    return (
-        <group>
-            <mesh geometry={snow} rotation-x={-Math.PI / 2} receiveShadow>
-                <meshStandardMaterial color={SNOW} roughness={1} />
-            </mesh>
-            {/* Customers' lanes below the market, and their road out through the gate */}
-            <mesh position={[0, 0.012, lanesZ]} rotation-x={-Math.PI / 2} receiveShadow>
-                <planeGeometry args={[MARKET_WIDTH, LANES_WIDTH]} />
-                <meshStandardMaterial color={PACKED_SNOW} roughness={1} />
-            </mesh>
-            <mesh
-                position={[gate.x, 0.012, lanesZ + ROAD_LENGTH / 2]}
-                rotation-x={-Math.PI / 2}
-                receiveShadow
-            >
-                <planeGeometry args={[gate.halfWidth * 2, ROAD_LENGTH]} />
-                <meshStandardMaterial color={PACKED_SNOW} roughness={1} />
-            </mesh>
-            {/* The market square */}
-            <mesh position={[0, 0.011, 8.6]} rotation-x={-Math.PI / 2} receiveShadow>
-                <planeGeometry args={[MARKET_WIDTH, 9.5]} />
-                <meshStandardMaterial color="#e5ecf3" roughness={1} />
-            </mesh>
-        </group>
-    );
+/** One mesh of all the paths, freeing the ones it was merged from. */
+function merged(parts: BufferGeometry[]): BufferGeometry {
+    const geometry = mergeGeometries(parts);
+    parts.forEach((part) => part.dispose());
+    if (!geometry) throw new Error("Ground paths could not be merged");
+    return geometry;
 }
 
 /** A trodden path from each side gate straight out to the edge of the world, through the forest. */
-function ForestPaths({ level }: { level: MapLevel }) {
+function createForestPaths(level: MapLevel): BufferGeometry | null {
     const { world } = MAP_LEVELS[level];
+    const paths = getGateFrames(level)
+        .filter((gate) => gate.side !== "south")
+        .map((gate) => {
+            // Side gates face straight out (west, north or east).
+            const length =
+                gate.outX < 0
+                    ? gate.x - world.minX
+                    : gate.outX > 0
+                      ? world.maxX - gate.x
+                      : gate.z - world.minZ;
+            // Starts its rounded end at the gate, not inside the fence.
+            const at = (d: number) => ({ x: gate.x + gate.outX * d, z: gate.z + gate.outZ * d });
+            return createRibbonGeometry({
+                points: [at(FOREST_PATH_WIDTH / 2), at(length)],
+                width: FOREST_PATH_WIDTH,
+            });
+        });
+    return paths.length > 0 ? merged(paths) : null;
+}
+
+/**
+ * Textured snow; pale cobbled paths between the buildings, fading into the snow at their edges
+ * and under drifts; trodden snow paths out through the side gates into the forest.
+ */
+function Ground({ level }: { level: MapLevel }) {
+    const { snow, cobble, snowSheet, paths } = useMemo(
+        () => ({
+            snow: createSnowTextures(),
+            cobble: createCobbleTextures(),
+            snowSheet: createSnowGeometry(),
+            paths: merged(PATHS.map((path) => createRibbonGeometry(path))),
+        }),
+        [],
+    );
+    const forestPaths = useMemo(() => createForestPaths(level), [level]);
+    useEffect(
+        () => () => {
+            for (const t of [snow.map, snow.normalMap, cobble.map, cobble.normalMap]) t.dispose();
+            snowSheet.dispose();
+            paths.dispose();
+        },
+        [snow, cobble, snowSheet, paths],
+    );
+    useEffect(() => () => forestPaths?.dispose(), [forestPaths]);
     return (
         <group>
-            {getGateFrames(level).map((gate) => {
-                if (gate.side === "south") return null;
-                // Side gates face straight out (west, north or east).
-                const length =
-                    gate.outX < 0
-                        ? gate.x - world.minX
-                        : gate.outX > 0
-                          ? world.maxX - gate.x
-                          : gate.z - world.minZ;
-                const sizeX = Math.abs(gate.outX) * length + Math.abs(gate.outZ) * PATH_WIDTH;
-                const sizeZ = Math.abs(gate.outZ) * length + Math.abs(gate.outX) * PATH_WIDTH;
-                return (
-                    <mesh
-                        key={gate.side}
-                        position={[
-                            gate.x + (gate.outX * length) / 2,
-                            0.012,
-                            gate.z + (gate.outZ * length) / 2,
-                        ]}
-                        rotation-x={-Math.PI / 2}
-                        receiveShadow
-                    >
-                        <planeGeometry args={[sizeX, sizeZ]} />
-                        <meshStandardMaterial color={PACKED_SNOW} roughness={1} />
-                    </mesh>
-                );
-            })}
+            <mesh geometry={snowSheet} rotation-x={-Math.PI / 2} receiveShadow>
+                <meshStandardMaterial
+                    map={snow.map}
+                    normalMap={snow.normalMap}
+                    normalScale={SNOW_RELIEF}
+                    roughness={0.92}
+                />
+            </mesh>
+            {forestPaths && (
+                <mesh geometry={forestPaths} position-y={PATH_HEIGHT} receiveShadow>
+                    <meshStandardMaterial
+                        map={snow.map}
+                        normalMap={snow.normalMap}
+                        normalScale={SNOW_RELIEF}
+                        color={PACKED_SNOW}
+                        roughness={1}
+                        vertexColors
+                        transparent
+                        depthWrite={false}
+                    />
+                </mesh>
+            )}
+            <mesh geometry={paths} position-y={PATH_HEIGHT} receiveShadow>
+                <meshStandardMaterial
+                    map={cobble.map}
+                    normalMap={cobble.normalMap}
+                    roughness={0.9}
+                    vertexColors
+                    transparent
+                    depthWrite={false}
+                />
+            </mesh>
         </group>
     );
 }
@@ -122,11 +150,11 @@ export function Terrain({ game }: Pick<SceneProps, "game">) {
     const level = useStore(game.store, getMapLevel);
     return (
         <group>
-            <Ground />
-            <ForestPaths level={level} />
+            <Ground level={level} />
             <Pond />
             <House level={level} />
             <Fence level={level} />
+            <Bushes level={level} />
             <Forest level={level} />
             {BOUNDARY_WALLS[level].map((pieces, i) => (
                 <MergedProps key={`${level}-${i}`} pieces={pieces} />
