@@ -53,7 +53,7 @@ export type WorkerTypeId = keyof typeof WORKER_TYPES;
 interface WorkerBase {
     /** Index into the storage slots for this worker's kind (MAP.storage.*Slots). */
     readonly storageSlot: number;
-    /** Path from the base door to the workplace when first hired. */
+    /** Path from the house door to the workplace when first hired. */
     readonly arrivalRoute: RouteId;
 }
 

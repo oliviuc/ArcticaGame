@@ -88,6 +88,34 @@ describe("persistence", () => {
         expect(state.inventories["worker:fisherman_1"].capacity).toBe(10);
     });
 
+    it("keeps the map level, which the house upgrade always restores", () => {
+        const game = createGame();
+        game.store.setState({ progression: { levelComplete: true } });
+        earnMoney(game, 2000);
+        expect(payTowardsPurchase(game, "house_level_2", 2000)).toEqual({ ok: true });
+        const save = createSave(game.store.getState());
+        expect(save.terrain).toEqual({ level: 2 });
+        expect(roundTrip(save).store.getState().terrain).toEqual({ level: 2 });
+
+        // Paid for but saved at level 1 (or at an unknown level): the purchase wins.
+        for (const level of [1, 7]) {
+            const parsed = parseSave({ ...save, terrain: { level } });
+            if (!parsed.ok) throw new Error(parsed.reason);
+            expect(restoreState(parsed.save, createNewGameState()).terrain.level).toBe(2);
+        }
+        const unpaid = parseSave({ ...save, purchases: { paid: {} }, terrain: { level: 7 } });
+        if (!unpaid.ok) throw new Error(unpaid.reason);
+        expect(restoreState(unpaid.save, createNewGameState()).terrain.level).toBe(1);
+    });
+
+    it("migrates version 3 saves to map level 1", () => {
+        const v3 = { ...createSave(createNewGameState()), version: 3, terrain: undefined };
+        const parsed = parseSave(JSON.parse(JSON.stringify(v3)));
+        if (!parsed.ok) throw new Error(parsed.reason);
+        expect(parsed.save.version).toBe(SAVE_VERSION);
+        expect(parsed.save.terrain).toEqual({ level: 1 });
+    });
+
     it("migrates version 2 saves, where everyone was level 1", () => {
         const v2 = {
             version: 2,

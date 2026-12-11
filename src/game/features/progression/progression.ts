@@ -18,6 +18,8 @@ export function isMilestoneReached(state: GameState, milestone: MilestoneId): bo
     switch (milestone) {
         case "first_sale":
             return getTotalEarned(state) > 0;
+        case "level_1_complete":
+            return state.progression.levelComplete;
     }
 }
 

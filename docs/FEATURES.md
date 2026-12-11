@@ -39,11 +39,15 @@ Depends on: player
 
 ### terrain (`src/game/features/terrain/`)
 
-Responsibility: walkable area. The map is a rounded box (`MAP.area`, a superellipse; `MAP.bounds` is its bounding box), buildings are axis-aligned obstacle boxes and the pond (`MAP.pond.shore`) is a convex polygon; movers are pushed out of the obstacles and the pond and kept inside the area, sliding along its curved edge. The fence follows the area's outline just outside it, so it needs no collision of its own.
+Responsibility: the map level and where people can walk. The map grows by level (`content/mapLevels.ts`: per level the fenced settlement, a superellipse; the world rectangle; the gates; the house box; the forest). Level 1 is the settlement around a small hut, the world being just its bounding box. Upgrading the house (the `house_level_2` purchase) makes it level 2: a bigger settlement (wider and further north; the south edge, market and road never move), gates in the middle of the west, north and east sides too, and a world about 4.5 times as big filled with forest. The level is saved (`state.terrain.level`).
 
-- Commands: `addObstacle(game, box)`
-- Queries: `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `distanceFromMapEdge(x, z)` (negative inside the walkable area). The water surface height is `MAP.pond.waterY`
-- Render: `Terrain` (snow with the pond cut out, the customers' lanes and road, the fence, snowy rock cliff walls in straight rows around `MAP.bounds` beyond it (`render/sceneryLayout.ts`, with a gap for the road south of the gate; nothing grows beyond them), decor), `Fence` (a palisade of pointed stakes along the rounded outline of `MAP.area`, with lantern posts every ≤ 6.5 m and an always-open gate at `MAP.gate`; layout in `render/fenceLayout.ts` (`FENCE` sizes, `FENCE_LAYOUT`, `FENCE_OUTER_EDGE` for what stands beyond it), drawn as two merged meshes by `render/fenceGeometry.ts`), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`), `BaseCabin` (see-through around the player)
+Collision (`terrain.ts`, player only): the house box of the level, obstacle boxes (storage, built booth counters), the pond (`MAP.pond.shore`, convex), tree circles, the fence and the world rectangle. The fence is solid `MAP.fence.offset` either side of its line, so nobody brushes the stakes; whoever touches it is pushed back to their side of it, sliding along the curve. Within `MAP.gate.halfWidth + 2` of a gate the fence is instead two straight wall ends in the gate's frame, with the opening between the gate posts. The south gate is never reachable by the player (the world ends at the settlement's south edge); only customers use it.
+
+`mapShapes.ts` builds each level's shapes once at load (`MAP_SHAPES`: settlement polygon, world, house box, gate frames, trees); `forest.ts` grows the trees from a fixed seed on a jittered grid, keeping free a walk all round the fence, a straight path out of each side gate, and a margin at the world's edge.
+
+- Commands: `addObstacle(game, box)`, `expandMap(game, level) → Result<"not_bigger">` (applied by the house upgrade; never shrinks)
+- Queries: `getMapLevel(state)`, `boxAround(x, z, halfWidth, halfDepth)`, `constrainToTerrain(game, mover, radius)`, `distanceFromPond(x, z)` (negative over the water), `distanceFromSettlement(level, x, z)` (negative inside the fence). The water surface height is `MAP.pond.waterY`
+- Render: `Terrain({ game })` (redraws on a level change: snow with the pond cut out, the customers' lanes and road, trodden paths out of the side gates, snowy rock cliff walls in straight rows around the level's world (`render/sceneryLayout.ts`, merged in 36 m squares, with a gap for the road south of the south gate), decor), `House` (the level-1 hut or the level-2 log cabin, see-through around the player), `Fence` (a palisade of pointed stakes along the settlement's outline, with lantern posts every ≤ 6.5 m and an always-open gate at each of the level's gates; layout in `render/fenceLayout.ts` (`FENCE` sizes, `FENCE_LAYOUTS` per level, `FENCE_OUTER_EDGE`), drawn as two merged meshes by `render/fenceGeometry.ts`), `Forest` (the trees, merged in 16 m squares, each see-through around the player and culled on its own), `Pond` (sunken water, ice wall, floes, swimming fish; shape and colours in `render/pondVisuals.ts`)
 
 Depends on: core, content
 
@@ -110,7 +114,7 @@ Responsibility: hired employees as explicit state machines.
 
 - Fisherman: `walkingToSpot → gathering → walkingToStorage → depositing → (waitingForSpace)`. Permanent; waits when storage is full. Four of them, each with its own dock (furthest from the market first) and unloading slot on the storage's west side. Levels 1–3 (`WORKER_TYPES.fisherman.levels`: fish per catch and bag size); a level is bought on the fisherman's plate (purchases).
 - Salesperson: `walkingToBooth → selling ⇄ restocking`, and when stock is at or below the threshold, finishes the current customer, then `walkingToStorage → collecting / waitingAtStorage`. Waits instead of shuttling when storage is empty.
-- Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks in from the cabin door), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level" | "below_contents">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
+- Commands: `hireWorker(game, worker) → Result<"already_hired">` (walks out of the house door, `MAP.houseDoor`), `upgradeWorker(game, worker, level) → Result<"not_hired" | "invalid_level" | "below_contents">` (one level higher at a time or more; grows the bag at once), `restoreWorkers(game)` (after loading)
 - Queries: `isWorkerHired(state, worker)`, `getWorkerLevel(state, worker)` (1 until upgraded), `getWorkerEntity(game, worker)`, `getWorkerStatus(game, worker)` (`"storageFull" | "noFish"` while stuck waiting, else null), `getGathererCatchProgress(game, worker)` (0..1 while fishing, else null)
 - Files: `staff.ts` (hiring, the system, queries), `staffState.ts` (the saved slice), `workerLevels.ts` (upgrades), `workerRoutines.ts` (shared phase steps), `gathererWorker.ts` / `sellerWorker.ts` (one state machine each)
 - System: `staffSystem`
@@ -120,7 +124,7 @@ Depends on: marketplace, inventory, gathering, storage, customers
 
 ### progression (`src/game/features/progression/`)
 
-Responsibility: milestones and level completion (all booths built and all employees hired).
+Responsibility: milestones (`first_sale`, `level_1_complete`) and level completion (all booths built and all employees hired).
 
 - Queries: `CURRENT_LEVEL`, `isMilestoneReached(state, milestone)`, `getFishingBusinessProgress(state)` (0..1)
 - System: `progressionSystem` (sets `levelComplete` once)
@@ -131,7 +135,7 @@ Depends on: marketplace, staff
 
 ### purchases (`src/game/features/purchases/`)
 
-Responsibility: in-world pay plates. Standing still on an available plate with money to spend loads it for `BALANCE.purchases.holdSeconds` (0.5 s), then pays gradually (a full price drains in ~1.6 s). Walking resets the wait, so crossing a plate never pays. Partial payments are saved; it never deducts more than the remaining cost or more than the player has. Completing a purchase applies its effect (build a booth, hire a worker or upgrade one), and nothing more is paid until the player steps off that plate, so the next plate in the same place (an upgrade after a hire) needs a new stay.
+Responsibility: in-world pay plates. Standing still on an available plate with money to spend loads it for `BALANCE.purchases.holdSeconds` (0.5 s), then pays gradually (a full price drains in ~1.6 s). Walking resets the wait, so crossing a plate never pays. Partial payments are saved; it never deducts more than the remaining cost or more than the player has. Completing a purchase applies its effect (build a booth, hire a worker, upgrade one, or upgrade the house, which grows the map: `expandMap`), and nothing more is paid until the player steps off that plate, so the next plate in the same place (an upgrade after a hire) needs a new stay.
 
 - Commands: `payTowardsPurchase(game, purchase, amount) → Result<"invalid_amount" | "unavailable" | "overpay" | "insufficient_funds">`
 - Queries: `getPaid`, `getRemainingCost`, `isPurchaseAvailable` (state), `getPurchaseHold(game, purchase)` (0..1 of the wait, for the plate)
@@ -139,7 +143,7 @@ Responsibility: in-world pay plates. Standing still on an available plate with m
 - Events: `purchasePaid { purchase, amount }`, `purchaseCompleted { purchase }`
 - Render: `PurchasePads` (a `PayPlate` per purchase, plus the construction site on empty booth plots)
 
-Depends on: economy, marketplace, player, progression, staff
+Depends on: economy, marketplace, player, progression, staff, terrain
 
 ### tutorial (`src/game/features/tutorial/`)
 
@@ -158,6 +162,7 @@ Responsibility: the versioned save format (rules: `.claude/skills/persistence/SK
 - `createSave(state) → CurrentSave`, `parseSave(json) → { ok, save } | { ok: false, reason }`, `restoreState(save, fresh) → GameState`, `SAVE_VERSION`
 - Version 2 adds `economy.cash` (uncollected money per pile); version 1 saves migrate with empty piles
 - Version 3 adds `staff.levels` (upgraded workers); version 2 saves migrate with everyone at level 1. Restoring also takes levels from paid upgrades and sizes upgraded workers' bags before their contents
+- Version 4 adds `terrain.level` (the map level); version 3 saves migrate at level 1. An unknown level restores as 1, and a paid house upgrade always restores its level
 
 Depends on: content only
 
@@ -187,7 +192,7 @@ Not a feature; the i18next setup every UI and world label uses. Catalogs: `src/g
 Not features; generic pieces to reuse before writing new ones.
 
 - Movement (`movement/mover.ts`): `createMover`, `createRouteWalker`, `moveTowards`, `walkTo(walker, point)`, `setRoute`, `followRoute`, `isAtTarget`, `isMoving`, `faceTowards(mover, point)`, `takeStride` (footsteps), `NO_ROUTE`
-- Shapes (`math/convexPolygon.ts`, `math/superellipse.ts`): `createConvexPolygon`, `signedDistance`, `pushCircleOut` (keep out: the pond), `keepCircleInside` (keep in: the map edge); `superellipseOutline(shape, count)` (points around a rounded box, densest in its corners)
+- Shapes (`math/convexPolygon.ts`, `math/superellipse.ts`): `createConvexPolygon`, `signedDistance`, `pushCircleOut` (keep out: the pond, and the fence from outside), `keepCircleInside` (keep in: the fence from inside); `superellipseOutline(shape, count)` (points around a rounded box, densest in its corners)
 - Amounts (`math/amount.ts`): `isWholeAmount(n)` (validation for every Result command), `amountPerStep(total, seconds, dt)` (a steady drain that finishes in about `seconds`)
 - Noise (`random/hashNoise.ts`): `hashNoise(n, scale, offset)`, stable per-index variation for render layouts (not gameplay; that uses the seeded RNG)
 - Interpolation (`render/interpolate.ts`): `interpolateMover(mover, alpha, out)`, `progressBetweenSteps(progress, seconds, alpha)` (smooth rings between steps), `lerp`, `damp`
@@ -198,13 +203,14 @@ Not features; generic pieces to reuse before writing new ones.
 - Flying effects (`render/arcFlights.ts`): `createFlightPool`, `launchFlight`, `advanceFlight`, `arcPosition`; a fixed pool of arcs shared by `TransferFx` and `CashFx`
 - `createTransformScratch()`: reused position/rotation/scale/matrix objects for writing instance matrices without allocating
 - `paintGeometry(geometry, color)` (`render/paintGeometry.ts`): one colour on every vertex, for flat-coloured parts merged into one `vertexColors` mesh (cash bundles, the fence)
+- `chunkPieces(pieces, size)` (`render/propChunks.ts`): groups static props by square on the ground, one `MergedProps` per square, so scenery spread over the whole map (rock walls, the forest) is culled per square instead of drawn whole
 
 ## Pay plates (`src/game/core/render/PayPlate.tsx`)
 
 Not a feature; the one look for every place the player pays. A see-through dark slab on the ground with white rounded corner marks, a white icon for what it buys, and the price still due (green when affordable). Upgrade plates add a green up-arrow badge to the icon and a pip per level (filled up to the current one). No text, so plates need no translation. While the player stands still before paying, the frame is traced solid clockwise from the top (the loading); the paid share fills the slab from the bottom.
 
 - `PayPlate({ x, z, width, depth, icon, level?, maxLevel?, read })`: `icon` is a `PlateIcon` (`plateIcons.ts`: single-path vector glyph and its viewBox size, drawn with a cached `Path2D`); `level`/`maxLevel` only for upgrades; `read(view)` fills a reused `PayPlateView` every frame (`visible`, `price`, `hold` 0..1, `paid` 0..1, `affordable`)
-- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = cash register, booth = storefront; an upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
+- Purchase icons (`purchases/render/purchaseVisuals.ts`): fisherman = fish on a hook, salesperson = cash register, booth = storefront, house upgrade = house (with level pips, like worker upgrades); a worker upgrade uses its worker's icon. A new plate kind adds its glyph next to its owner's render config and a credit in `public/ASSETS.md`
 - Drawn into a small canvas texture (`payPlateCanvas.ts`: `drawPayPlate`, `PLATE_STYLE`, `PLATE_PIXELS_PER_METRE`), redrawn only when something it shows changes
 - The paying rule (stand still, 0.5 s wait, step off after a purchase) lives in purchases; a new kind of payment reuses both
 
@@ -212,7 +218,7 @@ Not a feature; the one look for every place the player pays. A see-through dark 
 
 Not a feature; a rendering helper. When a building hides most of the player, a soft round cut opens in it around them: only its outer surface is drawn there, at 20%, over what is behind the building. Its insides never show.
 
-- `MergedProps` takes `seeThrough` to opt a building in (cabin, storage shelter, booth shelters); it renders `SeeThroughMeshes`, which measures every frame how much of the player the building hides and draws the depth pass only while the cut is open
+- `MergedProps` takes `seeThrough` to opt a building in (the house, storage shelter, booth shelters, each square of forest); it renders `SeeThroughMeshes`, which measures every frame how much of the player the building hides and draws the depth pass only while the cut is open
 - `ResourceStack` takes `insideSeeThrough` for stock kept inside such a building (the storage pile), so the cut never shows it; other meshes can use `getSeeThroughContentsMaterial(material)` with render order `SEE_THROUGH_RENDER_ORDER.contents`
 - `setSeeThroughTarget(x, z)`: called every frame by `CameraRig` with the interpolated player position
 - Lower level: `createSeeThroughBuilding(parts)` (one building's materials, triangle BVHs and how open its cut is), `hiddenShare` (0-1 of the player's body hidden), `updateSeeThrough`, `getSeeThroughDepthMaterial()`

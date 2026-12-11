@@ -12,6 +12,7 @@ import {
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
 import { hireWorker, upgradeWorker } from "@/game/features/staff";
+import { expandMap } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, PurchasesState } from "@/game/state/gameState";
 import type { PurchasesWorld } from "@/game/state/gameWorld";
@@ -66,6 +67,9 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             return;
         case "upgrade":
             upgradeWorker(game, effect.worker, effect.level);
+            return;
+        case "expand":
+            expandMap(game, effect.level);
             return;
     }
 }

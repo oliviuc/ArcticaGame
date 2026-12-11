@@ -84,7 +84,7 @@ export function GameCanvas({ runtime, paused, onContextLost }: GameCanvasProps) 
             <SceneLighting sun={sun} tier={tier} />
             <CameraRig game={game} clock={clock} sun={sun} />
             <Suspense fallback={null}>
-                <Terrain />
+                <Terrain game={game} />
                 <FishingSpots game={game} clock={clock} />
                 <StorageYard game={game} clock={clock} />
                 <Booths game={game} clock={clock} />

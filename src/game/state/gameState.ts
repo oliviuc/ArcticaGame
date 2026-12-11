@@ -1,5 +1,6 @@
 import type { BoothId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
+import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
 import type { TutorialStepId } from "@/game/content/tutorial";
@@ -17,6 +18,7 @@ export interface GameState {
     readonly staff: StaffState;
     readonly tutorial: TutorialState;
     readonly progression: ProgressionState;
+    readonly terrain: TerrainState;
 }
 
 export interface EconomyState {
@@ -63,4 +65,9 @@ export interface TutorialState {
 
 export interface ProgressionState {
     readonly levelComplete: boolean;
+}
+
+export interface TerrainState {
+    /** The map level (mapLevels.ts): the house, the fenced settlement and the world grow with it. */
+    readonly level: MapLevel;
 }

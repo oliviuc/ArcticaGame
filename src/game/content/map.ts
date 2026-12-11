@@ -1,46 +1,29 @@
-import type { Superellipse } from "@/game/core/math/superellipse";
 import type { Point } from "@/game/core/math/vec2";
 
 /**
- * Where the player can walk: a rounded box (exponent 4: gently curving sides and wide round
- * corners, so the settlement doesn't look like a plain rectangle). The fence follows its outline
- * just outside it.
- */
-const AREA = {
-    center: { x: -6.75, z: 3.75 },
-    halfWidth: 22.75,
-    halfDepth: 14.75,
-    exponent: 4,
-} as const satisfies Superellipse;
-
-/**
- * Level 1 layout in metres. x grows to the right of the screen, z grows towards the camera
- * (down the screen). The base is at the top, the storage to its west, the fishing pond in the
- * bottom-left corner and the market at the bottom. A wooden fence runs around it all; customers
- * come and go through its gate in the middle of the bottom side.
+ * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
+ * right of the screen, z grows towards the camera (down the screen). The house is at the top, the
+ * storage to its west, the fishing pond in the bottom-left corner and the market at the bottom.
+ * A wooden fence runs around the settlement; customers come and go through its gate in the
+ * middle of the bottom side.
  */
 export const MAP = {
-    /** The player is kept inside this (and out of the pond). */
-    area: AREA,
-    /** The area's bounding box. The rock walls stand around it, beyond the fence. */
-    bounds: {
-        minX: AREA.center.x - AREA.halfWidth,
-        maxX: AREA.center.x + AREA.halfWidth,
-        minZ: AREA.center.z - AREA.halfDepth,
-        maxZ: AREA.center.z + AREA.halfDepth,
-    },
-    /** The fence's gate, in the middle of its south side. Always open; only customers use it. */
+    /** The fence's south gate, used only by customers. Every gate is this wide. */
     gate: { x: 0, halfWidth: 1.8 },
-    /** In front of the base door. */
-    playerSpawn: { x: 2.45, z: 0.3 },
-
-    base: {
-        center: { x: 1.2, z: -3.8 },
-        halfWidth: 2.6,
-        halfDepth: 2.6,
-        /** New employees walk out of this door. */
-        door: { x: 2.45, z: -0.8 },
+    fence: {
+        /**
+         * The fence line runs this far outside the settlement's outline. Whoever walks beside it
+         * keeps this far from the line on either side, so the player (radius 0.45) never
+         * touches it.
+         */
+        offset: 1.15,
+        /** Gate posts: walking through a gate keeps clear of them. */
+        gatePostRadius: 0.32,
     },
+    /** In front of the house door. */
+    playerSpawn: { x: 2.45, z: 0.3 },
+    /** New employees walk out of this door (the house's footprint grows backwards from it). */
+    houseDoor: { x: 2.45, z: -0.8 },
 
     pond: {
         /** Height of the open water, below the snow inside a short ice wall (visual only). */
@@ -116,10 +99,10 @@ export const MAP = {
     },
 } as const;
 
-/** Arrival routes for new employees, from the base door to their workplace. */
+/** Arrival routes for new employees, from the house door to their workplace. */
 export const ROUTES = {
-    doorToPond: [MAP.base.door, { x: 2.45, z: 0.6 }],
-    doorToMarket: [MAP.base.door, { x: 2.45, z: 1.8 }],
+    doorToPond: [MAP.houseDoor, { x: 2.45, z: 0.6 }],
+    doorToMarket: [MAP.houseDoor, { x: 2.45, z: 1.8 }],
 } as const satisfies Record<string, readonly Point[]>;
 
 export type RouteId = keyof typeof ROUTES;

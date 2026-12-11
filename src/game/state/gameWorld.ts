@@ -33,7 +33,7 @@ export interface Box {
 }
 
 export interface TerrainWorld {
-    /** Solid areas the player can't walk into (buildings, built booth counters). */
+    /** Solid boxes the player can't walk into (the storage, built booth counters; the house is per map level). */
     obstacles: Box[];
 }
 

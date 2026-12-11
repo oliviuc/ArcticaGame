@@ -1,5 +1,6 @@
 import { BOOTHS, type BoothId } from "@/game/content/buildings";
 import { CASH_PILES } from "@/game/content/cashPiles";
+import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
 import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
@@ -36,6 +37,7 @@ export function createSave(state: GameState): CurrentSave {
         staff: { hired: [...state.staff.hired], levels: { ...state.staff.levels } },
         tutorial: { step: state.tutorial.step },
         progression: { levelComplete: state.progression.levelComplete },
+        terrain: { level: state.terrain.level },
     };
 }
 
@@ -103,12 +105,25 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const [worker, level] of Object.entries(save.staff.levels)) {
         if (isKeyOf(WORKERS, worker)) raiseLevel(worker, level);
     }
+    // An unknown map level is ignored; the house upgrades bought set the level anyway.
+    let mapLevel: MapLevel = isMapLevel(save.terrain.level) ? save.terrain.level : 1;
     for (const purchase of PURCHASE_IDS) {
         if (!isComplete(purchase)) continue;
         const effect = PURCHASES[purchase].effect;
-        if (effect.kind === "build") built.add(effect.booth);
-        else if (effect.kind === "hire") hired.add(effect.worker);
-        else raiseLevel(effect.worker, effect.level);
+        switch (effect.kind) {
+            case "build":
+                built.add(effect.booth);
+                break;
+            case "hire":
+                hired.add(effect.worker);
+                break;
+            case "upgrade":
+                raiseLevel(effect.worker, effect.level);
+                break;
+            case "expand":
+                if (effect.level > mapLevel) mapLevel = effect.level;
+                break;
+        }
     }
     // Only hired workers keep a level. Upgraded ones carry more, so their bags are sized
     // before restoring what they hold.
@@ -138,5 +153,6 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
             step: isTutorialStep(save.tutorial.step) ? save.tutorial.step : fresh.tutorial.step,
         },
         progression: { levelComplete: save.progression.levelComplete },
+        terrain: { level: mapLevel },
     };
 }

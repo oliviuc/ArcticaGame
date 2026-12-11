@@ -40,7 +40,7 @@ import {
     STORAGE_INVENTORY,
     storageSystem,
 } from "@/game/features/storage";
-import { createTerrainWorld } from "@/game/features/terrain";
+import { createTerrainState, createTerrainWorld } from "@/game/features/terrain";
 import { createTutorialState, tutorialSystem } from "@/game/features/tutorial";
 import type { Game, GameSystem } from "@/game/state/game";
 import type { GameEvents } from "@/game/state/gameEvents";
@@ -92,6 +92,7 @@ export function createNewGameState(): GameState {
         staff: createStaffState(),
         tutorial: createTutorialState(),
         progression: createProgressionState(),
+        terrain: createTerrainState(),
     };
 }
 

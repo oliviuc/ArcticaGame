@@ -10,7 +10,15 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { paintGeometry } from "@/game/core/render/paintGeometry";
-import { FENCE, FENCE_LAYOUT, type FencePost, type FenceRail } from "./fenceLayout";
+import type { MapLevel } from "@/game/content/mapLevels";
+import {
+    FENCE,
+    FENCE_LAYOUTS,
+    type FenceGate,
+    type FenceLayout,
+    type FencePost,
+    type FenceRail,
+} from "./fenceLayout";
 
 /** Kenney palette colours, so the fence sits with the cabin and docks. */
 export const FENCE_COLORS = {
@@ -63,9 +71,9 @@ function headingOf(dx: number, dz: number): number {
     return Math.atan2(-dz, dx);
 }
 
-function addStakes(wood: BufferGeometry[]): void {
+function addStakes(wood: BufferGeometry[], layout: FenceLayout): void {
     const { radius, tip } = FENCE.stake;
-    FENCE_LAYOUT.stakes.forEach((stake, i) => {
+    layout.stakes.forEach((stake, i) => {
         const body = new CylinderGeometry(radius, radius, stake.height, 6, 1, true);
         const color = i % 3 === 0 ? FENCE_COLORS.stakeAlt : FENCE_COLORS.stake;
         wood.push(place(body, color, stake.x, stake.height / 2, stake.z, stake.turn));
@@ -112,21 +120,21 @@ function addPost(wood: BufferGeometry[], glow: BufferGeometry[], post: FencePost
 }
 
 /**
- * The gate: a log across the top of its two posts and two plank doors swung wide open onto
- * the road, with a banner on the fence each side.
+ * A gate: a log across the top of its two posts and two plank doors swung wide open outwards,
+ * with a banner on the outside of the fence each side.
  */
-function addGate(wood: BufferGeometry[]): void {
-    const { west, east } = FENCE_LAYOUT.gate;
-    const width = Math.hypot(east.x - west.x, east.z - west.z);
-    // Along the gate (west to east) and out of the map, square to it.
-    const alongX = (east.x - west.x) / width;
-    const alongZ = (east.z - west.z) / width;
+function addGate(wood: BufferGeometry[], gate: FenceGate): void {
+    const { from, to } = gate;
+    const width = Math.hypot(to.x - from.x, to.z - from.z);
+    // Along the gate and out of the settlement, square to it (the south gate: west to east).
+    const alongX = (to.x - from.x) / width;
+    const alongZ = (to.z - from.z) / width;
     const outX = -alongZ;
     const outZ = alongX;
     const turn = headingOf(alongX, alongZ);
     const { radius: postRadius, height: postHeight } = FENCE.gatePost;
-    const midX = (west.x + east.x) / 2;
-    const midZ = (west.z + east.z) / 2;
+    const midX = (from.x + to.x) / 2;
+    const midZ = (from.z + to.z) / 2;
     const span = width + postRadius * 3;
     const beamY = postHeight - 0.3;
     const beam = new CylinderGeometry(0.18, 0.18, span, 7, 1);
@@ -136,7 +144,7 @@ function addGate(wood: BufferGeometry[]): void {
 
     const doorWidth = width / 2 - postRadius - 0.05;
     for (const side of [-1, 1] as const) {
-        const post = side < 0 ? west : east;
+        const post = side < 0 ? from : to;
         const hingeX = post.x - side * alongX * postRadius;
         const hingeZ = post.z - side * alongZ * postRadius;
         // Opened outwards and a little past square, away from the road.
@@ -194,13 +202,14 @@ export interface FenceGeometry {
     readonly glow: BufferGeometry;
 }
 
-/** The whole fence as two merged meshes (two draw calls, plus the wood's shadow). */
-export function buildFenceGeometry(): FenceGeometry {
+/** The whole fence at `level` as two merged meshes (two draw calls, plus the wood's shadow). */
+export function buildFenceGeometry(level: MapLevel): FenceGeometry {
+    const layout = FENCE_LAYOUTS[level];
     const wood: BufferGeometry[] = [];
     const glow: BufferGeometry[] = [];
-    addStakes(wood);
-    for (const rail of FENCE_LAYOUT.rails) addRails(wood, rail);
-    for (const post of FENCE_LAYOUT.posts) addPost(wood, glow, post);
-    addGate(wood);
+    addStakes(wood, layout);
+    for (const rail of layout.rails) addRails(wood, rail);
+    for (const post of layout.posts) addPost(wood, glow, post);
+    for (const gate of layout.gates) addGate(wood, gate);
     return { wood: merge(wood), glow: merge(glow) };
 }

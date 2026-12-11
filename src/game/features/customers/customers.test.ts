@@ -3,7 +3,7 @@ import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { getPileCash } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
-import { distanceFromMapEdge } from "@/game/features/terrain";
+import { distanceFromSettlement } from "@/game/features/terrain";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, fishIn, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { countActiveCustomers } from ".";
@@ -82,7 +82,7 @@ describe("customers", () => {
             for (const customer of game.world.customers.slots) {
                 if (customer.phase === "inactive") continue;
                 const onRoad = Math.abs(customer.x - gate.x) < gate.halfWidth;
-                const inside = distanceFromMapEdge(customer.x, customer.z) <= 0;
+                const inside = distanceFromSettlement(1, customer.x, customer.z) <= 0;
                 if (!inside && !onRoad) outsideOffRoad++;
                 if (customer.phase === "leaving" && !inside) leftThroughGate++;
             }

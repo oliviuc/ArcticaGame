@@ -180,9 +180,8 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     expect(errors).toEqual([]);
 });
 
-test("buying everything completes level 1", async ({ page }) => {
-    const errors: string[] = [];
-    await startNewGame(page, errors);
+/** Makes the first sale, then buys every hire and booth. */
+async function buyEverything(page: Page) {
     await standAt(page, ...DOCK_1, 3);
     await standAt(page, -6, 6.65, 12); // first sale unlocks hiring
     await page.evaluate(() => window.__arcticGame!.grantMoney(1925));
@@ -198,11 +197,45 @@ test("buying everything completes level 1", async ({ page }) => {
         [6, 1.7],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
+}
+
+const mapLevel = (page: Page) =>
+    page.evaluate(() => window.__arcticGame!.game.store.getState().terrain.level);
+
+test("buying everything completes level 1", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await buyEverything(page);
     await expect(page.getByTestId("level-toast")).toContainText("Fishing Business Established!");
     const done = await page.evaluate(
         () => window.__arcticGame!.game.store.getState().progression.levelComplete,
     );
     expect(done).toBe(true);
+    expect(errors).toEqual([]);
+});
+
+test("upgrading the house grows the map, which stays grown after a reload", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await buyEverything(page);
+    expect(await mapLevel(page)).toBe(1);
+    await page.evaluate(() => window.__arcticGame!.grantMoney(2000));
+    await standAt(page, -2.9, -2.5, 8); // the house upgrade's pad, beside the hut
+    expect(await mapLevel(page)).toBe(2);
+
+    // Out through the west gate, into the forest.
+    await standAt(page, -34, -0.5, 0.1);
+    await page.evaluate(() => {
+        window.__arcticGame!.move(-1, 0);
+        window.__arcticGame!.advance(3);
+        window.__arcticGame!.move(0, 0);
+    });
+    expect((await playerPosition(page)).x).toBeLessThan(-40);
+
+    await page.reload(); // saves on page hide
+    await page.waitForFunction(() => window.__arcticGame !== undefined);
+    await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
+    expect(await mapLevel(page)).toBe(2);
     expect(errors).toEqual([]);
 });
 

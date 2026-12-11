@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
-import { MAP } from "@/game/content/map";
+import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { hireWorker } from "@/game/features/staff";
@@ -35,7 +35,7 @@ describe("footsteps", () => {
 
     it("is silent while pushing against the map edge without moving", () => {
         const game = createGame();
-        placePlayer(game, { x: MAP.bounds.minX + BALANCE.player.radius, z: 5 });
+        placePlayer(game, { x: MAP_LEVELS[1].world.minX + BALANCE.player.radius, z: 5 });
         advanceSeconds(game, 0.1); // settle against the edge
         const feet = countSteps(game);
         setMoveIntent(game, -1, 0);

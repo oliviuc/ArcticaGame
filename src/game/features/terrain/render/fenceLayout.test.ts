@@ -1,22 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
-import { distanceFromMapEdge } from "../terrain";
-import { FENCE, FENCE_LAYOUT } from "./fenceLayout";
+import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
+import { MAP_SHAPES } from "../mapShapes";
+import { distanceFromSettlement } from "../terrain";
+import { FENCE, FENCE_LAYOUTS } from "./fenceLayout";
 
-describe("fence layout", () => {
-    const { gate, area } = MAP;
+describe.each(MAP_LEVEL_IDS)("fence layout at level %i", (level) => {
+    const layout = FENCE_LAYOUTS[level];
+    const { gates } = MAP_SHAPES[level];
+    const half = MAP.gate.halfWidth;
 
-    it("stands outside the walkable area, clear of the player", () => {
+    it("stands outside the settlement, clear of the player", () => {
         const clearance = BALANCE.player.radius + FENCE.post.radius;
-        for (const { x, z } of [...FENCE_LAYOUT.stakes, ...FENCE_LAYOUT.posts]) {
-            expect(distanceFromMapEdge(x, z)).toBeGreaterThan(clearance);
+        for (const { x, z } of [...layout.stakes, ...layout.posts]) {
+            expect(distanceFromSettlement(level, x, z)).toBeGreaterThan(clearance);
         }
     });
 
     it("follows the curve without gaps", () => {
-        const pieces = [...FENCE_LAYOUT.stakes, ...FENCE_LAYOUT.posts];
-        for (const stake of FENCE_LAYOUT.stakes) {
+        const pieces = [...layout.stakes, ...layout.posts];
+        for (const stake of layout.stakes) {
             const nearest = Math.min(
                 ...pieces
                     .filter((other) => other !== stake)
@@ -26,14 +30,23 @@ describe("fence layout", () => {
         }
     });
 
-    it("leaves the gate open, between its two posts", () => {
-        const inGate = (x: number, z: number) =>
-            z > area.center.z && Math.abs(x - gate.x) < gate.halfWidth;
-        expect(FENCE_LAYOUT.stakes.filter((s) => inGate(s.x, s.z))).toHaveLength(0);
-        const { west, east } = FENCE_LAYOUT.gate;
-        expect(west.x).toBeCloseTo(gate.x - gate.halfWidth);
-        expect(east.x).toBeCloseTo(gate.x + gate.halfWidth);
-        const gatePosts = FENCE_LAYOUT.posts.filter((p) => p.radius === FENCE.gatePost.radius);
-        expect(gatePosts).toEqual([west, east]);
+    it("leaves each gate open, between its two posts", () => {
+        expect(layout.gates).toHaveLength(gates.length);
+        const gatePosts = layout.posts.filter((p) => p.radius === FENCE.gatePost.radius);
+        expect(gatePosts).toHaveLength(2 * gates.length);
+        for (const gate of gates) {
+            const near = (p: { x: number; z: number }) => Math.hypot(p.x - gate.x, p.z - gate.z);
+            expect(layout.stakes.filter((stake) => near(stake) < half)).toHaveLength(0);
+            // Its posts are halfWidth either side, in the gate's direction (out is to the right).
+            const posts = layout.gates.find((g) => near(g.from) < half + 0.1);
+            expect(posts).toBeDefined();
+            if (!posts) continue;
+            const along = (p: { x: number; z: number }) =>
+                (p.x - gate.x) * gate.alongX + (p.z - gate.z) * gate.alongZ;
+            expect(along(posts.from)).toBeCloseTo(-half, 1);
+            expect(along(posts.to)).toBeCloseTo(half, 1);
+            expect(gatePosts).toContain(posts.from);
+            expect(gatePosts).toContain(posts.to);
+        }
     });
 });

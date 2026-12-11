@@ -1,16 +1,19 @@
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
 import type { BoothId } from "./buildings";
+import type { MapLevel } from "./mapLevels";
 import type { WorkerId } from "./workers";
 
 /** Named moments in progression that can gate purchases. */
-export type MilestoneId = "first_sale";
+export type MilestoneId = "first_sale" | "level_1_complete";
 
 export type PurchaseEffect =
     | { readonly kind: "hire"; readonly worker: WorkerId }
     | { readonly kind: "build"; readonly booth: BoothId }
     /** Raises a hired worker to `level` (see the type's `levels` in workers.ts). */
-    | { readonly kind: "upgrade"; readonly worker: WorkerId; readonly level: number };
+    | { readonly kind: "upgrade"; readonly worker: WorkerId; readonly level: number }
+    /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
+    | { readonly kind: "expand"; readonly level: MapLevel };
 
 export type PurchaseRequirement =
     { readonly purchase: PurchaseId } | { readonly milestone: MilestoneId };
@@ -149,13 +152,21 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_4_level_2" }],
         effect: { kind: "upgrade", worker: "fisherman_4", level: 3 },
     },
+    /** Beside the hut's west wall. */
+    house_level_2: {
+        cost: 2000,
+        position: { x: -2.9, z: -2.5 },
+        radius: 1,
+        requires: [{ milestone: "level_1_complete" }],
+        effect: { kind: "expand", level: 2 },
+    },
 } as const;
 
 export type PurchaseId = keyof typeof PURCHASE_DATA;
 
 /**
- * Everything the player can buy in level 1, with pads placed in the world. Hires and booths
- * complete the level; upgrades are optional.
+ * Everything the player can buy, with pads placed in the world. Hires and booths complete
+ * level 1; worker upgrades are optional; the house upgrade comes after level 1.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

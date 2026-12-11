@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import type { MapLevel } from "@/game/content/mapLevels";
 import { buildFenceGeometry, FENCE_COLORS } from "./fenceGeometry";
 
-/** The palisade around the settlement, with its lanterns and the open south gate. */
-export function Fence() {
-    const { wood, glow } = useMemo(() => buildFenceGeometry(), []);
+/** The palisade around the settlement at `level`, with its lanterns and open gates. */
+export function Fence({ level }: { level: MapLevel }) {
+    const { wood, glow } = useMemo(() => buildFenceGeometry(level), [level]);
     useEffect(
         () => () => {
             wood.dispose();

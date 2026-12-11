@@ -2,7 +2,11 @@ export {
     addObstacle,
     boxAround,
     constrainToTerrain,
+    createTerrainState,
     createTerrainWorld,
-    distanceFromMapEdge,
     distanceFromPond,
+    distanceFromSettlement,
+    expandMap,
+    getMapLevel,
+    type ExpandFailure,
 } from "./terrain";

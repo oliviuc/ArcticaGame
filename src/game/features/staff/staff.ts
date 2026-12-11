@@ -32,14 +32,14 @@ function workplaceOf(worker: WorkerId) {
 }
 
 /**
- * Adds the worker's entity. Arriving workers walk out of the base door to their workplace;
+ * Adds the worker's entity. Arriving workers walk out of the house door to their workplace;
  * restored ones (loading a save) start at the workplace.
  */
 function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const def = WORKERS[worker];
     const kind = WORKER_TYPES[def.type].kind;
     const workplace = workplaceOf(worker);
-    const start = arriving ? MAP.base.door : workplace;
+    const start = arriving ? MAP.houseDoor : workplace;
     const walker = createRouteWalker(start.x, start.z, 0);
     const entity: WorkerEntity =
         kind === "gatherer"

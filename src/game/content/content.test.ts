@@ -6,13 +6,19 @@ import { BOOTH_IDS, BOOTHS } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
 import { MAP } from "./map";
-import { PURCHASE_IDS, PURCHASES } from "./purchases";
+import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
+import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCES } from "./resources";
 import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
-    it("costs $1,925 in total to complete, i.e. 385 fish (upgrades are optional)", () => {
-        const total = PURCHASE_IDS.filter((id) => PURCHASES[id].effect.kind !== "upgrade").reduce(
+    it("costs $1,925 in total to complete, i.e. 385 fish", () => {
+        // Upgrades (of workers and of the house) are not needed to complete it.
+        const completesLevel = (id: PurchaseId) => {
+            const { kind } = PURCHASES[id].effect;
+            return kind === "hire" || kind === "build";
+        };
+        const total = PURCHASE_IDS.filter(completesLevel).reduce(
             (sum, id) => sum + PURCHASES[id].cost,
             0,
         );
@@ -118,17 +124,20 @@ describe("level 1 content", () => {
     });
 
     it("starts and ends the customers' road outside the map, in line with the gate", () => {
-        const { bounds, gate, customerRoad } = MAP;
-        expect(gate.x - gate.halfWidth).toBeGreaterThan(bounds.minX);
-        expect(gate.x + gate.halfWidth).toBeLessThan(bounds.maxX);
-        for (const end of [customerRoad.entrance, customerRoad.exit]) {
-            expect(Math.abs(end.x - gate.x)).toBeLessThan(gate.halfWidth);
-            expect(end.z).toBeGreaterThan(bounds.maxZ);
+        const { gate, customerRoad } = MAP;
+        for (const level of MAP_LEVEL_IDS) {
+            const { world } = MAP_LEVELS[level];
+            expect(gate.x - gate.halfWidth).toBeGreaterThan(world.minX);
+            expect(gate.x + gate.halfWidth).toBeLessThan(world.maxX);
+            for (const end of [customerRoad.entrance, customerRoad.exit]) {
+                expect(Math.abs(end.x - gate.x)).toBeLessThan(gate.halfWidth);
+                expect(end.z).toBeGreaterThan(world.maxZ);
+            }
         }
     });
 
     it("places fishing spots, pads and customer lanes inside the walkable area", () => {
-        const area = createConvexPolygon(superellipseOutline(MAP.area, 160));
+        const area = createConvexPolygon(superellipseOutline(MAP_LEVELS[1].settlement, 160));
         const reach = BALANCE.player.radius;
         for (const id of GATHER_SPOT_IDS) {
             const { x, z } = GATHER_SPOTS[id].position;
@@ -151,7 +160,7 @@ describe("level 1 content", () => {
     it("gives every booth its own cash pile, clear of pads and inside the map", () => {
         const piles = BOOTH_IDS.map((id) => BOOTHS[id].cashPile);
         expect(new Set(piles).size).toBe(piles.length);
-        const { bounds } = MAP;
+        const bounds = MAP_LEVELS[1].world;
         const reach = BALANCE.cash.collectRadius;
         for (const pile of piles) {
             const { x, z } = CASH_PILES[pile].position;
@@ -168,6 +177,69 @@ describe("level 1 content", () => {
                 const operator = { x: position.x, z: position.z + MAP.market.operatorOffsetZ };
                 const gap = Math.hypot(operator.x - x, operator.z - z);
                 expect(gap).toBeGreaterThan(reach + MAP.market.operatorZoneRadius);
+            }
+        }
+    });
+});
+
+function isInside(box: Rect, x: number, z: number, margin: number): boolean {
+    return (
+        x > box.minX - margin &&
+        x < box.maxX + margin &&
+        z > box.minZ - margin &&
+        z < box.maxZ + margin
+    );
+}
+
+describe("map levels", () => {
+    it("only grow: each settlement and world holds the one before", () => {
+        for (let i = 1; i < MAP_LEVEL_IDS.length; i++) {
+            const smaller = MAP_LEVELS[MAP_LEVEL_IDS[i - 1] ?? 1];
+            const bigger = MAP_LEVELS[MAP_LEVEL_IDS[i] ?? 1];
+            const outline = createConvexPolygon(superellipseOutline(bigger.settlement, 160));
+            for (const { x, z } of superellipseOutline(smaller.settlement, 160)) {
+                // Both outlines are 160-point polygons, a few millimetres off their curves.
+                expect(signedDistance(outline, x, z)).toBeLessThan(0.02);
+            }
+            expect(bigger.world.minX).toBeLessThanOrEqual(smaller.world.minX);
+            expect(bigger.world.maxX).toBeGreaterThanOrEqual(smaller.world.maxX);
+            expect(bigger.world.minZ).toBeLessThanOrEqual(smaller.world.minZ);
+            // The south edge never moves: the market and the customers' road stay put.
+            expect(bigger.world.maxZ).toBe(smaller.world.maxZ);
+        }
+    });
+
+    it("keeps every settlement inside its world, with the south gate in every one", () => {
+        for (const level of MAP_LEVEL_IDS) {
+            const { settlement, world, gates } = MAP_LEVELS[level];
+            for (const { x, z } of superellipseOutline(settlement, 160)) {
+                expect(isInside(world, x, z, 1e-6)).toBe(true);
+            }
+            expect(gates).toContain("south");
+        }
+    });
+
+    it("grows the house backwards from its door, clear of pads and storage", () => {
+        const { houseDoor, storage } = MAP;
+        const reach = BALANCE.player.radius;
+        for (const level of MAP_LEVEL_IDS) {
+            const { center, halfWidth, halfDepth } = MAP_LEVELS[level].house;
+            const box = {
+                minX: center.x - halfWidth,
+                maxX: center.x + halfWidth,
+                minZ: center.z - halfDepth,
+                maxZ: center.z + halfDepth,
+            };
+            // The door is just in front of the house, the same at every level.
+            expect(houseDoor.z - box.maxZ).toBeGreaterThan(0);
+            expect(houseDoor.z - box.maxZ).toBeLessThan(reach + 0.1);
+            expect(Math.abs(houseDoor.x - center.x)).toBeLessThan(halfWidth);
+            for (const id of PURCHASE_IDS) {
+                const { x, z } = PURCHASES[id].position;
+                expect(isInside(box, x, z, PURCHASES[id].radius)).toBe(false);
+            }
+            for (const pad of [storage.dropPad, storage.takePad]) {
+                expect(isInside(box, pad.x, pad.z, storage.padRadius)).toBe(false);
             }
         }
     });

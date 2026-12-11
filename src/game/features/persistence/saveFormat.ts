@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const Count = z.number();
 
@@ -43,7 +43,16 @@ export const SaveV3Schema = z.object({
 });
 
 export type SaveV3 = z.infer<typeof SaveV3Schema>;
-export type CurrentSave = SaveV3;
+
+/** V4: the map level (`terrain.level`), raised by upgrading the house. */
+export const SaveV4Schema = z.object({
+    ...SaveV3Schema.shape,
+    version: z.literal(4),
+    terrain: z.object({ level: Count }),
+});
+
+export type SaveV4 = z.infer<typeof SaveV4Schema>;
+export type CurrentSave = SaveV4;
 
 const VersionedSchema = z.object({ version: z.int() });
 
@@ -64,6 +73,12 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
         if (!old.success) return save;
         return { ...old.data, version: 3, staff: { ...old.data.staff, levels: {} } };
     },
+    /** Before V4 the house could not be upgraded, so the map was level 1. */
+    3: (save) => {
+        const old = SaveV3Schema.safeParse(save);
+        if (!old.success) return save;
+        return { ...old.data, version: 4, terrain: { level: 1 } };
+    },
 };
 
 export type ParseSaveFailure = "not_a_save" | "unsupported_version" | "invalid";
@@ -81,6 +96,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV3Schema.safeParse(data);
+    const parsed = SaveV4Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

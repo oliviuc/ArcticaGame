@@ -2,19 +2,28 @@
 
 import { useEffect, useMemo } from "react";
 import { Path, Shape, ShapeGeometry } from "three";
+import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
+import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MergedProps } from "@/game/core/render/MergedProps";
-import { BaseCabin } from "./BaseCabin";
+import type { SceneProps } from "@/game/state/game";
+import { getMapLevel } from "../terrain";
+import { getGateFrames } from "../mapShapes";
 import { Fence } from "./Fence";
+import { Forest } from "./Forest";
+import { House } from "./House";
 import { Pond } from "./Pond";
 import { POND_SHORE } from "./pondVisuals";
 import { BOUNDARY_WALLS, DECOR } from "./sceneryLayout";
 
 const SNOW = "#eef4fa";
 const PACKED_SNOW = "#dbe4ee";
-const GROUND_SIZE = 160;
+/** Reaches past the rock walls of the biggest map, whichever way the camera looks. */
+const GROUND_SIZE = 220;
 const MARKET_WIDTH = 20;
 const LANES_WIDTH = 3.6;
+/** Narrower than the gap kept free of trees (ForestDef.pathWidth). */
+const PATH_WIDTH = 3.2;
 /** From the lanes down past the gate, far beyond where customers appear. */
 const ROAD_LENGTH = 40;
 
@@ -69,15 +78,59 @@ function Ground() {
     );
 }
 
-/** Ground, pond, roads, the base cabin, the fence, the rock walls beyond it and all decoration. */
-export function Terrain() {
+/** A trodden path from each side gate straight out to the edge of the world, through the forest. */
+function ForestPaths({ level }: { level: MapLevel }) {
+    const { world } = MAP_LEVELS[level];
+    return (
+        <group>
+            {getGateFrames(level).map((gate) => {
+                if (gate.side === "south") return null;
+                // Side gates face straight out (west, north or east).
+                const length =
+                    gate.outX < 0
+                        ? gate.x - world.minX
+                        : gate.outX > 0
+                          ? world.maxX - gate.x
+                          : gate.z - world.minZ;
+                const sizeX = Math.abs(gate.outX) * length + Math.abs(gate.outZ) * PATH_WIDTH;
+                const sizeZ = Math.abs(gate.outZ) * length + Math.abs(gate.outX) * PATH_WIDTH;
+                return (
+                    <mesh
+                        key={gate.side}
+                        position={[
+                            gate.x + (gate.outX * length) / 2,
+                            0.012,
+                            gate.z + (gate.outZ * length) / 2,
+                        ]}
+                        rotation-x={-Math.PI / 2}
+                        receiveShadow
+                    >
+                        <planeGeometry args={[sizeX, sizeZ]} />
+                        <meshStandardMaterial color={PACKED_SNOW} roughness={1} />
+                    </mesh>
+                );
+            })}
+        </group>
+    );
+}
+
+/**
+ * Ground, pond, roads, the house, the fence, the forest and rock walls beyond it, and all
+ * decoration, at the current map level.
+ */
+export function Terrain({ game }: Pick<SceneProps, "game">) {
+    const level = useStore(game.store, getMapLevel);
     return (
         <group>
             <Ground />
+            <ForestPaths level={level} />
             <Pond />
-            <BaseCabin />
-            <Fence />
-            <MergedProps pieces={BOUNDARY_WALLS} />
+            <House level={level} />
+            <Fence level={level} />
+            <Forest level={level} />
+            {BOUNDARY_WALLS[level].map((pieces, i) => (
+                <MergedProps key={`${level}-${i}`} pieces={pieces} />
+            ))}
             <MergedProps pieces={DECOR} />
         </group>
     );

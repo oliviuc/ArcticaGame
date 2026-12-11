@@ -106,12 +106,16 @@ function nextWaypoint(game: Game, target: Point): Point {
 /**
  * A simple player: buys what it can afford, collects cash when that makes something
  * affordable, otherwise fishes and sells by hand (collecting on the way to the pond).
- * It skips the optional fisherman upgrades, so this measures the level's own route.
+ * It only hires and builds (upgrades are optional), so this measures the level's own route.
  */
 function decide(game: Game): Plan {
     const state = game.store.getState();
+    const completesLevel = (id: PurchaseId) => {
+        const { kind } = PURCHASES[id].effect;
+        return kind === "hire" || kind === "build";
+    };
     const available = PURCHASE_IDS.filter(
-        (id) => PURCHASES[id].effect.kind !== "upgrade" && isPurchaseAvailable(state, id),
+        (id) => completesLevel(id) && isPurchaseAvailable(state, id),
     ).sort((a, b) => getRemainingCost(state, a) - getRemainingCost(state, b));
     const money = getMoney(state);
     const affordable = available.filter((id) => money >= getRemainingCost(state, id));

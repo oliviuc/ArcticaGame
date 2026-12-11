@@ -10,7 +10,7 @@ The player starts with no money, catches fish, sells them and reinvests in emplo
 
 ### World
 
-The base cabin at the top; storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south. A wooden palisade with glowing lantern posts surrounds it all. It is not a plain rectangle: its sides curve gently into wide round corners, and the walkable area follows the same shape, so the player slides along the fence's curve. Tall rock cliffs stand beyond the fence, with snowy ground between them in the corners (the map limit; nothing lies beyond them). Customers come up a road from the south, through a gap in the cliffs and an always-open gate in the middle of the south fence, and leave the same way. The player never leaves through the gate.
+A small, plain hut at the top (no windows, no chimney: it should feel like a start); storage to its west; a fishing pond in the bottom-left corner; a market with three booth plots to the south. A wooden palisade with glowing lantern posts surrounds it all. It is not a plain rectangle: its sides curve gently into wide round corners, and the player slides along the fence's curve. Tall rock cliffs stand beyond the fence, with snowy ground between them in the corners (the map limit; nothing lies beyond them). Customers come up a road from the south, through a gap in the cliffs and an always-open gate in the middle of the south fence, and leave the same way. The player never leaves through that gate.
 
 The pond is open water sunk below the snow inside a jagged ice shore, with drifting ice floes and fish swimming under the surface. Four wooden docks stand 3 m apart along its north-east shore, facing the storage and the market, each with a rod, a barrel and an ice ring around its hole. Each dock is one fisherman's place; until that fisherman is hired, the player can fish there too (a blue pad marks the free docks). Fishermen take the docks furthest from the market first, so the player keeps the closest one until the last hire, after which they fetch fish from storage instead. Nobody walks on the water.
 
@@ -46,9 +46,18 @@ Optional fisherman upgrades, bought on the fisherman's plate once hired (the fis
 
 Upgrades don't count towards completing the level. Sales, not fishing, limit income in level 1, so buying them early delays completion: the playthrough bot that also bought every upgrade as soon as it could finished in about 14 minutes, past the 8–12 minute target.
 
+### House upgrade: the map grows
+
+Once level 1 is complete, a plate beside the hut (house icon, $2,000) upgrades the house to level 2: the hut becomes the 5 x 5 m log cabin (windows, chimney, porch), and the whole map grows.
+
+- The fenced settlement gets bigger, to the sides and to the north (about 60 x 38 m instead of 45 x 30), so there is room for more. The south edge, the market and the customers' road stay where they are.
+- The fence gets three more always-open gates, in the middle of its west, north and east sides, and the player can walk out of them into the forest. A trodden path leads straight out of each to the cliffs.
+- The world beyond the fence is about 4.5 times the old map, filled with snowy pines (the same forest in every game). There is room to walk all the way round the outside of the fence; trees are solid, and the ones hiding the player turn see-through around them, like buildings.
+- The cliffs move out to the new edge of the world.
+
 ### Employees
 
-- **Fisherman** (four): walks in from the cabin, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
+- **Fisherman** (four): walks in from the house, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
 - **Salesperson**: runs an assigned booth (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
 
 ### Customers
@@ -71,7 +80,7 @@ Automatic: wallet, uncollected cash on every pile, inventories, booths, hires, w
 
 Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), level progress, menu button (top right), floating joystick (WASD/arrows on desktop).
 
-**See-through buildings**: when the player walks behind a building (the cabin, the fish storage, a booth shelter) and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
+**See-through buildings**: when the player walks behind a building (the house, the fish storage, a booth shelter) or trees in the forest and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
 
 **Menu**: the top-right button (a hamburger that folds into an X) opens a card that springs out of it over a blurred, dimmed game. The game is paused while it is open. It holds: a sound switch, a language picker (English / Русский) and "Restart game", which first unfolds a confirmation ("Start over? All progress will be lost." with Cancel / Restart). Confirming fades to the loading screen and starts a brand-new game. Resume, the X, a tap outside or Escape close it. Every control presses down visibly, plays a soft UI sound (the game's own sounds at other pitches) and gives a light vibration on phones that support it.
 
@@ -83,5 +92,5 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 ## Open questions
 
-- Level 2 and beyond: new resources, recipes and upgrades.
+- Level 2 and beyond: new resources, recipes and upgrades, and what to build in the bigger settlement and the forest. The HUD still shows "Level 1" (the fishing business) after the house upgrade.
 - Whether to add offline progress later (one capped calculation if so).

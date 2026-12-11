@@ -1,7 +1,9 @@
 import { MAP } from "@/game/content/map";
+import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { hashNoise } from "@/game/core/random/hashNoise";
 import type { PropPiece } from "@/game/core/render/MergedProps";
+import { chunkPieces } from "@/game/core/render/propChunks";
 import { FENCE_OUTER_EDGE } from "./fenceLayout";
 
 /** Deterministic noise so decoration is identical on every load. */
@@ -116,12 +118,13 @@ interface WallSide {
 }
 
 /**
- * The map's limit: walls of rock just outside the fence around `MAP.bounds`, built from the
- * bounds so they move when the map grows. The customers' road leaves the gate through a gap in
- * the south rocks.
+ * The map's limit: walls of rock just outside the world's edge (at level 1, just outside the
+ * fence), built from the world so they move when the map grows. The customers' road leaves the
+ * south gate through a gap in the south rocks.
  */
-function wallSides(): WallSide[] {
-    const { bounds, gate } = MAP;
+function wallSides(level: MapLevel): WallSide[] {
+    const bounds = MAP_LEVELS[level].world;
+    const { gate } = MAP;
     return [
         {
             from: { x: bounds.minX - CORNER_REACH, z: bounds.minZ },
@@ -165,10 +168,10 @@ function between([min, max]: readonly [number, number], t: number): number {
     return min + (max - min) * t;
 }
 
-function boundaryWalls(): PropPiece[] {
+function boundaryWalls(level: MapLevel): PropPiece[] {
     const pieces: PropPiece[] = [];
     let seed = 1000;
-    for (const side of wallSides()) {
+    for (const side of wallSides(level)) {
         const sideLength = Math.hypot(side.to.x - side.from.x, side.to.z - side.from.z);
         const alongX = (side.to.x - side.from.x) / sideLength;
         const alongZ = (side.to.z - side.from.z) / sideLength;
@@ -207,8 +210,18 @@ function boundaryWalls(): PropPiece[] {
     return pieces;
 }
 
-/** Nothing grows past the walls: they are the edge of the world until the map expands. */
-export const BOUNDARY_WALLS: readonly PropPiece[] = boundaryWalls();
+/** Walls are merged in squares this big, so the ones off screen are not drawn. */
+const WALL_CHUNK_SIZE = 36;
+
+/**
+ * Nothing grows past the walls: they are the edge of the world at each map level. Grouped by
+ * square: as one mesh, level 2's 213 rocks were drawn whole, twice with the shadow pass (340k
+ * triangles in view at the start instead of 205k).
+ */
+export const BOUNDARY_WALLS: { readonly [L in MapLevel]: readonly (readonly PropPiece[])[] } = {
+    1: chunkPieces(boundaryWalls(1), WALL_CHUNK_SIZE),
+    2: chunkPieces(boundaryWalls(2), WALL_CHUNK_SIZE),
+};
 
 /** Hand-placed decoration inside the settlement (never on paths or pads). */
 export const DECOR: readonly PropPiece[] = [
