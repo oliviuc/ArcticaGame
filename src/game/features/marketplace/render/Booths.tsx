@@ -40,20 +40,21 @@ const DISPLAY_LAYOUT = {
 
 /**
  * Where the counter sells wood (map level 2), logs and plank bundles for sale stand at its front
- * corners, running back towards it, in place of the barrel and the crate. They show at most
- * `shown` units (the label gives the exact count).
+ * corners, running back towards it, in place of the barrel and the crate. A full counter shows
+ * `shown` units; the stacks grow in proportion (the label gives the exact count).
  */
 const WOOD_DISPLAY = {
     log: {
         layout: {
             columns: 2,
             rows: 1,
-            spacingX: 0.25,
+            spacingX: 0.4,
             spacingZ: 0,
-            origin: [-1.42, 0, 0.75],
+            origin: [-1.45, 0, 1.05],
             yaw: Math.PI / 2,
+            yawJitter: 0.04,
         } satisfies StackLayout,
-        shown: 10,
+        shown: 8,
     },
     plank: {
         layout: {
@@ -61,11 +62,11 @@ const WOOD_DISPLAY = {
             rows: 1,
             spacingX: 0,
             spacingZ: 0,
-            origin: [1.42, 0, 0.75],
+            origin: [1.2, 0, 1.1],
             yaw: Math.PI / 2,
             yawJitter: 0.06,
         } satisfies StackLayout,
-        shown: 10,
+        shown: 8,
     },
 } as const;
 
@@ -93,6 +94,7 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
                         key={resource}
                         resource={resource}
                         capacity={WOOD_DISPLAY[resource].shown}
+                        fullAt={BOOTH_CAPACITY}
                         layout={WOOD_DISPLAY[resource].layout}
                         count={count(resource)}
                     />

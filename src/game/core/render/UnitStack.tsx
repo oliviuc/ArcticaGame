@@ -17,6 +17,11 @@ export interface StackLayout {
     readonly yaw?: number;
     /** Up to this much (radians) of fixed per-unit yaw variation, for a hand-stacked look. */
     readonly yawJitter?: number;
+    /**
+     * Shift alternate layers a quarter of the spacing either way along this axis (the one across
+     * the logs), so round units settle into the gaps of the layer below like a real woodpile.
+     */
+    readonly stagger?: "x" | "z";
 }
 
 /** One kind of stackable unit (a fish, a cash bundle...). */
@@ -64,10 +69,13 @@ function placeUnit(
     const within = index % perLayer;
     const column = within % layout.columns;
     const row = Math.floor(within / layout.columns);
+    const shift = layout.stagger ? (layer % 2 === 0 ? -0.25 : 0.25) : 0;
+    const shiftX = layout.stagger === "x" ? shift : 0;
+    const shiftZ = layout.stagger === "z" ? shift : 0;
     scratch.position.set(
-        layout.origin[0] + (column - (layout.columns - 1) / 2) * layout.spacingX,
+        layout.origin[0] + (column - (layout.columns - 1) / 2 + shiftX) * layout.spacingX,
         layout.origin[1] + layer * unit.thickness,
-        layout.origin[2] + (row - (layout.rows - 1) / 2) * layout.spacingZ,
+        layout.origin[2] + (row - (layout.rows - 1) / 2 + shiftZ) * layout.spacingZ,
     );
     const yaw = (layout.yaw ?? 0) + wobble(index) * (layout.yawJitter ?? 0);
     scratch.euler.set(unit.flat[0], unit.flat[1] + yaw, unit.flat[2]);

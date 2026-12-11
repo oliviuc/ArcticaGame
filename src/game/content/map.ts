@@ -112,15 +112,15 @@ export const MAP = {
     sawmill: {
         center: onYard(0, 0),
         angle: YARD_FRAME.angle,
-        halfWidth: 2.8,
-        halfDepth: 1.6,
-        inputPad: onYard(-1.6, 2.8),
-        outputPad: onYard(1.6, 2.8),
+        halfWidth: 3.3,
+        halfDepth: 2,
+        inputPad: onYard(-1.9, 3.25),
+        outputPad: onYard(1.9, 3.25),
         padRadius: 0.95,
-        logPile: onYard(-1.9, 0.85),
-        plankPile: onYard(1.95, 0.85),
+        logPile: onYard(-2.3, 1.15),
+        plankPile: onYard(2.35, 1.15),
         /** The construction plate, in front of its plot. */
-        plotPad: onYard(0, 2.6),
+        plotPad: onYard(0, 3),
     },
 
     /**
@@ -131,17 +131,17 @@ export const MAP = {
      * are the keys of `piles`; everything else the storage keeps stays in the shelter.
      */
     woodYard: {
-        center: onYard(7.2, 0),
+        center: onYard(8.1, 0),
         angle: YARD_FRAME.angle,
-        halfWidth: 3,
-        halfDepth: 1.6,
-        dropPad: onYard(7.2, 2.8),
-        takePads: { log: onYard(5.1, 2.8), plank: onYard(9.3, 2.8) },
+        halfWidth: 3.6,
+        halfDepth: 2,
+        dropPad: onYard(8.1, 3.25),
+        takePads: { log: onYard(5.6, 3.25), plank: onYard(10.6, 3.25) },
         padRadius: 0.95,
         /** The middle of each half, where its pile lies. */
-        piles: { log: onYard(5.7, 0), plank: onYard(8.7, 0) },
+        piles: { log: onYard(6.3, 0), plank: onYard(9.9, 0) },
         /** Where each salesperson stands to load wood (east side, towards the market). */
-        sellerSlots: [onYard(10.75, -0.8), onYard(10.75, 0), onYard(10.75, 0.8)],
+        sellerSlots: [onYard(12.3, -0.9), onYard(12.3, 0), onYard(12.3, 0.9)],
     },
 
     market: {

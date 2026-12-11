@@ -1,4 +1,5 @@
 import type { ResourceId } from "@/game/content/resources";
+import type { BuiltModelId } from "./resourceMesh";
 import type { StackLayout } from "./UnitStack";
 
 export interface ResourceVisual {
@@ -6,14 +7,20 @@ export interface ResourceVisual {
     readonly icon: string;
     /** Drawn instead of the emoji, where no emoji fits (planks). */
     readonly picture?: ResourcePicture;
-    /** Node in props.glb. */
-    readonly prop: string;
+    /** A node in props.glb, or a model built in code (`resourceMesh.ts`). */
+    readonly model: { readonly prop: string } | { readonly built: BuiltModelId };
     /** Rotation (radians, XYZ) that lays one unit flat for stacking. */
     readonly flat: readonly [number, number, number];
     /** Height of one flat unit, for stacking. */
     readonly thickness: number;
     /** Size of a displayed unit relative to its model, the same wherever it is stacked. */
     readonly scale: number;
+    /**
+     * Set for long goods (logs, planks) that ride on a back as a tower, one across the shoulders
+     * per layer, whatever the carrier's usual stack: the most units shown there (a bigger load
+     * grows in proportion up to that).
+     */
+    readonly towerShown?: number;
 }
 
 /** A filled outline in a resource picture's 32 x 32 box (SVG path data). */
@@ -44,17 +51,34 @@ const PLANK_PICTURE: ResourcePicture = {
 };
 
 export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
-    fish: { icon: "🐟", prop: "fish", flat: [Math.PI / 2, 0, 0], thickness: 0.22, scale: 4 / 3 },
-    /** A 2.7 m log drawn at a third: a 0.9 m log across the back, like the oversized fish. */
-    log: { icon: "🪵", prop: "tree-log", flat: [0, Math.PI / 2, 0], thickness: 0.7, scale: 1 / 3 },
-    /** A bundle of boards, lying across the back. */
+    fish: {
+        icon: "🐟",
+        model: { prop: "fish" },
+        flat: [Math.PI / 2, 0, 0],
+        thickness: 0.22,
+        scale: 4 / 3,
+    },
+    /**
+     * The built log (`logModel.ts`): 1.35 m long, 0.38 m thick, lying across. Laid a little lower
+     * than its thickness so stacked logs nestle.
+     */
+    log: {
+        icon: "🪵",
+        model: { built: "log" },
+        flat: [0, Math.PI / 2, 0],
+        thickness: 0.35,
+        scale: 1,
+        towerShown: 20,
+    },
+    /** The built plank (`plankModel.ts`): one board, 1.3 m long, 0.42 m wide, 0.18 m thick. */
     plank: {
         icon: "🪵",
         picture: PLANK_PICTURE,
-        prop: "resource-planks",
+        model: { built: "plank" },
         flat: [0, Math.PI / 2, 0],
-        thickness: 0.25,
-        scale: 0.45,
+        thickness: 0.18,
+        scale: 1,
+        towerShown: 20,
     },
 };
 

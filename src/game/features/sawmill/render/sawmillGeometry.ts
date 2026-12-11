@@ -42,11 +42,11 @@ export const SAWMILL_COLORS = {
 export const SAWMILL_SHAPE = {
     /** Wall logs: radius, and the front end of the side walls (where the roof's front beam is). */
     logRadius: 0.165,
-    shedFrontZ: 0.2,
+    shedFrontZ: 0.3,
     /** The roof's high back edge and low front edge (heights and z). */
-    roof: { backZ: -halfDepth - 0.2, frontZ: 0.45, top: 3.1, low: 2.55, boards: 7, snowShare: 0.5 },
+    roof: { backZ: -halfDepth - 0.2, frontZ: 0.6, top: 3.4, low: 2.8, boards: 7, snowShare: 0.5 },
     /** The saw bench: centre z, table size and top, and the blade's radius. */
-    bench: { z: 0.75, width: 1.8, depth: 0.72, top: 0.9, bladeRadius: 0.44 },
+    bench: { z: 1.05, width: 1.8, depth: 0.72, top: 0.9, bladeRadius: 0.44 },
 } as const;
 
 /** The shed, deck and saw bench (everything that never moves), as one geometry. */

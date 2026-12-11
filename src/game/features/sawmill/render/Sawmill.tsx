@@ -9,7 +9,7 @@ import { MAP, toBuildingFrame } from "@/game/content/map";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { damp, progressBetweenSteps } from "@/game/core/render/interpolate";
 import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
-import { Prop } from "@/game/core/render/Prop";
+import { getLogMesh } from "@/game/core/render/logModel";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
 import { SeeThroughMeshes } from "@/game/core/render/SeeThroughMeshes";
@@ -35,23 +35,32 @@ const INPUT_PAD = toBuildingFrame(inputPad, center);
 const OUTPUT_PAD = toBuildingFrame(outputPad, center);
 const PLATE_SIZE = padRadius * 2;
 
-/** The waiting logs, two side by side and four deep, and the sawn planks, two by two. */
+/**
+ * The waiting logs and the sawn planks, both pointing at the camera (their light ends show),
+ * four across: all 20 logs in five layers settling into each other, all 40 planks in ten,
+ * laid like brickwork.
+ */
 const LOG_LAYOUT = {
-    columns: 2,
-    rows: 4,
-    spacingX: 0.94,
-    spacingZ: 0.25,
+    columns: 4,
+    rows: 1,
+    spacingX: 0.4,
+    spacingZ: 0,
     origin: [0, 0.06, 0],
+    yaw: Math.PI / 2,
+    stagger: "x",
 } satisfies StackLayout;
 const PLANK_LAYOUT = {
-    columns: 2,
-    rows: 2,
-    spacingX: 0.8,
-    spacingZ: 0.47,
+    columns: 4,
+    rows: 1,
+    spacingX: 0.46,
+    spacingZ: 0,
     origin: [0, 0.06, 0],
+    yaw: Math.PI / 2,
+    stagger: "x",
+    yawJitter: 0.03,
 } satisfies StackLayout;
 /** Over the roof's front edge, clear of the saw bench. */
-const LABEL_Y = 3.9;
+const LABEL_Y = 4.2;
 const LOG = ["log"] as const;
 const PLANK = ["plank"] as const;
 const { bench } = SAWMILL_SHAPE;
@@ -119,10 +128,12 @@ function SawBench({ game, clock }: { game: Game; clock: RenderClock }) {
                 castShadow
             />
             <group ref={log} visible={false} position-y={bench.top}>
-                <Prop
-                    id={LOG_VISUAL.prop}
+                <mesh
+                    geometry={getLogMesh().geometry}
+                    material={getLogMesh().material}
                     rotation={[...LOG_VISUAL.flat]}
                     scale={LOG_VISUAL.scale}
+                    castShadow
                 />
             </group>
         </group>

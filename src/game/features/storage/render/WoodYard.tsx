@@ -29,27 +29,40 @@ const PILE_SPOTS = {
 const PLATE_SIZE = padRadius * 2;
 
 /**
- * Each half's pile: logs three across and ten deep per layer, plank bundles three by five. Every
- * unit the yard holds is shown (100 logs: 4 layers; 200 planks: 14 layers).
+ * Each half's pile: logs pointing at the camera (their sawn ends show), eight across and two
+ * deep per layer, each layer settling into the gaps of the one below, and planks the same way,
+ * seven across, laid like brickwork. A full yard shows `shown` units (90 logs: six layers; 112 planks: eight layers) and the piles grow in proportion; the label gives the count.
  */
 const PILES = {
     log: {
-        columns: 3,
-        rows: 10,
-        spacingX: 0.9,
-        spacingZ: 0.26,
-        origin: [0, 0.05, 0],
+        layout: {
+            columns: 8,
+            rows: 2,
+            spacingX: 0.4,
+            spacingZ: 1.5,
+            origin: [0, 0.05, 0],
+            yaw: Math.PI / 2,
+            stagger: "x",
+            yawJitter: 0.03,
+        },
+        shown: 90,
     },
     plank: {
-        columns: 3,
-        rows: 5,
-        spacingX: 0.85,
-        spacingZ: 0.52,
-        origin: [0, 0.05, 0],
+        layout: {
+            columns: 7,
+            rows: 2,
+            spacingX: 0.47,
+            spacingZ: 1.45,
+            origin: [0, 0.05, 0],
+            yaw: Math.PI / 2,
+            stagger: "x",
+            yawJitter: 0.03,
+        },
+        shown: 112,
     },
-} as const satisfies Record<WoodGood, StackLayout>;
+} as const satisfies Record<WoodGood, { layout: StackLayout; shown: number }>;
 /** One label over the whole yard (two over each half would overlap): a chip per good. */
-const LABEL_Y = 2.2;
+const LABEL_Y = 3;
 type WoodGood = "log" | "plank";
 const WOOD_GOODS: readonly WoodGood[] = ["log", "plank"];
 
@@ -62,8 +75,9 @@ function YardPile({ game, resource }: { game: Game; resource: WoodGood }) {
         <group position={[x, 0, z]}>
             <ResourceStack
                 resource={resource}
-                capacity={limit}
-                layout={PILES[resource]}
+                capacity={PILES[resource].shown}
+                fullAt={limit}
+                layout={PILES[resource].layout}
                 count={stored}
             />
         </group>

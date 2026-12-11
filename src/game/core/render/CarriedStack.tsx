@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { Group } from "three";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { ResourceStack } from "./ResourceStack";
@@ -16,10 +16,28 @@ interface CarriedStackProps {
     readonly layout: StackLayout;
 }
 
-/** Height of `count` units of `resource` stacked in `layout`. */
-function stackHeight(resource: ResourceId, count: number, layout: StackLayout): number {
+/** How `resource` rides in `layout`: long wood as a tower, one across the shoulders per layer. */
+function carryLayout(resource: ResourceId, layout: StackLayout): StackLayout {
+    if (RESOURCE_VISUALS[resource].towerShown === undefined) return layout;
+    return { ...layout, columns: 1, spacingX: 0, rows: 1, spacingZ: 0 };
+}
+
+/** Most units of `resource` shown on a back that holds `capacity`. */
+function shownCapacity(resource: ResourceId, capacity: number): number {
+    return Math.min(capacity, RESOURCE_VISUALS[resource].towerShown ?? capacity);
+}
+
+/** Height of the units shown for `count` of `resource` stacked in `layout`. */
+function stackHeight(
+    resource: ResourceId,
+    count: number,
+    capacity: number,
+    layout: StackLayout,
+): number {
     const visual = RESOURCE_VISUALS[resource];
-    const layers = Math.ceil(count / (layout.columns * layout.rows));
+    const shown = shownCapacity(resource, capacity);
+    const units = shown < capacity ? Math.ceil((count * shown) / capacity) : count;
+    const layers = Math.ceil(units / (layout.columns * layout.rows));
     return layers * visual.thickness * visual.scale;
 }
 
@@ -29,6 +47,10 @@ function stackHeight(resource: ResourceId, count: number, layout: StackLayout): 
  */
 export function CarriedStack({ capacity, count, layout }: CarriedStackProps) {
     const groups = useRef<(Group | null)[]>([]);
+    const layouts = useMemo(
+        () => RESOURCE_IDS.map((resource) => carryLayout(resource, layout)),
+        [layout],
+    );
     useFrame(() => {
         let y = 0;
         for (let i = 0; i < RESOURCE_IDS.length; i++) {
@@ -36,7 +58,7 @@ export function CarriedStack({ capacity, count, layout }: CarriedStackProps) {
             if (!resource) continue;
             const group = groups.current[i];
             if (group) group.position.y = y;
-            y += stackHeight(resource, count(resource), layout);
+            y += stackHeight(resource, count(resource), capacity, layouts[i] ?? layout);
         }
     });
     return (
@@ -50,9 +72,10 @@ export function CarriedStack({ capacity, count, layout }: CarriedStackProps) {
                 >
                     <ResourceStack
                         resource={resource}
-                        capacity={capacity}
+                        capacity={shownCapacity(resource, capacity)}
+                        fullAt={capacity}
                         count={() => count(resource)}
-                        layout={layout}
+                        layout={layouts[i] ?? layout}
                     />
                 </group>
             ))}

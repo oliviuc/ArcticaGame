@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import type { ResourceId } from "@/game/content/resources";
-import { getPropMesh, useProps } from "./models";
+import { useProps } from "./models";
+import { getResourceMesh } from "./resourceMesh";
 import { RESOURCE_VISUALS } from "./resourceVisuals";
 import { getSeeThroughContentsMaterial, SEE_THROUGH_RENDER_ORDER } from "./seeThrough";
 import { UnitStack, type StackLayout, type StackUnit } from "./UnitStack";
@@ -13,6 +14,12 @@ interface ResourceStackProps {
     readonly capacity: number;
     /** Polled every frame. */
     readonly count: () => number;
+    /**
+     * The count at which the stack is full, when that is more than `capacity`: the stack then
+     * grows in proportion (each unit shown stands for several), so a big store still fills up
+     * visibly to the top. Labels give the exact count.
+     */
+    readonly fullAt?: number;
     readonly layout: StackLayout;
     /** Stored inside a see-through building: its cut must not show the stack (seeThrough.ts). */
     readonly insideSeeThrough?: boolean;
@@ -24,11 +31,12 @@ export function ResourceStack({
     capacity,
     count,
     layout,
+    fullAt,
     insideSeeThrough = false,
 }: ResourceStackProps) {
     const visual = RESOURCE_VISUALS[resource];
     const { nodes } = useProps();
-    const { geometry, material, matrix } = getPropMesh(nodes, visual.prop);
+    const { geometry, material, matrix } = getResourceMesh(nodes, resource);
     const unit = useMemo<StackUnit>(
         () => ({
             geometry,
@@ -40,11 +48,15 @@ export function ResourceStack({
         }),
         [geometry, material, matrix, visual, insideSeeThrough],
     );
+    const shown =
+        fullAt && fullAt > capacity
+            ? () => Math.ceil((Math.max(count(), 0) * capacity) / fullAt)
+            : count;
     return (
         <UnitStack
             unit={unit}
             capacity={capacity}
-            count={count}
+            count={shown}
             layout={layout}
             renderOrder={insideSeeThrough ? SEE_THROUGH_RENDER_ORDER.contents : 0}
         />

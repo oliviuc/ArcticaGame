@@ -30,6 +30,10 @@
 
 - **Market stall** (`src/game/features/marketplace/render/marketStallGeometry.ts`, `MarketStall.tsx`): the wooden counter, deck, posts, striped awning with its scalloped edge, bulbs and the sign board are simple generated shapes in Kenney palette colours with flat shading, one merged mesh per section; the sign's face is painted on a canvas with the localised name. None of the packs in use has a market stall.
 
+- **Logs** (`src/game/core/render/logModel.ts`): every log (piles, the yard, the sawmill, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. It replaces the Survival Kit `tree-log`, which is no longer shipped.
+
+- **Planks** (`src/game/core/render/plankModel.ts`): every plank unit is one chunky generated board (0.18 m thick) in the same browns, with darker sides, a lighter top and light sawn ends framed by the sides like the log's, so it reads at a glance. The Survival Kit `resource-planks` bundle is now only scenery on the sawmill's building site.
+
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Icons

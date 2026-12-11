@@ -12,7 +12,8 @@ import {
     launchFlight,
     type ArcFlight,
 } from "@/game/core/render/arcFlights";
-import { getPropMesh, useProps } from "@/game/core/render/models";
+import { useProps } from "@/game/core/render/models";
+import { getResourceMesh } from "@/game/core/render/resourceMesh";
 import { RESOURCE_VISUALS, type ResourceVisual } from "@/game/core/render/resourceVisuals";
 import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
 import { getForestTrees } from "@/game/features/terrain";
@@ -89,7 +90,7 @@ function ResourceFlights({
 }: TransferFxProps & { resource: ResourceId }) {
     const unit = RESOURCE_VISUALS[resource];
     const { nodes } = useProps();
-    const { geometry, material, matrix } = getPropMesh(nodes, unit.prop);
+    const { geometry, material, matrix } = getResourceMesh(nodes, resource);
     const ref = useRef<InstancedMesh>(null);
     const flights = useMemo(
         () =>
