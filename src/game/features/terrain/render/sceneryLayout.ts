@@ -240,7 +240,7 @@ export const DECOR: readonly PropPiece[] = [
     { id: "snowman", x: 5.2, z: -1.2, rotation: -0.5 },
     { id: "lantern", x: -3.4, z: 1.4 },
     { id: "lantern", x: 4.6, z: 1.4 },
-    { id: "lantern", x: -9.8, z: 5.6 },
+    { id: "lantern", x: -8.2, z: 4.4 },
     { id: "lantern", x: -22.6, z: -2.6 },
     { id: "lantern", x: -10.6, z: 11.6 },
     { id: "lantern", x: 9.5, z: 10.8 },

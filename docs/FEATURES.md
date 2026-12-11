@@ -130,7 +130,7 @@ Responsibility: milestones (`first_sale`, `level_1_complete`) and level completi
 - Queries: `CURRENT_LEVEL`, `isMilestoneReached(state, milestone)`, `getFishingBusinessProgress(state)` (0..1)
 - System: `progressionSystem` (sets `levelComplete` once)
 - Events: `levelCompleted { level }`
-- UI: `ui/LevelBadge`, `ui/LevelCompleteToast`
+- UI: `ui/LevelCompleteToast`
 
 Depends on: marketplace, staff
 

@@ -66,12 +66,13 @@ describe("pond", () => {
 });
 
 describe("map level", () => {
-    it("grows to level 2 when the house is upgraded, after level 1 is complete", () => {
+    it("grows to level 2 when the house is upgraded, offered once the first fisherman is hired", () => {
         const game = createGame();
         earnMoney(game, 2000);
         expect(getMapLevel(game.store.getState())).toBe(1);
         expect(isPurchaseAvailable(game.store.getState(), "house_level_2")).toBe(false);
-        game.store.setState({ progression: { levelComplete: true } });
+        game.store.setState({ purchases: { paid: { fisherman_1: 50 } } });
+        expect(isPurchaseAvailable(game.store.getState(), "house_level_2")).toBe(true);
         expect(payTowardsPurchase(game, "house_level_2", 2000)).toEqual({ ok: true });
         expect(getMapLevel(game.store.getState())).toBe(2);
     });

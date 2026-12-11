@@ -43,7 +43,7 @@ const PURCHASE_DATA = {
      */
     salesperson_1: {
         cost: 100,
-        position: { x: -8.9, z: 9.5 },
+        position: { x: -8.9, z: 11.7 },
         radius: 0.95,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "salesperson_1" },
@@ -58,14 +58,14 @@ const PURCHASE_DATA = {
     /** Extends the market by a section with a second counter. */
     booth_2: {
         cost: 400,
-        position: { x: -2.6, z: 8.1 },
+        position: { x: -2.6, z: 10.3 },
         radius: 1.4,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "build", booth: "booth_2" },
     },
     salesperson_2: {
         cost: 200,
-        position: { x: -8.9, z: 9.5 },
+        position: { x: -8.9, z: 11.7 },
         radius: 0.95,
         requires: [{ purchase: "salesperson_1" }, { purchase: "booth_2" }],
         effect: { kind: "hire", worker: "salesperson_2" },
@@ -123,12 +123,12 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_3_level_2" }],
         effect: { kind: "upgrade", worker: "fisherman_3", level: 3 },
     },
-    /** Beside the hut's west wall. */
+    /** Beside the hut's west wall. Offered as soon as the tutorial ends (first fisherman hired). */
     house_level_2: {
         cost: 2000,
         position: { x: -2.9, z: -2.5 },
         radius: 1,
-        requires: [{ milestone: "level_1_complete" }],
+        requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "expand", level: 2 },
     },
 } as const;
@@ -137,7 +137,7 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
 
 /**
  * Everything the player can buy, with pads placed in the world. Hires and booths complete
- * level 1; worker upgrades are optional; the house upgrade comes after level 1.
+ * level 1; worker upgrades are optional; the house upgrade opens once the first fisherman is hired.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

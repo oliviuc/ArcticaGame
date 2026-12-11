@@ -42,13 +42,13 @@ describe("i18n", () => {
 
     it("switches all text and number formats at once", () => {
         expect(i18n.t("world.store")).toBe("Store");
-        expect(i18n.t("hud.level", { level: 1 })).toBe("Level 1");
+        expect(i18n.t("hud.openMenu")).toBe("Open menu");
         expect(formatNumber(1250)).toBe("1,250");
 
         setLanguage("ru");
         expect(getLanguage()).toBe("ru");
         expect(i18n.t("world.store")).toBe("Сложить");
-        expect(i18n.t("hud.level", { level: 1 })).toBe("Уровень 1");
+        expect(i18n.t("hud.openMenu")).toBe("Открыть меню");
         expect(formatNumber(1250).replace(/\s/g, " ")).toBe("1 250");
         expect(formatNumber(49.6)).toBe("50");
     });

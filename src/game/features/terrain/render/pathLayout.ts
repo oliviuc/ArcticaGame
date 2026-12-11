@@ -11,7 +11,7 @@ export interface PathDef {
 const { customerRoad, gate, houseDoor, market, storage } = MAP;
 const lanesZ = (customerRoad.enterLaneZ + customerRoad.exitLaneZ) / 2;
 /** Behind the market stall, clear of its operators' spots. */
-const marketWalkZ = 5.3;
+const marketWalkZ = 7.5;
 const WIDTH = 1.9;
 
 /**

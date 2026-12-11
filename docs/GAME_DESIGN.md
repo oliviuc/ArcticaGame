@@ -45,7 +45,7 @@ Upgrades don't count towards completing the level. Sales, not fishing, limit inc
 
 ### House upgrade: the map grows
 
-Once level 1 is complete, a plate beside the hut (house icon, $2,000) upgrades the house to level 2: the hut becomes the 5 x 5 m log cabin (windows, chimney, porch), and the whole map grows.
+As soon as the tutorial ends (the first fisherman is hired), a plate beside the hut (house icon, $2,000) upgrades the house to level 2: the hut becomes the 5 x 5 m log cabin (windows, chimney, porch), and the whole map grows.
 
 - The fenced settlement gets bigger, to the sides and to the north (about 60 x 38 m instead of 45 x 30), so there is room for more. The south edge, the market and the customers' road stay where they are.
 - The fence gets three more always-open gates, in the middle of its west, north and east sides, and the player can walk out of them into the forest. A trodden path leads straight out of each to the cliffs.
@@ -75,7 +75,7 @@ Automatic: wallet, uncollected cash on every pile, inventories, market counters,
 
 ### Presentation
 
-Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), level progress, menu button (top right), floating joystick (WASD/arrows on desktop).
+Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground across a phone screen so characters are small and the world feels like a miniature. Low-poly Kenney art. HUD: wallet (always shown), carried resources (one row per resource, only while carrying some, popping in and out), menu button (top right), floating joystick (WASD/arrows on desktop).
 
 **See-through buildings**: when the player walks behind a building (the house, the fish storage, the market stall) or trees in the forest and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
 
@@ -89,5 +89,5 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 ## Open questions
 
-- Level 2 and beyond: new resources, recipes and upgrades, and what to build in the bigger settlement and the forest. The HUD still shows "Level 1" (the fishing business) after the house upgrade.
+- Level 2 and beyond: new resources, recipes and upgrades, and what to build in the bigger settlement and the forest.
 - Whether to add offline progress later (one capped calculation if so).

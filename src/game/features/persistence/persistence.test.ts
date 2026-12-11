@@ -90,7 +90,7 @@ describe("persistence", () => {
 
     it("keeps the map level, which the house upgrade always restores", () => {
         const game = createGame();
-        game.store.setState({ progression: { levelComplete: true } });
+        game.store.setState({ purchases: { paid: { fisherman_1: 50 } } });
         earnMoney(game, 2000);
         expect(payTowardsPurchase(game, "house_level_2", 2000)).toEqual({ ok: true });
         const save = createSave(game.store.getState());

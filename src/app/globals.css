@@ -229,34 +229,6 @@ body {
     letter-spacing: 0.06em;
 }
 
-.hud-level {
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    height: 40px;
-    padding: 0 14px;
-}
-
-.hud-level__label {
-    font-size: 14px;
-    line-height: 1;
-}
-
-.hud-level__bar {
-    width: 72px;
-    height: 6px;
-    border-radius: 999px;
-    background: rgb(16 50 74 / 0.15);
-    overflow: hidden;
-}
-
-.hud-level__fill {
-    display: block;
-    height: 100%;
-    background: var(--good);
-    transition: width 0.4s ease-out;
-}
-
 /* Round HUD button (the menu toggle). */
 .hud-button {
     width: 48px;

@@ -4,7 +4,6 @@ import { MoneyCounter } from "@/game/features/economy/ui/MoneyCounter";
 import { CarriedResources } from "@/game/features/player/ui/CarriedResources";
 import { Joystick } from "@/game/features/player/ui/Joystick";
 import { useKeyboardMovement } from "@/game/features/player/ui/useKeyboardMovement";
-import { LevelBadge } from "@/game/features/progression/ui/LevelBadge";
 import { LevelCompleteToast } from "@/game/features/progression/ui/LevelCompleteToast";
 import { AreaUnlockedBanner } from "@/game/features/terrain/ui/AreaUnlockedBanner";
 import type { Game } from "@/game/state/game";
@@ -24,7 +23,6 @@ export function Hud({ game }: { game: Game }) {
                         <MoneyCounter game={game} />
                         <CarriedResources game={game} />
                     </div>
-                    <LevelBadge game={game} />
                 </div>
             </div>
             <LevelCompleteToast game={game} />

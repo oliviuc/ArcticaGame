@@ -5,7 +5,6 @@
  */
 export const en = {
     hud: {
-        level: "Level {{level}}",
         /** Shown in the carry chip when the bag is full. */
         max: "MAX",
         openMenu: "Open menu",

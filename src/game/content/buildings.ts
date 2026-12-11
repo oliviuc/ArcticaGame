@@ -32,13 +32,13 @@ export const STORAGE = {
 export const BOOTHS = {
     booth_1: {
         initiallyBuilt: true,
-        position: { x: -6, z: 8.1 },
+        position: { x: -6, z: 10.3 },
         cashPile: "market",
     },
     /** The market's extension, one stall section (`MARKET_SECTION_WIDTH`) east of the first. */
     booth_2: {
         initiallyBuilt: false,
-        position: { x: -2.6, z: 8.1 },
+        position: { x: -2.6, z: 10.3 },
         cashPile: "market",
     },
 } as const satisfies Record<string, BoothDef>;

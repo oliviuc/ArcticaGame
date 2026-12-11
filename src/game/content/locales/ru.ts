@@ -3,7 +3,6 @@ import type { Messages } from "./en";
 /** Russian text. Same keys as `en`; informal "ты", as is usual in casual games. */
 export const ru: Messages = {
     hud: {
-        level: "Уровень {{level}}",
         max: "МАКС",
         openMenu: "Открыть меню",
         closeMenu: "Закрыть меню",

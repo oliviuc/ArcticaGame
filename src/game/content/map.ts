@@ -78,8 +78,9 @@ export const MAP = {
         operatorOffsetZ: -1.45,
         operatorZoneRadius: 1.1,
         /** The first customer in line stands this far in front of the counter. */
-        frontOffsetZ: 1.5,
-        queueSpacing: 1.25,
+        frontOffsetZ: 1.4,
+        /** Tight enough that a full queue (BALANCE.customers.maxQueue) ends before the lanes. */
+        queueSpacing: 0.85,
         /** Served customers leave down a lane this far to the side of their queue... */
         exitLaneOffsetX: 1.8,
         /** ...starting this far in front of where they were served. */

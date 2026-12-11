@@ -62,7 +62,6 @@ test("new game shows the HUD and the first tutorial step", async ({ page }) => {
     await expect(page.getByTestId("money").locator("svg.cash-icon")).toBeVisible();
     // Nothing carried yet, so no resource indicator.
     await expect(page.getByTestId("carry-fish")).toBeHidden();
-    await expect(page.getByTestId("level")).toContainText("Level 1");
     await expect.poll(() => tutorialStep(page)).toBe("catch_fish");
     expect(errors).toEqual([]);
 });
@@ -96,10 +95,10 @@ test("keyboard arrows walk the player", async ({ page }) => {
 });
 
 /** Booth 1: behind the counter, and the market's cash pile beside the stall. */
-const BOOTH_1_OPERATOR = [-6, 6.65] as const;
+const BOOTH_1_OPERATOR = [-6, 8.85] as const;
 /** The dock nearest the market: free until the third fisherman is hired. */
 const DOCK_1 = [-12.4, 4.6] as const;
-const MARKET_CASH = [-9, 7] as const;
+const MARKET_CASH = [-9, 9.2] as const;
 
 function economy(page: Page) {
     return page.evaluate(() => window.__arcticGame!.game.store.getState().economy);
@@ -187,14 +186,14 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
 /** Makes the first sale, then buys every hire and the market's extension. */
 async function buyEverything(page: Page) {
     await standAt(page, ...DOCK_1, 3);
-    await standAt(page, -6, 6.65, 12); // first sale unlocks hiring
+    await standAt(page, -6, 8.85, 12); // first sale unlocks hiring
     await page.evaluate(() => window.__arcticGame!.grantMoney(1250));
     const pads: readonly (readonly [number, number])[] = [
         [-16.3, -0.65],
-        [-8.9, 9.5],
+        [-8.9, 11.7],
         [-13.7, 0.85],
-        [-2.6, 8.1], // the market's second counter
-        [-8.9, 9.5], // the second salesperson, on the first one's pad
+        [-2.6, 10.3], // the market's second counter
+        [-8.9, 11.7], // the second salesperson, on the first one's pad
         [-11.1, 2.35],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
@@ -255,12 +254,10 @@ test("HUD fits a 320px wide phone", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
     const money = await page.getByTestId("money").boundingBox();
-    const level = await page.getByTestId("level").boundingBox();
     const menu = await page.getByRole("button", { name: "Open menu" }).boundingBox();
-    expect(money && level && menu).toBeTruthy();
-    if (!money || !level || !menu) return;
-    expect(money.x + money.width).toBeLessThanOrEqual(level.x);
-    expect(level.x + level.width).toBeLessThanOrEqual(menu.x);
+    expect(money && menu).toBeTruthy();
+    if (!money || !menu) return;
+    expect(money.x + money.width).toBeLessThanOrEqual(menu.x);
     expect(menu.x + menu.width).toBeLessThanOrEqual(320);
     expect(menu.width).toBeGreaterThanOrEqual(48);
     // The open menu fits too, and its controls are thumb-sized.
@@ -329,13 +326,11 @@ test("switching to Russian translates the game and is remembered", async ({ page
     await expect(page.getByRole("dialog", { name: "Меню" })).toBeVisible();
     await page.getByTestId("menu-resume").click();
 
-    await expect(page.getByTestId("level")).toContainText("Уровень 1");
     await expect(page.getByTestId("money")).toHaveText(/1\s250/);
     expect(await page.evaluate(() => document.documentElement.lang)).toBe("ru");
 
     await page.reload();
     await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 60_000 });
-    await expect(page.getByTestId("level")).toContainText("Уровень 1");
     await expect(page.getByRole("button", { name: "Открыть меню" })).toBeVisible();
     expect(errors).toEqual([]);
 });

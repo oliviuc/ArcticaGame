@@ -15,7 +15,7 @@ export interface CashPileDef {
  * (the side the player comes from), where the stall never grows.
  */
 export const CASH_PILES = {
-    market: { position: { x: -9, z: 7 } },
+    market: { position: { x: -9, z: 9.2 } },
 } as const satisfies Record<string, CashPileDef>;
 
 export type CashPileId = keyof typeof CASH_PILES;
