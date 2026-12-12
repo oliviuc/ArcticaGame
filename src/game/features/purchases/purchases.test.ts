@@ -15,7 +15,7 @@ import {
     getRemainingMaterials,
     isPurchaseAvailable,
     payTowardsPurchase,
-} from ".";
+} from "@/game/features/purchases";
 
 function gameAfterFirstSale(money: number) {
     const game = createGame();

@@ -5,7 +5,13 @@ import { isPurchaseAvailable } from "@/game/features/purchases";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, placePlayer } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { collectCash, depositCash, getFullestPile, getPileCash, getUncollectedCash } from ".";
+import {
+    collectCash,
+    depositCash,
+    getFullestPile,
+    getPileCash,
+    getUncollectedCash,
+} from "@/game/features/economy";
 
 const PILE = "market";
 const AT_PILE = CASH_PILES[PILE].position;

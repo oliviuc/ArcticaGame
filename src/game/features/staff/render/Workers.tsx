@@ -10,14 +10,17 @@ import {
 } from "@/game/content/workers";
 import { i18n } from "@/game/core/i18n/i18n";
 import { isMoving } from "@/game/core/movement/mover";
-import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
-import { interpolateMover } from "@/game/core/render/interpolate";
-import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models";
-import { CarriedStack } from "@/game/core/render/CarriedStack";
-import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/HeldAxe";
-import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/resourceVisuals";
-import { useLiveText } from "@/game/core/render/useLiveText";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
+import {
+    AnimatedCharacter,
+    type CharacterPose,
+} from "@/game/core/render/characters/AnimatedCharacter";
+import { interpolateMover } from "@/game/core/render/motion/interpolate";
+import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models/models";
+import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
+import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/characters/HeldAxe";
+import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
+import { useLiveText } from "@/game/core/render/labels/useLiveText";
+import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
 import { getWorkerEntity, getWorkerStatus, type WorkerStatus } from "@/game/features/staff";
 import { SIT_LIFT } from "./FishermanChairs";

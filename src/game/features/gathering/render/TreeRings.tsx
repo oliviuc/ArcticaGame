@@ -3,17 +3,21 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, InstancedBufferAttribute, RingGeometry, type InstancedMesh } from "three";
-import { GROUND_MARKER, MARKER_COLORS } from "@/game/core/render/groundMarkers";
-import { RING_SEGMENTS } from "@/game/core/render/ProgressRing";
-import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
+import { GROUND_MARKER, MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
+import { RING_SEGMENTS } from "@/game/core/render/ground/ProgressRing";
+import {
+    createTransformScratch,
+    type TransformScratch,
+} from "@/game/core/render/instancing/transformScratch";
 import {
     getFelledTrees,
     getForestTrees,
     getTreeRegrowProgress,
     type Tree,
 } from "@/game/features/terrain";
+import { showInstances } from "@/game/core/render/instancing/instances";
 import type { SceneProps } from "@/game/state/game";
-import { getTreeChops, isTreeChopActive } from "../chopping";
+import { getTreeChops, isTreeChopActive } from "@/game/features/gathering/chopping";
 import { createTreeRingMaterial, RING_PROGRESS_ATTRIBUTE } from "./treeRingMaterial";
 
 /** Round a tree of size 1 being chopped, just outside its lowest branches (the camera sees its front). */
@@ -143,8 +147,8 @@ export function TreeRings({ game, clock }: SceneProps) {
             const value = getTreeRegrowProgress(game, index);
             placeRing(t, count++, tree, STUMP_RING_SCALE, value, COLORS.regrow);
         }
-        m.count = count;
-        m.instanceMatrix.needsUpdate = true;
+        showInstances(m, count);
+        if (count === 0) return;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
         t.progress.needsUpdate = true;
     });

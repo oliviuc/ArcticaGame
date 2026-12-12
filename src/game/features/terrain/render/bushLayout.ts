@@ -2,7 +2,7 @@ import type { MapLevel } from "@/game/content/mapLevels";
 import { MAP } from "@/game/content/map";
 import { signedDistance, createConvexPolygon } from "@/game/core/math/convexPolygon";
 import { hashNoise } from "@/game/core/random/hashNoise";
-import { MAP_SHAPES } from "../mapShapes";
+import { MAP_SHAPES } from "@/game/features/terrain/mapShapes";
 
 export interface Bush {
     readonly x: number;

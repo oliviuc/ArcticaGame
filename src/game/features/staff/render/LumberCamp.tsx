@@ -21,10 +21,10 @@ import {
 } from "three";
 import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
-import { getAxeMesh } from "@/game/core/render/axeModel";
-import { MergedProps } from "@/game/core/render/MergedProps";
-import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
-import { createTransformScratch } from "@/game/core/render/transformScratch";
+import { getAxeMesh } from "@/game/core/render/characters/axeModel";
+import { MergedProps } from "@/game/core/render/models/MergedProps";
+import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
+import { createTransformScratch } from "@/game/core/render/instancing/transformScratch";
 import { hasWoodYard } from "@/game/features/storage";
 import type { Game, SceneProps } from "@/game/state/game";
 import { CAMP_AXE, CAMP_PROPS, createCampGeometry, FIRE } from "./lumberCampGeometry";

@@ -15,10 +15,10 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
-import { AXE_MODEL } from "@/game/core/render/axeModel";
-import { getLogMesh, LOG_MODEL } from "@/game/core/render/logModel";
-import type { PropPiece } from "@/game/core/render/MergedProps";
-import { mergeParts, placePart } from "@/game/core/render/paintGeometry";
+import { AXE_MODEL } from "@/game/core/render/characters/axeModel";
+import { getLogMesh, LOG_MODEL } from "@/game/core/render/models/logModel";
+import type { PropPiece } from "@/game/core/render/models/MergedProps";
+import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
 const { center, restSpots } = MAP.lumberCamp;
 

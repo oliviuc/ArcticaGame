@@ -14,7 +14,7 @@ import {
     reachLumberYard,
 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { hasWoodYard, storesResource } from ".";
+import { hasWoodYard, storesResource } from "@/game/features/storage";
 
 const { dropPad } = MAP.storage;
 const yard = MAP.woodYard;

@@ -1,13 +1,13 @@
 "use client";
 
-import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { Group } from "three";
 import { BOOTHS } from "@/game/content/buildings";
 import { PURCHASES } from "@/game/content/purchases";
 import { formatNumber } from "@/game/core/i18n/i18n";
-import { useLabelPortal } from "@/game/core/render/useLabelPortal";
+import type { LabelZRange } from "@/game/core/render/labels/labelRegistry";
+import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { CashIcon } from "@/game/core/ui/CashIcon";
 import type { SceneProps } from "@/game/state/game";
 
@@ -18,6 +18,9 @@ const RISE = 1.4;
 const FADE_FROM = 0.7;
 /** Start heights: above a booth's stock label, or above a pad's price card. */
 const START_HEIGHT = { cash: 4.1, done: 3.2 } as const;
+
+/** Over every other world label. */
+const POPUP_Z: LabelZRange = [40, 31];
 
 type PopupKind = keyof typeof START_HEIGHT;
 
@@ -49,7 +52,6 @@ function updatePopups(
             popup.dirty = false;
             text.textContent = popup.text;
             label.classList.toggle("is-done", popup.kind === "done");
-            label.style.display = "";
             label.style.opacity = "1";
         }
         if (!popup.active) continue;
@@ -57,7 +59,6 @@ function updatePopups(
         const t = popup.age / LIFETIME;
         if (t >= 1) {
             popup.active = false;
-            label.style.display = "none";
             continue;
         }
         group.position.set(popup.x, START_HEIGHT[popup.kind] + t * RISE, popup.z);
@@ -86,7 +87,6 @@ export function MoneyPopups({ game }: SceneProps) {
     const groups = useRef<(Group | null)[]>([]);
     const labels = useRef<(HTMLDivElement | null)[]>([]);
     const texts = useRef<(HTMLSpanElement | null)[]>([]);
-    const portal = useLabelPortal();
 
     useEffect(() => {
         const show = (x: number, z: number, kind: PopupKind, text: string) => {
@@ -114,20 +114,19 @@ export function MoneyPopups({ game }: SceneProps) {
 
     return (
         <group>
-            {popups.map((_, i) => (
+            {popups.map((popup, i) => (
                 <group
                     key={i}
                     ref={(g) => {
                         groups.current[i] = g;
                     }}
                 >
-                    <Html center zIndexRange={[40, 31]} pointerEvents="none" portal={portal}>
+                    <WorldLabel y={0} zRange={POPUP_Z} isVisible={() => popup.active}>
                         <div
                             ref={(el) => {
                                 labels.current[i] = el;
                             }}
                             className="money-popup"
-                            style={{ display: "none" }}
                         >
                             <CashIcon />
                             <span
@@ -136,7 +135,7 @@ export function MoneyPopups({ game }: SceneProps) {
                                 }}
                             />
                         </div>
-                    </Html>
+                    </WorldLabel>
                 </group>
             ))}
         </group>

@@ -17,7 +17,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
-import { mergeParts, placePart } from "@/game/core/render/paintGeometry";
+import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
 const { site } = MAP.lumberYard;
 

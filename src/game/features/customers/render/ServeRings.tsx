@@ -1,9 +1,9 @@
 "use client";
 
 import { BOOTH_IDS, BOOTH_TYPE } from "@/game/content/buildings";
-import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
-import { progressBetweenSteps } from "@/game/core/render/interpolate";
-import { ProgressRing } from "@/game/core/render/ProgressRing";
+import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
+import { progressBetweenSteps } from "@/game/core/render/motion/interpolate";
+import { ProgressRing } from "@/game/core/render/ground/ProgressRing";
 import { getServeProgress, isBoothServing } from "@/game/features/customers";
 import { getBoothPoints, isBoothBuilt, isBoothOperated } from "@/game/features/marketplace";
 import type { SceneProps } from "@/game/state/game";

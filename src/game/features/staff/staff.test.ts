@@ -7,7 +7,12 @@ import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, fishIn, reachLevel2, reachLumberYard } from "@/game/root/simulate";
-import { getGathererCatchProgress, getWorkerEntity, getWorkerStatus, hireWorker } from ".";
+import {
+    getGathererCatchProgress,
+    getWorkerEntity,
+    getWorkerStatus,
+    hireWorker,
+} from "@/game/features/staff";
 
 describe("fisherman", () => {
     it("walks out, fishes until full, and delivers to storage", () => {

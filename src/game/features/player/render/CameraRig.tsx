@@ -3,12 +3,17 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type RefObject } from "react";
 import { Fog, Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
-import { stepCameraShake } from "@/game/core/render/cameraShake";
-import { getCameraShot, stepCameraShot } from "@/game/core/render/cameraShot";
-import { damp, interpolateMover, lerp, type GroundPose } from "@/game/core/render/interpolate";
-import { setSeeThroughTarget } from "@/game/core/render/seeThrough";
+import { stepCameraShake } from "@/game/core/render/camera/cameraShake";
+import { getCameraShot, stepCameraShot } from "@/game/core/render/camera/cameraShot";
+import {
+    damp,
+    interpolateMover,
+    lerp,
+    type GroundPose,
+} from "@/game/core/render/motion/interpolate";
+import { setSeeThroughTarget } from "@/game/core/render/seeThrough/seeThrough";
 import type { SceneProps } from "@/game/state/game";
-import { isPlayerWalking } from "../player";
+import { isPlayerWalking } from "@/game/features/player/player";
 
 /** Fixed viewing angle: about 55 degrees down, looking north (-z). */
 const PITCH = (55 * Math.PI) / 180;
@@ -30,7 +35,7 @@ interface CameraRigProps extends SceneProps {
 /**
  * Follows the player smoothly at a constant angle and distance, and keeps them visible through
  * buildings in the way (the see-through circle follows the player). A camera shot
- * (core/render/cameraShot.ts) pulls it back to another framing for a moment; the fog and the far
+ * (core/render/camera/cameraShot.ts) pulls it back to another framing for a moment; the fog and the far
  * plane move back with it, so the wider view stays clear.
  */
 export function CameraRig({ game, clock, sun }: CameraRigProps) {

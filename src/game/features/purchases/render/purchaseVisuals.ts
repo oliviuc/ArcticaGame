@@ -1,5 +1,5 @@
 import type { WorkerTypeId } from "@/game/content/workers";
-import type { PlateIcon } from "@/game/core/render/plateIcons";
+import type { PlateIcon } from "@/game/core/render/plates/plateIcons";
 
 /**
  * Size on the ground (metres) of every purchase's pay plate. Narrower than the 2.6 m between

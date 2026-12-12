@@ -1,6 +1,7 @@
 import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
 import { getForestTrees, type Tree } from "@/game/features/terrain";
+import type { RootState } from "@react-three/fiber";
 import type { Game } from "@/game/state/game";
 import type { GameRuntime } from "./gameRuntime";
 import { advanceSeconds, placePlayer } from "./simulate";
@@ -18,10 +19,20 @@ interface DebugHandle {
     reset(): void;
 }
 
+/** The renderer, scene and camera, for measuring what is drawn (`window.__arcticScene`). */
+type DebugScene = Pick<RootState, "gl" | "scene" | "camera">;
+
 declare global {
     interface Window {
         __arcticGame?: DebugHandle;
+        __arcticScene?: DebugScene;
     }
+}
+
+/** Exposes the canvas's renderer, scene and camera outside production builds. */
+export function exposeDebugScene({ gl, scene, camera }: DebugScene): void {
+    if (process.env.NODE_ENV === "production") return;
+    window.__arcticScene = { gl, scene, camera };
 }
 
 /** Installs the handle outside production builds. Returns its cleanup. */

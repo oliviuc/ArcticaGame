@@ -2,13 +2,16 @@
 
 import { BALANCE } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
-import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
-import { interpolateMover } from "@/game/core/render/interpolate";
-import type { CharacterAnimation } from "@/game/core/render/models";
-import { CarriedStack } from "@/game/core/render/CarriedStack";
-import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/HeldAxe";
-import { BACK_STACK } from "@/game/core/render/resourceVisuals";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
+import {
+    AnimatedCharacter,
+    type CharacterPose,
+} from "@/game/core/render/characters/AnimatedCharacter";
+import { interpolateMover } from "@/game/core/render/motion/interpolate";
+import type { CharacterAnimation } from "@/game/core/render/models/models";
+import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
+import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/characters/HeldAxe";
+import { BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
+import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { isPlayerBlockedFull } from "@/game/features/gathering";
 import { getCount, getFreeSpace } from "@/game/features/inventory";
 import { getPlayerActivity, PLAYER_INVENTORY } from "@/game/features/player";

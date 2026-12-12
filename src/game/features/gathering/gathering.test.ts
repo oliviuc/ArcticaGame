@@ -5,7 +5,11 @@ import { setMoveIntent } from "@/game/features/player";
 import { hireWorker } from "@/game/features/staff";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, fishIn, placePlayer } from "@/game/root/simulate";
-import { findFreeGatherSpot, getPlayerFishingSpot, isGatherSpotFree } from ".";
+import {
+    findFreeGatherSpot,
+    getPlayerFishingSpot,
+    isGatherSpotFree,
+} from "@/game/features/gathering";
 
 describe("player fishing", () => {
     it("works at any dock whose fisherman isn't hired", () => {

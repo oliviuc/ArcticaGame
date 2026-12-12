@@ -1,4 +1,4 @@
-import { CASH_COLORS } from "@/game/core/render/cashVisuals";
+import { CASH_COLORS } from "@/game/core/render/models/cashVisuals";
 
 interface CashIconProps {
     readonly className?: string;

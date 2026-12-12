@@ -5,7 +5,7 @@ description: Save/load rules for Arctic Typhoon. Covers the versioned save forma
 
 # Persistence
 
-Save/load lives in `src/game/features/persistence/` (format, validation, restore) and `src/game/root/saveStorage.ts` (localStorage).
+Save/load lives in `src/game/features/persistence/` (format, validation, restore) and `src/game/root/storage/saveStorage.ts` (localStorage).
 
 - **Save only discrete gameplay state** (the zustand store). Never save `GameWorld` (positions, timers, queues); it is rebuilt from the saved state on load.
 - **Versioned format.** Every save has `version`. Changing the shape means a new schema, a bumped `SAVE_VERSION` and a migration from the previous version. Never edit an existing migration or schema.

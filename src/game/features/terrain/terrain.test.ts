@@ -9,7 +9,12 @@ import { setMoveIntent } from "@/game/features/player";
 import { isPurchaseAvailable, payTowardsPurchase } from "@/game/features/purchases";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placePlayer } from "@/game/root/simulate";
-import { distanceFromPond, distanceFromSettlement, expandMap, getMapLevel } from ".";
+import {
+    distanceFromPond,
+    distanceFromSettlement,
+    expandMap,
+    getMapLevel,
+} from "@/game/features/terrain";
 import { growForest } from "./forest";
 import { MAP_SHAPES, type GateFrame } from "./mapShapes";
 

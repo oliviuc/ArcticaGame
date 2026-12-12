@@ -12,10 +12,14 @@ import {
     createFlightPool,
     launchFlight,
     type ArcFlight,
-} from "@/game/core/render/arcFlights";
-import { getCashBundle } from "@/game/core/render/cashVisuals";
-import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
-import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
+} from "@/game/core/render/motion/arcFlights";
+import { getCashBundle } from "@/game/core/render/models/cashVisuals";
+import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
+import { showInstances } from "@/game/core/render/instancing/instances";
+import {
+    createTransformScratch,
+    type TransformScratch,
+} from "@/game/core/render/instancing/transformScratch";
 import { getPileCash } from "@/game/features/economy";
 import type { Game, RenderClock, SceneProps } from "@/game/state/game";
 import { bundlesFor, CASH_FX, CASH_PILE_VISUAL, pileTopFor } from "./cashPileVisuals";
@@ -57,8 +61,7 @@ function drawFlights(
         scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
         mesh.setMatrixAt(count++, scratch.matrix);
     }
-    mesh.count = count;
-    mesh.instanceMatrix.needsUpdate = true;
+    showInstances(mesh, count);
 }
 
 /**

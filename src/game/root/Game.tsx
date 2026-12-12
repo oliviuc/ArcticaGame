@@ -8,22 +8,23 @@ import {
     useTranslation,
     type Language,
 } from "@/game/core/i18n/i18n";
-import { preloadModels } from "@/game/core/render/models";
+import { LabelLayer } from "@/game/core/render/labels/LabelLayer";
+import { preloadModels } from "@/game/core/render/models/models";
 import { createGame } from "./createGame";
 import { installDebugHandle } from "./debugHandle";
-import { GameCanvas } from "./GameCanvas";
-import { GameMenu } from "./GameMenu";
+import { GameCanvas } from "@/game/root/scene/GameCanvas";
+import { GameMenu } from "@/game/root/menu/GameMenu";
 import { createGameRuntime, type GameRuntime } from "./gameRuntime";
 import {
     loadLanguageSetting,
     loadMutedSetting,
     writeLanguageSetting,
     writeMutedSetting,
-} from "./deviceSettings";
+} from "@/game/root/storage/deviceSettings";
 import { connectGameSounds, type GameSounds, type UiFeedbackId } from "./gameSounds";
 import { Hud } from "./Hud";
 import { LoadingOverlay, LoadingScreen } from "./LoadingOverlay";
-import { clearSave, loadSave, writeSave } from "./saveStorage";
+import { clearSave, loadSave, writeSave } from "@/game/root/storage/saveStorage";
 
 /**
  * Applies the language (the player's choice, else the browser's) before anything renders,
@@ -116,6 +117,7 @@ export function Game() {
                 paused={hidden || menuOpen || restarting}
                 onContextLost={setContextLost}
             />
+            <LabelLayer />
             <Hud game={runtime.game} />
             <GameMenu
                 open={menuOpen}

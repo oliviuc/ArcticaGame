@@ -48,7 +48,7 @@ body {
     --accent: #ffb020;
     --good: #2fb36a;
     --bad: #e5484d;
-    /* Currency ink: mirrors CASH_COLORS in src/game/core/render/cashVisuals.ts. */
+    /* Currency ink: mirrors CASH_COLORS in src/game/core/render/models/cashVisuals.ts. */
     --cash-ink: #2f6f33;
     /* Overshooting ease for things that pop in. */
     --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -943,9 +943,28 @@ body {
     }
 }
 
-/* ---------- World labels (drei Html, screen-aligned) ---------- */
+/* ---------- World labels (LabelLayer: DOM chips that follow points in the scene) ---------- */
+
+/* Over the canvas and the same size; no z-index, so each label's own orders it under the HUD. */
+.label-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Moved to its anchor's place on screen every frame; hidden until first placed. */
+.label-anchor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: none;
+    transform-origin: 0 0;
+}
 
 .world-label {
+    position: absolute;
+    transform: translate3d(-50%, -50%, 0);
     pointer-events: none;
     white-space: nowrap;
     color: var(--ink);
@@ -1027,6 +1046,7 @@ body {
 
 .money-popup {
     display: flex;
+    font-variant-numeric: normal;
     align-items: center;
     gap: 3px;
     color: var(--cash-ink);

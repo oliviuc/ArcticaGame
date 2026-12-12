@@ -1,5 +1,5 @@
-import { CASH_BUNDLE } from "@/game/core/render/cashVisuals";
-import type { StackLayout } from "@/game/core/render/UnitStack";
+import { CASH_BUNDLE } from "@/game/core/render/models/cashVisuals";
+import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 
 /**
  * Visual tuning for physical money. The amount on a pile is exact gameplay state; these only

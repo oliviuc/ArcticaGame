@@ -3,10 +3,10 @@
 import { BoxGeometry, MeshStandardMaterial, type BufferGeometry } from "three";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { WORKER_IDS, workerCapacity, WORKERS, type WorkerId } from "@/game/content/workers";
-import { mergeParts, placePart } from "@/game/core/render/paintGeometry";
-import { Prop } from "@/game/core/render/Prop";
-import { ResourceStack } from "@/game/core/render/ResourceStack";
-import type { StackLayout } from "@/game/core/render/UnitStack";
+import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
+import { Prop } from "@/game/core/render/models/Prop";
+import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
+import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
 import { getWorkerEntity } from "@/game/features/staff";
 import type { SceneProps } from "@/game/state/game";

@@ -7,12 +7,12 @@ import { useStore } from "zustand";
 import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
-import { GroundPad } from "@/game/core/render/GroundPad";
-import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
-import { Prop } from "@/game/core/render/Prop";
-import { ResourceStack } from "@/game/core/render/ResourceStack";
-import { StockLabel } from "@/game/core/render/StockLabel";
-import type { StackLayout } from "@/game/core/render/UnitStack";
+import { GroundPad } from "@/game/core/render/ground/GroundPad";
+import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
+import { Prop } from "@/game/core/render/models/Prop";
+import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
+import { StockLabel } from "@/game/core/render/labels/StockLabel";
+import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { acceptsResource, boothInventoryId, getCount, getLimit } from "@/game/features/inventory";
 import {
     BOOTH_CAPACITY,
@@ -23,7 +23,7 @@ import {
 import type { SceneProps } from "@/game/state/game";
 import { STALL } from "./marketStallGeometry";
 import { MarketStall } from "./MarketStall";
-import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
+import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
 
 /**
  * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), 2 x 2 per layer;

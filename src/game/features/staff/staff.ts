@@ -144,6 +144,11 @@ export function getGathererCatchProgress(game: Game, worker: WorkerId): number |
 
 /** The hired worker's entity, or undefined while they aren't hired. */
 export function getWorkerEntity(game: Game, worker: WorkerId): WorkerEntity | undefined {
-    for (const entity of game.world.staff.workers) if (entity.id === worker) return entity;
+    const { workers } = game.world.staff;
+    // Indexed: renderers ask this many times a frame.
+    for (let i = 0; i < workers.length; i++) {
+        const entity = workers[i];
+        if (entity?.id === worker) return entity;
+    }
     return undefined;
 }

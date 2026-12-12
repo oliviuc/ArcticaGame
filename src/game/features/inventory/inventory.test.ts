@@ -10,7 +10,7 @@ import {
     stepTransferAnyStream,
     stepTransferStream,
     transferResource,
-} from ".";
+} from "@/game/features/inventory";
 
 describe("inventory", () => {
     it("adds up to capacity and refuses overflow without changes", () => {

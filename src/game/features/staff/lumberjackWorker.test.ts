@@ -6,7 +6,7 @@ import { STORAGE_INVENTORY } from "@/game/features/storage";
 import { createGame, stepGame } from "@/game/root/createGame";
 import { advanceSeconds, reachLumberYard } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { getWorkerEntity, getWorkerStatus, hireWorker } from ".";
+import { getWorkerEntity, getWorkerStatus, hireWorker } from "@/game/features/staff";
 
 function levelTwo(): Game {
     const game = createGame();

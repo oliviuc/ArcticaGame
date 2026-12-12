@@ -11,11 +11,15 @@ import {
     createFlightPool,
     launchFlight,
     type ArcFlight,
-} from "@/game/core/render/arcFlights";
-import { useProps } from "@/game/core/render/models";
-import { getResourceMesh } from "@/game/core/render/resourceMesh";
-import { RESOURCE_VISUALS, type ResourceVisual } from "@/game/core/render/resourceVisuals";
-import { createTransformScratch, type TransformScratch } from "@/game/core/render/transformScratch";
+} from "@/game/core/render/motion/arcFlights";
+import { useProps } from "@/game/core/render/models/models";
+import { getResourceMesh } from "@/game/core/render/stacks/resourceMesh";
+import { RESOURCE_VISUALS, type ResourceVisual } from "@/game/core/render/stacks/resourceVisuals";
+import { instancedMaterial, showInstances } from "@/game/core/render/instancing/instances";
+import {
+    createTransformScratch,
+    type TransformScratch,
+} from "@/game/core/render/instancing/transformScratch";
 import { getForestTrees } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
@@ -77,8 +81,7 @@ function drawFlights(
         scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
         mesh.setMatrixAt(count++, scratch.matrix.multiply(propMatrix));
     }
-    mesh.count = count;
-    mesh.instanceMatrix.needsUpdate = true;
+    showInstances(mesh, count);
 }
 
 /** One resource's flying units, in one instanced draw call. */
@@ -152,7 +155,7 @@ function ResourceFlights({
     return (
         <instancedMesh
             ref={ref}
-            args={[geometry, material, TRANSFER_FX.poolSize]}
+            args={[geometry, instancedMaterial(material), TRANSFER_FX.poolSize]}
             frustumCulled={false}
         />
     );

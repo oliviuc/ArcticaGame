@@ -2,9 +2,9 @@ import { MAP } from "@/game/content/map";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { hashNoise } from "@/game/core/random/hashNoise";
-import type { PropPiece } from "@/game/core/render/MergedProps";
-import { chunkPieces } from "@/game/core/render/propChunks";
-import { FENCE_OUTER_EDGE } from "./fenceLayout";
+import type { PropPiece } from "@/game/core/render/models/MergedProps";
+import { chunkPieces } from "@/game/core/render/models/propChunks";
+import { FENCE_OUTER_EDGE } from "@/game/features/terrain/render/fence/fenceLayout";
 
 /** Deterministic noise so decoration is identical on every load. */
 function hash(n: number): number {

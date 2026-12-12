@@ -1,0 +1,60 @@
+import { useMemo } from "react";
+import { Customers } from "@/game/features/customers/render/Customers";
+import { ServeRings } from "@/game/features/customers/render/ServeRings";
+import { CashFx } from "@/game/features/economy/render/CashFx";
+import { CashPiles } from "@/game/features/economy/render/CashPiles";
+import { MoneyPopups } from "@/game/features/economy/render/MoneyPopups";
+import { FishingSpots } from "@/game/features/gathering/render/FishingSpots";
+import { TreeRings } from "@/game/features/gathering/render/TreeRings";
+import { TransferFx } from "@/game/features/inventory/render/TransferFx";
+import { Booths } from "@/game/features/marketplace/render/Booths";
+import { PlayerCharacter } from "@/game/features/player/render/PlayerCharacter";
+import { PurchasePads } from "@/game/features/purchases/render/PurchasePads";
+import { FishermanChairs } from "@/game/features/staff/render/FishermanChairs";
+import { LumberCamp } from "@/game/features/staff/render/LumberCamp";
+import { Workers } from "@/game/features/staff/render/Workers";
+import { StorageYard } from "@/game/features/storage/render/StorageYard";
+import { Terrain } from "@/game/features/terrain/render/Terrain";
+import { GuideArrow } from "@/game/features/tutorial/render/GuideArrow";
+import type { Game, RenderClock } from "@/game/state/game";
+import { createAnchorResolver, resolveSpotSource } from "./inventoryAnchors";
+
+interface GameSceneProps {
+    readonly game: Game;
+    readonly clock: RenderClock;
+}
+
+/**
+ * Every feature's world renderer, in draw order. A new feature's renderer is mounted by adding
+ * one line here; the canvas, lights and camera live in `GameCanvas`.
+ */
+export function GameScene({ game, clock }: GameSceneProps) {
+    const resolveAnchor = useMemo(() => createAnchorResolver(game, clock), [game, clock]);
+
+    return (
+        <>
+            <Terrain game={game} />
+            <FishingSpots game={game} clock={clock} />
+            <TreeRings game={game} clock={clock} />
+            <StorageYard game={game} clock={clock} />
+            <LumberCamp game={game} clock={clock} />
+            <FishermanChairs game={game} clock={clock} />
+            <Booths game={game} clock={clock} />
+            <CashPiles game={game} clock={clock} />
+            <PurchasePads game={game} clock={clock} />
+            <PlayerCharacter game={game} clock={clock} />
+            <Workers game={game} clock={clock} />
+            <ServeRings game={game} clock={clock} />
+            <Customers game={game} clock={clock} />
+            <TransferFx
+                game={game}
+                clock={clock}
+                resolveAnchor={resolveAnchor}
+                resolveSource={resolveSpotSource}
+            />
+            <CashFx game={game} clock={clock} />
+            <MoneyPopups game={game} clock={clock} />
+            <GuideArrow game={game} clock={clock} />
+        </>
+    );
+}

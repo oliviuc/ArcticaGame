@@ -8,7 +8,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { MAP } from "@/game/content/map";
-import { mergeParts, placePart } from "@/game/core/render/paintGeometry";
+import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
 /** Straw and willow tones close to the Kenney wood palette. */
 const BASKET_COLORS = {

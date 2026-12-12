@@ -28,12 +28,12 @@ The tier is picked at start and lowered automatically when frame rate drops (dre
 
 ## Implementation notes
 
-- Quality tiers live in `src/game/root/qualityTiers.ts`; the game starts on high and `PerformanceMonitor` steps down. The 30 FPS cap of the low tier is not implemented yet.
+- Quality tiers live in `src/game/root/scene/qualityTiers.ts`; the game starts on high and `PerformanceMonitor` steps down. The 30 FPS cap of the low tier is not implemented yet.
 - Repeated objects are instanced (`UnitStack`/`ResourceStack`, `TransferFx`, `CashFx`, which share one pooled arc-flight helper); static scenery built from many props is merged per material (`MergedProps`).
 - The lumber camp is four merged meshes (flat-shaded parts, smooth logs, plaid blankets, unlit glow), its Kenney props merged per material, the axe, and the fire: the flames and the sparks are one instanced mesh each, moved per frame without allocating, plus the ground glow and a halo sprite (additive). The log crib is one merged mesh plus its instanced log stack (at most 156 logs, ~180 triangles each).
 - Cash piles: one instanced mesh each (at most 48 bundles, however much money), no shadow casting; flying bills share one pooled instanced mesh (40). Empty piles draw nothing.
 - Customers (up to 40; draw calls with 40 not yet re-measured) use one instanced blob shadow instead of shadow-map shadows.
-- See-through buildings (`core/render/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building per frame: about 5-15 µs per building on a desktop CPU.
+- See-through buildings (`core/render/seeThrough/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building per frame: about 5-15 µs per building on a desktop CPU.
 - The fence is two merged static meshes built when its level is first drawn (~12 ms): wood with vertex colours (level 1: 315 stakes, 22 posts, rails in 105 short pieces to follow the curve: ~9.4k triangles, casts shadows; level 2 has about 1.3 times as much and four gates) and the lanterns' unlit glass. 3 draw calls including its shadow. Both levels' layouts are computed at load (a few hundred stakes each).
 - The ground's textures are painted per pixel on canvases at load (snow and cobbles, each a 512 px colour map and normal map: ~6 MB of GPU memory with mipmaps; ~40 ms for all four on a desktop CPU, so expect a few hundred ms on a phone). Ground is the snow sheet, one merged transparent mesh of all cobbled paths and, at level 2, one of the side-gate paths: 2–3 draw calls, no shadows cast.
 - The map reveal (a few seconds after the house upgrade) draws the whole bigger map at once with the trees and cliffs as instanced props that cast no shadows: measured at most ~90 draw calls and ~340k triangles in a mobile viewport (602k with shadows), against 44 and 110k afterwards. The camera's pull-back pushes the fog and far plane out with it.
@@ -64,3 +64,17 @@ Record date, device, scene and numbers when something significant is measured. D
 | 2026-12-11 | same                                                  | Level 2, in the forest / outside the north gate         | 43–45      | 188–197k  |                                       |
 
 Downloads: `props.glb` 197 KB (all static props), characters ~40–66 KB each (7 files), sounds 65 KB total (10 files). Production JS: ~495 KB gzipped across all chunks (three.js is the largest, ~200 KB). No real-device FPS measurement yet.
+
+### Render-cost refactor (2026-12-12)
+
+Headless Chromium on a real GPU (Apple M4 Pro, Metal), 390×844 @2x, CPU throttled 4×; R3F frame loop time per frame (noise between runs is about ±0.5 ms), draw calls and triangles. Before → after:
+
+| Scene               | Loop ms       | Draw calls    | Triangles   |
+| ------------------- | ------------- | ------------- | ----------- |
+| Level 1 start       | 3.6 → 1.9–2.5 | 76 → 71       | 210k → 209k |
+| Level 1 busy market | 5.2 → 2.8–4.1 | 137 → 111     | 279k → 276k |
+| Level 2 lumber camp | 5.9 → 3.4–5.1 | 200 → 176–178 | 436k → 420k |
+| Level 2 busy market | 6.3 → 3.8–5.6 | 201 → 166     | 407k → 404k |
+| Level 2 forest      | 5.0 → 2.8–4.5 | 119 → 87      | 308k → 276k |
+
+What changed: own label layer instead of drei `Html`, per-kind materials and shadow depth materials (no shader re-resolution), characters joined into one skinned mesh, hidden characters and empty instanced meshes cost nothing, see-through pre-tests, frustum-culled stacks. Still over budget: the lumber camp scene (~178 calls against 150; docks and fishing spots are many small unmerged meshes).

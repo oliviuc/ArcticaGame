@@ -4,9 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
-import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
-import { popScale } from "@/game/core/render/popIn";
-import { REVEAL, type RevealClock } from "./mapReveal";
+import { MergedProps, type PropPiece } from "@/game/core/render/models/MergedProps";
+import { popScale } from "@/game/core/render/motion/popIn";
+import { REVEAL, type RevealClock } from "@/game/features/terrain/render/reveal/mapReveal";
 
 /** Holiday-kit tiles are 2.5 m after normalisation. */
 const TILE = 2.5;

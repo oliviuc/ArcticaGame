@@ -1,7 +1,8 @@
 // Builds the optimised GLBs in public/models from the original downloads in assets-src/.
 // Run with `npm run assets` after adding or changing a source model. See public/ASSETS.md.
 //
-// - Characters: one GLB each, scaled to ~1.8 m, unused animations and tangents removed.
+// - Characters: one GLB each, scaled to ~1.8 m, unused animations and tangents removed, the
+//   body and head meshes joined into one skinned mesh.
 // - Props: every static model merged into one GLB. Each prop is one mesh node named by its
 //   id, with scale and origin baked into the vertices so it renders at scale 1.
 // Both are meshopt-compressed. Textures are Kenney's tiny palette atlases and stay PNG
@@ -15,6 +16,7 @@ import {
     dedup,
     flatten,
     join,
+    joinPrimitives,
     mergeDocuments,
     meshopt,
     prune,
@@ -119,6 +121,39 @@ function dropTangents(document) {
     }
 }
 
+/**
+ * Kenney's characters come as a body mesh and a head mesh, each with its own copy of the same
+ * skin and material. Joined into one mesh they draw in one call per pass and animate one
+ * skeleton instead of two. Fails loudly if a model's meshes turn out not to share their bones.
+ */
+function joinSkinnedMeshes(document, model) {
+    const nodes = document
+        .getRoot()
+        .listNodes()
+        .filter((node) => node.getMesh() && node.getSkin());
+    const [first, ...rest] = nodes;
+    if (!first || rest.length === 0) return;
+    const skin = first.getSkin();
+    const joints = skin.listJoints();
+    const bind = skin.getInverseBindMatrices().getArray();
+    for (const node of rest) {
+        const other = node.getSkin();
+        const otherBind = other.getInverseBindMatrices().getArray();
+        const sameSkin =
+            other.listJoints().length === joints.length &&
+            other.listJoints().every((joint, i) => joint === joints[i]) &&
+            otherBind.length === bind.length &&
+            otherBind.every((value, i) => value === bind[i]);
+        if (!sameSkin) throw new Error(`${model}: its meshes are skinned to different bones`);
+    }
+    const primitives = nodes.flatMap((node) => node.getMesh().listPrimitives());
+    const joined = joinPrimitives(primitives);
+    const mesh = first.getMesh();
+    for (const primitive of mesh.listPrimitives()) mesh.removePrimitive(primitive);
+    mesh.addPrimitive(joined);
+    for (const node of rest) node.dispose();
+}
+
 async function buildCharacter([pack, model]) {
     const document = await io.read(source(pack, model));
     for (const animation of document.getRoot().listAnimations()) {
@@ -129,6 +164,7 @@ async function buildCharacter([pack, model]) {
         animation.dispose();
     }
     dropTangents(document);
+    joinSkinnedMeshes(document, model);
     const scale = PACK_SCALE[pack];
     for (const node of document.getRoot().getDefaultScene().listChildren()) {
         node.setScale([scale, scale, scale]);

@@ -4,13 +4,17 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Matrix4, type InstancedMesh } from "three";
 import { isMoving } from "@/game/core/movement/mover";
-import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/AnimatedCharacter";
-import { GROUND_MARKER } from "@/game/core/render/groundMarkers";
-import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
-import type { CharacterModelId } from "@/game/core/render/models";
+import {
+    AnimatedCharacter,
+    type CharacterPose,
+} from "@/game/core/render/characters/AnimatedCharacter";
+import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
+import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
+import type { CharacterModelId } from "@/game/core/render/models/models";
 import { RESOURCE_IDS } from "@/game/content/resources";
-import { useLiveText } from "@/game/core/render/useLiveText";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
+import { useLiveText } from "@/game/core/render/labels/useLiveText";
+import { showInstances } from "@/game/core/render/instancing/instances";
+import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
 import type { SceneProps } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
@@ -97,8 +101,7 @@ function drawShadows(
         const y = GROUND_MARKER.height.pad;
         mesh.setMatrixAt(count++, matrix.makeTranslation(pose.x, y, pose.z).multiply(flat));
     }
-    mesh.count = count;
-    mesh.instanceMatrix.needsUpdate = true;
+    showInstances(mesh, count);
 }
 
 /**

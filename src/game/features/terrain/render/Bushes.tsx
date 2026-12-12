@@ -15,10 +15,10 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { MapLevel } from "@/game/content/mapLevels";
 import { hashNoise } from "@/game/core/random/hashNoise";
-import { paintGeometry } from "@/game/core/render/paintGeometry";
+import { paintGeometry } from "@/game/core/render/models/paintGeometry";
 import { layoutBushes, type Bush } from "./bushLayout";
-import { REVEAL_IDLE, type RevealClock } from "./mapReveal";
-import { applyReveal } from "./revealMaterial";
+import { REVEAL_IDLE, type RevealClock } from "@/game/features/terrain/render/reveal/mapReveal";
+import { applyReveal } from "@/game/features/terrain/render/reveal/revealMaterial";
 
 const COLORS = {
     leaf: "#3f9150",

@@ -13,7 +13,12 @@ import {
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { getPlayerChoppingTree, getTreeChops, isPlayerBlockedFull, isTreeChopActive } from ".";
+import {
+    getPlayerChoppingTree,
+    getTreeChops,
+    isPlayerBlockedFull,
+    isTreeChopActive,
+} from "@/game/features/gathering";
 
 const { chopSeconds, logsPerTree, regrowSeconds } = BALANCE.forest;
 const RADIUS = BALANCE.player.radius;

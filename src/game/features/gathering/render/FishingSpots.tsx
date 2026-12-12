@@ -15,11 +15,15 @@ import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { WORKER_TYPES } from "@/game/content/workers";
-import { GroundPad } from "@/game/core/render/GroundPad";
-import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
-import { progressBetweenSteps } from "@/game/core/render/interpolate";
-import { MergedProps } from "@/game/core/render/MergedProps";
-import { RING_SEGMENTS, RingFillGeometry, setRingFill } from "@/game/core/render/ProgressRing";
+import { GroundPad } from "@/game/core/render/ground/GroundPad";
+import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
+import { progressBetweenSteps } from "@/game/core/render/motion/interpolate";
+import { MergedProps } from "@/game/core/render/models/MergedProps";
+import {
+    RING_SEGMENTS,
+    RingFillGeometry,
+    setRingFill,
+} from "@/game/core/render/ground/ProgressRing";
 import {
     getPlayerCatchProgress,
     getPlayerFishingSpot,

@@ -2,7 +2,7 @@ import { BOOTHS } from "@/game/content/buildings";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
-import { getGateFrames } from "../mapShapes";
+import { getGateFrames } from "@/game/features/terrain/mapShapes";
 
 /** A cobbled path: a smooth curve through `points`, `width` metres wide. */
 export interface PathDef {

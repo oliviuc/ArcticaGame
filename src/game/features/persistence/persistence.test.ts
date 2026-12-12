@@ -7,7 +7,7 @@ import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
 import { createGame, createNewGameState } from "@/game/root/createGame";
 import { advanceSeconds, placePlayer, reachLevel2, reachLumberYard } from "@/game/root/simulate";
-import { createSave, parseSave, restoreState, SAVE_VERSION } from ".";
+import { createSave, parseSave, restoreState, SAVE_VERSION } from "@/game/features/persistence";
 
 function roundTrip(save: unknown) {
     const parsed = parseSave(JSON.parse(JSON.stringify(save)));

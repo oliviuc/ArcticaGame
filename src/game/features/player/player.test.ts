@@ -5,7 +5,7 @@ import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { hireWorker } from "@/game/features/staff";
 import type { Game } from "@/game/state/game";
-import { setMoveIntent } from ".";
+import { setMoveIntent } from "@/game/features/player";
 
 function countSteps(game: Game) {
     const feet: string[] = [];

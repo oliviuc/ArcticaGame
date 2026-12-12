@@ -24,23 +24,23 @@
 
 ## Procedural (no third-party asset)
 
-- **Fishing pond** (`src/game/features/terrain/render/Pond.tsx`): water, the ice wall and bands along the shore, and the hexagonal ice floes are simple generated meshes in flat palette colours. The fish swimming under the surface reuse the Survival Kit `fish` model as a flattened, tinted silhouette. The docks are built from Survival Kit pieces (`floor-old`, `box`, `barrel`); only the fishing rod is a plain cylinder (no Kenney pack has a rod).
+- **Fishing pond** (`src/game/features/terrain/render/pond/Pond.tsx`): water, the ice wall and bands along the shore, and the hexagonal ice floes are simple generated meshes in flat palette colours. The fish swimming under the surface reuse the Survival Kit `fish` model as a flattened, tinted silhouette. The docks are built from Survival Kit pieces (`floor-old`, `box`, `barrel`); only the fishing rod is a plain cylinder (no Kenney pack has a rod).
 
-- **Fence** (`src/game/features/terrain/render/fenceGeometry.ts`): the palisade around the map, its lantern posts and the gate are simple generated shapes (six-sided stakes with pointed tips, boxes, four-sided roofs) in Kenney palette colours with flat shading, merged into one mesh. None of the packs in use has a palisade.
+- **Fence** (`src/game/features/terrain/render/fence/fenceGeometry.ts`): the palisade around the map, its lantern posts and the gate are simple generated shapes (six-sided stakes with pointed tips, boxes, four-sided roofs) in Kenney palette colours with flat shading, merged into one mesh. None of the packs in use has a palisade.
 
 - **Market stall** (`src/game/features/marketplace/render/marketStallGeometry.ts`, `MarketStall.tsx`): the wooden counter, deck, posts, striped awning with its scalloped edge, bulbs and the sign board are simple generated shapes in Kenney palette colours with flat shading, one merged mesh per section; the sign's face is painted on a canvas with the localised name. None of the packs in use has a market stall.
 
 - **Fish basket** (`src/game/features/storage/render/fishBasketGeometry.ts`): the storage where fish are kept, a big round woven basket (straw bands, rods, stakes, a rolled rim and rope handles) built in code in palette browns with flat shading, one mesh. No pack in use has a basket. It replaces the Survival Kit `structure-roof` shelter, which is no longer shipped.
 
-- **Logs** (`src/game/core/render/logModel.ts`): every log (the log crib, the lumber camp's seats and firewood, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. It replaces the Survival Kit `tree-log`, which is no longer shipped.
+- **Logs** (`src/game/core/render/models/logModel.ts`): every log (the log crib, the lumber camp's seats and firewood, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. It replaces the Survival Kit `tree-log`, which is no longer shipped.
 
-- **Axe** (`src/game/core/render/axeModel.ts`): the big axe the player and the lumberjacks chop with (1.6 m, oversized to read from the camera), a wooden handle with a leather grip and a grey steel head with a bright edge, built in code in the palette's flat colours. No pack in use has an axe. The same axe stands stuck in the lumber camp's chopping block.
+- **Axe** (`src/game/core/render/characters/axeModel.ts`): the big axe the player and the lumberjacks chop with (1.6 m, oversized to read from the camera), a wooden handle with a leather grip and a grey steel head with a bright edge, built in code in the palette's flat colours. No pack in use has an axe. The same axe stands stuck in the lumber camp's chopping block.
 
 - **Log crib** (`src/game/features/storage/render/woodYardGeometry.ts`): the storage's open-fronted crib for logs (round posts with snow caps, round rails with sawn ends, a board floor on sleepers, snow drifts), simple generated shapes in palette browns with flat shading, one merged mesh. No pack in use has a log crib.
 
 - **Lumber camp** (`src/game/features/staff/render/lumberCampGeometry.ts`, `LumberCamp.tsx`): the stone-ringed campfire with firewood and coals, its flames and sparks (cones and octahedra), seat logs (copies of the generated log), stumps, picnic table with a lantern and mugs, chopping block, split wood, a rick and a basket, all simple generated shapes in palette colours, merged per material. The plaid on two seat logs and the fire's ground glow are tiny canvas textures painted in code. Lanterns, the water barrel and the bucket are Kenney props from `props.glb`. No pack in use has a camp in this style.
-- **Lumber yard construction site** (`src/game/features/purchases/render/yardSiteGeometry.ts`, `LumberYardSite.tsx`): the fence posts, wrapped and sagging rope, snowbanks, A-frame barriers, the corner lantern and the BUILD sign's board are simple generated shapes in palette colours, merged into one mesh. The dirt (the snow's generated drifts in browns, `core/render/groundTextures.ts`), the barriers' hazard stripes, the lantern's glow and the sign's face (the MDI `hammer` glyph and the localised word) are small canvas textures painted in code. No pack in use has a construction site in this style.
-- **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
+- **Lumber yard construction site** (`src/game/features/purchases/render/yardSiteGeometry.ts`, `LumberYardSite.tsx`): the fence posts, wrapped and sagging rope, snowbanks, A-frame barriers, the corner lantern and the BUILD sign's board are simple generated shapes in palette colours, merged into one mesh. The dirt (the snow's generated drifts in browns, `core/render/ground/groundTextures.ts`), the barriers' hazard stripes, the lantern's glow and the sign's face (the MDI `hammer` glyph and the localised word) are small canvas textures painted in code. No pack in use has a construction site in this style.
+- **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/models/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Icons
 
@@ -56,7 +56,7 @@ White glyphs on the pay plates, drawn from their SVG path data inlined in code (
 | `axe`                      | Lumberjack hire plates                 | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
 | `hammer`                   | Construction plates and the BUILD sign | Material Design Icons, https://pictogrammers.com/library/mdi/icon/hammer/        | Pictogrammers (Templarian) | Apache 2.0 |
 
-Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the two largest free filled-icon sets. Code: `src/game/features/purchases/render/purchaseVisuals.ts` and `src/game/core/render/plateIcons.ts`.
+Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the two largest free filled-icon sets. Code: `src/game/features/purchases/render/purchaseVisuals.ts` and `src/game/core/render/plates/plateIcons.ts`.
 
 ## Sounds
 

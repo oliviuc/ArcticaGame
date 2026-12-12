@@ -14,9 +14,10 @@ import {
     Vector3,
 } from "three";
 import type { Point } from "@/game/core/math/vec2";
-import { GROUND_MARKER } from "@/game/core/render/groundMarkers";
-import { interpolateMover, type GroundPose } from "@/game/core/render/interpolate";
+import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
+import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
 import { getTutorialTarget } from "@/game/features/tutorial";
+import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import type { SceneProps } from "@/game/state/game";
 import { createChevronGeometry, createMarkerGeometry, createPulseGeometry } from "./guideShapes";
 
@@ -158,6 +159,7 @@ function createGuide(): Guide {
         TRAIL.count,
     );
     trail.castShadow = true;
+    trail.customDepthMaterial = SHADOW_MATERIALS.tinted;
     // It moves with the player; its bounds would be measured at the origin.
     trail.frustumCulled = false;
     trail.setColorAt(0, scratch.gold);

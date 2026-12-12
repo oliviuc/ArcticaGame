@@ -9,7 +9,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { MARKET_SECTION_WIDTH } from "@/game/content/buildings";
-import { mergeParts, placePart } from "@/game/core/render/paintGeometry";
+import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
 /** Kenney palette colours, so the stall sits with the cabin, docks and fence. */
 export const STALL_COLORS = {

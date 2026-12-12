@@ -1,5 +1,5 @@
 import type { ResourceId } from "@/game/content/resources";
-import { RESOURCE_VISUALS } from "@/game/core/render/resourceVisuals";
+import { RESOURCE_VISUALS } from "@/game/core/render/stacks/resourceVisuals";
 
 interface ResourceIconProps {
     readonly resource: ResourceId;

@@ -11,9 +11,9 @@ import {
 } from "three";
 import { BOOTH_IDS, BOOTHS } from "@/game/content/buildings";
 import { useTranslation } from "@/game/core/i18n/i18n";
-import { CANVAS_FONT } from "@/game/core/render/payPlateCanvas";
-import { SeeThroughMeshes } from "@/game/core/render/SeeThroughMeshes";
-import type { SeeThroughPart } from "@/game/core/render/seeThrough";
+import { CANVAS_FONT } from "@/game/core/render/plates/payPlateCanvas";
+import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
+import type { SeeThroughPart } from "@/game/core/render/seeThrough/seeThrough";
 import { countBuiltBooths, isBoothBuilt } from "@/game/features/marketplace";
 import type { SceneProps } from "@/game/state/game";
 import {
@@ -22,7 +22,7 @@ import {
     createStallSectionGeometry,
     STALL,
 } from "./marketStallGeometry";
-import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
+import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
 
 /** Canvas pixels per metre of sign. */
 const SIGN_PIXELS_PER_METRE = 360;

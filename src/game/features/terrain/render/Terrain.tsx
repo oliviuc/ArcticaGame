@@ -5,24 +5,24 @@ import { type BufferGeometry, Path, Shape, ShapeGeometry, Vector2 } from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useStore } from "zustand";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
-import { MergedProps } from "@/game/core/render/MergedProps";
+import { MergedProps } from "@/game/core/render/models/MergedProps";
 import type { SceneProps } from "@/game/state/game";
-import { getMapLevel } from "../terrain";
-import { getGateFrames } from "../mapShapes";
+import { getMapLevel } from "@/game/features/terrain/terrain";
+import { getGateFrames } from "@/game/features/terrain/mapShapes";
 import { Bushes } from "./Bushes";
-import { Fence } from "./Fence";
-import { Forest } from "./Forest";
-import { FOREST_TREES } from "./forestPieces";
+import { Fence } from "@/game/features/terrain/render/fence/Fence";
+import { Forest } from "@/game/features/terrain/render/forest/Forest";
+import { FOREST_TREES } from "@/game/features/terrain/render/forest/forestPieces";
 import { House } from "./House";
-import { createCobbleTextures, createSnowTextures } from "@/game/core/render/groundTextures";
+import { createCobbleTextures, createSnowTextures } from "@/game/core/render/ground/groundTextures";
 import { pathsFor } from "./pathLayout";
-import { Pond } from "./Pond";
-import { POND_SHORE } from "./pondVisuals";
+import { Pond } from "@/game/features/terrain/render/pond/Pond";
+import { POND_SHORE } from "@/game/features/terrain/render/pond/pondVisuals";
 import { createRibbonGeometry } from "./ribbonGeometry";
-import { RevealEffects } from "./RevealEffects";
-import { RevealProps } from "./RevealProps";
+import { RevealEffects } from "@/game/features/terrain/render/reveal/RevealEffects";
+import { RevealProps } from "@/game/features/terrain/render/reveal/RevealProps";
 import { BOUNDARY_WALLS, DECOR, DECOR_BY_LEVEL, WALL_ROCKS } from "./sceneryLayout";
-import { useMapReveal } from "./useMapReveal";
+import { useMapReveal } from "@/game/features/terrain/render/reveal/useMapReveal";
 
 /** Snow trodden into paths through the forest. */
 const PACKED_SNOW = "#d5dfea";

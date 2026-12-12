@@ -1,5 +1,5 @@
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
-import type { PropPiece } from "@/game/core/render/MergedProps";
+import type { PropPiece } from "@/game/core/render/models/MergedProps";
 
 interface Vec3 {
     readonly x: number;

@@ -3,10 +3,10 @@
 import { useMemo } from "react";
 import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { formatNumber } from "@/game/core/i18n/i18n";
-import { CASH_BUNDLE, getCashBundle } from "@/game/core/render/cashVisuals";
-import { UnitStack, type StackUnit } from "@/game/core/render/UnitStack";
-import { useLiveText } from "@/game/core/render/useLiveText";
-import { WorldLabel } from "@/game/core/render/WorldLabel";
+import { CASH_BUNDLE, getCashBundle } from "@/game/core/render/models/cashVisuals";
+import { UnitStack, type StackUnit } from "@/game/core/render/stacks/UnitStack";
+import { useLiveText } from "@/game/core/render/labels/useLiveText";
+import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { CashIcon } from "@/game/core/ui/CashIcon";
 import { getPileCash } from "@/game/features/economy";
 import type { SceneProps } from "@/game/state/game";

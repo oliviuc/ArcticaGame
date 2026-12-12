@@ -8,8 +8,8 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { MAP } from "@/game/content/map";
-import { LOG_MODEL } from "@/game/core/render/logModel";
-import { mergeParts, placePart } from "@/game/core/render/paintGeometry";
+import { LOG_MODEL } from "@/game/core/render/models/logModel";
+import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
 const { halfWidth } = MAP.woodYard;
 

@@ -15,10 +15,10 @@ import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { useTranslation } from "@/game/core/i18n/i18n";
-import { createDirtTextures } from "@/game/core/render/groundTextures";
-import { CANVAS_FONT, drawIcon } from "@/game/core/render/payPlateCanvas";
-import { ResourceStack } from "@/game/core/render/ResourceStack";
-import type { StackLayout } from "@/game/core/render/UnitStack";
+import { createDirtTextures } from "@/game/core/render/ground/groundTextures";
+import { CANVAS_FONT, drawIcon } from "@/game/core/render/plates/payPlateCanvas";
+import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
+import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { getMaterialsBrought, isPurchaseAvailable } from "@/game/features/purchases";
 import type { SceneProps } from "@/game/state/game";
 import {

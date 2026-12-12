@@ -14,7 +14,7 @@ import {
     reachLevel2,
 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { countActiveCustomers } from ".";
+import { countActiveCustomers } from "@/game/features/customers";
 
 function operatingGame() {
     const game = createGame({ seed: 7 });

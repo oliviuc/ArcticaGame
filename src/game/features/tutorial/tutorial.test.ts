@@ -8,7 +8,7 @@ import { addResource, getCount, removeResource } from "@/game/features/inventory
 import { createGame } from "@/game/root/createGame";
 import { getForestTrees } from "@/game/features/terrain";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
-import { getTutorialTarget } from ".";
+import { getTutorialTarget } from "@/game/features/tutorial";
 
 describe("tutorial", () => {
     it("asks the player to collect their first earnings before hiring", () => {
