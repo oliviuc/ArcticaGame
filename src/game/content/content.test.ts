@@ -18,7 +18,9 @@ describe("level 1 content", () => {
         // Upgrades (of workers and of the house) are not needed to complete it.
         const completesLevel = (id: PurchaseId) => {
             const { kind } = PURCHASES[id].effect;
-            return kind === "hire" || kind === "build";
+            if (kind === "hire") return true;
+            // A counter of a later map level is an extra, not part of level 1.
+            return kind === "build" && BOOTHS[PURCHASES[id].effect.booth].level === 1;
         };
         const total = PURCHASE_IDS.filter(completesLevel).reduce(
             (sum, id) => sum + PURCHASES[id].cost,

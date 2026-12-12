@@ -1,4 +1,4 @@
-import { BOOTH_IDS } from "@/game/content/buildings";
+import { BOOTH_IDS, BOOTHS } from "@/game/content/buildings";
 import type { MilestoneId } from "@/game/content/purchases";
 import { WORKER_IDS } from "@/game/content/workers";
 import { getTotalEarned } from "@/game/features/economy";
@@ -23,17 +23,18 @@ export function isMilestoneReached(state: GameState, milestone: MilestoneId): bo
     }
 }
 
-/** Level 1 goal: every booth built and every employee hired. */
+/** Level 1 goal: every booth of level 1 built and every employee hired. */
 function isFishingBusinessComplete(state: GameState): boolean {
     return getFishingBusinessProgress(state) >= 1;
 }
 
 /** 0..1 share of level 1 goals (booths built, employees hired) that are done. */
 export function getFishingBusinessProgress(state: GameState): number {
+    const booths = BOOTH_IDS.filter((booth) => BOOTHS[booth].level === 1);
     let done = 0;
-    for (const booth of BOOTH_IDS) if (isBoothBuilt(state, booth)) done++;
+    for (const booth of booths) if (isBoothBuilt(state, booth)) done++;
     for (const worker of WORKER_IDS) if (isWorkerHired(state, worker)) done++;
-    return done / (BOOTH_IDS.length + WORKER_IDS.length);
+    return done / (booths.length + WORKER_IDS.length);
 }
 
 /** Marks the level complete once (saved), announcing it for the notification. */

@@ -14,9 +14,14 @@ export interface StorageDef {
 
 /**
  * One cashier spot (counter) in the market. The market is one stall that starts with a single
- * counter and is extended, through a purchase, by a section with a second one.
+ * counter and is extended, through purchases, by a section per further counter.
  */
 export interface BoothDef {
+    /**
+     * The map level from which it can be bought. Level 1's goal covers only the counters of
+     * level 1; a counter of a later level is an extra.
+     */
+    readonly level: MapLevel;
     /** Built when a new game starts (otherwise bought through a purchase). */
     readonly initiallyBuilt: boolean;
     /** Centre of the counter. Operator stands behind it (-z), customers in front (+z). */
@@ -74,14 +79,29 @@ export const SAWMILL = {
 
 export const BOOTHS = {
     booth_1: {
+        level: 1,
         initiallyBuilt: true,
         position: { x: -6, z: 10.3 },
         cashPile: "market",
     },
     /** The market's extension, one stall section (`MARKET_SECTION_WIDTH`) east of the first. */
     booth_2: {
+        level: 1,
         initiallyBuilt: false,
         position: { x: -2.6, z: 10.3 },
+        cashPile: "market",
+    },
+    /** The map's second level adds two more sections, each again one section east. */
+    booth_3: {
+        level: 2,
+        initiallyBuilt: false,
+        position: { x: 0.8, z: 10.3 },
+        cashPile: "market",
+    },
+    booth_4: {
+        level: 2,
+        initiallyBuilt: false,
+        position: { x: 4.2, z: 10.3 },
         cashPile: "market",
     },
 } as const satisfies Record<string, BoothDef>;

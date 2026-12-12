@@ -5,7 +5,7 @@ import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
 import { getWorkerLevel } from "@/game/features/staff";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer } from "@/game/root/simulate";
+import { advanceSeconds, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import { getPaid, getPurchaseHold, isPurchaseAvailable, payTowardsPurchase } from ".";
 
 function gameAfterFirstSale(money: number) {
@@ -82,6 +82,23 @@ describe("purchases", () => {
         payTowardsPurchase(game, "fisherman_1", 50);
         expect(payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost).ok).toBe(true);
         expect(game.store.getState().marketplace.built).toContain("booth_2");
+    });
+
+    it("offers a third and a fourth market counter only once the map has grown, one after another", () => {
+        const game = gameAfterFirstSale(1000);
+        payTowardsPurchase(game, "fisherman_1", 50);
+        expect(isPurchaseAvailable(game.store.getState(), "booth_3")).toBe(false);
+        reachLevel2(game);
+        expect(isPurchaseAvailable(game.store.getState(), "booth_3")).toBe(false);
+        earnMoney(game, 2000);
+        payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost);
+        expect(isPurchaseAvailable(game.store.getState(), "booth_3")).toBe(true);
+        expect(payTowardsPurchase(game, "booth_3", PURCHASES.booth_3.cost).ok).toBe(true);
+        expect(game.store.getState().marketplace.built).toEqual(["booth_1", "booth_2", "booth_3"]);
+        expect(isPurchaseAvailable(game.store.getState(), "booth_4")).toBe(true);
+        earnMoney(game, 2000);
+        expect(payTowardsPurchase(game, "booth_4", PURCHASES.booth_4.cost).ok).toBe(true);
+        expect(game.store.getState().marketplace.built).toHaveLength(4);
     });
 
     it("never pays while the player walks across a pad", () => {

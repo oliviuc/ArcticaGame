@@ -95,7 +95,7 @@ Depends on: inventory, player, terrain
 
 ### marketplace (`src/game/features/marketplace/`)
 
-Responsibility: the market's counters ("booths": built set, positions, stock) and who operates them. The market is one stall that starts with one counter (`booth_1`); the `booth_2` purchase extends it by a section (`MARKET_SECTION_WIDTH`) with a second counter. Both counters pay into the market's one cash pile (`BoothDef.cashPile`). Each counter stocks the map level's goods (`MapLevelDef.goods`), 20 of each. The player restocks (everything they carry that the counter takes) and operates a counter by standing behind it.
+Responsibility: the market's counters ("booths": built set, positions, stock) and who operates them. The market is one stall that starts with one counter (`booth_1`); the `booth_2` purchase extends it by a section (`MARKET_SECTION_WIDTH`) with a second counter, and at map level 2 (after the house upgrade and `booth_2`) the `booth_3` and then the `booth_4` purchase add a third and a fourth. A counter's `BoothDef.level` is the map level it comes with: level 1's goal covers only the counters of level 1, and a later counter's empty plot shows only once the map has grown. All counters pay into the market's one cash pile (`BoothDef.cashPile`). Each counter stocks the map level's goods (`MapLevelDef.goods`), 20 of each. The player restocks (everything they carry that the counter takes) and operates a counter by standing behind it.
 
 - Commands: `buildBooth(game, booth) → Result<"already_built">`, `setBoothStaffed(game, booth)`, `setSellerPresent(game, booth, present)`, `addBuiltBoothObstacles(game)`, `stockMarketGoods(game, level)` (the house upgrade: counters take the new level's goods)
 - Queries: `isBoothBuilt(state, booth)`, `countBuiltBooths(state)`, `isBoothOperated(game, booth)`, `isBoothOpen(game, booth)`, `getBoothPoints(booth)` (counter, operator, front, exitLane), `getQueueSlotZ(booth, index)`, `getBoothRuntime(game, booth)`, `createBoothInventory(level)`, `BOOTH_CAPACITY` (per good)
@@ -131,7 +131,7 @@ Depends on: marketplace, inventory, gathering, storage, customers
 
 ### progression (`src/game/features/progression/`)
 
-Responsibility: milestones (`first_sale`, `level_1_complete`) and level completion (all booths built and all employees hired).
+Responsibility: milestones (`first_sale`, `level_1_complete`) and level completion (all level 1 booths built and all employees hired; the level 2 counters are extras).
 
 - Queries: `CURRENT_LEVEL`, `isMilestoneReached(state, milestone)`, `getFishingBusinessProgress(state)` (0..1)
 - System: `progressionSystem` (sets `levelComplete` once)

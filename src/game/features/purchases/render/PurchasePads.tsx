@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { useStore } from "zustand";
-import type { BoothId, ConstructionId } from "@/game/content/buildings";
+import { BOOTHS, type BoothId, type ConstructionId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { WORKERS } from "@/game/content/workers";
@@ -85,13 +85,18 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
     );
 }
 
-/** Lumber and a sign on empty booth plots, so future booths are visible before they unlock. */
+/**
+ * Lumber and a sign on empty booth plots, so future booths are visible before they unlock (those
+ * of a later map level only once the map has grown).
+ */
 function BoothSite({ game, purchase, booth }: SiteProps & { booth: BoothId }) {
     const def = PURCHASES[purchase];
     const group = useRef<Group>(null);
     useFrame(() => {
         if (!group.current) return;
-        group.current.visible = !isBoothBuilt(game.store.getState(), booth);
+        const state = game.store.getState();
+        group.current.visible =
+            !isBoothBuilt(state, booth) && state.terrain.level >= BOOTHS[booth].level;
     });
     return (
         <group ref={group} position={[def.position.x, 0, def.position.z]}>

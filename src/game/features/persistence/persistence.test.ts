@@ -266,13 +266,13 @@ describe("persistence", () => {
         const parsed = parseSave({
             ...save,
             economy: { ...save.economy, cash: { booth_1: 30, booth_2: 12, booth_3: 5 } },
-            marketplace: { built: ["booth_1", "booth_2", "booth_3"] },
+            marketplace: { built: ["booth_1", "booth_2", "booth_5"] },
         });
         expect(parsed.ok).toBe(true);
         if (!parsed.ok) return;
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.economy.cash).toEqual({ market: 47 });
-        // The third booth no longer exists; the market has two counters at most.
+        // A booth that doesn't exist (any more) is dropped.
         expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
     });
 });

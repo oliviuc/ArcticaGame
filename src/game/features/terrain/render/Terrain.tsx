@@ -14,7 +14,7 @@ import { Fence } from "./Fence";
 import { Forest, FOREST_TREES } from "./Forest";
 import { House } from "./House";
 import { createCobbleTextures, createSnowTextures } from "./groundTextures";
-import { PATHS } from "./pathLayout";
+import { pathsFor } from "./pathLayout";
 import { Pond } from "./Pond";
 import { POND_SHORE } from "./pondVisuals";
 import { createRibbonGeometry } from "./ribbonGeometry";
@@ -88,14 +88,17 @@ function createForestPaths(level: MapLevel): BufferGeometry | null {
  * and under drifts; trodden snow paths out through the side gates into the forest.
  */
 function Ground({ level }: { level: MapLevel }) {
-    const { snow, cobble, snowSheet, paths } = useMemo(
+    const { snow, cobble, snowSheet } = useMemo(
         () => ({
             snow: createSnowTextures(),
             cobble: createCobbleTextures(),
             snowSheet: createSnowGeometry(),
-            paths: merged(PATHS.map((path) => createRibbonGeometry(path))),
         }),
         [],
+    );
+    const paths = useMemo(
+        () => merged(pathsFor(level).map((p) => createRibbonGeometry(p))),
+        [level],
     );
     const forestPaths = useMemo(() => createForestPaths(level), [level]);
     useEffect(

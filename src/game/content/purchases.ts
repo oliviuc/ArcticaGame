@@ -73,6 +73,21 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "build", booth: "booth_2" },
     },
+    /** Extends the market by a third and a fourth section once the map has grown (level 2). */
+    booth_3: {
+        cost: 800,
+        position: { x: 0.8, z: 10.3 },
+        radius: 1.4,
+        requires: [{ purchase: "house_level_2" }, { purchase: "booth_2" }],
+        effect: { kind: "build", booth: "booth_3" },
+    },
+    booth_4: {
+        cost: 1200,
+        position: { x: 4.2, z: 10.3 },
+        radius: 1.4,
+        requires: [{ purchase: "booth_3" }],
+        effect: { kind: "build", booth: "booth_4" },
+    },
     salesperson_2: {
         cost: 200,
         position: { x: -8.9, z: 11.7 },
