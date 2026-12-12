@@ -126,7 +126,7 @@ describe("persistence", () => {
         const state = restored.store.getState();
         expect(state.sawmill).toEqual({ built: true });
         expect(state.inventories.storage.items).toMatchObject({ log: 60, plank: 150 });
-        expect(state.inventories.storage.limits).toEqual({ fish: 100, log: 100, plank: 200 });
+        expect(state.inventories.storage.limits).toEqual({ fish: 100, log: 200, plank: 200 });
         expect(state.inventories["booth:booth_1"].items.plank).toBe(12);
         expect(state.inventories["sawmill:logs"].items.log).toBe(5);
         expect(state.inventories["sawmill:planks"].items.plank).toBe(8);

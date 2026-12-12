@@ -28,7 +28,7 @@ describe("storage", () => {
         reachLevel2(game);
         const state = game.store.getState();
         expect(getLimit(state, "storage", "fish")).toBe(100);
-        expect(getLimit(state, "storage", "log")).toBe(100);
+        expect(getLimit(state, "storage", "log")).toBe(200);
         expect(getLimit(state, "storage", "plank")).toBe(200);
     });
 

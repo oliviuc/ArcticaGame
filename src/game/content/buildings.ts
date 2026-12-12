@@ -33,7 +33,7 @@ export const BOOTH_TYPE = {
 } as const;
 
 export const STORAGE = {
-    capacity: { fish: 100, log: 100, plank: 200 },
+    capacity: { fish: 100, log: 200, plank: 200 },
 } as const satisfies StorageDef;
 
 /** What the storage keeps at a map level: a limit for each good the settlement trades. */

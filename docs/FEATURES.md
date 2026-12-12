@@ -84,7 +84,7 @@ Depends on: inventory, player, terrain. Reads `state.staff.hired` directly to kn
 
 ### storage (`src/game/features/storage/`)
 
-Responsibility: the shared store and its player pads, one unit per 0.1 s after a short dwell. It keeps the map level's goods, each up to its own limit (`STORAGE.capacity`: 100 fish; from level 2 also 100 logs and 200 planks). One inventory in two places (`StorageSection`): the shelter keeps fish; from level 2 the wood yard beside the sawmill (`MAP.woodYard`, a solid fenced square) keeps logs in its west half and planks in its east half. Each place has a drop pad that unloads everything the player carries that lies there, and each good has its own take pad.
+Responsibility: the shared store and its player pads, one unit per 0.1 s after a short dwell. It keeps the map level's goods, each up to its own limit (`STORAGE.capacity`: 100 fish; from level 2 also 200 logs and 200 planks). One inventory in two places (`StorageSection`): the shelter keeps fish; from level 2 the wood yard beside the sawmill (`MAP.woodYard`, a solid fenced square) keeps logs in its west half and planks in its east half. Each place has a drop pad that unloads everything the player carries that lies there, and each good has its own take pad.
 
 - Commands: `upgradeStorage(game, level) → Result` (the house upgrade: keeps the new level's goods and opens the wood yard), `addWoodYardObstacle(game)` (at load)
 - Queries: `STORAGE_INVENTORY`, `createStorageInventory(level)`, `storesResource(state, resource)`, `hasWoodYard(state)`, `storageSectionOf(resource)`, `getStorageSectionGoods(section)`, `getStorageSectionCenter(section)`, `getTakePad(resource)`, `getStorageSlot("gatherer" | "seller", index, section?)` (salespeople load wood at the yard's east side)

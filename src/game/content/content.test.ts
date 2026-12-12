@@ -311,7 +311,7 @@ describe("level 2 content", () => {
                 expect(BALANCE.customers.orderShares[resource]).toBeGreaterThan(0);
             }
         }
-        expect(STORAGE.capacity).toMatchObject({ log: 100, plank: 200 });
+        expect(STORAGE.capacity).toMatchObject({ log: 200, plank: 200 });
         for (const resource of RESOURCE_IDS) {
             const { madeAt } = RESOURCES[resource] as { madeAt?: string };
             if (madeAt) expect(CONSTRUCTION_IDS).toContain(madeAt);
