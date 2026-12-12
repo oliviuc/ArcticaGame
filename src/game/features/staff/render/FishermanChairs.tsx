@@ -2,14 +2,8 @@
 
 import { BoxGeometry, MeshStandardMaterial, type BufferGeometry } from "three";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
-import { WORKER_IDS, workerCapacity, WORKERS, type WorkerId } from "@/game/content/workers";
+import { WORKER_IDS, WORKERS } from "@/game/content/workers";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
-import { Prop } from "@/game/core/render/models/Prop";
-import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
-import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
-import { getCount, workerInventoryId } from "@/game/features/inventory";
-import { getWorkerEntity } from "@/game/features/staff";
-import type { SceneProps } from "@/game/state/game";
 
 /**
  * A chunky wooden chair with a snowy top rail, built in code (none of the packs in use has a
@@ -142,32 +136,8 @@ function getChairMesh() {
     return chair;
 }
 
-/**
- * The crate beside each chair, in the chair's frame (+z towards the dock, +x towards the
- * camera): behind its backrest, so it stands beside the sitter as the camera sees them. A seated fisherman's
- * catch lies in it, heaped up out of the top (each fish shown stands for two of a full bag).
- */
-const CRATE = {
-    x: 0.15,
-    z: -1.15,
-    scale: [1.6, 0.8, 1.25] as const,
-    /** The crate's inside floor, a little above the ground. */
-    floorY: 0.22,
-    shownFish: 6,
-} as const;
-
-const CRATE_FISH = {
-    columns: 1,
-    rows: 2,
-    spacingX: 0,
-    spacingZ: 0.36,
-    origin: [CRATE.x, CRATE.floorY, CRATE.z],
-    yaw: Math.PI / 2,
-    yawJitter: 0.15,
-} satisfies StackLayout;
-
-/** Each fisherman's corner: the chair beside their dock, turned to face it, and their crate. */
-const FISHERMEN = WORKER_IDS.flatMap((id) => {
+/** Each fisherman's chair: beside their dock, turned to face it. */
+const CHAIRS = WORKER_IDS.flatMap((id) => {
     const def = WORKERS[id];
     if (def.type !== "fisherman") return [];
     // Facing where they stand to fish, like they do when seated (gathererWorker.ts).
@@ -176,44 +146,24 @@ const FISHERMEN = WORKER_IDS.flatMap((id) => {
     return [{ id, x: chair.x, z: chair.z, heading }];
 });
 
-function FishermanCorner({
-    game,
-    worker,
-    x,
-    z,
-    heading,
-}: Pick<SceneProps, "game"> & { worker: WorkerId; x: number; z: number; heading: number }) {
-    const { geometry, material } = getChairMesh();
-    const inventory = workerInventoryId(worker);
-    // The catch goes in the crate while they sit; it is on their back otherwise.
-    const crateFish = () =>
-        getWorkerEntity(game, worker)?.phase === "sitting"
-            ? getCount(game.store.getState(), inventory, "fish")
-            : 0;
-    return (
-        <group position={[x, 0, z]} rotation-y={heading}>
-            <mesh geometry={geometry} material={material} castShadow receiveShadow />
-            <Prop id="box-open" position={[CRATE.x, 0, CRATE.z]} scale={CRATE.scale} />
-            <ResourceStack
-                resource="fish"
-                capacity={CRATE.shownFish}
-                fullAt={workerCapacity(worker)}
-                layout={CRATE_FISH}
-                count={crateFish}
-            />
-        </group>
-    );
-}
-
 /**
- * Each fisherman's chair and crate beside their dock (there from the start: the docks are
- * complete fishing spots). They sit there while the storage is full.
+ * Each fisherman's chair beside their dock (there from the start: the docks are complete
+ * fishing spots). They sit there while the storage is full.
  */
-export function FishermanChairs({ game }: SceneProps) {
+export function FishermanChairs() {
+    const { geometry, material } = getChairMesh();
     return (
         <group>
-            {FISHERMEN.map(({ id, x, z, heading }) => (
-                <FishermanCorner key={id} game={game} worker={id} x={x} z={z} heading={heading} />
+            {CHAIRS.map(({ id, x, z, heading }) => (
+                <mesh
+                    key={id}
+                    position={[x, 0, z]}
+                    rotation-y={heading}
+                    geometry={geometry}
+                    material={material}
+                    castShadow
+                    receiveShadow
+                />
             ))}
         </group>
     );

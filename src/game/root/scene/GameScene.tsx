@@ -38,7 +38,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
             <TreeRings game={game} clock={clock} />
             <StorageYard game={game} clock={clock} />
             <LumberCamp game={game} clock={clock} />
-            <FishermanChairs game={game} clock={clock} />
+            <FishermanChairs />
             <Booths game={game} clock={clock} />
             <CashPiles game={game} clock={clock} />
             <PurchasePads game={game} clock={clock} />

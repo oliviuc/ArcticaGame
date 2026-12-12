@@ -114,12 +114,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
             <CarriedStack
                 capacity={capacity}
                 layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}
-                count={(resource) =>
-                    // Seated, they have put their catch in the crate by the chair.
-                    getWorkerEntity(game, worker)?.phase === "sitting"
-                        ? 0
-                        : getCount(game.store.getState(), inventory, resource)
-                }
+                count={(resource) => getCount(game.store.getState(), inventory, resource)}
             />
             <StatusLabel game={game} worker={worker} />
         </AnimatedCharacter>
