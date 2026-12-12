@@ -12,8 +12,6 @@ export type MilestoneId = "first_sale" | "level_1_complete";
 export type PurchaseEffect =
     | { readonly kind: "hire"; readonly worker: WorkerId }
     | { readonly kind: "build"; readonly booth: BoothId }
-    /** Raises a hired worker to `level` (see the type's `levels` in workers.ts). */
-    | { readonly kind: "upgrade"; readonly worker: WorkerId; readonly level: number }
     /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
     | { readonly kind: "expand"; readonly level: MapLevel }
     /** Puts up a building paid for with materials as well as money. */
@@ -103,52 +101,6 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_3" },
     },
     /*
-     * Fisherman upgrades. Each takes over its fisherman's hiring pad once hired: one level at a
-     * time, so only one pad is ever available there.
-     */
-    fisherman_1_level_2: {
-        cost: 100,
-        position: { x: -16.3, z: -0.65 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_1" }],
-        effect: { kind: "upgrade", worker: "fisherman_1", level: 2 },
-    },
-    fisherman_1_level_3: {
-        cost: 300,
-        position: { x: -16.3, z: -0.65 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_1_level_2" }],
-        effect: { kind: "upgrade", worker: "fisherman_1", level: 3 },
-    },
-    fisherman_2_level_2: {
-        cost: 100,
-        position: { x: -13.7, z: 0.85 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_2" }],
-        effect: { kind: "upgrade", worker: "fisherman_2", level: 2 },
-    },
-    fisherman_2_level_3: {
-        cost: 300,
-        position: { x: -13.7, z: 0.85 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_2_level_2" }],
-        effect: { kind: "upgrade", worker: "fisherman_2", level: 3 },
-    },
-    fisherman_3_level_2: {
-        cost: 100,
-        position: { x: -11.1, z: 2.35 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_3" }],
-        effect: { kind: "upgrade", worker: "fisherman_3", level: 2 },
-    },
-    fisherman_3_level_3: {
-        cost: 300,
-        position: { x: -11.1, z: 2.35 },
-        radius: 1,
-        requires: [{ purchase: "fisherman_3_level_2" }],
-        effect: { kind: "upgrade", worker: "fisherman_3", level: 3 },
-    },
-    /*
      * Lumberjacks are hired on one plate beside the sawmill's west end (MAP.lumberCamp), once
      * the sawmill stands; the second takes it over once the first is hired.
      */
@@ -192,8 +144,8 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
 
 /**
  * Everything the player can buy, with pads placed in the world. Hires and booths complete
- * level 1; worker upgrades are optional; the house upgrade (once the first fisherman is hired)
- * opens map level 2, where the sawmill is built.
+ * level 1; the house upgrade (once the first fisherman is hired) opens map level 2, where the
+ * sawmill is built.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

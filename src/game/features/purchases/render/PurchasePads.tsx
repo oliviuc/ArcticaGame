@@ -39,7 +39,7 @@ import {
 const SITE_GROUND = "#cdb79a";
 const SITE_STAKE = "#8a5a3c";
 
-/** The plate's icon: the worker it hires or upgrades, the booth it builds or the house. */
+/** The plate's icon: the worker it hires, the booth or building it puts up, or the house. */
 function plateIconOf(purchase: PurchaseId): PlateIcon {
     const effect = PURCHASES[purchase].effect;
     switch (effect.kind) {
@@ -50,7 +50,6 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
         case "construct":
             return SAWMILL_PLATE_ICON;
         case "hire":
-        case "upgrade":
             return WORKER_PLATE_ICONS[WORKERS[effect.worker].type];
     }
 }
@@ -79,7 +78,7 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
             width={plate.width}
             depth={plate.depth}
             icon={plateIconOf(purchase)}
-            upgrade={def.effect.kind === "upgrade" || def.effect.kind === "expand"}
+            upgrade={def.effect.kind === "expand"}
             read={read}
         />
     );

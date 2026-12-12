@@ -61,33 +61,31 @@ describe("persistence", () => {
         expect(restored.store.getState().economy.cash.market).toBe(0);
     });
 
-    it("keeps upgrades and what upgraded workers carry", () => {
-        const game = createGame();
-        earnMoney(game, 1000);
-        payTowardsPurchase(game, "fisherman_1", 50);
-        payTowardsPurchase(game, "fisherman_1_level_2", 100);
-        payTowardsPurchase(game, "fisherman_1_level_3", 300);
-        addResource(game, "worker:fisherman_1", "fish", 24);
-
-        const restored = roundTrip(createSave(game.store.getState())).store.getState();
-        expect(restored.staff.levels).toEqual({ fisherman_1: 3 });
-        expect(restored.inventories["worker:fisherman_1"]).toEqual({
-            capacity: 30,
-            items: { fish: 24 },
-        });
-        expect(restored.inventories["worker:fisherman_2"].capacity).toBe(5);
-    });
-
-    it("restores levels from paid upgrades even if the saved level is missing", () => {
+    it("migrates version 5 saves: drops worker levels and refunds fisherman upgrades", () => {
         const save = createSave(createNewGameState());
-        const parsed = parseSave({
+        const v5 = {
             ...save,
-            purchases: { paid: { fisherman_1: 50, fisherman_1_level_2: 100 } },
-        });
+            version: 5,
+            economy: { ...save.economy, money: 10 },
+            inventories: { ...save.inventories, "worker:fisherman_1": { fish: 24 } },
+            purchases: {
+                paid: { fisherman_1: 50, fisherman_1_level_2: 100, fisherman_1_level_3: 120 },
+            },
+            staff: { hired: ["fisherman_1"], levels: { fisherman_1: 3 } },
+        };
+        const parsed = parseSave(v5);
         if (!parsed.ok) throw new Error(parsed.reason);
+        expect(parsed.save.version).toBe(SAVE_VERSION);
+        expect(parsed.save.staff).toEqual({ hired: ["fisherman_1"] });
         const state = restoreState(parsed.save, createNewGameState());
-        expect(state.staff.levels).toEqual({ fisherman_1: 2 });
-        expect(state.inventories["worker:fisherman_1"].capacity).toBe(10);
+        // Everything put towards an upgrade, finished or not, is back in the wallet.
+        expect(state.economy.money).toBe(230);
+        expect(state.purchases.paid).toEqual({ fisherman_1: 50 });
+        // A fisherman who carried more keeps only what the bag holds now.
+        expect(state.inventories["worker:fisherman_1"]).toEqual({
+            capacity: 10,
+            items: { fish: 10 },
+        });
     });
 
     it("keeps the map level, which the house upgrade always restores", () => {
@@ -176,7 +174,12 @@ describe("persistence", () => {
     });
 
     it("migrates version 4 saves, from before the sawmill", () => {
-        const v4 = { ...createSave(createNewGameState()), version: 4, sawmill: undefined };
+        const v4 = {
+            ...createSave(createNewGameState()),
+            version: 4,
+            staff: { hired: [], levels: {} },
+            sawmill: undefined,
+        };
         const parsed = parseSave(JSON.parse(JSON.stringify(v4)));
         if (!parsed.ok) throw new Error(parsed.reason);
         expect(parsed.save.version).toBe(SAVE_VERSION);
@@ -184,7 +187,13 @@ describe("persistence", () => {
     });
 
     it("migrates version 3 saves to map level 1", () => {
-        const v3 = { ...createSave(createNewGameState()), version: 3, terrain: undefined };
+        const v3 = {
+            ...createSave(createNewGameState()),
+            version: 3,
+            staff: { hired: [], levels: {} },
+            terrain: undefined,
+            sawmill: undefined,
+        };
         const parsed = parseSave(JSON.parse(JSON.stringify(v3)));
         if (!parsed.ok) throw new Error(parsed.reason);
         expect(parsed.save.version).toBe(SAVE_VERSION);
@@ -206,9 +215,9 @@ describe("persistence", () => {
         if (!parsed.ok) throw new Error(parsed.reason);
         expect(parsed.save.version).toBe(SAVE_VERSION);
         const state = restoreState(parsed.save, createNewGameState());
-        expect(state.staff).toEqual({ hired: ["fisherman_1"], levels: {} });
+        expect(state.staff).toEqual({ hired: ["fisherman_1"] });
         expect(state.inventories["worker:fisherman_1"]).toEqual({
-            capacity: 5,
+            capacity: 10,
             items: { fish: 5 },
         });
     });
@@ -259,10 +268,7 @@ describe("persistence", () => {
                 ghost: { fish: 3 },
             },
             purchases: { paid: { fisherman_1: 10_000, dragon: 5 } },
-            staff: {
-                hired: ["salesperson_2", "wizard"],
-                levels: { salesperson_2: 5, fisherman_1: 2.5, fisherman_2: 3, wizard: 2 },
-            },
+            staff: { hired: ["salesperson_2", "wizard"] },
             tutorial: { step: "nope" },
         };
         const parsed = parseSave(tampered);
@@ -276,8 +282,6 @@ describe("persistence", () => {
         expect(state.purchases.paid).toEqual({ fisherman_1: 50 });
         // A completed purchase always has its effect.
         expect(state.staff.hired).toEqual(["salesperson_2", "fisherman_1"]);
-        // Levels only for hired workers, whole numbers within the type's levels.
-        expect(state.staff.levels).toEqual({ fisherman_1: 2 });
         expect(state.tutorial.step).toBe("catch_fish");
     });
 

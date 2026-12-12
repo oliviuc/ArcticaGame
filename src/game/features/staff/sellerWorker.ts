@@ -8,6 +8,7 @@ import {
     boothInventoryId,
     getCount,
     getFreeSpaceFor,
+    getLimit,
     getTotal,
     stepTransferAnyStream,
     stepTransferStream,
@@ -50,7 +51,8 @@ function isRunningLow(state: GameState, booth: InventoryId, threshold: number): 
 
 /**
  * The good to take from storage next: of those the storage has (among `among`), the one the
- * counter has most room for beyond what the salesperson already carries; null when none is wanted.
+ * counter is shortest of beyond what the salesperson already carries, as a share of what it
+ * holds of that good (counters hold more fish than wood); null when none is wanted.
  */
 function goodToFetch(
     state: GameState,
@@ -62,7 +64,11 @@ function goodToFetch(
     let bestShort = 0;
     for (const resource of among) {
         if (getCount(state, STORAGE_INVENTORY, resource) === 0) continue;
-        const short = getFreeSpaceFor(state, booth, resource) - getCount(state, carrier, resource);
+        const limit = getLimit(state, booth, resource);
+        if (limit === 0) continue;
+        const missing =
+            getFreeSpaceFor(state, booth, resource) - getCount(state, carrier, resource);
+        const short = missing / limit;
         if (short > bestShort) {
             best = resource;
             bestShort = short;

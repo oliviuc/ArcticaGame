@@ -4,20 +4,14 @@ import type { GatherSpotId } from "./gatherSpots";
 import type { RouteId } from "./map";
 import type { MapLevel } from "./mapLevels";
 
-/** What a gatherer can do at one level. Upgrades (purchases) raise the level. */
-export interface GathererLevelDef {
-    /** Units caught every `gatherInterval`. */
-    readonly catchAmount: number;
-    /** Most units carried before walking to storage. */
-    readonly capacity: number;
-}
-
 /** Gatherers collect a resource at a spot and carry it to central storage. */
 export interface GathererTypeDef {
     readonly kind: "gatherer";
     readonly gatherInterval: number;
-    /** Level 1 first. A newly hired gatherer is level 1. */
-    readonly levels: readonly [GathererLevelDef, ...GathererLevelDef[]];
+    /** Units caught every `gatherInterval`. */
+    readonly catchAmount: number;
+    /** Most units carried before walking to storage. */
+    readonly capacity: number;
     readonly walkSpeed: number;
 }
 
@@ -47,11 +41,8 @@ export const WORKER_TYPES = {
     fisherman: {
         kind: "gatherer",
         gatherInterval: 2,
-        levels: [
-            { catchAmount: 1, capacity: 5 },
-            { catchAmount: 2, capacity: 10 },
-            { catchAmount: 3, capacity: 30 },
-        ],
+        catchAmount: 1,
+        capacity: 10,
         walkSpeed: 3.2,
     },
     salesperson: {
@@ -60,10 +51,10 @@ export const WORKER_TYPES = {
         restockThreshold: 3,
         walkSpeed: 3.4,
     },
-    /** A little slower at a tree than the player, carrying three trees' logs. */
+    /** A little slower at a tree than the player, carrying five trees' logs. */
     lumberjack: {
         kind: "chopper",
-        capacity: 6,
+        capacity: 10,
         chopSeconds: 2.5,
         walkSpeed: 3.2,
     },
@@ -161,20 +152,7 @@ export const WORKERS = {
 export type WorkerId = keyof typeof WORKERS;
 export const WORKER_IDS = keysOf(WORKERS);
 
-/** Highest level a worker can reach. Sellers and choppers have a single level. */
-export function maxWorkerLevel(worker: WorkerId): number {
-    const type = WORKER_TYPES[WORKERS[worker].type];
-    return type.kind === "gatherer" ? type.levels.length : 1;
-}
-
-/** A gatherer type's stats at a level (1-based), clamped to the levels it has. */
-export function gathererLevel(type: GathererTypeDef, level: number): GathererLevelDef {
-    const index = Math.min(Math.max(Math.floor(level), 1), type.levels.length) - 1;
-    return type.levels[index] ?? type.levels[0];
-}
-
-/** How much a worker carries at a level (1-based). */
-export function workerCapacity(worker: WorkerId, level: number): number {
-    const type = WORKER_TYPES[WORKERS[worker].type];
-    return type.kind === "gatherer" ? gathererLevel(type, level).capacity : type.capacity;
+/** Most a worker carries. */
+export function workerCapacity(worker: WorkerId): number {
+    return WORKER_TYPES[WORKERS[worker].type].capacity;
 }

@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 const Count = z.number();
 
@@ -61,7 +61,19 @@ export const SaveV5Schema = z.object({
 });
 
 export type SaveV5 = z.infer<typeof SaveV5Schema>;
-export type CurrentSave = SaveV5;
+
+/** V6: workers no longer have levels (fisherman upgrades were removed), so no `staff.levels`. */
+export const SaveV6Schema = z.object({
+    ...SaveV5Schema.shape,
+    version: z.literal(6),
+    staff: z.object({ hired: z.array(z.string()) }),
+});
+
+export type SaveV6 = z.infer<typeof SaveV6Schema>;
+export type CurrentSave = SaveV6;
+
+/** The fisherman upgrade purchases V5 saves could hold (`fisherman_2_level_3`). */
+const RETIRED_UPGRADE_PURCHASE = /^fisherman_\d+_level_\d+$/;
 
 const VersionedSchema = z.object({ version: z.int() });
 
@@ -94,6 +106,27 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
         if (!old.success) return save;
         return { ...old.data, version: 5, sawmill: { built: false } };
     },
+    /**
+     * V6 removed fisherman upgrades: worker levels are dropped, and the money put towards the
+     * upgrade purchases (bought or part-paid) goes back to the wallet.
+     */
+    5: (save) => {
+        const old = SaveV5Schema.safeParse(save);
+        if (!old.success) return save;
+        const paid: Record<string, number> = {};
+        let refund = 0;
+        for (const [purchase, amount] of Object.entries(old.data.purchases.paid)) {
+            if (RETIRED_UPGRADE_PURCHASE.test(purchase)) refund += Math.max(amount, 0);
+            else paid[purchase] = amount;
+        }
+        return {
+            ...old.data,
+            version: 6,
+            economy: { ...old.data.economy, money: old.data.economy.money + refund },
+            purchases: { paid },
+            staff: { hired: old.data.staff.hired },
+        };
+    },
 };
 
 export type ParseSaveFailure = "not_a_save" | "unsupported_version" | "invalid";
@@ -111,6 +144,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV5Schema.safeParse(data);
+    const parsed = SaveV6Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

@@ -2,7 +2,6 @@
 
 import { BALANCE } from "@/game/content/balance";
 import {
-    maxWorkerLevel,
     WORKER_IDS,
     WORKER_TYPES,
     workerCapacity,
@@ -78,8 +77,7 @@ function StatusLabel({ game, worker }: { game: Game; worker: WorkerId }) {
 
 function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     const def = WORKERS[worker];
-    /** Room for the most the worker will ever carry (their last upgrade level). */
-    const capacity = workerCapacity(worker, maxWorkerLevel(worker));
+    const capacity = workerCapacity(worker);
     const inventory = workerInventoryId(worker);
     const pose = (out: CharacterPose) => {
         const entity = getWorkerEntity(game, worker);

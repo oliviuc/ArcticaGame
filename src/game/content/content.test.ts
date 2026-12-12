@@ -3,7 +3,7 @@ import type { Point } from "@/game/core/math/vec2";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
-import { BOOTH_IDS, BOOTHS, CONSTRUCTION_IDS, SAWMILL, STORAGE } from "./buildings";
+import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, CONSTRUCTION_IDS, SAWMILL, STORAGE } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
 import { MAP, toBuildingFrame } from "./map";
@@ -15,7 +15,7 @@ import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
     it("costs $1,250 in total to complete, i.e. 250 fish", () => {
-        // Upgrades (of workers and of the house) are not needed to complete it.
+        // The house upgrade is not needed to complete it.
         const completesLevel = (id: PurchaseId) => {
             const { effect } = PURCHASES[id];
             // Counters and staff of a later map level are extras, not part of level 1.
@@ -41,28 +41,10 @@ describe("level 1 content", () => {
         }
     });
 
-    it("offers every fisherman each level in order, on their hiring pad", () => {
-        for (const worker of WORKER_IDS) {
-            const def = WORKERS[worker];
-            const hire = PURCHASE_IDS.find((id) => {
-                const effect = PURCHASES[id].effect;
-                return effect.kind === "hire" && effect.worker === worker;
-            });
-            const upgrades = PURCHASE_IDS.filter((id) => {
-                const effect = PURCHASES[id].effect;
-                return effect.kind === "upgrade" && effect.worker === worker;
-            });
-            const levels = def.type === "fisherman" ? WORKER_TYPES.fisherman.levels.length : 1;
-            expect(upgrades).toHaveLength(levels - 1);
-            let previous = hire;
-            for (const [i, id] of upgrades.entries()) {
-                const upgrade = PURCHASES[id];
-                expect(upgrade.effect).toMatchObject({ level: i + 2 });
-                expect(upgrade.requires).toEqual([{ purchase: previous }]);
-                expect(upgrade.position).toEqual(hire && PURCHASES[hire].position);
-                previous = id;
-            }
-        }
+    it("has fishermen catch one fish at a time up to 10, lumberjacks carry 10 logs and counters hold 40 fish", () => {
+        expect(WORKER_TYPES.fisherman).toMatchObject({ catchAmount: 1, capacity: 10 });
+        expect(WORKER_TYPES.lumberjack.capacity).toBe(10);
+        expect(BOOTH_TYPE.capacity.fish).toBe(40);
     });
 
     it("gives every fisherman its own dock and storage slot, one per dock", () => {

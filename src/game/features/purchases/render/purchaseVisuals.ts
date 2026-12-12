@@ -11,8 +11,8 @@ export const PURCHASE_PLATE = { width: 2.5, depth: 2.1 } as const;
 export const MATERIALS_PLATE = { width: 2.6, depth: 2.6 } as const;
 
 /**
- * What each plate shows: the worker it hires or upgrades, the booth it builds, the house it
- * upgrades or the building it puts up. Glyphs are credited in `public/ASSETS.md`.
+ * What each plate shows: the worker it hires, the booth it builds, the house it upgrades or
+ * the building it puts up. Glyphs are credited in `public/ASSETS.md`.
  */
 export const WORKER_PLATE_ICONS: Readonly<Record<WorkerTypeId, PlateIcon>> = {
     /** game-icons.net `fishing` by Delapouite (CC BY 3.0): a fish on a hook. */

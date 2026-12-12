@@ -11,7 +11,6 @@ export {
     getLimit,
     getTotal,
     removeResource,
-    setCapacity,
     setLimits,
     stepTransferAnyStream,
     stepTransferStream,

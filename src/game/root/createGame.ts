@@ -106,7 +106,7 @@ function createInventories(): InventoriesState {
     for (const booth of BOOTH_IDS)
         inventories.set(boothInventoryId(booth), createBoothInventory(level));
     for (const worker of WORKER_IDS) {
-        inventories.set(workerInventoryId(worker), createInventory(workerCapacity(worker, 1)));
+        inventories.set(workerInventoryId(worker), createInventory(workerCapacity(worker)));
     }
     for (const building of CONSTRUCTION_IDS) {
         inventories.set(siteInventoryId(building), createSiteInventory(building));

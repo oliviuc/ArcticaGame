@@ -3,7 +3,6 @@ import { BALANCE } from "@/game/content/balance";
 import { PURCHASES } from "@/game/content/purchases";
 import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
-import { getWorkerLevel } from "@/game/features/staff";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import { getPaid, getPurchaseHold, isPurchaseAvailable, payTowardsPurchase } from ".";
@@ -120,27 +119,31 @@ describe("purchases", () => {
         expect(getPurchaseHold(game, "fisherman_1")).toBe(0);
     });
 
-    it("upgrades a fisherman on their plate, one level per stay", () => {
+    it("offers the next hire on the same plate only once the player steps off", () => {
         const game = gameAfterFirstSale(1000);
-        const plate = PURCHASES.fisherman_1.position;
+        expect(payTowardsPurchase(game, "fisherman_1", 50).ok).toBe(true);
+        expect(payTowardsPurchase(game, "booth_2", 400).ok).toBe(true);
+        const plate = PURCHASES.salesperson_1.position;
         placePlayer(game, plate);
         advanceSeconds(game, 6);
         let state = game.store.getState();
-        expect(state.staff.hired).toContain("fisherman_1");
-        // The upgrade plate takes the hiring pad's place but waits for the player to step off.
-        expect(isPurchaseAvailable(state, "fisherman_1_level_2")).toBe(true);
-        expect(getPaid(state, "fisherman_1_level_2")).toBe(0);
+        expect(state.staff.hired).toContain("salesperson_1");
+        // The second salesperson's plate takes its place but waits for the player to step off.
+        expect(isPurchaseAvailable(state, "salesperson_2")).toBe(true);
+        expect(getPaid(state, "salesperson_2")).toBe(0);
 
         placePlayer(game, { x: plate.x + 3, z: plate.z });
         advanceSeconds(game, 0.1);
         placePlayer(game, plate);
         advanceSeconds(game, 4);
         state = game.store.getState();
-        expect(getWorkerLevel(state, "fisherman_1")).toBe(2);
-        expect(state.inventories["worker:fisherman_1"].capacity).toBe(10);
-        expect(getPaid(state, "fisherman_1_level_3")).toBe(0);
+        expect(state.staff.hired).toContain("salesperson_2");
         expect(state.economy.money).toBe(
-            1000 - PURCHASES.fisherman_1.cost - PURCHASES.fisherman_1_level_2.cost,
+            1000 -
+                PURCHASES.fisherman_1.cost -
+                PURCHASES.booth_2.cost -
+                PURCHASES.salesperson_1.cost -
+                PURCHASES.salesperson_2.cost,
         );
     });
 

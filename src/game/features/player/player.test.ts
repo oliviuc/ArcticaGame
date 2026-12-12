@@ -56,7 +56,7 @@ describe("footsteps of other people", () => {
         hireWorker(game, "fisherman_1"); // walks out from the cabin to the pond
         advanceSeconds(game, 6);
         expect(steps.length).toBeGreaterThan(5);
-        advanceSeconds(game, 20); // arrived and fishing in place
+        advanceSeconds(game, 10); // arrived and fishing in place
         steps.length = 0;
         advanceSeconds(game, 1);
         expect(game.world.staff.workers[0]?.phase).toBe("gathering");

@@ -8,7 +8,6 @@ import {
     getFreeSpace,
     getFreeSpaceFor,
     removeResource,
-    setCapacity,
     setLimits,
     stepTransferAnyStream,
     stepTransferStream,
@@ -22,17 +21,6 @@ describe("inventory", () => {
         const result = addResource(game, "player", "fish", 1);
         expect(result).toEqual({ ok: false, reason: "full" });
         expect(getCount(game.store.getState(), "player", "fish")).toBe(10);
-    });
-
-    it("changes capacity but never below what it holds", () => {
-        const game = createGame();
-        addResource(game, "player", "fish", 6);
-        expect(setCapacity(game, "player", 5)).toEqual({ ok: false, reason: "below_contents" });
-        expect(setCapacity(game, "player", 2.5)).toEqual({ ok: false, reason: "invalid_amount" });
-        expect(getFreeSpace(game.store.getState(), "player")).toBe(4);
-        expect(setCapacity(game, "player", 30).ok).toBe(true);
-        expect(getFreeSpace(game.store.getState(), "player")).toBe(24);
-        expect(getCount(game.store.getState(), "player", "fish")).toBe(6);
     });
 
     it("never goes negative", () => {
@@ -55,7 +43,7 @@ describe("inventory", () => {
     it("transfers atomically and conserves the total", () => {
         const game = createGame();
         addResource(game, "player", "fish", 10);
-        addResource(game, "booth:booth_1", "fish", 15);
+        addResource(game, "booth:booth_1", "fish", 35);
         // Booth has 5 free; moving 6 must fail and change nothing.
         expect(transferResource(game, "player", "booth:booth_1", "fish", 6)).toEqual({
             ok: false,
@@ -63,12 +51,12 @@ describe("inventory", () => {
         });
         const state = game.store.getState();
         expect(getCount(state, "player", "fish")).toBe(10);
-        expect(getCount(state, "booth:booth_1", "fish")).toBe(15);
+        expect(getCount(state, "booth:booth_1", "fish")).toBe(35);
 
         expect(transferResource(game, "player", "booth:booth_1", "fish", 5).ok).toBe(true);
         const after = game.store.getState();
         expect(getCount(after, "player", "fish") + getCount(after, "booth:booth_1", "fish")).toBe(
-            25,
+            45,
         );
     });
 

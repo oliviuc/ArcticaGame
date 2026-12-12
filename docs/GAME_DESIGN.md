@@ -17,7 +17,7 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 ### Loop
 
 1. **Fish**: stand still on any free dock (walking, even against the water's edge, restarts the catch). One fish every 1.5 s, carry up to 10, stacked on the back. The white ice ring around the dock's hole is the timer: it fades when the catch starts and fills back in clockwise until the fish is caught. "FULL" shows over the player when the bag is full.
-2. **Sell**: stand behind the market's counter. Carried fish restock the counter (max 20; drawn as 4/3-size fish stacked 2 x 2 per layer on the counter); queued customers buy while someone operates the counter. $5 per fish.
+2. **Sell**: stand behind the market's counter. Carried fish restock the counter (max 40; drawn as 4/3-size fish stacked 2 x 2 per layer on the counter, one drawn fish per two when it holds more than 20); queued customers buy while someone operates the counter. $5 per fish.
 3. **Collect**: customers' money does not go to the wallet. It lands as green paper money on the market's cash pile beside the stall (one pile for every counter), and the pile grows with every sale. Walking into a pile (1.3 m) collects everything on it: bills fly to the player and the wallet counts up as the pile shrinks (0.35–1.2 s, longer for bigger piles; it finishes even if the player keeps walking). No button. Uncollected money never expires, can't be spent, doesn't block anyone, and the counters keep selling whether or not it is collected. The point: keep the player moving around the settlement even once everything is automated.
 4. **Store**: the storage (capacity 100) has a drop pad and a take pad, drawn as see-through plates like the pay plates (one arrow pointing at the storage or away from it, no text); fish move one at a time every 0.1 s.
 5. **Invest**: every purchase has a pay plate on the ground (a see-through dark slab with white corner marks, an icon for what it buys and the price still due, green when affordable). Standing still on it loads it for 0.5 s (the frame traces solid, clockwise from the top), then it pays gradually from the wallet and fills from the bottom. Walking resets the wait, so crossing a plate never pays; after a purchase the player must step off before the next plate in the same place starts. Partial payments are kept.
@@ -33,16 +33,6 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 
 Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (At level 2 the counters also sell logs and planks; see below.)
 
-Optional fisherman upgrades, bought on the fisherman's plate once hired (the fishing icon gets a green up-arrow badge), one level at a time:
-
-| Level | Fish per catch (every 2 s) | Carries | Cost to reach |
-| ----- | -------------------------- | ------- | ------------- |
-| 1     | 1                          | 5       | (hire)        |
-| 2     | 2                          | 10      | $100          |
-| 3     | 3                          | 30      | $300          |
-
-Upgrades don't count towards completing the level. Sales, not fishing, limit income in level 1, so buying them early delays completion: the playthrough bot that also bought every upgrade as soon as it could finished in about 14 minutes, past the 8–12 minute target.
-
 ### House upgrade: the map grows
 
 As soon as the tutorial ends (the first fisherman is hired), a plate beside the hut (house icon, $2,000) upgrades the house to level 2: the hut becomes the 5 x 5 m log cabin (windows, chimney, porch), and the whole map grows.
@@ -54,7 +44,7 @@ As soon as the tutorial ends (the first fisherman is hired), a plate beside the 
 
 ### Employees
 
-- **Fisherman** (three): walks in from the house, fishes at an assigned dock (1 fish / 2 s, carries 5; more with upgrades), delivers to storage, waits if storage is full. Permanent.
+- **Fisherman** (three): walks in from the house, fishes at an assigned dock (1 fish / 2 s, carries 10), delivers to storage, waits if storage is full. Permanent.
 - **Salesperson** (two, one per counter): runs an assigned counter (carries 20). Restocks from storage when stock is 3 or lower, finishing the current customer first; waits at storage when it is empty.
 
 ### Customers
@@ -97,7 +87,7 @@ Walking up to any standing tree outside the fence chops it automatically: stayin
 
 ### Storage and market
 
-At level 2 the storage also keeps up to 200 logs and 200 planks, in a wood yard right beside the sawmill: a low fenced square split down the middle, logs in the west half and planks in the east half. Along its front: a take plate in front of each half (with the good's badge) and a drop plate between them for all the wood carried. Fish stay in the shelter, whose drop plate takes only fish. The market's counters stock all three goods (20 of each), with a log stack and a plank stack at their front corners. Customers ask for one good each: fish ($5) twice as often as logs ($3) or planks ($4), and planks only once the sawmill stands. A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of.
+At level 2 the storage also keeps up to 200 logs and 200 planks, in a wood yard right beside the sawmill: a low fenced square split down the middle, logs in the west half and planks in the east half. Along its front: a take plate in front of each half (with the good's badge) and a drop plate between them for all the wood carried. Fish stay in the shelter, whose drop plate takes only fish. The market's counters stock all three goods (40 fish, 20 logs and 20 planks), with a log stack and a plank stack at their front corners. Customers ask for one good each: fish ($5) twice as often as logs ($3) or planks ($4), and planks only once the sawmill stands. A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of (for its size: half-empty on fish counts the same as half-empty on logs).
 
 At level 2 the market can grow by two more counters, four in all: a third ($800, offered once the house is upgraded and the second counter stands) and a fourth ($1,200, once the third stands). Each plate sits where its stall section will stand, one section east of the last, and buying it pops up the section and a still wider sign. They are extras: the level 1 "Fishing Business Established!" goal does not need them.
 
@@ -107,7 +97,7 @@ A plot west of the storage, staked out with lumber and a sign, has a pay plate s
 
 ### Lumberjacks
 
-Once the sawmill stands, a hire plate (axe icon) at the sawmill's front west corner, in line with its plates, hires a lumberjack: $300 for the first, $500 for the second (two at most). Their camp, just west of it, is a small campfire with two seat logs, some firewood and a barrel. A lumberjack walks out through the west gate to the nearest standing tree no one else is chopping, fells it (2.5 s) and moves on to the next, until their bag (6 logs) can't take another tree's logs, then brings the logs back in through the gate to the wood yard and unloads them. While the wood yard has no room for logs, they sit on their log by the camp fire (a "storage full" sign over them) and go back to work as soon as there is room. They are extras: the level 1 goal does not need them.
+Once the sawmill stands, a hire plate (axe icon) at the sawmill's front west corner, in line with its plates, hires a lumberjack: $300 for the first, $500 for the second (two at most). Their camp, just west of it, is a small campfire with two seat logs, some firewood and a barrel. A lumberjack walks out through the west gate to the nearest standing tree no one else is chopping, fells it (2.5 s) and moves on to the next, until their bag (10 logs) can't take another tree's logs, then brings the logs back in through the gate to the wood yard and unloads them. While the wood yard has no room for logs, they sit on their log by the camp fire (a "storage full" sign over them) and go back to work as soon as there is room. They are extras: the level 1 goal does not need them.
 
 ### Tutorial, level 2
 

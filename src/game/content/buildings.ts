@@ -32,10 +32,13 @@ export interface BoothDef {
 
 /** Shared numbers for every booth (counter). */
 export const BOOTH_TYPE = {
-    /** Most of each good on sale a counter holds. */
-    capacity: 20,
+    /** Most of each good on sale a counter holds, once the map level trades it. */
+    capacity: { fish: 40, log: 20, plank: 20 },
     transactionSeconds: 0.5,
-} as const;
+} as const satisfies {
+    capacity: { readonly [R in ResourceId]: number };
+    transactionSeconds: number;
+};
 
 export const STORAGE = {
     capacity: { fish: 100, log: 200, plank: 200 },
@@ -46,9 +49,9 @@ export function storageLimits(level: MapLevel): ResourceLimits {
     return limitsFor(MAP_LEVELS[level].goods, (resource) => STORAGE.capacity[resource]);
 }
 
-/** What one market counter holds at a map level: the same amount of each good on sale. */
+/** What one market counter holds at a map level: a limit for each good on sale. */
 export function boothLimits(level: MapLevel): ResourceLimits {
-    return limitsFor(MAP_LEVELS[level].goods, () => BOOTH_TYPE.capacity);
+    return limitsFor(MAP_LEVELS[level].goods, (resource) => BOOTH_TYPE.capacity[resource]);
 }
 
 function limitsFor(

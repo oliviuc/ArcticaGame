@@ -27,8 +27,10 @@ import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt
 
 /**
  * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), 2 x 2 per layer;
- * they are drawn larger (see RESOURCE_VISUALS).
+ * they are drawn larger (see RESOURCE_VISUALS). A full counter shows `FISH_SHOWN` of them; the
+ * pile grows in proportion (the label gives the exact count).
  */
+const FISH_SHOWN = 20;
 const DISPLAY_LAYOUT = {
     columns: 2,
     rows: 2,
@@ -94,7 +96,7 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
                         key={resource}
                         resource={resource}
                         capacity={WOOD_DISPLAY[resource].shown}
-                        fullAt={BOOTH_CAPACITY}
+                        fullAt={BOOTH_CAPACITY[resource]}
                         layout={WOOD_DISPLAY[resource].layout}
                         count={count(resource)}
                     />
@@ -107,7 +109,8 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
             )}
             <ResourceStack
                 resource="fish"
-                capacity={BOOTH_CAPACITY}
+                capacity={FISH_SHOWN}
+                fullAt={BOOTH_CAPACITY.fish}
                 layout={DISPLAY_LAYOUT}
                 count={count("fish")}
             />

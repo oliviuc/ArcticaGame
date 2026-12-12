@@ -221,7 +221,7 @@ export interface PurchasesWorld {
     dwell: number;
     /**
      * The purchase just completed, until the player steps off its pad. Nothing is paid
-     * meanwhile, so the next pad in the same place (an upgrade after a hire) never starts
+     * meanwhile, so the next pad in the same place (the next hire after a hire) never starts
      * in the same stay.
      */
     justCompleted: PurchaseId | null;

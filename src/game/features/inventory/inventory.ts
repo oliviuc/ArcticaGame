@@ -156,21 +156,6 @@ export function convertResource(
     return OK;
 }
 
-/** Changes how much an inventory holds (upgrades). Never drops below what it already holds. */
-export function setCapacity(
-    game: Game,
-    id: InventoryId,
-    capacity: number,
-): Result<CapacityFailure> {
-    if (!Number.isInteger(capacity) || capacity < 0) return fail("invalid_amount");
-    const inventory = game.store.getState().inventories[id];
-    if (totalOf(inventory) > capacity) return fail("below_contents");
-    game.store.setState((s) => ({
-        inventories: { ...s.inventories, [id]: { ...inventory, capacity } },
-    }));
-    return OK;
-}
-
 /**
  * Changes which resources an inventory holds and how many of each (the storage and the counters
  * as the map grows); its capacity becomes their sum. Never below what it already holds.

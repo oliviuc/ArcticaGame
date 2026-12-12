@@ -4,9 +4,9 @@ import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
 import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
-import { maxWorkerLevel, workerCapacity, WORKERS, type WorkerId } from "@/game/content/workers";
+import { WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
-import { boothInventoryId, siteInventoryId, workerInventoryId } from "@/game/features/inventory";
+import { boothInventoryId, siteInventoryId } from "@/game/features/inventory";
 import { createBoothInventory } from "@/game/features/marketplace";
 import { createStorageInventory, STORAGE_INVENTORY } from "@/game/features/storage";
 import type {
@@ -17,7 +17,6 @@ import type {
     InventoryId,
     PurchasesState,
     ResourceCounts,
-    StaffState,
 } from "@/game/state/gameState";
 import { SAVE_VERSION, type CurrentSave } from "./saveFormat";
 
@@ -36,7 +35,7 @@ export function createSave(state: GameState): CurrentSave {
         inventories,
         purchases: { paid: { ...state.purchases.paid } },
         marketplace: { built: [...state.marketplace.built] },
-        staff: { hired: [...state.staff.hired], levels: { ...state.staff.levels } },
+        staff: { hired: [...state.staff.hired] },
         tutorial: { step: state.tutorial.step },
         progression: { levelComplete: state.progression.levelComplete },
         terrain: { level: state.terrain.level },
@@ -136,14 +135,6 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const booth of save.marketplace.built) if (isKeyOf(BOOTHS, booth)) built.add(booth);
     const hired = new Set<WorkerId>();
     for (const worker of save.staff.hired) if (isKeyOf(WORKERS, worker)) hired.add(worker);
-    const levels = new Map<WorkerId, number>();
-    const raiseLevel = (worker: WorkerId, level: number) => {
-        const kept = Math.min(wholeNumber(level), maxWorkerLevel(worker));
-        if (kept > (levels.get(worker) ?? 1)) levels.set(worker, kept);
-    };
-    for (const [worker, level] of Object.entries(save.staff.levels)) {
-        if (isKeyOf(WORKERS, worker)) raiseLevel(worker, level);
-    }
     // An unknown map level is ignored; the house upgrades bought set the level anyway.
     let mapLevel: MapLevel = isMapLevel(save.terrain.level) ? save.terrain.level : 1;
     let sawmillBuilt = save.sawmill.built;
@@ -157,9 +148,6 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
             case "hire":
                 hired.add(effect.worker);
                 break;
-            case "upgrade":
-                raiseLevel(effect.worker, effect.level);
-                break;
             case "expand":
                 if (effect.level > mapLevel) mapLevel = effect.level;
                 break;
@@ -168,17 +156,9 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
                 break;
         }
     }
-    // Only hired workers keep a level. Upgraded ones carry more, and the storage and the
-    // counters keep more goods on a bigger map, so they are all sized before restoring what
-    // they hold.
-    const staffLevels: { -readonly [W in keyof StaffState["levels"]]: number } = {};
+    // The storage and the counters keep more goods on a bigger map, so they are sized before
+    // restoring what they hold.
     const sized = new Map<InventoryId, Inventory>();
-    for (const [worker, level] of levels) {
-        if (!hired.has(worker)) continue;
-        staffLevels[worker] = level;
-        const id = workerInventoryId(worker);
-        sized.set(id, { ...fresh.inventories[id], capacity: workerCapacity(worker, level) });
-    }
     sized.set(STORAGE_INVENTORY, createStorageInventory(mapLevel));
     for (const booth of BOOTH_IDS)
         sized.set(boothInventoryId(booth), createBoothInventory(mapLevel));
@@ -197,7 +177,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         inventories,
         purchases: { paid },
         marketplace: { built: [...built] },
-        staff: { hired: [...hired], levels: staffLevels },
+        staff: { hired: [...hired] },
         tutorial: {
             step: restoreTutorialStep(save.tutorial.step, fresh.tutorial.step),
         },

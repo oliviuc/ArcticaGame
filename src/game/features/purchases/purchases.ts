@@ -21,7 +21,7 @@ import {
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
 import { buildSawmill } from "@/game/features/sawmill";
-import { hireWorker, upgradeWorker } from "@/game/features/staff";
+import { hireWorker } from "@/game/features/staff";
 import { upgradeStorage } from "@/game/features/storage";
 import { expandMap } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
@@ -102,8 +102,8 @@ export function isPurchaseAvailable(state: GameState, purchase: PurchaseId): boo
 }
 
 /**
- * Content guarantees each effect can apply (requirements chain hires before upgrades, and a
- * purchase completes only once), so their results are not checked here.
+ * Content guarantees each effect can apply (requirements chain each purchase after what it
+ * needs, and a purchase completes only once), so their results are not checked here.
  */
 function applyEffect(game: Game, purchase: PurchaseId): void {
     const effect = PURCHASES[purchase].effect;
@@ -113,9 +113,6 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             return;
         case "build":
             buildBooth(game, effect.booth);
-            return;
-        case "upgrade":
-            upgradeWorker(game, effect.worker, effect.level);
             return;
         case "expand":
             // The bigger settlement trades more: the storage keeps it and the market sells it.
