@@ -7,17 +7,13 @@ import { MAP } from "@/game/content/map";
 import type { ResourceId } from "@/game/content/resources";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
-import { StockLabel } from "@/game/core/render/labels/StockLabel";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { TransferPlate } from "@/game/core/render/plates/TransferPlate";
 import { getCount, getLimit } from "@/game/features/inventory";
 import { hasWoodYard, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { SceneProps } from "@/game/state/game";
-import {
-    createFishBasketGeometry,
-    FISH_BASKET_LABEL_Y,
-    FISH_BASKET_SHAPE,
-} from "./fishBasketGeometry";
+import { createFishBasketGeometry, FISH_BASKET_SHAPE } from "./fishBasketGeometry";
+import { FishBasketSign } from "./FishBasketSign";
 import { WoodYard } from "./WoodYard";
 
 const { center, dropPad, takePads, padRadius } = MAP.storage;
@@ -25,7 +21,7 @@ const PLATE_SIZE = padRadius * 2;
 
 /**
  * The catch heaped in the basket: 2 x 3 per layer on its floor, five layers at most, so a full
- * store rises well above the rim. Each fish shown then stands for a few (the label gives the
+ * store rises well above the rim. Each fish shown then stands for a few (the sign gives the
  * count).
  */
 const PILE_LAYOUT = {
@@ -37,7 +33,6 @@ const PILE_LAYOUT = {
     yawJitter: 0.18,
 } satisfies StackLayout;
 const PILE_UNITS = 30;
-const FISH = ["fish"] as const;
 
 /** The basket (one mesh, built once). */
 function useFishBasket() {
@@ -88,12 +83,10 @@ export function StorageYard({ game }: SceneProps) {
                     layout={PILE_LAYOUT}
                     count={storedFish}
                 />
-                <StockLabel
-                    resources={FISH}
-                    capacity={() => fishLimit}
+                <FishBasketSign
                     count={storedFish}
-                    y={FISH_BASKET_LABEL_Y}
-                    warnWhen="full"
+                    capacity={fishLimit}
+                    material={basket.material}
                 />
             </group>
             <TransferPlate
