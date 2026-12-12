@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MAP } from "@/game/content/map";
+import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
+import { WORKERS } from "@/game/content/workers";
 import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
@@ -26,13 +28,15 @@ describe("fisherman", () => {
         expect(getWorkerEntity(game, "fisherman_2")).toMatchObject(MAP_LEVELS[2].house.door);
     });
 
-    it("keeps its fish and waits while storage is full, then resumes", () => {
+    it("sits on their chair with their fish while storage is full, then resumes", () => {
         const game = createGame();
         addResource(game, "storage", "fish", 100);
         hireWorker(game, "fisherman_1");
         advanceSeconds(game, 50);
         const worker = getWorkerEntity(game, "fisherman_1");
-        expect(worker?.phase).toBe("waitingForSpace");
+        expect(worker?.phase).toBe("sitting");
+        const { chair } = GATHER_SPOTS[WORKERS.fisherman_1.spot];
+        expect(worker).toMatchObject({ x: chair.x, z: chair.z });
         expect(getWorkerStatus(game, "fisherman_1")).toBe("storageFull");
         expect(getGathererCatchProgress(game, "fisherman_1")).toBeNull();
         expect(fishIn(game, "worker:fisherman_1")).toBe(10);
@@ -45,7 +49,7 @@ describe("fisherman", () => {
                 storage: { ...s.inventories.storage, items: { fish: 85 } },
             },
         }));
-        advanceSeconds(game, 3);
+        advanceSeconds(game, 5);
         expect(fishIn(game, "worker:fisherman_1")).toBe(0);
         expect(fishIn(game, "storage")).toBe(95);
         advanceSeconds(game, 6);
@@ -54,6 +58,39 @@ describe("fisherman", () => {
         const progress = getGathererCatchProgress(game, "fisherman_1");
         expect(progress).toBeGreaterThanOrEqual(0);
         expect(progress).toBeLessThan(1);
+    });
+});
+
+describe("fisherman's chair", () => {
+    const setStoredFish = (game: ReturnType<typeof createGame>, fish: number) =>
+        game.store.setState((s) => ({
+            inventories: {
+                ...s.inventories,
+                storage: { ...s.inventories.storage, items: { fish } },
+            },
+        }));
+
+    it("sits down when storage fills mid-unload, and gets up once it has room for the rest", () => {
+        const game = createGame();
+        addResource(game, "storage", "fish", 95);
+        hireWorker(game, "fisherman_1");
+        // Fishes a full bag, unloads 5 of it and walks off to the chair with the other 5.
+        advanceSeconds(game, 40);
+        expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("sitting");
+        expect(fishIn(game, "worker:fisherman_1")).toBe(5);
+        expect(fishIn(game, "storage")).toBe(100);
+
+        // Room for only some of it: stays seated.
+        setStoredFish(game, 97);
+        advanceSeconds(game, 3);
+        expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("sitting");
+
+        // Room for all of it: back to unload, then fishing again.
+        setStoredFish(game, 95);
+        advanceSeconds(game, 5);
+        expect(fishIn(game, "worker:fisherman_1")).toBe(0);
+        expect(fishIn(game, "storage")).toBe(100);
+        expect(getWorkerEntity(game, "fisherman_1")?.phase).not.toBe("sitting");
     });
 });
 
@@ -93,7 +130,7 @@ describe("fisherman catch", () => {
         expect(biggestCatch).toBe(1);
         expect(fishIn(game, inventory)).toBe(10);
         expect(game.store.getState().inventories[inventory].capacity).toBe(10);
-        expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("waitingForSpace");
+        expect(getWorkerEntity(game, "fisherman_1")?.phase).toBe("sitting");
     });
 });
 

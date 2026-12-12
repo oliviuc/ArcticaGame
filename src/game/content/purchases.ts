@@ -39,7 +39,7 @@ export interface PurchaseDef {
 const PURCHASE_DATA = {
     fisherman_1: {
         cost: 50,
-        position: { x: -16.3, z: -0.65 },
+        position: { x: -17.68, z: -1.45 },
         radius: 1,
         requires: [{ milestone: "first_sale" }],
         effect: { kind: "hire", worker: "fisherman_1" },
@@ -58,7 +58,7 @@ const PURCHASE_DATA = {
     },
     fisherman_2: {
         cost: 150,
-        position: { x: -13.7, z: 0.85 },
+        position: { x: -14.39, z: 0.45 },
         radius: 1,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "fisherman_2" },

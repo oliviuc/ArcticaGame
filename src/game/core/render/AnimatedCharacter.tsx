@@ -10,6 +10,8 @@ import { useCharacterGltf, type CharacterAnimation, type CharacterModelId } from
 /** Filled in every frame by the owner of the character. */
 export interface CharacterPose {
     x: number;
+    /** Height above the ground (seated on a chair); eased towards, so they hop up and down. */
+    y: number;
     z: number;
     heading: number;
     visible: boolean;
@@ -57,6 +59,13 @@ function findRightArm(root: Object3D): { bone: Object3D; unscale: number } | nul
     return { bone, unscale: scale > 0 ? 1 / scale : 1 };
 }
 
+/** How fast a character's height follows its pose (1/s): a quick hop onto a seat. */
+const LIFT_RATE = 14;
+
+function easeTowards(from: number, to: number, delta: number): number {
+    return from + (to - from) * Math.min(1, delta * LIFT_RATE);
+}
+
 function setCastShadow(root: Object3D, castShadow: boolean): void {
     root.traverse((object) => {
         object.castShadow = castShadow;
@@ -90,6 +99,7 @@ export function AnimatedCharacter({
     const currentName = useRef<CharacterAnimation | null>(null);
     const state = useRef<CharacterPose>({
         x: 0,
+        y: 0,
         z: 0,
         heading: 0,
         visible: true,
@@ -97,14 +107,14 @@ export function AnimatedCharacter({
         holding: false,
     });
 
-    useFrame(() => {
+    useFrame((_, delta) => {
         const g = group.current;
         if (!g) return;
         const p = state.current;
         pose(p);
         g.visible = p.visible;
         if (!p.visible) return;
-        g.position.set(p.x, 0, p.z);
+        g.position.set(p.x, easeTowards(g.position.y, p.y, delta), p.z);
         g.rotation.y = p.heading;
         if (hand.current) hand.current.visible = p.holding;
         if (p.animation === currentName.current) return;

@@ -197,7 +197,8 @@ function SpotVisual({ game, spot }: Pick<SceneProps, "game"> & { spot: GatherSpo
 }
 
 /**
- * Docks on the pond, each with a rod, a barrel and an ice ring around its hole. Docks whose
+ * Docks on the pond, each with a rod and an ice ring around its hole (its chair and crate are
+ * the fisherman's: staff's `FishermanChairs`). Docks whose
  * fisherman isn't hired yet show a pad: the player fishes there by standing on it.
  */
 export function FishingSpots({ game, clock }: SceneProps) {

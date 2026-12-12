@@ -30,7 +30,7 @@ export function pathsFor(level: MapLevel): readonly PathDef[] {
         // Behind the market, from the docks' shore to where the house door's path joins it.
         {
             points: [
-                { x: -10.9, z: 3.8 },
+                { x: -9.8, z: 3 },
                 { x: -7.6, z: marketWalkZ },
                 { x: -3, z: marketWalkZ + 0.2 },
                 { x: Math.max(1.4, lastX + 0.8), z: marketWalkZ },

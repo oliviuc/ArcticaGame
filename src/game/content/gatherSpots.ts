@@ -10,10 +10,16 @@ export interface GatherSpotDef {
     readonly source: Point;
     /** The player gathers while standing within this radius. */
     readonly radius: number;
+    /**
+     * The gatherer's chair on the shore just east of where they stand to fish, turned to face
+     * it: seen side-on from the camera, they sit there while the storage has no room for their
+     * catch.
+     */
+    readonly chair: Point;
 }
 
 /**
- * Three docks along the pond's north-east shore, 3 m apart, nearest the market first. Each is
+ * Three docks along the pond's north-east shore, 3.8 m apart, nearest the market first. Each is
  * a fisherman's place (workers.ts); until that fisherman is hired, the player can fish there
  * too. Fishing never depletes them.
  */
@@ -23,18 +29,21 @@ export const GATHER_SPOTS = {
         position: { x: -12.4, z: 4.6 },
         source: { x: -13.75, z: 6.94 },
         radius: 1.3,
+        chair: { x: -11.22, z: 4.17 },
     },
     dock_2: {
         resource: "fish",
-        position: { x: -15, z: 3.1 },
-        source: { x: -16.35, z: 5.44 },
+        position: { x: -15.69, z: 2.7 },
+        source: { x: -17.04, z: 5.04 },
         radius: 1.3,
+        chair: { x: -14.52, z: 2.27 },
     },
     dock_3: {
         resource: "fish",
-        position: { x: -17.6, z: 1.6 },
-        source: { x: -18.95, z: 3.94 },
+        position: { x: -18.98, z: 0.8 },
+        source: { x: -20.33, z: 3.14 },
         radius: 1.3,
+        chair: { x: -17.81, z: 0.37 },
     },
 } as const satisfies Record<string, GatherSpotDef>;
 

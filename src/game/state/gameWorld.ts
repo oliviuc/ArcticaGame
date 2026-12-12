@@ -133,7 +133,12 @@ export interface MarketplaceWorld {
 }
 
 export type GathererPhase =
-    "walkingToSpot" | "gathering" | "walkingToStorage" | "depositing" | "waitingForSpace";
+    | "walkingToSpot"
+    | "gathering"
+    | "walkingToStorage"
+    | "depositing"
+    | "walkingToChair"
+    | "sitting";
 
 export type SellerPhase =
     | "walkingToBooth"

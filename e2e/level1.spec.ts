@@ -155,7 +155,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, ...MARKET_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
-    await standAt(page, -16.3, -0.65, 3); // fisherman 1's hiring pad, behind dock 3
+    await standAt(page, -17.68, -1.45, 3); // fisherman 1's hiring pad, behind dock 3
     await expect.poll(() => tutorialStep(page)).toBe("done");
 
     // Sell more and leave the money on the pile.
@@ -189,9 +189,9 @@ async function buyEverything(page: Page) {
     await standAt(page, -6, 8.85, 12); // first sale unlocks hiring
     await page.evaluate(() => window.__arcticGame!.grantMoney(1250));
     const pads: readonly (readonly [number, number])[] = [
-        [-16.3, -0.65],
+        [-17.68, -1.45],
         [-8.9, 11.7],
-        [-13.7, 0.85],
+        [-14.39, 0.45],
         [-2.6, 10.3], // the market's second counter
         [-8.9, 11.7], // the second salesperson, on the first one's pad
         [-11.1, 2.35],

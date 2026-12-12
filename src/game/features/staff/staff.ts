@@ -116,7 +116,8 @@ export type WorkerStatus = "storageFull" | "noStock";
 export function getWorkerStatus(game: Game, worker: WorkerId): WorkerStatus | null {
     const entity = getWorkerEntity(game, worker);
     if (!entity) return null;
-    if (entity.phase === "waitingForSpace") return "storageFull";
+    // A fisherman goes to their chair only while the storage has no room for their fish.
+    if (entity.phase === "walkingToChair" || entity.phase === "sitting") return "storageFull";
     // A lumberjack rests at the camp only while the wood yard is full.
     if (entity.kind === "chopper" && entity.phase === "resting") {
         const yardFull = getFreeSpaceFor(game.store.getState(), STORAGE_INVENTORY, "log") === 0;

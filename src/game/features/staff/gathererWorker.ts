@@ -3,7 +3,12 @@ import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { WORKER_TYPES, type GathererWorkerDef } from "@/game/content/workers";
 import { faceTowards, followRoute, walkTo } from "@/game/core/movement/mover";
 import { stepGathering } from "@/game/features/gathering";
-import { getCount, stepTransferStream, workerInventoryId } from "@/game/features/inventory";
+import {
+    getCount,
+    getFreeSpaceFor,
+    stepTransferStream,
+    workerInventoryId,
+} from "@/game/features/inventory";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import type { GathererEntity } from "@/game/state/gameWorld";
@@ -14,9 +19,16 @@ function sendToSpot(entity: GathererEntity, def: GathererWorkerDef): void {
     walkTo(entity, GATHER_SPOTS[def.spot].position);
 }
 
+/** Off to their chair behind their dock, to sit until the storage has room for their fish. */
+function sendToChair(entity: GathererEntity, def: GathererWorkerDef): void {
+    startPhase(entity, "walkingToChair");
+    walkTo(entity, GATHER_SPOTS[def.spot].chair);
+}
+
 /**
- * Fisherman cycle: walk to spot → gather until full → walk to storage → unload one by one
- * (waiting if storage is full) → back to the spot. Repeats forever.
+ * Fisherman cycle: walk to spot → gather until full → walk to storage → unload one by one →
+ * back to the spot. Repeats forever. While the storage is full they sit on their chair behind
+ * their dock, and go back to unload once it has room for everything they carry.
  */
 export function stepGatherer(
     game: Game,
@@ -26,6 +38,7 @@ export function stepGatherer(
 ): void {
     const type = WORKER_TYPES[def.type];
     const inventory = workerInventoryId(entity.id);
+    const resource = GATHER_SPOTS[def.spot].resource;
 
     switch (entity.phase) {
         case "walkingToSpot": {
@@ -45,16 +58,18 @@ export function stepGatherer(
                 type.catchAmount,
             );
             entity.timer = result.progress;
-            if (result.full) sendToStorage(entity, def);
+            if (!result.full) return;
+            // No point carrying the catch to a full storage: straight to the chair.
+            const room = getFreeSpaceFor(game.store.getState(), STORAGE_INVENTORY, resource);
+            if (room === 0) sendToChair(entity, def);
+            else sendToStorage(entity, def);
             return;
         }
         case "walkingToStorage": {
             if (followRoute(entity, type.walkSpeed, dt)) startAtStorage(entity, "depositing");
             return;
         }
-        case "depositing":
-        case "waitingForSpace": {
-            const resource = GATHER_SPOTS[def.spot].resource;
+        case "depositing": {
             if (getCount(game.store.getState(), inventory, resource) === 0) {
                 sendToSpot(entity, def);
                 return;
@@ -69,9 +84,25 @@ export function stepGatherer(
                 resource,
             );
             entity.timer = result.timer;
-            if (result.blocked === "full") entity.phase = "waitingForSpace";
-            else if (result.moved > 0) entity.phase = "depositing";
-            if (getCount(game.store.getState(), inventory, resource) === 0) sendToSpot(entity, def);
+            if (result.blocked === "full") sendToChair(entity, def);
+            else if (getCount(game.store.getState(), inventory, resource) === 0) {
+                sendToSpot(entity, def);
+            }
+            return;
+        }
+        case "walkingToChair": {
+            if (!followRoute(entity, type.walkSpeed, dt)) return;
+            startPhase(entity, "sitting");
+            faceTowards(entity, GATHER_SPOTS[def.spot].position); // like the chair: at their dock
+
+            return;
+        }
+        case "sitting": {
+            const state = game.store.getState();
+            const carried = getCount(state, inventory, resource);
+            if (getFreeSpaceFor(state, STORAGE_INVENTORY, resource) < Math.max(carried, 1)) return;
+            if (carried > 0) sendToStorage(entity, def);
+            else sendToSpot(entity, def);
             return;
         }
     }

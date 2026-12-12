@@ -20,6 +20,7 @@ import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
 import { getWorkerEntity, getWorkerStatus, type WorkerStatus } from "@/game/features/staff";
+import { SIT_LIFT } from "./FishermanChairs";
 import type { Game, SceneProps } from "@/game/state/game";
 import type { WorkerEntity } from "@/game/state/gameWorld";
 
@@ -48,6 +49,8 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
             return "attack-melee-right";
         case "resting":
             return "sit"; // on their seat log by the camp fire
+        case "sitting":
+            return "sit"; // on their chair by the storage
         case "depositing":
         case "collecting":
         case "restocking":
@@ -84,6 +87,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
         out.visible = entity !== undefined;
         if (!entity) return;
         interpolateMover(entity, clock.alpha, out);
+        out.y = entity.phase === "sitting" ? SIT_LIFT : 0; // up on their chair
         out.animation = animationFor(entity);
         out.holding = entity.kind === "chopper" && entity.phase === "chopping";
     };
@@ -99,7 +103,12 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
             <CarriedStack
                 capacity={capacity}
                 layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}
-                count={(resource) => getCount(game.store.getState(), inventory, resource)}
+                count={(resource) =>
+                    // Seated, they have put their catch in the crate by the chair.
+                    getWorkerEntity(game, worker)?.phase === "sitting"
+                        ? 0
+                        : getCount(game.store.getState(), inventory, resource)
+                }
             />
             <StatusLabel game={game} worker={worker} />
         </AnimatedCharacter>

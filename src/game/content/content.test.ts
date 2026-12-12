@@ -11,7 +11,7 @@ import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
 import { TUTORIAL_LOGS } from "./tutorial";
-import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
+import { WORKER_IDS, WORKER_TYPES, WORKERS, type WorkerDef } from "./workers";
 
 describe("level 1 content", () => {
     it("costs $1,250 in total to complete, i.e. 250 fish", () => {
@@ -95,6 +95,23 @@ describe("level 1 content", () => {
                     expect(PURCHASES[requirement.purchase]).toBeDefined();
                     expect(requirement.purchase).not.toBe(id);
                 }
+            }
+        }
+    });
+
+    it("puts each fisherman's chair on the shore behind their dock, clear of every pad", () => {
+        const pond = createConvexPolygon(MAP.pond.shore);
+        for (const id of GATHER_SPOT_IDS) {
+            const { chair, position } = GATHER_SPOTS[id];
+            expect(signedDistance(pond, chair.x, chair.z)).toBeGreaterThan(0.5);
+            expect(Math.hypot(chair.x - position.x, chair.z - position.z)).toBeLessThan(2);
+            // A hire plate near it is its own fisherman's, gone once the chair shows.
+            for (const purchase of PURCHASE_IDS) {
+                const { position: pad, radius, effect } = PURCHASES[purchase];
+                const hired: WorkerDef | null =
+                    effect.kind === "hire" ? WORKERS[effect.worker] : null;
+                if (hired?.type === "fisherman" && hired.spot === id) continue;
+                expect(Math.hypot(chair.x - pad.x, chair.z - pad.z)).toBeGreaterThan(radius + 0.5);
             }
         }
     });

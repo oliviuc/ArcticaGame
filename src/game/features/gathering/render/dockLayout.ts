@@ -28,8 +28,6 @@ const DOCK = {
     plankY: -0.09,
     rodButt: { along: 0.75, right: 0.45, y: 0.12 },
     rodTip: { along: 2.25, right: 0.15, y: 1.75 },
-    /** A barrel on the shore beside the dock, on the fisher's left. */
-    barrel: { along: -0.35, left: 1.4 },
 } as const;
 
 export function dockPose(spot: GatherSpotId): DockPose {
@@ -55,7 +53,7 @@ export function dockPose(spot: GatherSpotId): DockPose {
     };
 }
 
-/** Planks, rod holders and barrels for every dock, merged into one static mesh. */
+/** Planks and rod holders for every dock, merged into one static mesh. */
 function dockPieces(): PropPiece[] {
     const pieces: PropPiece[] = [];
     for (const spot of GATHER_SPOT_IDS) {
@@ -78,13 +76,6 @@ function dockPieces(): PropPiece[] {
             y: 0.04,
             rotation: pose.heading,
             scale: 0.35,
-        });
-        const { along, left } = DOCK.barrel;
-        pieces.push({
-            id: "barrel",
-            x: position.x + pose.outX * along + pose.outZ * left,
-            z: position.z + pose.outZ * along - pose.outX * left,
-            rotation: pose.heading,
         });
     }
     return pieces;
