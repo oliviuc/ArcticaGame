@@ -1,37 +1,37 @@
 "use client";
 
+import { useThree } from "@react-three/fiber";
 import { useEffect, type RefObject } from "react";
 import type { DirectionalLight } from "three";
+import { fitShadowBox, setShadowBox, SUN_OFFSET } from "@/game/core/render/lighting/sunShadow";
+import { visibleVolume } from "@/game/features/player/render/cameraView";
 import type { QualityTier } from "./qualityTiers";
 
 /**
- * Shadow area around the camera target, in the sun's view (metres). A portrait screen shows
- * about 20 m across and 45 m up and down the map, so the box is taller than wide: anything
- * smaller makes shadows stop short of the screen's top and bottom edges.
+ * Shadows are fitted to everything the screen can show up to this height above the ground
+ * (roofs and treetops); anything taller just has no shadows on its top.
  */
-const SHADOW_HALF_WIDTH = 22;
-const SHADOW_HALF_HEIGHT = 27;
-
-/** A new map size only applies after the old shadow map is released. */
-function resizeShadowMap(light: DirectionalLight, size: number): void {
-    if (light.shadow.mapSize.x === size) return;
-    light.shadow.mapSize.set(size, size);
-    light.shadow.map?.dispose();
-    light.shadow.map = null;
-}
+export const SHADOWED_HEIGHT = 8;
 
 interface SceneLightingProps {
     readonly sun: RefObject<DirectionalLight | null>;
     readonly tier: QualityTier;
 }
 
-/** Cool sky fill plus one warm low sun. The camera rig moves the sun with the view. */
+/**
+ * Cool sky fill plus one warm low sun. The camera rig moves the sun with the view; the shadow
+ * map covers what a screen of this shape shows around the camera's focus, and no more.
+ */
 export function SceneLighting({ sun, tier }: SceneLightingProps) {
-    const castShadow = tier.shadowMapSize > 0;
+    const aspect = useThree((state) => state.size.width / Math.max(state.size.height, 1));
+    const texelsPerMetre = tier.shadowTexelsPerMetre;
+    const castShadow = texelsPerMetre > 0;
 
     useEffect(() => {
-        if (sun.current && castShadow) resizeShadowMap(sun.current, tier.shadowMapSize);
-    }, [sun, castShadow, tier.shadowMapSize]);
+        if (!sun.current || !castShadow) return;
+        const box = fitShadowBox(visibleVolume(aspect, SHADOWED_HEIGHT));
+        setShadowBox(sun.current, box, texelsPerMetre);
+    }, [sun, castShadow, texelsPerMetre, aspect]);
 
     return (
         <>
@@ -40,14 +40,10 @@ export function SceneLighting({ sun, tier }: SceneLightingProps) {
                 ref={sun}
                 color="#fff4e0"
                 intensity={2.4}
-                position={[8, 18, 6]}
+                position={SUN_OFFSET}
                 castShadow={castShadow}
                 shadow-bias={-0.0006}
                 shadow-normalBias={0.02}
-                shadow-camera-left={-SHADOW_HALF_WIDTH}
-                shadow-camera-right={SHADOW_HALF_WIDTH}
-                shadow-camera-top={SHADOW_HALF_HEIGHT}
-                shadow-camera-bottom={-SHADOW_HALF_HEIGHT}
                 shadow-camera-near={1}
                 shadow-camera-far={70}
             />

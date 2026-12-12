@@ -15,4 +15,4 @@ Read `docs/FEATURES.md` and follow `.claude/rules/04-workflow.md`.
 
 ## Commands
 
-`npm run dev` · `npm run build` · `npm run lint` · `npx tsc --noEmit` · `npm run format`
+`npm run dev` · `npm run build` · `npm run lint` · `npx tsc --noEmit` · `npm run format` · `npm run perf` (performance budgets; needs the dev server)

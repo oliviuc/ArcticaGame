@@ -63,6 +63,24 @@ body {
     inset: 0;
 }
 
+/* Performance read-out (`?perf`): numbers for checking a device, under everything else. */
+.perf-readout {
+    position: absolute;
+    left: 50%;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    white-space: nowrap;
+    z-index: 5;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: rgb(6 18 31 / 0.6);
+    color: #fff;
+    font:
+        600 11px/1.3 ui-monospace,
+        monospace;
+    pointer-events: none;
+}
+
 .loading-screen {
     position: absolute;
     inset: 0;
@@ -262,12 +280,21 @@ body {
     -webkit-backdrop-filter: blur(4px) saturate(1.15);
     backdrop-filter: blur(4px) saturate(1.15);
     opacity: 0;
-    transition: opacity 200ms ease;
+    /* Hidden, not just transparent, while closed: a backdrop filter over the canvas makes
+       some browsers re-blur the whole game every frame even at zero opacity. */
+    visibility: hidden;
+    transition:
+        opacity 200ms ease,
+        visibility 0s linear 200ms;
 }
 
 .game-menu.is-open .game-menu__backdrop {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
+    transition:
+        opacity 200ms ease,
+        visibility 0s;
 }
 
 /* Hamburger that folds into an X. */

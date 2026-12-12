@@ -24,6 +24,7 @@ Test what the change touches, not the whole game: full runs are slow and expensi
 
 - **Unit tests:** run only the changed feature's tests and the tests of code that imports it (`npx vitest run src/game/features/<feature> src/game/content`). Content or balance changes also run `content.test.ts` and `src/game/root/level1.playthrough.test.ts`.
 - **Browser tests:** run only the specs or cases that cover the change (`npx playwright test -g "<case name>"`). Run the whole e2e suite only for changes that cross features (store shape, game loop, root, HUD layout), or when asked.
+- **Performance checks:** run `npm run perf` (needs `npm run dev`, about two minutes) when a change touches rendering, materials, lighting, the frame loop or per-frame code. It fails when a budget in `docs/PERFORMANCE.md` is exceeded.
 - **Visual checks:** one or two targeted screenshots of the changed thing, set up directly through the dev-only `window.__arcticGame` handle (set the state, place the player beside it) instead of playing up to it. Crop to the area that changed.
 - Don't repeat a run whose inputs haven't changed since it last passed. Say which checks were skipped as out of scope.
 - Docs are updated in the same change (`docs/FEATURES.md` for any public API change) and obsolete code is removed.

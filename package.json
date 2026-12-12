@@ -12,6 +12,7 @@
         "format:check": "prettier --check .",
         "test": "vitest run",
         "test:e2e": "playwright test",
+        "perf": "playwright test -c playwright.perf.config.ts",
         "assets": "node scripts/build-assets.mjs"
     },
     "dependencies": {
