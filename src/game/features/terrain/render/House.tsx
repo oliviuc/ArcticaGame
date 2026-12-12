@@ -6,7 +6,9 @@ import type { Group } from "three";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MergedProps, type PropPiece } from "@/game/core/render/models/MergedProps";
 import { popScale } from "@/game/core/render/motion/popIn";
-import { REVEAL, type RevealClock } from "@/game/features/terrain/render/reveal/mapReveal";
+import { applySquash } from "@/game/core/render/motion/squash";
+import { leavingSize, MAP_TRANSITION } from "@/game/features/terrain/mapTransition";
+import type { RevealClock } from "@/game/features/terrain/render/reveal/useMapReveal";
 
 /** Holiday-kit tiles are 2.5 m after normalisation. */
 const TILE = 2.5;
@@ -137,30 +139,42 @@ const HOUSES: { readonly [L in MapLevel]: readonly PropPiece[] } = {
     2: buildHouse(2),
 };
 
-/** The house's squash and stretch as it springs up, at `t` 0..1 of its pop. */
-function springHouse(group: Group, t: number): void {
-    // Never quite flat: a zero scale would leave the see-through test nothing to invert.
-    const up = Math.max(popScale(t), 0.02);
-    // Wide while low, a little narrow while it shoots past its height.
-    const wide = 1 + (1 - up) * 0.35;
-    group.scale.set(wide, up, wide);
+/** How big the house is `clock.elapsed` seconds into the map's transition. */
+function houseSize(clock: RevealClock, center: { x: number; z: number }, leaving: boolean) {
+    if (!leaving) {
+        // The first thing of the new map, at the start of the placing.
+        return popScale((clock.elapsed - MAP_TRANSITION.placeStart) / MAP_TRANSITION.house);
+    }
+    const distance = Math.hypot(center.x - clock.originX, center.z - clock.originZ);
+    return leavingSize(clock.elapsed, distance, clock.leaveReach);
 }
 
 /**
  * The settlement's main building at the top of the map: a hut, upgraded to a log cabin with the
  * map. Merged into a few draw calls; see-through around the player when they walk behind it.
- * Upgraded, it springs up out of a squashed heap (the reveal, mapReveal.ts).
+ * When the map grows the hut squashes away into the ground (`leaving`), and once the ground is
+ * clear the cabin springs up out of a squashed heap (mapTransition.ts).
  */
-export function House({ level, reveal }: { level: MapLevel; reveal: RevealClock }) {
+export function House({
+    level,
+    reveal,
+    leaving = false,
+}: {
+    level: MapLevel;
+    reveal: RevealClock;
+    leaving?: boolean;
+}) {
     const group = useRef<Group>(null);
     const { center } = MAP_LEVELS[level].house;
     useFrame(() => {
-        if (group.current) springHouse(group.current, reveal.elapsed / REVEAL.house);
+        if (group.current) applySquash(group.current, houseSize(reveal, center, leaving));
     });
     return (
-        <group ref={group} position={[center.x, 0, center.z]}>
-            <group position={[-center.x, 0, -center.z]}>
-                <MergedProps pieces={HOUSES[level]} seeThrough />
+        <group position={[center.x, 0, center.z]}>
+            <group ref={group}>
+                <group position={[-center.x, 0, -center.z]}>
+                    <MergedProps pieces={HOUSES[level]} seeThrough />
+                </group>
             </group>
         </group>
     );

@@ -16,7 +16,10 @@ import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { showInstances } from "@/game/core/render/instancing/instances";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
-import type { SceneProps } from "@/game/state/game";
+import { createSquashMove, type SquashMove } from "@/game/core/render/motion/squash";
+import { isCustomerAtMarket } from "@/game/features/customers";
+import { moveInPlace, moveWithMarket } from "@/game/features/terrain";
+import type { Game, SceneProps } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
 
 /** Customer looks, picked by pool slot so variety needs no extra models in memory. */
@@ -66,11 +69,35 @@ function OrderBubble({ customer }: { customer: CustomerEntity }) {
     );
 }
 
-function Customer({ clock, customer }: Pick<SceneProps, "clock"> & { customer: CustomerEntity }) {
+/**
+ * Where a customer shows: where they walk. While the map grows and the market moves, the crowd
+ * squashes away with the old market and springs up with the new one; those at it (who moved
+ * with it) show at its old place until then, the others where they walk.
+ */
+function placeCustomer(
+    game: Game,
+    customer: CustomerEntity,
+    alpha: number,
+    pose: GroundPose,
+    move: SquashMove,
+): void {
+    interpolateMover(customer, alpha, pose);
+    if (!isCustomerAtMarket(customer)) {
+        moveInPlace(game, alpha, pose.x, pose.z, move);
+        return;
+    }
+    moveWithMarket(game, alpha, pose.x, pose.z, move);
+    pose.x += move.offsetX;
+    pose.z += move.offsetZ;
+}
+
+function Customer({ game, clock, customer }: SceneProps & { customer: CustomerEntity }) {
+    const move = useMemo(() => createSquashMove(), []);
     const pose = (out: CharacterPose) => {
         out.visible = customer.phase !== "inactive";
         if (!out.visible) return;
-        interpolateMover(customer, clock.alpha, out);
+        placeCustomer(game, customer, clock.alpha, out, move);
+        out.size = move.size;
         out.animation = isMoving(customer) ? "walk" : "idle";
     };
     return (
@@ -86,20 +113,24 @@ function Customer({ clock, customer }: Pick<SceneProps, "clock"> & { customer: C
 
 const SHADOW_RADIUS = 0.42;
 
-function drawShadows(
-    mesh: InstancedMesh,
-    slots: readonly CustomerEntity[],
-    alpha: number,
-    pose: GroundPose,
-    matrix: Matrix4,
-    flat: Matrix4,
-): void {
+interface ShadowScratch {
+    readonly pose: GroundPose;
+    readonly move: SquashMove;
+    readonly matrix: Matrix4;
+    readonly flat: Matrix4;
+    readonly scale: Matrix4;
+}
+
+function drawShadows(game: Game, mesh: InstancedMesh, alpha: number, s: ShadowScratch): void {
     let count = 0;
-    for (const customer of slots) {
+    for (const customer of game.world.customers.slots) {
         if (customer.phase === "inactive") continue;
-        interpolateMover(customer, alpha, pose);
+        placeCustomer(game, customer, alpha, s.pose, s.move);
+        if (s.move.size <= 0.01) continue;
         const y = GROUND_MARKER.height.pad;
-        mesh.setMatrixAt(count++, matrix.makeTranslation(pose.x, y, pose.z).multiply(flat));
+        const size = Math.min(s.move.size, 1);
+        s.matrix.makeTranslation(s.pose.x, y, s.pose.z).multiply(s.flat);
+        mesh.setMatrixAt(count++, s.matrix.multiply(s.scale.makeScale(size, size, 1)));
     }
     showInstances(mesh, count);
 }
@@ -112,16 +143,18 @@ function CustomerShadows({ game, clock }: SceneProps) {
     const ref = useRef<InstancedMesh>(null);
     const slots = game.world.customers.slots;
     const scratch = useMemo(
-        () => ({
+        (): ShadowScratch => ({
             pose: { x: 0, z: 0, heading: 0 },
+            move: createSquashMove(),
             matrix: new Matrix4(),
             flat: new Matrix4().makeRotationX(-Math.PI / 2),
+            scale: new Matrix4(),
         }),
         [],
     );
     useFrame(() => {
         const mesh = ref.current;
-        if (mesh) drawShadows(mesh, slots, clock.alpha, scratch.pose, scratch.matrix, scratch.flat);
+        if (mesh) drawShadows(game, mesh, clock.alpha, scratch);
     });
     return (
         <instancedMesh ref={ref} args={[undefined, undefined, slots.length]} frustumCulled={false}>
@@ -137,7 +170,7 @@ export function Customers({ game, clock }: SceneProps) {
         <group>
             <CustomerShadows game={game} clock={clock} />
             {game.world.customers.slots.map((customer) => (
-                <Customer key={customer.slot} clock={clock} customer={customer} />
+                <Customer key={customer.slot} game={game} clock={clock} customer={customer} />
             ))}
         </group>
     );

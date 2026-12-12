@@ -17,7 +17,8 @@ import type { MapLevel } from "@/game/content/mapLevels";
 import { hashNoise } from "@/game/core/random/hashNoise";
 import { paintGeometry } from "@/game/core/render/models/paintGeometry";
 import { layoutBushes, type Bush } from "./bushLayout";
-import { REVEAL_IDLE, type RevealClock } from "@/game/features/terrain/render/reveal/mapReveal";
+import { MAP_TRANSITION_SECONDS } from "@/game/features/terrain/mapTransition";
+import type { RevealClock } from "@/game/features/terrain/render/reveal/useMapReveal";
 import { applyReveal } from "@/game/features/terrain/render/reveal/revealMaterial";
 
 const COLORS = {
@@ -117,16 +118,16 @@ function addBush(parts: BufferGeometry[], bush: Bush, index: number): void {
 
 /**
  * Berry bushes along the inside of the fence: one merged mesh per level. They spring up with
- * the reveal's wave when the map grows (the smaller map's sink away ahead of it).
+ * the map's transition when it grows, once the smaller map's have squashed away (`leaving`).
  */
 export function Bushes({
     level,
     reveal,
-    sink = false,
+    leaving = false,
 }: {
     level: MapLevel;
     reveal: RevealClock;
-    sink?: boolean;
+    leaving?: boolean;
 }) {
     const geometry = useMemo(() => {
         const parts: BufferGeometry[] = [];
@@ -143,14 +144,14 @@ export function Bushes({
             roughness: 0.9,
             flatShading: true,
         });
-        applyReveal(leaves, sink);
+        applyReveal(leaves, leaving);
         return leaves;
-    }, [sink]);
+    }, [leaving]);
     useEffect(() => () => material.dispose(), [material]);
     // Its shadow can't follow the bushes as they grow, so it casts none until they stand.
     const mesh = useRef<Mesh>(null);
     useFrame(() => {
-        if (mesh.current) mesh.current.castShadow = reveal.elapsed >= REVEAL_IDLE;
+        if (mesh.current) mesh.current.castShadow = reveal.elapsed >= MAP_TRANSITION_SECONDS;
     });
     return <mesh ref={mesh} geometry={geometry} material={material} castShadow />;
 }

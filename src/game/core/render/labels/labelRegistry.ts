@@ -106,6 +106,18 @@ export function bindLabelElement(id: number, element: LabelElement | null): void
     target.z = NaN;
 }
 
+/**
+ * A label whose anchor is squashed lower than this (its world height scale: something it
+ * belongs to going away or still springing up) is hidden until what it belongs to stands.
+ */
+const MIN_ANCHOR_HEIGHT_SCALE = 0.6;
+
+/** The anchor's world height scale: the length of its world matrix's y axis. */
+function heightScale(anchor: Object3D): number {
+    const e = anchor.matrixWorld.elements;
+    return Math.hypot(e[4] ?? 0, e[5] ?? 0, e[6] ?? 0);
+}
+
 /** Positions closer than this (CSS pixels) to what is written are left alone. */
 const EPSILON = 0.001;
 
@@ -136,6 +148,10 @@ export function projectLabels(camera: Camera, width: number, height: number): vo
             continue;
         }
         target.anchor.updateWorldMatrix(true, false);
+        if (heightScale(target.anchor) < MIN_ANCHOR_HEIGHT_SCALE) {
+            hide(target, element);
+            continue;
+        }
         point.setFromMatrixPosition(target.anchor.matrixWorld);
         const distance = point.distanceTo(eye);
         point.applyMatrix4(camera.matrixWorldInverse);

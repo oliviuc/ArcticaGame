@@ -2,43 +2,81 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { playCameraShot } from "@/game/core/render/camera/cameraShot";
-import type { Game } from "@/game/state/game";
 import {
-    advanceReveal,
-    createRevealClock,
-    revealReach,
-    revealSeconds,
-    startReveal,
-    type RevealClock,
-} from "./mapReveal";
+    getMapGrowth,
+    getMapTransitionTime,
+    MAP_TRANSITION_IDLE,
+    MAP_TRANSITION_SECONDS,
+    transitionOrigin,
+    transitionReach,
+} from "@/game/features/terrain/mapTransition";
+import { getMapLevel } from "@/game/features/terrain/terrain";
+import type { Game, RenderClock } from "@/game/state/game";
+import { REVEAL_EFFECTS_SECONDS } from "./RevealEffects";
 import { syncRevealUniforms } from "./revealMaterial";
 
-/** The camera's pull-back over the new map, in seconds (see CameraShot). */
-const SHOT = { easeIn: 1.3, hold: 2.9, easeOut: 1.3 } as const;
+/**
+ * The camera's pull-back over the new map, in seconds (see CameraShot): out while the old map
+ * goes, held while the new one springs up, then back to the player between 3 and 4 s. It
+ * plays to the end whatever the player does.
+ */
+const SHOT = {
+    easeIn: 1,
+    hold: MAP_TRANSITION_SECONDS - 1,
+    easeOut: 1,
+    skippable: false,
+} as const;
 /** Extra ground kept in view either side of the settlement, in metres. */
 const SHOT_MARGIN = 4;
 
+/** The transition's time and where its ripples run from, read once per frame by the terrain. */
+export interface RevealClock {
+    /** Seconds since the map grew (MAP_TRANSITION_IDLE when it has not). */
+    elapsed: number;
+    originX: number;
+    originZ: number;
+    /** How far the old map's and the new map's pieces stand from the origin, in metres. */
+    leaveReach: number;
+    arriveReach: number;
+}
+
 export interface MapReveal {
     readonly clock: RevealClock;
-    /** The level the map grew from, while the reveal plays; null otherwise. */
+    /** The level the map grew from, while the transition (and its effects) play; null otherwise. */
     readonly from: MapLevel | null;
 }
 
+function createRevealClock(): RevealClock {
+    return { elapsed: MAP_TRANSITION_IDLE, originX: 0, originZ: 0, leaveReach: 1, arriveReach: 1 };
+}
+
+/** Reads the transition's time and where its ripples run from, `alpha` into the step. */
+function readRevealClock(clock: RevealClock, game: Game, alpha: number): void {
+    clock.elapsed = getMapTransitionTime(game, alpha);
+    const growth = getMapGrowth(game);
+    if (!growth) return;
+    const level = getMapLevel(game.store.getState());
+    const origin = transitionOrigin(level);
+    clock.originX = origin.x;
+    clock.originZ = origin.z;
+    clock.leaveReach = transitionReach(growth.from, origin);
+    clock.arriveReach = transitionReach(level, origin);
+}
+
 /**
- * Plays the reveal whenever the map grows: starts the clock and the camera's pull-back over
- * the bigger settlement, and ends it once everything has settled. A map loaded already big
- * never plays it.
+ * Follows the map transition (mapTransition.ts, timed by the simulation's clock) for the
+ * terrain's pieces: the clock and shader uniforms each frame, the camera's pull-back over the
+ * bigger settlement when the map grows, and which level it grew from until everything has
+ * settled. A map loaded already big never plays it.
  */
-export function useMapReveal(game: Game): MapReveal {
+export function useMapReveal(game: Game, render: RenderClock): MapReveal {
     const [clock] = useState(createRevealClock);
-    const [reveal, setReveal] = useState<{ from: MapLevel; seconds: number } | null>(null);
+    const [from, setFrom] = useState<MapLevel | null>(null);
 
     useEffect(
         () =>
             game.events.on("mapExpanded", ({ from, level }) => {
-                startReveal(clock, level);
-                syncRevealUniforms(clock);
-                setReveal({ from, seconds: revealSeconds(revealReach(level)) });
+                setFrom(from);
                 const { center, halfWidth } = MAP_LEVELS[level].settlement;
                 playCameraShot({
                     x: center.x,
@@ -47,14 +85,14 @@ export function useMapReveal(game: Game): MapReveal {
                     ...SHOT,
                 });
             }),
-        [game, clock],
+        [game],
     );
 
-    useFrame((_, delta) => {
-        if (!reveal) return;
-        if (!advanceReveal(clock, delta, reveal.seconds)) setReveal(null);
+    useFrame(() => {
+        readRevealClock(clock, game, render.alpha);
         syncRevealUniforms(clock);
+        if (from !== null && clock.elapsed > REVEAL_EFFECTS_SECONDS) setFrom(null);
     });
 
-    return { clock, from: reveal?.from ?? null };
+    return { clock, from };
 }

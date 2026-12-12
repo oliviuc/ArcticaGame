@@ -33,7 +33,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
 
     return (
         <>
-            <Terrain game={game} />
+            <Terrain game={game} clock={clock} />
             <FishingSpots game={game} clock={clock} />
             <TreeRings game={game} clock={clock} />
             <StorageYard game={game} clock={clock} />

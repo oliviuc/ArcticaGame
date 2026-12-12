@@ -93,6 +93,13 @@ export function hireWorker(game: Game, worker: WorkerId): Result<"already_hired"
     return OK;
 }
 
+/** Whether a worker is at the market (a salesperson behind or restocking a counter), and so moves with it. */
+export function isWorkerAtMarket(entity: WorkerEntity): boolean {
+    return (
+        entity.kind === "seller" && (entity.phase === "selling" || entity.phase === "restocking")
+    );
+}
+
 /**
  * The map grew from `from` and the market moved: salespeople behind their
  * counters move with it, and those on their way back to it head for where it stands now.
@@ -104,7 +111,7 @@ export function moveSellersWithMarket(game: Game, from: MapLevel): void {
     for (const entity of game.world.staff.workers) {
         const def = WORKERS[entity.id];
         if (entity.kind !== "seller" || def.type !== "salesperson") continue;
-        if (entity.phase === "selling" || entity.phase === "restocking") {
+        if (isWorkerAtMarket(entity)) {
             entity.x += to.x - was.x;
             entity.prevX += to.x - was.x;
             entity.z += to.z - was.z;

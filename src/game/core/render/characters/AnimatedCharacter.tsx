@@ -13,6 +13,7 @@ import {
 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { skipMatricesWhileHidden } from "./hiddenSubtree";
+import { squashScale } from "@/game/core/render/motion/squash";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import {
     useCharacterGltf,
@@ -31,6 +32,12 @@ export interface CharacterPose {
     animation: CharacterAnimation;
     /** Shows what the character holds in its right hand (`rightHand`). */
     holding: boolean;
+    /**
+     * 1 as built; below it the character squashes into the ground about its feet, gone at 0
+     * (`applySquash`: the map growing moves the market's people this way). Reset to 1 before
+     * every `pose` call, so only an owner that squashes sets it.
+     */
+    size: number;
 }
 
 interface AnimatedCharacterProps {
@@ -130,6 +137,7 @@ export function AnimatedCharacter({
         visible: true,
         animation: "idle",
         holding: false,
+        size: 1,
     });
 
     /** Fades from the animation playing to `name`; false if the rig has no such clip. */
@@ -149,6 +157,7 @@ export function AnimatedCharacter({
         const g = group.current;
         if (!g) return;
         const p = state.current;
+        p.size = 1;
         pose(p);
         if (!p.visible) {
             // A hidden character (a free pool slot) animates nothing until it is shown again.
@@ -163,6 +172,7 @@ export function AnimatedCharacter({
         g.visible = true;
         g.position.set(p.x, easeTowards(g.position.y, p.y, delta), p.z);
         g.rotation.y = p.heading;
+        squashScale(g, p.size);
         if (hand.current) hand.current.visible = p.holding;
         if (p.animation !== currentName.current) play(p.animation);
         mixer.update(delta);

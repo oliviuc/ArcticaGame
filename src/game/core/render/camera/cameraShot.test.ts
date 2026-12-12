@@ -30,6 +30,14 @@ describe("camera shot", () => {
         expect(leaving.at(-1)).toBe(0);
     });
 
+    it("plays an unskippable shot to the end even while the player walks", () => {
+        playCameraShot({ ...SHOT, skippable: false });
+        run(1);
+        expect(run(1.9, true).every((w) => w === 1)).toBe(true);
+        const leaving = run(1.2, true);
+        expect(leaving.at(-1)).toBe(0);
+    });
+
     it("is idle with no shot playing", () => {
         expect(stepCameraShot(0.1, false)).toBe(0);
     });

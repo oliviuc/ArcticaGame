@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { BALANCE } from "@/game/content/balance";
 import {
     WORKER_IDS,
@@ -22,7 +23,14 @@ import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/stacks/resourceV
 import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
-import { getWorkerEntity, getWorkerStatus, type WorkerStatus } from "@/game/features/staff";
+import { createSquashMove } from "@/game/core/render/motion/squash";
+import {
+    getWorkerEntity,
+    getWorkerStatus,
+    isWorkerAtMarket,
+    type WorkerStatus,
+} from "@/game/features/staff";
+import { moveWithMarket } from "@/game/features/terrain";
 import { SIT_LIFT } from "./FishermanChairs";
 import { CAMP_SEAT_LIFT } from "./lumberCampGeometry";
 import type { Game, SceneProps } from "@/game/state/game";
@@ -93,11 +101,19 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     const def = WORKERS[worker];
     const capacity = workerCapacity(worker);
     const inventory = workerInventoryId(worker);
+    const move = useMemo(() => createSquashMove(), []);
     const pose = (out: CharacterPose) => {
         const entity = getWorkerEntity(game, worker);
         out.visible = entity !== undefined;
         if (!entity) return;
         interpolateMover(entity, clock.alpha, out);
+        if (isWorkerAtMarket(entity)) {
+            // While the map grows, goes and comes back with the market's counters.
+            moveWithMarket(game, clock.alpha, out.x, out.z, move);
+            out.x += move.offsetX;
+            out.z += move.offsetZ;
+            out.size = move.size;
+        }
         out.y = seatLift(entity);
         out.animation = animationFor(entity);
         out.holding = entity.kind === "chopper" && entity.phase === "chopping";

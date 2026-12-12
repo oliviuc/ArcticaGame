@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import { getMapLevel } from "@/game/features/terrain";
+import { getMapLevel, moveWithMap } from "@/game/features/terrain";
 import type { Group } from "three";
 import { useStore } from "zustand";
 import { BOOTHS, type BoothId } from "@/game/content/buildings";
@@ -28,7 +28,9 @@ import {
     isPurchaseAvailable,
 } from "@/game/features/purchases";
 import type { SceneProps } from "@/game/state/game";
+import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import { LumberYardSite } from "./LumberYardSite";
+import { PAD_PLACES } from "./purchasePlaces";
 import {
     BOOTH_PLATE_ICON,
     BUILD_PLATE_ICON,
@@ -56,7 +58,11 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
     }
 }
 
-function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase: PurchaseId }) {
+/**
+ * A purchase's pay plate. When the map grows, a plate that moves (with the market) squashes
+ * away and springs up at its new place, and one the bigger map opens springs up with it.
+ */
+function PurchasePlate({ game, clock, purchase }: SceneProps & { purchase: PurchaseId }) {
     const def = PURCHASES[purchase];
     const read = (view: PayPlateView) => {
         const state = game.store.getState();
@@ -75,15 +81,21 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
     const plate = def.materials ? MATERIALS_PLATE : PURCHASE_PLATE;
     const position = purchasePosition(useStore(game.store, getMapLevel), purchase);
     return (
-        <PayPlate
+        <SquashGroup
             x={position.x}
             z={position.z}
-            width={plate.width}
-            depth={plate.depth}
-            icon={plateIconOf(purchase)}
-            upgrade={def.effect.kind === "expand"}
-            read={read}
-        />
+            move={(out) => moveWithMap(game, clock.alpha, PAD_PLACES[purchase], out)}
+        >
+            <PayPlate
+                x={0}
+                z={0}
+                width={plate.width}
+                depth={plate.depth}
+                icon={plateIconOf(purchase)}
+                upgrade={def.effect.kind === "expand"}
+                read={read}
+            />
+        </SquashGroup>
     );
 }
 
@@ -91,7 +103,7 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
  * Lumber and a sign on empty booth plots, so future booths are visible before they unlock (those
  * of a later map level only once the map has grown).
  */
-function BoothSite({ game, purchase, booth }: SiteProps) {
+function BoothSite({ game, clock, purchase, booth }: SiteProps) {
     const position = purchasePosition(useStore(game.store, getMapLevel), purchase);
     const group = useRef<Group>(null);
     useFrame(() => {
@@ -101,44 +113,50 @@ function BoothSite({ game, purchase, booth }: SiteProps) {
             !isBoothBuilt(state, booth) && state.terrain.level >= BOOTHS[booth].level;
     });
     return (
-        <group ref={group} position={[position.x, 0, position.z]}>
-            <Prop id="resource-planks" position={[-1.6, 0, -0.6]} rotation-y={0.4} />
-            <Prop id="resource-wood" position={[1.7, 0, -0.5]} rotation-y={-0.3} />
-            <Prop id="signpost-single" position={[1.9, 0, 0.6]} rotation-y={-0.5} />
-            <mesh position={[0, 0.015, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-                <planeGeometry args={[3.2, 2]} />
-                <meshStandardMaterial color={SITE_GROUND} roughness={1} />
-            </mesh>
-        </group>
+        <SquashGroup
+            x={position.x}
+            z={position.z}
+            move={(out) => moveWithMap(game, clock.alpha, PAD_PLACES[purchase], out)}
+        >
+            <group ref={group}>
+                <Prop id="resource-planks" position={[-1.6, 0, -0.6]} rotation-y={0.4} />
+                <Prop id="resource-wood" position={[1.7, 0, -0.5]} rotation-y={-0.3} />
+                <Prop id="signpost-single" position={[1.9, 0, 0.6]} rotation-y={-0.5} />
+                <mesh position={[0, 0.015, 0]} rotation-x={-Math.PI / 2} receiveShadow>
+                    <planeGeometry args={[3.2, 2]} />
+                    <meshStandardMaterial color={SITE_GROUND} roughness={1} />
+                </mesh>
+            </group>
+        </SquashGroup>
     );
 }
 
-interface SiteProps extends Pick<SceneProps, "game"> {
+interface SiteProps extends SceneProps {
     readonly purchase: PurchaseId;
     readonly booth: BoothId;
 }
 
 /** What stands on a purchase's plot before it is built, if anything. */
-function ConstructionSite({ game, purchase }: Pick<SiteProps, "game" | "purchase">) {
+function ConstructionSite({ game, clock, purchase }: Omit<SiteProps, "booth">) {
     const effect = PURCHASES[purchase].effect;
     switch (effect.kind) {
         case "build":
-            return <BoothSite game={game} purchase={purchase} booth={effect.booth} />;
+            return <BoothSite game={game} clock={clock} purchase={purchase} booth={effect.booth} />;
         case "construct":
-            return <LumberYardSite game={game} purchase={purchase} />;
+            return <LumberYardSite game={game} clock={clock} purchase={purchase} />;
         default:
             return null;
     }
 }
 
 /** In-world shop: a pay plate per available purchase, with an icon for what it buys and the price due. */
-export function PurchasePads({ game }: SceneProps) {
+export function PurchasePads({ game, clock }: SceneProps) {
     return (
         <group>
             {PURCHASE_IDS.map((purchase) => (
                 <group key={purchase}>
-                    <ConstructionSite game={game} purchase={purchase} />
-                    <PurchasePlate game={game} purchase={purchase} />
+                    <ConstructionSite game={game} clock={clock} purchase={purchase} />
+                    <PurchasePlate game={game} clock={clock} purchase={purchase} />
                 </group>
             ))}
         </group>

@@ -3,6 +3,7 @@ export {
     createCustomersWorld,
     customersSystem,
     getServeProgress,
+    isCustomerAtMarket,
     isBoothServing,
     moveCustomersWithMarket,
 } from "./customers";

@@ -24,3 +24,23 @@ export {
 } from "./forestState";
 export type { Tree } from "./forest";
 export { getGateFrames, type GateFrame } from "./mapShapes";
+export {
+    arrivingAt,
+    arrivingSize,
+    followingSize,
+    getMapGrowth,
+    getMapTransitionTime,
+    goneAt,
+    isMapTransitionPlaying,
+    leavingAt,
+    leavingSize,
+    MAP_TRANSITION,
+    MAP_TRANSITION_IDLE,
+    MAP_TRANSITION_SECONDS,
+    moveInPlace,
+    moveWithMap,
+    moveWithMarket,
+    transitionOrigin,
+    transitionReach,
+    type MapPlaces,
+} from "./mapTransition";

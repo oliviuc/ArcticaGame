@@ -17,6 +17,7 @@ import type { Point } from "@/game/core/math/vec2";
 import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
 import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
 import { getTutorialTarget } from "@/game/features/tutorial";
+import { isMapTransitionPlaying } from "@/game/features/terrain";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import type { SceneProps } from "@/game/state/game";
 import { createChevronGeometry, createMarkerGeometry, createPulseGeometry } from "./guideShapes";
@@ -222,7 +223,8 @@ function updateGuide(guide: Guide, target: Point | null, px: number, pz: number,
 /**
  * The tutorial's only guidance, no words: a trail of chunky chevrons flowing from the player's
  * feet towards where to go next, with a shine running along it, and a bouncing, spinning arrow
- * over the spot with rings pulsing out under it. Gone once the tutorial is done.
+ * over the spot with rings pulsing out under it. Gone once the tutorial is done, and while the
+ * map grows.
  */
 export function GuideArrow({ game, clock }: SceneProps) {
     const player = useMemo<GroundPose>(() => ({ x: 0, z: 0, heading: 0 }), []);
@@ -230,7 +232,8 @@ export function GuideArrow({ game, clock }: SceneProps) {
     useEffect(() => () => guide.dispose(), [guide]);
 
     useFrame(({ clock: time }) => {
-        const target = getTutorialTarget(game);
+        // Nothing to point at while the map grows: what it points at is still springing up.
+        const target = isMapTransitionPlaying(game, clock.alpha) ? null : getTutorialTarget(game);
         const { x, z } = interpolateMover(game.world.player, clock.alpha, player);
         updateGuide(guide, target, x, z, time.elapsedTime);
     });

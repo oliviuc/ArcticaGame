@@ -14,6 +14,8 @@ export interface CameraShot {
     readonly easeIn: number;
     readonly hold: number;
     readonly easeOut: number;
+    /** False: plays to the end, whatever the player does (the map growing). Default true. */
+    readonly skippable?: boolean;
 }
 
 const current: { shot: CameraShot | null; age: number } = { shot: null, age: 0 };
@@ -37,13 +39,14 @@ function smootherstep(t: number): number {
 /**
  * Advances the shot by `delta` seconds and returns how far the camera is into it: 0 (on the
  * player) to 1 (the shot's framing). `cut` (the player started walking) skips to easing back
- * from wherever it is, so the camera never keeps them waiting.
+ * from wherever it is, so the camera never keeps them waiting, unless the shot is not
+ * `skippable`.
  */
 export function stepCameraShot(delta: number, cut: boolean): number {
     const { shot } = current;
     if (!shot) return 0;
     const leaving = shot.easeIn + shot.hold;
-    if (cut && current.age < leaving) {
+    if (cut && shot.skippable !== false && current.age < leaving) {
         // Ease back from the current weight instead of jumping.
         const weight = current.age < shot.easeIn ? smootherstep(current.age / shot.easeIn) : 1;
         current.age = leaving + (1 - weight) * shot.easeOut;

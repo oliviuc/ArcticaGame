@@ -5,21 +5,23 @@ import { useEffect, useMemo, useRef } from "react";
 import { MeshBasicMaterial, MeshStandardMaterial, type Mesh } from "three";
 import type { MapLevel } from "@/game/content/mapLevels";
 import { buildFenceGeometry, FENCE_COLORS } from "./fenceGeometry";
-import { REVEAL_IDLE, type RevealClock } from "@/game/features/terrain/render/reveal/mapReveal";
+import { MAP_TRANSITION_SECONDS } from "@/game/features/terrain/mapTransition";
+import type { RevealClock } from "@/game/features/terrain/render/reveal/useMapReveal";
 import { applyReveal } from "@/game/features/terrain/render/reveal/revealMaterial";
 
 interface FenceProps {
     readonly level: MapLevel;
     readonly reveal: RevealClock;
-    /** The smaller map's fence, going away while the reveal plays. */
-    readonly sink?: boolean;
+    /** The smaller map's fence, squashing away while the map's transition clears the ground. */
+    readonly leaving?: boolean;
 }
 
 /**
  * The palisade around the settlement at `level`, with its lanterns and open gates. When the map
- * grows, its stakes spring up with the reveal's wave (the old fence sinks away ahead of it).
+ * grows, the old fence's stakes squash away and, once the ground is clear, the new ones spring up
+ * (mapTransition.ts).
  */
-export function Fence({ level, reveal, sink = false }: FenceProps) {
+export function Fence({ level, reveal, leaving = false }: FenceProps) {
     const { wood, glow } = useMemo(() => buildFenceGeometry(level), [level]);
     const materials = useMemo(() => {
         const woodMaterial = new MeshStandardMaterial({
@@ -31,10 +33,10 @@ export function Fence({ level, reveal, sink = false }: FenceProps) {
             color: FENCE_COLORS.lanternLight,
             toneMapped: false,
         });
-        applyReveal(woodMaterial, sink);
-        applyReveal(glowMaterial, sink);
+        applyReveal(woodMaterial, leaving);
+        applyReveal(glowMaterial, leaving);
         return { wood: woodMaterial, glow: glowMaterial };
-    }, [sink]);
+    }, [leaving]);
     useEffect(
         () => () => {
             wood.dispose();
@@ -52,7 +54,8 @@ export function Fence({ level, reveal, sink = false }: FenceProps) {
     // Its shadow can't follow the stakes as they grow, so it casts none until they stand.
     const woodMesh = useRef<Mesh>(null);
     useFrame(() => {
-        if (woodMesh.current) woodMesh.current.castShadow = reveal.elapsed >= REVEAL_IDLE;
+        if (woodMesh.current)
+            woodMesh.current.castShadow = reveal.elapsed >= MAP_TRANSITION_SECONDS;
     });
     return (
         <group>

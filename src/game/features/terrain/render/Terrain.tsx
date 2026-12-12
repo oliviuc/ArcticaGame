@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { type BufferGeometry, Path, Shape, ShapeGeometry, Vector2 } from "three";
+import {
+    type BufferGeometry,
+    MeshStandardMaterial,
+    Path,
+    Shape,
+    ShapeGeometry,
+    Vector2,
+} from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useStore } from "zustand";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
@@ -20,7 +27,9 @@ import { Pond } from "@/game/features/terrain/render/pond/Pond";
 import { POND_SHORE } from "@/game/features/terrain/render/pond/pondVisuals";
 import { createRibbonGeometry } from "./ribbonGeometry";
 import { RevealEffects } from "@/game/features/terrain/render/reveal/RevealEffects";
+import { RevealFlights } from "@/game/features/terrain/render/reveal/RevealFlights";
 import { RevealProps } from "@/game/features/terrain/render/reveal/RevealProps";
+import { applyRevealFade } from "@/game/features/terrain/render/reveal/revealMaterial";
 import { Plaza } from "@/game/features/terrain/render/plaza/Plaza";
 import { BOUNDARY_WALLS, DECOR, DECOR_BY_LEVEL, WALL_ROCKS } from "./sceneryLayout";
 import { useMapReveal } from "@/game/features/terrain/render/reveal/useMapReveal";
@@ -85,11 +94,73 @@ function createForestPaths(level: MapLevel): BufferGeometry | null {
     return paths.length > 0 ? merged(paths) : null;
 }
 
+type GroundTextures = ReturnType<typeof createSnowTextures>;
+
 /**
- * Textured snow; pale cobbled paths between the buildings, fading into the snow at their edges
- * and under drifts; trodden snow paths out through the side gates into the forest.
+ * Pale cobbled paths between the buildings, fading into the snow at their edges and under
+ * drifts, and trodden snow paths out through the side gates into the forest, at `level`. When
+ * the map grows the old ones fade away and the new ones fade in with its transition's ripple.
  */
-function Ground({ level }: { level: MapLevel }) {
+function Paths({
+    level,
+    snow,
+    cobble,
+    leaving = false,
+}: {
+    level: MapLevel;
+    snow: GroundTextures;
+    cobble: GroundTextures;
+    leaving?: boolean;
+}) {
+    const paths = useMemo(
+        () => merged(pathsFor(level).map((p) => createRibbonGeometry(p))),
+        [level],
+    );
+    const forestPaths = useMemo(() => createForestPaths(level), [level]);
+    const materials = useMemo(() => {
+        const cobbled = new MeshStandardMaterial({
+            map: cobble.map,
+            normalMap: cobble.normalMap,
+            roughness: 0.9,
+            vertexColors: true,
+            transparent: true,
+            depthWrite: false,
+        });
+        const trodden = new MeshStandardMaterial({
+            map: snow.map,
+            normalMap: snow.normalMap,
+            normalScale: SNOW_RELIEF,
+            color: PACKED_SNOW,
+            roughness: 1,
+            vertexColors: true,
+            transparent: true,
+            depthWrite: false,
+        });
+        applyRevealFade(cobbled, leaving);
+        applyRevealFade(trodden, leaving);
+        return { cobbled, trodden };
+    }, [snow, cobble, leaving]);
+    useEffect(() => () => paths.dispose(), [paths]);
+    useEffect(() => () => forestPaths?.dispose(), [forestPaths]);
+    useEffect(
+        () => () => {
+            materials.cobbled.dispose();
+            materials.trodden.dispose();
+        },
+        [materials],
+    );
+    return (
+        <group position-y={PATH_HEIGHT}>
+            {forestPaths && (
+                <mesh geometry={forestPaths} material={materials.trodden} receiveShadow />
+            )}
+            <mesh geometry={paths} material={materials.cobbled} receiveShadow />
+        </group>
+    );
+}
+
+/** Textured snow, and the paths of `level` (and of `from`, going away, while the map grows). */
+function Ground({ level, from }: { level: MapLevel; from: MapLevel | null }) {
     const { snow, cobble, snowSheet } = useMemo(
         () => ({
             snow: createSnowTextures(),
@@ -98,20 +169,13 @@ function Ground({ level }: { level: MapLevel }) {
         }),
         [],
     );
-    const paths = useMemo(
-        () => merged(pathsFor(level).map((p) => createRibbonGeometry(p))),
-        [level],
-    );
-    const forestPaths = useMemo(() => createForestPaths(level), [level]);
     useEffect(
         () => () => {
             for (const t of [snow.map, snow.normalMap, cobble.map, cobble.normalMap]) t.dispose();
             snowSheet.dispose();
-            paths.dispose();
         },
-        [snow, cobble, snowSheet, paths],
+        [snow, cobble, snowSheet],
     );
-    useEffect(() => () => forestPaths?.dispose(), [forestPaths]);
     return (
         <group>
             <mesh geometry={snowSheet} rotation-x={-Math.PI / 2} receiveShadow>
@@ -122,60 +186,41 @@ function Ground({ level }: { level: MapLevel }) {
                     roughness={0.92}
                 />
             </mesh>
-            {forestPaths && (
-                <mesh geometry={forestPaths} position-y={PATH_HEIGHT} receiveShadow>
-                    <meshStandardMaterial
-                        map={snow.map}
-                        normalMap={snow.normalMap}
-                        normalScale={SNOW_RELIEF}
-                        color={PACKED_SNOW}
-                        roughness={1}
-                        vertexColors
-                        transparent
-                        depthWrite={false}
-                    />
-                </mesh>
-            )}
-            <mesh geometry={paths} position-y={PATH_HEIGHT} receiveShadow>
-                <meshStandardMaterial
-                    map={cobble.map}
-                    normalMap={cobble.normalMap}
-                    roughness={0.9}
-                    vertexColors
-                    transparent
-                    depthWrite={false}
-                />
-            </mesh>
+            {from !== null && <Paths level={from} snow={snow} cobble={cobble} leaving />}
+            <Paths level={level} snow={snow} cobble={cobble} />
         </group>
     );
 }
 
 /**
  * Ground, pond, roads, the house, the fence, the forest and rock walls beyond it, and all
- * decoration, at the current map level. When the map grows, plays the reveal: the smaller map's
- * fence, bushes and walls sink away and the bigger one's spring up in a wave from the new house
- * (useMapReveal.ts).
+ * decoration, at the current map level. When the map grows, plays its transition
+ * (mapTransition.ts): first the smaller map's hut, fence, bushes, walls, decoration and paths
+ * squash or fade away, then the bigger one's spring up, all at once (useMapReveal.ts).
  */
-export function Terrain({ game }: Pick<SceneProps, "game">) {
+export function Terrain({ game, clock: render }: SceneProps) {
     const level = useStore(game.store, getMapLevel);
-    const { clock, from } = useMapReveal(game);
+    const { clock, from } = useMapReveal(game, render);
     const { plaza } = MAP_LEVELS[level];
     return (
         <group>
-            <Ground level={level} />
+            <Ground level={level} from={from} />
             <Pond />
             <House level={level} reveal={clock} />
             <Fence level={level} reveal={clock} />
             <Bushes level={level} reveal={clock} />
             {from !== null ? (
                 <>
-                    <Fence level={from} reveal={clock} sink />
-                    <Bushes level={from} reveal={clock} sink />
+                    <House level={from} reveal={clock} leaving />
+                    <Fence level={from} reveal={clock} leaving />
+                    <Bushes level={from} reveal={clock} leaving />
                     <RevealProps pieces={WALL_ROCKS[from]} clock={clock} motion="sink" />
+                    <RevealProps pieces={DECOR_BY_LEVEL[from]} clock={clock} motion="shrink" />
                     <RevealProps pieces={WALL_ROCKS[level]} clock={clock} motion="rise" />
                     <RevealProps pieces={FOREST_TREES[level]} clock={clock} motion="pop" />
                     <RevealProps pieces={DECOR_BY_LEVEL[level]} clock={clock} motion="pop" />
                     <RevealEffects clock={clock} level={level} from={from} />
+                    <RevealFlights clock={clock} level={level} from={from} />
                 </>
             ) : (
                 <>
@@ -187,7 +232,7 @@ export function Terrain({ game }: Pick<SceneProps, "game">) {
                 </>
             )}
             <MergedProps pieces={DECOR} />
-            {plaza && <Plaza key={level} game={game} plaza={plaza} />}
+            {plaza && <Plaza key={level} game={game} clock={render} plaza={plaza} />}
         </group>
     );
 }

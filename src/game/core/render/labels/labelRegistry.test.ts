@@ -95,6 +95,20 @@ describe("world labels", () => {
         behind.remove();
     });
 
+    it("hides a label while what it belongs to is squashed into the ground", () => {
+        const parent = new Object3D();
+        const label = mountLabel(0, 0, -10);
+        parent.add(label.anchor);
+        const camera = createCamera();
+        parent.scale.set(1.3, 0.2, 1.3);
+        projectLabels(camera, WIDTH, HEIGHT);
+        expect(label.element.style.display).toBe("none");
+        parent.scale.set(1, 1, 1);
+        projectLabels(camera, WIDTH, HEIGHT);
+        expect(label.element.style.display).toBe("block");
+        label.remove();
+    });
+
     it("writes nothing while a label stays put", () => {
         const label = mountLabel(0, 0, -10);
         const camera = createCamera();

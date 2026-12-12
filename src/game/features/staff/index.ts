@@ -4,6 +4,7 @@ export {
     getWorkerEntity,
     getWorkerStatus,
     hireWorker,
+    isWorkerAtMarket,
     moveSellersWithMarket,
     restoreWorkers,
     staffSystem,

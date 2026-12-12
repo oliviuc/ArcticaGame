@@ -36,12 +36,13 @@ export function getMapLevel(state: GameState): MapLevel {
 
 /**
  * Grows the map (the house, the fence, the world) to `level`. Never shrinks it. The new level
- * has its own forest, so every tree stands.
+ * has its own forest, so every tree stands. Notes when, for the transition (mapTransition.ts).
  */
 export function expandMap(game: Game, level: MapLevel): Result<ExpandFailure> {
     const from = getMapLevel(game.store.getState());
     if (level <= from) return fail("not_bigger");
     game.store.setState({ terrain: { level } });
+    game.world.terrain.growth = { from, at: game.world.time };
     resetForest(game);
     game.events.emit("mapExpanded", { from, level });
     return OK;
@@ -69,6 +70,7 @@ export function createTerrainWorld(): TerrainWorld {
             boxAround(storage.center.x, storage.center.z, storage.halfWidth, storage.halfDepth),
         ],
         forest: createForestWorld(),
+        growth: null,
     };
 }
 

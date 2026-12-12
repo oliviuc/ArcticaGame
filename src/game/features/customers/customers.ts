@@ -233,6 +233,17 @@ function leaveQueue(game: Game, booth: BoothId): void {
 }
 
 /**
+ * Whether a customer is at the market (in a queue, or on the lanes to and from it), and so
+ * moves with it, rather than out on the road.
+ */
+export function isCustomerAtMarket(customer: CustomerEntity): boolean {
+    if (customer.phase === "inactive") return false;
+    return customer.phase === "leaving"
+        ? customer.routeIndex < EXIT_ROAD_INDEX
+        : customer.phase === "queued" || customer.routeIndex >= APPROACH_LANE_INDEX;
+}
+
+/**
  * The map grew from `from` and the market moved: everyone at it (in a
  * queue, or on the lanes to and from it) moves with it, and whoever is on the road walks on to
  * where their counter stands now.
@@ -244,10 +255,7 @@ export function moveCustomersWithMarket(game: Game, from: MapLevel): void {
     for (const customer of game.world.customers.slots) {
         if (customer.phase === "inactive") continue;
         const leaving = customer.phase === "leaving";
-        const atMarket = leaving
-            ? customer.routeIndex < EXIT_ROAD_INDEX
-            : customer.phase === "queued" || customer.routeIndex >= APPROACH_LANE_INDEX;
-        if (atMarket) {
+        if (isCustomerAtMarket(customer)) {
             customer.x += to.x - was.x;
             customer.prevX += to.x - was.x;
             customer.z += to.z - was.z;

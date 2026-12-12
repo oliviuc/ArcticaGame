@@ -16,7 +16,7 @@ import { CANVAS_FONT } from "@/game/core/render/plates/payPlateCanvas";
 import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
 import type { SeeThroughPart } from "@/game/core/render/seeThrough/seeThrough";
 import { countBuiltBooths, isBoothBuilt } from "@/game/features/marketplace";
-import { getMapLevel } from "@/game/features/terrain";
+import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import {
     createSignBoardGeometry,
@@ -25,6 +25,7 @@ import {
     STALL,
 } from "./marketStallGeometry";
 import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
+import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 
 /** Canvas pixels per metre of sign. */
 const SIGN_PIXELS_PER_METRE = 360;
@@ -71,8 +72,11 @@ function drawSign(canvas: HTMLCanvasElement, label: string): void {
     ctx.fillText(label, w / 2, h * 0.54);
 }
 
-/** One section of the stall per counter; it pops up when its counter is built. */
-function StallSection({ game, booth, parts }: StallSectionProps) {
+/**
+ * One section of the stall per counter; it pops up when its counter is built, and moves with
+ * the market when the map grows.
+ */
+function StallSection({ game, clock, booth, parts }: StallSectionProps) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
     useFrame((_, delta) => {
@@ -82,15 +86,15 @@ function StallSection({ game, booth, parts }: StallSectionProps) {
     });
     const { x, z } = boothPosition(useStore(game.store, getMapLevel), booth);
     return (
-        <group position={[x, 0, z]}>
+        <SquashGroup x={x} z={z} move={(out) => moveWithMarket(game, clock.alpha, x, z, out)}>
             <group ref={group}>
                 <SeeThroughMeshes parts={parts} />
             </group>
-        </group>
+        </SquashGroup>
     );
 }
 
-interface StallSectionProps extends Pick<SceneProps, "game"> {
+interface StallSectionProps extends SceneProps {
     readonly booth: (typeof BOOTH_IDS)[number];
     readonly parts: readonly SeeThroughPart[];
 }
@@ -99,7 +103,7 @@ interface StallSectionProps extends Pick<SceneProps, "game"> {
  * The sign over the first `sections` sections, centred on them. Each size of the market has its
  * own sign; the one that fits pops up when the market grows.
  */
-function StallSign({ game, sections, label }: StallSignProps) {
+function StallSign({ game, clock, sections, label }: StallSignProps) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
     const counters = BOOTH_IDS.slice(0, sections);
@@ -153,15 +157,17 @@ function StallSign({ game, sections, label }: StallSignProps) {
     });
 
     return (
-        <group position={[x, STALL.sign.y, z]} rotation-x={STALL.sign.tilt}>
-            <group ref={group}>
-                <SeeThroughMeshes parts={sign.parts} />
+        <SquashGroup x={x} z={z} move={(out) => moveWithMarket(game, clock.alpha, x, z, out)}>
+            <group position-y={STALL.sign.y} rotation-x={STALL.sign.tilt}>
+                <group ref={group}>
+                    <SeeThroughMeshes parts={sign.parts} />
+                </group>
             </group>
-        </group>
+        </SquashGroup>
     );
 }
 
-interface StallSignProps extends Pick<SceneProps, "game"> {
+interface StallSignProps extends SceneProps {
     readonly sections: number;
     readonly label: string;
 }
@@ -171,7 +177,7 @@ interface StallSignProps extends Pick<SceneProps, "game"> {
  * edge and a snowy sign with its name. It is built in sections, one per counter, so it starts
  * small and grows by a section when the second counter is bought.
  */
-export function MarketStall({ game }: Pick<SceneProps, "game">) {
+export function MarketStall({ game, clock }: SceneProps) {
     const { t } = useTranslation();
     const label = t("world.market").toLocaleUpperCase();
     const section = useMemo(() => {
@@ -207,10 +213,16 @@ export function MarketStall({ game }: Pick<SceneProps, "game">) {
     return (
         <group>
             {BOOTH_IDS.map((booth) => (
-                <StallSection key={booth} game={game} booth={booth} parts={section.parts} />
+                <StallSection
+                    key={booth}
+                    game={game}
+                    clock={clock}
+                    booth={booth}
+                    parts={section.parts}
+                />
             ))}
             {BOOTH_IDS.map((_, i) => (
-                <StallSign key={i} game={game} sections={i + 1} label={label} />
+                <StallSign key={i} game={game} clock={clock} sections={i + 1} label={label} />
             ))}
         </group>
     );

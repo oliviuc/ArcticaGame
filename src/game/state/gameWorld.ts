@@ -1,6 +1,7 @@
 import type { BoothId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
+import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
 import type { WorkerId } from "@/game/content/workers";
@@ -37,6 +38,15 @@ export interface TerrainWorld {
     /** Solid boxes the player can't walk into (the storage, built booth counters; the house is per map level). */
     obstacles: Box[];
     forest: ForestWorld;
+    /** When the map last grew in this session, for its transition; null if it has not. Not saved. */
+    growth: MapGrowth | null;
+}
+
+export interface MapGrowth {
+    /** The level it grew from. */
+    readonly from: MapLevel;
+    /** Simulation time it grew at. */
+    readonly at: number;
 }
 
 /**

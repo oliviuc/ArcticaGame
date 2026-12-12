@@ -7,7 +7,8 @@ import { progressBetweenSteps } from "@/game/core/render/motion/interpolate";
 import { ProgressRing } from "@/game/core/render/ground/ProgressRing";
 import { getServeProgress, isBoothServing } from "@/game/features/customers";
 import { getBoothPoints, isBoothBuilt, isBoothOperated } from "@/game/features/marketplace";
-import { getMapLevel } from "@/game/features/terrain";
+import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
+import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import type { SceneProps } from "@/game/state/game";
 
 /** Wide enough to show around the counter's front edge. */
@@ -23,24 +24,31 @@ export function ServeRings({ game, clock }: SceneProps) {
         <group>
             {BOOTH_IDS.map((booth) => {
                 const { operator } = getBoothPoints(level, booth);
+                const { x, z } = operator;
                 return (
-                    <ProgressRing
+                    <SquashGroup
                         key={booth}
-                        x={operator.x}
-                        z={operator.z}
-                        {...RING}
-                        color={MARKER_COLORS.sell}
-                        progress={() => {
-                            if (!isBoothBuilt(game.store.getState(), booth)) return null;
-                            if (!isBoothOperated(game, booth)) return null;
-                            if (!isBoothServing(game, booth)) return 0;
-                            return progressBetweenSteps(
-                                getServeProgress(game, booth),
-                                BOOTH_TYPE.transactionSeconds,
-                                clock.alpha,
-                            );
-                        }}
-                    />
+                        x={x}
+                        z={z}
+                        move={(out) => moveWithMarket(game, clock.alpha, x, z, out)}
+                    >
+                        <ProgressRing
+                            x={0}
+                            z={0}
+                            {...RING}
+                            color={MARKER_COLORS.sell}
+                            progress={() => {
+                                if (!isBoothBuilt(game.store.getState(), booth)) return null;
+                                if (!isBoothOperated(game, booth)) return null;
+                                if (!isBoothServing(game, booth)) return 0;
+                                return progressBetweenSteps(
+                                    getServeProgress(game, booth),
+                                    BOOTH_TYPE.transactionSeconds,
+                                    clock.alpha,
+                                );
+                            }}
+                        />
+                    </SquashGroup>
                 );
             })}
         </group>

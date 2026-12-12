@@ -29,3 +29,7 @@ Shared state types (`GameState`, `GameWorld`, `GameEvents`) live in `src/game/st
 
 - Direct typed calls by default.
 - Typed events only when the sender shouldn't know who reacts (effects, sounds). Never chain events; a multi-step flow is one explicit function.
+
+## Things that change with the map level
+
+Anything drawn differently per map level (a building, a plot, a plate, scenery, a worker at it) must take part in the map transition when the map grows: old pieces squash away fast, new ones spring up just after, nothing new on top of something old, and the ground never bare for long. Use terrain's `moveWithMap` / `moveWithMarket` / `moveInPlace` with `core/render/motion/SquashGroup` (or `pose.size` for characters). How-to and rules: `docs/FEATURES.md`, terrain, "Map transition".

@@ -20,11 +20,12 @@ import {
     getBoothRuntime,
     isBoothBuilt,
 } from "@/game/features/marketplace";
-import { getMapLevel } from "@/game/features/terrain";
+import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import { STALL } from "./marketStallGeometry";
 import { MarketStall } from "./MarketStall";
 import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
+import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 
 /**
  * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), 2 x 2 per layer;
@@ -100,12 +101,14 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
 
 /** Behind-the-counter spot: the player sells here when no salesperson is hired. */
 function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
-    const { operator } = getBoothPoints(useStore(game.store, getMapLevel), booth);
+    const level = useStore(game.store, getMapLevel);
+    const { operator } = getBoothPoints(level, booth);
+    const at = boothPosition(level, booth);
     const runtime = getBoothRuntime(game, booth);
     return (
         <GroundPad
-            x={operator.x}
-            z={operator.z}
+            x={operator.x - at.x}
+            z={operator.z - at.z}
             radius={MAP.market.operatorZoneRadius}
             color={MARKER_COLORS.sell}
             isVisible={() => isBoothBuilt(game.store.getState(), booth) && !runtime.staffed}
@@ -114,43 +117,50 @@ function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothI
     );
 }
 
-/** The market stall and, at each counter, its displayed stock and sell spot. */
-export function Booths({ game }: SceneProps) {
+/**
+ * The market stall and, at each counter, its displayed stock and sell spot. When the map grows
+ * and the market moves, each counter squashes away at its old place and springs up at the new
+ * one (mapTransition.ts).
+ */
+export function Booths({ game, clock }: SceneProps) {
     const level = useStore(game.store, getMapLevel);
     return (
         <group>
-            <MarketStall game={game} />
+            <MarketStall game={game} clock={clock} />
             {BOOTH_IDS.map((booth) => {
                 const { x, z } = boothPosition(level, booth);
                 return (
-                    <group key={booth}>
-                        <group position={[x, 0, z]}>
-                            <BoothModel game={game} booth={booth} />
-                            <group position={[0, 0, STOCK_LABEL.z]}>
-                                <StockLabel
-                                    resources={RESOURCE_IDS}
-                                    capacity={(resource) =>
-                                        getLimit(
-                                            game.store.getState(),
-                                            boothInventoryId(booth),
-                                            resource,
-                                        )
-                                    }
-                                    count={(resource) =>
-                                        getCount(
-                                            game.store.getState(),
-                                            boothInventoryId(booth),
-                                            resource,
-                                        )
-                                    }
-                                    y={STOCK_LABEL.y}
-                                    warnWhen="empty"
-                                    isVisible={() => isBoothBuilt(game.store.getState(), booth)}
-                                />
-                            </group>
+                    <SquashGroup
+                        key={booth}
+                        x={x}
+                        z={z}
+                        move={(out) => moveWithMarket(game, clock.alpha, x, z, out)}
+                    >
+                        <BoothModel game={game} booth={booth} />
+                        <group position={[0, 0, STOCK_LABEL.z]}>
+                            <StockLabel
+                                resources={RESOURCE_IDS}
+                                capacity={(resource) =>
+                                    getLimit(
+                                        game.store.getState(),
+                                        boothInventoryId(booth),
+                                        resource,
+                                    )
+                                }
+                                count={(resource) =>
+                                    getCount(
+                                        game.store.getState(),
+                                        boothInventoryId(booth),
+                                        resource,
+                                    )
+                                }
+                                y={STOCK_LABEL.y}
+                                warnWhen="empty"
+                                isVisible={() => isBoothBuilt(game.store.getState(), booth)}
+                            />
                         </group>
                         <OperatorPad game={game} booth={booth} />
-                    </group>
+                    </SquashGroup>
                 );
             })}
         </group>

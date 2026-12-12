@@ -13,14 +13,17 @@ import {
 } from "three";
 import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
-import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { createDirtTextures } from "@/game/core/render/ground/groundTextures";
 import { createGlowTexture, LANTERN_GLOW_STOPS } from "@/game/core/render/lighting/glowTexture";
 import { CANVAS_FONT, drawIcon } from "@/game/core/render/plates/payPlateCanvas";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
+import { recordFrom } from "@/game/core/records";
+import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import { getMaterialsBrought, isPurchaseAvailable } from "@/game/features/purchases";
+import { moveWithMap, type MapPlaces } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import {
     BARRIER,
@@ -32,9 +35,19 @@ import {
     SIGN_FACE_OFFSET,
     YARD_SITE,
 } from "./yardSiteGeometry";
+import { isOpenAt } from "./purchasePlaces";
 import { BUILD_PLATE_ICON } from "./purchaseVisuals";
 
 const { center } = MAP.lumberYard.site;
+
+/** The plot stands from the map level its purchase opens at (it springs up with the map). */
+const SITE_PLACES = recordFrom(
+    PURCHASE_IDS,
+    (purchase): MapPlaces =>
+        (level) =>
+            isOpenAt(purchase, level) ? center : null,
+);
+const placesOf = (purchase: PurchaseId) => SITE_PLACES[purchase];
 
 /** The logs brought so far: rows of five side by side, their sawn ends to the camera. */
 const PILE_LAYOUT = {
@@ -185,7 +198,7 @@ function useYardSite(label: string) {
     return site;
 }
 
-function Site({ game, purchase }: Pick<SceneProps, "game"> & { purchase: PurchaseId }) {
+function Site({ game, clock, purchase }: SceneProps & { purchase: PurchaseId }) {
     const { t } = useTranslation();
     const { geometry, materials } = useYardSite(t("world.build").toLocaleUpperCase());
     const { x, z, y, tilt } = YARD_SITE.sign;
@@ -193,7 +206,11 @@ function Site({ game, purchase }: Pick<SceneProps, "game"> & { purchase: Purchas
     const needed = PURCHASES[purchase].materials?.amount ?? 0;
     const lantern = useMemo(() => getLanternSpot(), []);
     return (
-        <group position={[center.x, 0, center.z]}>
+        <SquashGroup
+            x={center.x}
+            z={center.z}
+            move={(out) => moveWithMap(game, clock.alpha, placesOf(purchase), out)}
+        >
             <mesh
                 geometry={geometry.ground}
                 material={materials.ground}
@@ -217,7 +234,7 @@ function Site({ game, purchase }: Pick<SceneProps, "game"> & { purchase: Purchas
                 />
             </group>
             <ResourceStack resource="log" capacity={needed} layout={PILE_LAYOUT} count={brought} />
-        </group>
+        </SquashGroup>
     );
 }
 
@@ -229,10 +246,7 @@ function Site({ game, purchase }: Pick<SceneProps, "game"> & { purchase: Purchas
  * with the build plate in front of it, and the logs brought for it piling up between stakes. Scenery
  * only: nothing on it is solid.
  */
-export function LumberYardSite({
-    game,
-    purchase,
-}: Pick<SceneProps, "game"> & { purchase: PurchaseId }) {
+export function LumberYardSite({ game, clock, purchase }: SceneProps & { purchase: PurchaseId }) {
     const available = useStore(game.store, (s) => isPurchaseAvailable(s, purchase));
-    return available ? <Site game={game} purchase={purchase} /> : null;
+    return available ? <Site game={game} clock={clock} purchase={purchase} /> : null;
 }

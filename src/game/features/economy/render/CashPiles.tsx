@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { CASH_PILE_IDS, cashPilePosition, type CashPileId } from "@/game/content/cashPiles";
+import type { MapLevel } from "@/game/content/mapLevels";
+import { recordFrom } from "@/game/core/records";
 import { formatNumber } from "@/game/core/i18n/i18n";
 import { CASH_BUNDLE, getCashBundle } from "@/game/core/render/models/cashVisuals";
 import { UnitStack, type StackUnit } from "@/game/core/render/stacks/UnitStack";
@@ -10,7 +12,8 @@ import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { CashIcon } from "@/game/core/ui/CashIcon";
 import { getPileCash } from "@/game/features/economy";
-import { getMapLevel } from "@/game/features/terrain";
+import { getMapLevel, moveWithMap, type MapPlaces } from "@/game/features/terrain";
+import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import type { SceneProps } from "@/game/state/game";
 import { bundlesFor, CASH_PILE_VISUAL, MAX_PILE_BUNDLES } from "./cashPileVisuals";
 
@@ -27,8 +30,19 @@ function PileLabel({ game, pile }: Pick<SceneProps, "game"> & { pile: CashPileId
     );
 }
 
-/** Uncollected money at each business: a stack of bundles that grows with sales, and its amount. */
-export function CashPiles({ game }: SceneProps) {
+/** Where each pile stands at each map level (it moves with the market). */
+const PILE_PLACES = recordFrom(
+    CASH_PILE_IDS,
+    (pile): MapPlaces =>
+        (level: MapLevel) =>
+            cashPilePosition(level, pile),
+);
+
+/**
+ * Uncollected money at each business: a stack of bundles that grows with sales, and its amount.
+ * When the map grows and a pile moves, it squashes away and springs up at its new place.
+ */
+export function CashPiles({ game, clock }: SceneProps) {
     const unit = useMemo<StackUnit>(() => {
         const { geometry, material } = getCashBundle();
         return {
@@ -45,7 +59,12 @@ export function CashPiles({ game }: SceneProps) {
             {CASH_PILE_IDS.map((pile) => {
                 const { x, z } = cashPilePosition(level, pile);
                 return (
-                    <group key={pile} position={[x, 0, z]}>
+                    <SquashGroup
+                        key={pile}
+                        x={x}
+                        z={z}
+                        move={(out) => moveWithMap(game, clock.alpha, PILE_PLACES[pile], out)}
+                    >
                         <UnitStack
                             unit={unit}
                             capacity={MAX_PILE_BUNDLES}
@@ -54,7 +73,7 @@ export function CashPiles({ game }: SceneProps) {
                             castShadow={CASH_PILE_VISUAL.castShadow}
                         />
                         <PileLabel game={game} pile={pile} />
-                    </group>
+                    </SquashGroup>
                 );
             })}
         </group>
