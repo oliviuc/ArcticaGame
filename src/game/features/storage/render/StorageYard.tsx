@@ -12,8 +12,12 @@ import { TransferPlate } from "@/game/core/render/plates/TransferPlate";
 import { getCount, getLimit } from "@/game/features/inventory";
 import { hasWoodYard, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { SceneProps } from "@/game/state/game";
-import { createFishBasketGeometry, FISH_BASKET_SHAPE } from "./fishBasketGeometry";
-import { FishBasketSign } from "./FishBasketSign";
+import {
+    createFishBasketGeometry,
+    FISH_BASKET_SHAPE,
+    FISH_BASKET_SIGN,
+} from "./fishBasketGeometry";
+import { StockSign } from "./StockSign";
 import { WoodYard } from "./WoodYard";
 
 const { center, dropPad, takePads, padRadius } = MAP.storage;
@@ -83,11 +87,17 @@ export function StorageYard({ game }: SceneProps) {
                     layout={PILE_LAYOUT}
                     count={storedFish}
                 />
-                <FishBasketSign
-                    count={storedFish}
-                    capacity={fishLimit}
-                    material={basket.material}
-                />
+                <group
+                    position={[0, FISH_BASKET_SIGN.y, FISH_BASKET_SIGN.z]}
+                    rotation-x={-FISH_BASKET_SIGN.tilt}
+                >
+                    <StockSign
+                        resource="fish"
+                        count={storedFish}
+                        capacity={fishLimit}
+                        shape={FISH_BASKET_SIGN}
+                    />
+                </group>
             </group>
             <TransferPlate
                 x={dropPad.x}

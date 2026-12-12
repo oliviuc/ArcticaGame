@@ -49,8 +49,8 @@ Checked by `npm run perf` in five scenes (level 1 start and busy market; level 2
 
 | What                                              | Budget     | Worst scene now |
 | ------------------------------------------------- | ---------- | --------------- |
-| Draw calls per frame, shadow pass included        | ≤ 190      | 172 (camp)      |
-| Triangles per frame, shadow pass included         | ≤ 450k     | 409k (camp)     |
+| Draw calls per frame, shadow pass included        | ≤ 190      | 179 (camp)      |
+| Triangles per frame, shadow pass included         | ≤ 450k     | 429k (camp)     |
 | Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.7 ms (camp)   |
 | Memory allocated per frame                        | ≤ 150 KB   | 100 KB (start)  |
 | Walking: frames that miss their refresh           | ≤ 2 of 380 | 0               |
@@ -88,7 +88,7 @@ Each of these was a measured problem once.
 ## Implementation notes
 
 - Repeated objects are instanced (`UnitStack`/`ResourceStack`, `TransferFx`, `CashFx`, which share one pooled arc-flight helper); static scenery built from many props is merged per material (`MergedProps`).
-- The lumber camp is four merged meshes (flat-shaded parts, smooth logs, plaid blankets, unlit glow), its Kenney props merged per material, the axe, and the fire: the flames and the sparks are one instanced mesh each, moved per frame without allocating, plus the ground glow and a halo sprite (additive). The log crib is one merged mesh plus its instanced log stack (at most 156 logs, ~180 triangles each).
+- The lumber camp is four merged meshes (flat-shaded parts, smooth logs, plaid blankets, unlit glow), its Kenney props merged per material, the axe, and the fire: the flames and the sparks are one instanced mesh each, moved per frame without allocating, plus the ground glow and a halo sprite (additive). The log crib is one merged see-through mesh (the shed), its instanced log stack (at most 156 logs, ~180 triangles each), its stock sign (board and painted face), and its lanterns' unlit glass and additive halos (one mesh each).
 - Cash piles: one instanced mesh each (at most 48 bundles, however much money), no shadow casting; flying bills share one pooled instanced mesh (40). Empty piles draw nothing.
 - Customers (up to 40; draw calls with 40 not yet re-measured) use one instanced blob shadow instead of shadow-map shadows.
 - See-through buildings (`core/render/seeThrough/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building per frame: about 5-15 µs per building on a desktop CPU.

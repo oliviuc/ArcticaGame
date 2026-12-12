@@ -1,5 +1,6 @@
 "use client";
 
+import { createGlowTexture } from "@/game/core/render/lighting/glowTexture";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
@@ -58,26 +59,6 @@ function createPlaidTexture(): CanvasTexture {
     return texture;
 }
 
-/** The fire's light on the ground: warm in the middle, fading to nothing at the edge. */
-function createGlowTexture(): CanvasTexture {
-    const size = 64;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-        const half = size / 2;
-        const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
-        gradient.addColorStop(0, "rgba(255, 170, 70, 1)");
-        gradient.addColorStop(0.35, "rgba(255, 130, 40, 0.55)");
-        gradient.addColorStop(1, "rgba(255, 110, 30, 0)");
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, size, size);
-    }
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    return texture;
-}
-
 type CampMaterials = ReturnType<typeof useCamp>["materials"];
 
 /** The camp's still parts and their materials, built once. */
@@ -85,7 +66,11 @@ function useCamp() {
     const camp = useMemo(() => {
         const geometry = createCampGeometry();
         const plaid = createPlaidTexture();
-        const glowMap = createGlowTexture();
+        const glowMap = createGlowTexture([
+            [0, "rgba(255, 170, 70, 1)"],
+            [0.35, "rgba(255, 130, 40, 0.55)"],
+            [1, "rgba(255, 110, 30, 0)"],
+        ]);
         const materials = {
             props: new MeshStandardMaterial({
                 vertexColors: true,

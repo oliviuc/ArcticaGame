@@ -16,6 +16,7 @@ import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { createDirtTextures } from "@/game/core/render/ground/groundTextures";
+import { createGlowTexture, LANTERN_GLOW_STOPS } from "@/game/core/render/lighting/glowTexture";
 import { CANVAS_FONT, drawIcon } from "@/game/core/render/plates/payPlateCanvas";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
@@ -91,26 +92,6 @@ function createStripeTexture(): CanvasTexture {
     return texture;
 }
 
-/** A warm glow, bright in the middle and fading out. */
-function createGlowTexture(): CanvasTexture {
-    const size = 64;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-        const half = size / 2;
-        const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
-        gradient.addColorStop(0, "rgba(255, 200, 110, 1)");
-        gradient.addColorStop(0.4, "rgba(255, 170, 70, 0.45)");
-        gradient.addColorStop(1, "rgba(255, 150, 50, 0)");
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, size, size);
-    }
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    return texture;
-}
-
 /** The sign's painted face: light planks with a darker rim, a hammer over the word "build". */
 function drawBuildSign(canvas: HTMLCanvasElement, label: string): void {
     const ctx = canvas.getContext("2d");
@@ -158,7 +139,7 @@ function useYardSite(label: string) {
         sign.anisotropy = 4;
         const stripes = createStripeTexture();
         const dirt = createDirtTextures();
-        const glow = createGlowTexture();
+        const glow = createGlowTexture(LANTERN_GLOW_STOPS);
         return {
             geometry: {
                 parts: createYardSiteGeometry(),

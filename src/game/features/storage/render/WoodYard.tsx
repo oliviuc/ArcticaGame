@@ -2,29 +2,39 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { MeshStandardMaterial, type Group } from "three";
+import { AdditiveBlending, MeshBasicMaterial, MeshStandardMaterial, type Group } from "three";
 import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
-import { StockLabel } from "@/game/core/render/labels/StockLabel";
+import { createGlowTexture, LANTERN_GLOW_STOPS } from "@/game/core/render/lighting/glowTexture";
+import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
+import type { SeeThroughPart } from "@/game/core/render/seeThrough/seeThrough";
 import { TransferPlate } from "@/game/core/render/plates/TransferPlate";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { getCount, getLimit } from "@/game/features/inventory";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
-import { createWoodYardGeometry, CRIB } from "./woodYardGeometry";
+import {
+    createWoodYardGeometry,
+    createWoodYardGlass,
+    createWoodYardHalos,
+    CRIB,
+    CRIB_SIGN,
+} from "./woodYardGeometry";
+import { StockSign } from "./StockSign";
 
 const { center, dropPad, takePads, padRadius } = MAP.woodYard;
 const PLATE_SIZE = padRadius * 2;
-const LOGS = ["log"] as const;
+/** The lanterns' soft halos: how wide, and how strong. */
+const LANTERN_GLOW = { size: 1.7, opacity: 0.6 } as const;
 
 /**
- * The logs in the crib: pointing at the camera (their sawn ends show), thirteen across and two
- * deep per layer, each layer settling into the gaps of the one below. A full crib shows six
- * layers (156 logs, heaped over its rails) and the stack grows in proportion; the label gives
- * the count.
+ * The logs in the shed: pointing at the camera (their sawn ends show), thirteen across and two
+ * deep per layer, each layer settling into the gaps of the one below. A full shed shows six
+ * layers (156 logs, up to its beams) and the stack grows in proportion; the sign gives the
+ * count.
  */
 const STACK = {
     layout: {
@@ -39,34 +49,52 @@ const STACK = {
     },
     shown: 156,
 } as const satisfies { layout: StackLayout; shown: number };
-/** Over the heaped stack. */
-const LABEL_Y = 3.1;
 
 /**
- * The storage's log crib (map level 2), north of the lumber camp: an open-fronted log crib
- * with the logs stacked in it, the drop plate for logs in front of its west half and the take
- * plate in front of its east half. Mounted once the storage keeps logs; it pops up with the
+ * The storage's log crib (map level 2), north of the lumber camp: an open-fronted log shed
+ * under a snowy gable roof (see-through around the player) with the logs stacked in it, the
+ * stock sign on its roof, glowing lanterns, the drop plate for logs in front of its west half
+ * and the take plate in front of its east half. Mounted once the storage keeps logs; it pops up with the
  * map.
  */
 export function WoodYard({ game }: { game: Game }) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
     const crib = useMemo(() => {
-        const geometry = createWoodYardGeometry();
-        const material = new MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.85,
-            flatShading: true,
-        });
-        return { geometry, material };
+        const shed = createWoodYardGeometry();
+        const glass = createWoodYardGlass();
+        const halos = createWoodYardHalos(LANTERN_GLOW.size);
+        const glow = createGlowTexture(LANTERN_GLOW_STOPS);
+        const materials = {
+            shed: new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.85,
+                flatShading: true,
+            }),
+            glass: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+            halos: new MeshBasicMaterial({
+                map: glow,
+                transparent: true,
+                opacity: LANTERN_GLOW.opacity,
+                blending: AdditiveBlending,
+                depthWrite: false,
+                toneMapped: false,
+            }),
+        };
+        const parts: readonly SeeThroughPart[] = [{ geometry: shed, material: materials.shed }];
+        return {
+            parts,
+            glass,
+            halos,
+            materials,
+            dispose() {
+                for (const geometry of [shed, glass, halos]) geometry.dispose();
+                for (const material of Object.values(materials)) material.dispose();
+                glow.dispose();
+            },
+        };
     }, []);
-    useEffect(
-        () => () => {
-            crib.geometry.dispose();
-            crib.material.dispose();
-        },
-        [crib],
-    );
+    useEffect(() => () => crib.dispose(), [crib]);
     useFrame((_, delta) => {
         if (group.current) {
             animatePop(group.current, true, pop.current, delta, game.world.time < 1);
@@ -79,27 +107,26 @@ export function WoodYard({ game }: { game: Game }) {
         <group>
             <group position={[center.x, 0, center.z]}>
                 <group ref={group}>
-                    <mesh
-                        geometry={crib.geometry}
-                        material={crib.material}
-                        castShadow
-                        receiveShadow
-                    />
+                    <SeeThroughMeshes parts={crib.parts} />
+                    <mesh geometry={crib.glass} material={crib.materials.glass} />
+                    <mesh geometry={crib.halos} material={crib.materials.halos} renderOrder={2} />
                     <ResourceStack
                         resource="log"
                         capacity={STACK.shown}
                         fullAt={limit}
                         layout={STACK.layout}
                         count={stored}
+                        insideSeeThrough
                     />
+                    <group position={[0, CRIB_SIGN.y, CRIB_SIGN.z]} rotation-x={-CRIB_SIGN.tilt}>
+                        <StockSign
+                            resource="log"
+                            count={stored}
+                            capacity={limit}
+                            shape={CRIB_SIGN}
+                        />
+                    </group>
                 </group>
-                <StockLabel
-                    resources={LOGS}
-                    capacity={() => limit}
-                    count={stored}
-                    y={LABEL_Y}
-                    warnWhen="full"
-                />
             </group>
             <TransferPlate
                 x={dropPad.x}

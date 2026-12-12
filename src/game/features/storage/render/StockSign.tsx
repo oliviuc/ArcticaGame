@@ -6,13 +6,17 @@ import {
     CanvasTexture,
     PlaneGeometry,
     SRGBColorSpace,
+    MeshStandardMaterial,
     type Group,
-    type Material,
-    type MeshStandardMaterial,
 } from "three";
 import { CANVAS_FONT } from "@/game/core/render/plates/payPlateCanvas";
 import { drawResourceIcon } from "@/game/core/render/stacks/resourceIcons";
-import { createFishSignBoardGeometry, FISH_BASKET_SIGN } from "./fishBasketGeometry";
+import type { ResourceId } from "@/game/content/resources";
+import {
+    createStockSignBoardGeometry,
+    STOCK_SIGN_COLORS,
+    type StockSignShape,
+} from "./stockSignGeometry";
 
 /** Canvas pixels per metre of sign. */
 const SIGN_PIXELS_PER_METRE = 240;
@@ -87,12 +91,20 @@ function drawWave(ctx: CanvasRenderingContext2D, x: number, y: number, width: nu
     ctx.restore();
 }
 
-/** The sign's painted face: a cream panel on the board with sprigs, the fish and "12/100". */
-function drawSign(canvas: HTMLCanvasElement, count: number, capacity: number): void {
+/**
+ * The sign's painted face: a cream panel on the board with sprigs, the resource and "12/100",
+ * and a wave under the fish.
+ */
+function drawSign(
+    canvas: HTMLCanvasElement,
+    resource: ResourceId,
+    count: number,
+    capacity: number,
+): void {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const { width: w, height: h } = canvas;
-    ctx.fillStyle = FISH_BASKET_SIGN.wood;
+    ctx.fillStyle = STOCK_SIGN_COLORS.wood;
     ctx.fillRect(0, 0, w, h);
 
     const inset = h * 0.09;
@@ -110,9 +122,9 @@ function drawSign(canvas: HTMLCanvasElement, count: number, capacity: number): v
     const middle = h * 0.46;
     drawSprig(ctx, w * 0.075, h * 0.68, h * 0.34, -1);
     drawSprig(ctx, w * 0.925, h * 0.68, h * 0.34, 1);
-    drawWave(ctx, w / 2, h * 0.83, w * 0.16);
+    if (resource === "fish") drawWave(ctx, w / 2, h * 0.83, w * 0.16);
 
-    // The fish and the count, centred together.
+    // The icon and the count, centred together.
     const text = `${count}/${capacity}`;
     const icon = h * 0.5;
     const gap = h * 0.06;
@@ -126,29 +138,29 @@ function drawSign(canvas: HTMLCanvasElement, count: number, capacity: number): v
     }
     const textWidth = ctx.measureText(text).width;
     const left = (w - icon - gap - textWidth) / 2;
-    drawResourceIcon(ctx, "fish", left + icon / 2, middle, icon);
+    drawResourceIcon(ctx, resource, left + icon / 2, middle, icon);
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = count >= capacity ? SIGN_STYLE.inkFull : SIGN_STYLE.ink;
     ctx.fillText(text, left + icon + gap, middle + size * 0.04);
 }
 
-interface FishBasketSignProps {
-    /** Polled every frame: fish in the store. */
+interface StockSignProps {
+    readonly resource: ResourceId;
+    /** Polled every frame: units in the store. */
     readonly count: () => number;
-    /** Most fish the store keeps. */
+    /** Most units the store keeps. */
     readonly capacity: number;
-    /** The basket's material, which the board shares. */
-    readonly material: Material;
+    readonly shape: StockSignShape;
 }
 
 /**
- * The board of the wooden sign standing behind the fish basket and its painted face: the fish
- * and "12/100", in red once the store is full. Repainted only when the count or the limit
- * changes; every change of the count bumps the board.
+ * A store's wooden stock sign, centred on its parent group's origin and facing +z: the board
+ * and its painted face with the resource and "12/100", in red once the store is full. Repainted
+ * only when the count or the limit changes; every change of the count bumps the board.
  */
-export function FishBasketSign({ count, capacity, material }: FishBasketSignProps) {
-    const { width, height, depth, y, z, tilt } = FISH_BASKET_SIGN;
+export function StockSign({ resource, count, capacity, shape }: StockSignProps) {
+    const { width, height, depth } = shape;
     const sign = useMemo(() => {
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(width * SIGN_PIXELS_PER_METRE);
@@ -161,14 +173,20 @@ export function FishBasketSign({ count, capacity, material }: FishBasketSignProp
             texture,
             // A little smaller than the board, so its rounded corners stay bare wood.
             face: new PlaneGeometry(width - 0.06, height - 0.06),
-            board: createFishSignBoardGeometry(),
+            board: createStockSignBoardGeometry(shape),
+            wood: new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.9,
+                flatShading: true,
+            }),
         };
-    }, [width, height]);
+    }, [shape, width, height]);
     useEffect(
         () => () => {
             sign.texture.dispose();
             sign.face.dispose();
             sign.board.dispose();
+            sign.wood.dispose();
         },
         [sign],
     );
@@ -184,7 +202,7 @@ export function FishBasketSign({ count, capacity, material }: FishBasketSignProp
             if (last.count >= 0 && value !== last.count) last.bump = 1;
             last.count = value;
             last.capacity = capacity;
-            drawSign(sign.canvas, value, capacity);
+            drawSign(sign.canvas, resource, value, capacity);
             map.needsUpdate = true;
         }
         if (last.bump > 0 && group.current) {
@@ -193,8 +211,8 @@ export function FishBasketSign({ count, capacity, material }: FishBasketSignProp
         }
     });
     return (
-        <group ref={group} position={[0, y, z]} rotation-x={-tilt}>
-            <mesh geometry={sign.board} material={material} castShadow receiveShadow />
+        <group ref={group}>
+            <mesh geometry={sign.board} material={sign.wood} castShadow receiveShadow />
             <mesh geometry={sign.face} position-z={depth / 2 + FACE_GAP} receiveShadow>
                 <meshStandardMaterial ref={face} map={sign.texture} roughness={0.8} />
             </mesh>
