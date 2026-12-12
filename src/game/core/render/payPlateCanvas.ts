@@ -1,5 +1,7 @@
+import type { ResourceId } from "@/game/content/resources";
 import { CASH_COLORS } from "./cashVisuals";
 import { plateIconPath, UPGRADE_ARROW_ICON, type PlateIcon } from "./plateIcons";
+import { drawResourceIcon } from "./resourceIcons";
 
 /** Everything a pay plate shows. Filled in by its owner every frame (no allocation). */
 export interface PayPlateView {
@@ -12,6 +14,12 @@ export interface PayPlateView {
     paid: number;
     /** The wallet covers the price: the price shows in green. */
     affordable: boolean;
+    /** What else it is paid in (logs), if anything. */
+    material: ResourceId | null;
+    /** Units of `material` still to bring. */
+    materials: number;
+    /** The player carries some of it: the count shows in green. */
+    materialsAtHand: boolean;
 }
 
 /** Canvas pixels per metre of plate. Sharp at the game's zoom on a 3x phone screen. */
@@ -125,10 +133,15 @@ export function drawIcon(
     ctx.restore();
 }
 
+/** Price row sizes in layout units. Plates paid in materials too draw it big: "logs + money". */
+const ROW_PRICE = { font: 54, icon: 56 } as const;
+const ROW_MATERIALS = { font: 62, icon: 104 } as const;
+
 /**
  * Draws a whole plate into its canvas: slab, paid share rising from the bottom, corner marks
  * with the loading trace around the frame, the icon (with an upgrade badge for
- * upgrades), then the price.
+ * upgrades), then the materials still to bring, if any, and the price. A plate paid in
+ * materials draws its row with big icons, so "logs + money" reads at a glance.
  */
 export function drawPayPlate(
     ctx: CanvasRenderingContext2D,
@@ -179,9 +192,10 @@ export function drawPayPlate(
     ctx.shadowOffsetY = 2 * s;
     ctx.shadowBlur = 6 * s;
     ctx.fillStyle = PLATE_STYLE.text;
-    const iconSize = (upgrade ? 104 : 120) * s;
+    const big = view.material !== null;
+    const iconSize = (upgrade ? 104 : big ? 92 : 120) * s;
     const iconX = w / 2;
-    const iconY = h * (upgrade ? 0.36 : 0.4);
+    const iconY = h * (upgrade ? 0.36 : big ? 0.31 : 0.4);
     drawIcon(ctx, icon, iconX, iconY, iconSize);
 
     if (upgrade) {
@@ -201,19 +215,79 @@ export function drawPayPlate(
         drawIcon(ctx, UPGRADE_ARROW_ICON, bx, by, radius * 1.5);
     }
 
-    // Price row: cash icon, then the amount, centred together.
+    // The price row: the materials still to bring (if any), "+", then the money, in one line.
+    const { material } = view;
+    const items: RowItem[] = [];
+    if (material !== null && view.materials > 0) {
+        items.push({
+            amount: view.materials.toString(),
+            draw: (left, y, size) => drawResourceIcon(ctx, material, left + size / 2, y, size),
+            ready: view.materialsAtHand,
+        });
+    }
+    if (items.length === 0 || view.price > 0) {
+        items.push({
+            amount: price,
+            draw: (left, y, size) => drawCashIcon(ctx, left, y - size * 0.35, size),
+            ready: view.affordable,
+        });
+    }
+    const sizes = big ? ROW_MATERIALS : ROW_PRICE;
+    drawRow(ctx, { inset, s, w, sizes }, h * (big ? 0.7 : 0.81), items);
+}
+
+interface RowItem {
+    readonly amount: string;
+    /** Draws the item's icon, `size` px wide, from `left`, centred on `y`. */
+    readonly draw: (left: number, y: number, size: number) => void;
+    /** The player can put this in: the amount shows in green. */
+    readonly ready: boolean;
+}
+
+/** "icon amount + icon amount", centred across the plate, shrunk to fit if need be. */
+function drawRow(
+    ctx: CanvasRenderingContext2D,
+    {
+        inset,
+        s,
+        w,
+        sizes,
+    }: { inset: number; s: number; w: number; sizes: { font: number; icon: number } },
+    rowY: number,
+    items: readonly RowItem[],
+): void {
     const maxWidth = w - 2 * inset - 24 * s;
-    const cashWidth = 56 * s;
-    const gap = 8 * s;
-    ctx.font = `800 ${54 * s}px ${CANVAS_FONT}`;
+    const plus = "+";
+    const measure = (scale: number) => {
+        ctx.font = `800 ${sizes.font * s * scale}px ${CANVAS_FONT}`;
+        let width = 0;
+        for (const item of items) {
+            width += (sizes.icon + 8) * s * scale + ctx.measureText(item.amount).width;
+        }
+        if (items.length > 1) width += ctx.measureText(plus).width + 2 * 14 * s * scale;
+        return width;
+    };
+    const scale = Math.min(1, maxWidth / measure(1));
+    const total = measure(scale);
+    const iconWidth = sizes.icon * s * scale;
+    const gap = 8 * s * scale;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    const textWidth = Math.min(ctx.measureText(price).width, maxWidth - cashWidth - gap);
-    const left = (w - cashWidth - gap - textWidth) / 2;
-    const rowY = h * 0.81;
-    ctx.shadowColor = "transparent";
-    drawCashIcon(ctx, left, rowY - cashWidth * 0.35, cashWidth);
-    ctx.shadowColor = PLATE_STYLE.shadow;
-    ctx.fillStyle = view.affordable ? PLATE_STYLE.priceAffordable : PLATE_STYLE.priceShort;
-    ctx.fillText(price, left + cashWidth + gap, rowY, maxWidth - cashWidth - gap);
+    let left = (w - total) / 2;
+    items.forEach((item, i) => {
+        if (i > 0) {
+            left += 14 * s * scale;
+            ctx.shadowColor = PLATE_STYLE.shadow;
+            ctx.fillStyle = PLATE_STYLE.priceShort;
+            ctx.fillText(plus, left, rowY);
+            left += ctx.measureText(plus).width + 14 * s * scale;
+        }
+        ctx.shadowColor = "transparent";
+        item.draw(left, rowY, iconWidth);
+        left += iconWidth + gap;
+        ctx.shadowColor = PLATE_STYLE.shadow;
+        ctx.fillStyle = item.ready ? PLATE_STYLE.priceAffordable : PLATE_STYLE.priceShort;
+        ctx.fillText(item.amount, left, rowY);
+        left += ctx.measureText(item.amount).width;
+    });
 }

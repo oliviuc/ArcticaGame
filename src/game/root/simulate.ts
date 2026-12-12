@@ -3,7 +3,7 @@ import type { BoothId } from "@/game/content/buildings";
 import { PURCHASES } from "@/game/content/purchases";
 import type { Point } from "@/game/core/math/vec2";
 import { earnMoney } from "@/game/features/economy";
-import { getCount } from "@/game/features/inventory";
+import { addResource, getCount, siteInventoryId } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { payTowardsPurchase } from "@/game/features/purchases";
 import type { Game } from "@/game/state/game";
@@ -51,4 +51,18 @@ export function reachLevel2(game: Game): void {
     earnMoney(game, cost);
     const result = payTowardsPurchase(game, "house_level_2", cost);
     if (!result.ok) throw new Error(`house upgrade failed: ${result.reason}`);
+}
+
+/**
+ * On top of `reachLevel2`, builds the lumber yard (its logs on the plot, then its price), so
+ * the log crib and the lumber camp stand as in play. Leaves the wallet as it was.
+ */
+export function reachLumberYard(game: Game): void {
+    reachLevel2(game);
+    const { cost, materials } = PURCHASES.lumber_yard;
+    if (materials)
+        addResource(game, siteInventoryId("lumber_yard"), materials.resource, materials.amount);
+    earnMoney(game, cost);
+    const result = payTowardsPurchase(game, "lumber_yard", cost);
+    if (!result.ok) throw new Error(`lumber yard failed: ${result.reason}`);
 }

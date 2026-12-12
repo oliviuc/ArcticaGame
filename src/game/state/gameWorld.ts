@@ -229,4 +229,6 @@ export interface PurchasesWorld {
      * in the same stay.
      */
     justCompleted: PurchaseId | null;
+    /** Timer for dropping materials (logs) onto the current plate, one at a time. */
+    materialTimer: number;
 }

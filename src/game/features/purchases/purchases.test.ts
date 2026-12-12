@@ -4,8 +4,18 @@ import { PURCHASES } from "@/game/content/purchases";
 import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer, reachLevel2 } from "@/game/root/simulate";
-import { getPaid, getPurchaseHold, isPurchaseAvailable, payTowardsPurchase } from ".";
+import { addResource, getCount } from "@/game/features/inventory";
+import { hasWoodYard } from "@/game/features/storage";
+import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
+import {
+    getMaterialsBrought,
+    getPaid,
+    getPurchaseHold,
+    getRemainingCost,
+    getRemainingMaterials,
+    isPurchaseAvailable,
+    payTowardsPurchase,
+} from ".";
 
 function gameAfterFirstSale(money: number) {
     const game = createGame();
@@ -154,5 +164,73 @@ describe("purchases", () => {
         placePlayer(game, PURCHASES.booth_2.position); // no step in between
         advanceSeconds(game, 4);
         expect(game.store.getState().marketplace.built).toContain("booth_2");
+    });
+});
+
+describe("lumber yard construction", () => {
+    const PLOT = PURCHASES.lumber_yard;
+    const LOGS_NEEDED = PLOT.materials?.amount ?? 0;
+    const playerLogs = (game: ReturnType<typeof createGame>) =>
+        getCount(game.store.getState(), "player", "log");
+
+    it("is offered once the house is upgraded, and the lumberjacks only once it stands", () => {
+        const game = createGame();
+        expect(isPurchaseAvailable(game.store.getState(), "lumber_yard")).toBe(false);
+        reachLevel2(game);
+        const state = game.store.getState();
+        expect(isPurchaseAvailable(state, "lumber_yard")).toBe(true);
+        expect(isPurchaseAvailable(state, "lumberjack_1")).toBe(false);
+        expect(hasWoodYard(state)).toBe(false);
+    });
+
+    it("takes the player's logs one by one, even with no money to pay", () => {
+        const game = createGame();
+        reachLevel2(game);
+        game.store.setState((s) => ({ economy: { ...s.economy, money: 0 } }));
+        addResource(game, "player", "log", 6);
+        addResource(game, "player", "fish", 2);
+        placePlayer(game, PLOT.position);
+        advanceSeconds(game, BALANCE.purchases.holdSeconds + 0.3);
+        expect(getMaterialsBrought(game.store.getState(), "lumber_yard")).toBeGreaterThan(0);
+        advanceSeconds(game, 1);
+        const state = game.store.getState();
+        expect(getMaterialsBrought(state, "lumber_yard")).toBe(6);
+        expect(playerLogs(game)).toBe(0);
+        expect(getCount(state, "player", "fish")).toBe(2); // only logs go in
+        expect(getRemainingMaterials(state, "lumber_yard")).toBe(LOGS_NEEDED - 6);
+        expect(hasWoodYard(state)).toBe(false);
+    });
+
+    it("is built only once both the money and all the logs are in, opening the log crib", () => {
+        const game = createGame();
+        reachLevel2(game);
+        earnMoney(game, PLOT.cost);
+        placePlayer(game, PLOT.position);
+        advanceSeconds(game, BALANCE.purchases.holdSeconds + BALANCE.purchases.fillSeconds + 0.5);
+        let state = game.store.getState();
+        expect(getRemainingCost(state, "lumber_yard")).toBe(0);
+        expect(hasWoodYard(state)).toBe(false);
+        expect(isPurchaseAvailable(state, "lumber_yard")).toBe(true);
+
+        const completed: unknown[] = [];
+        game.events.on("purchaseCompleted", (event) => completed.push(event));
+        const bag = BALANCE.player.carryCapacity;
+        for (let brought = 0; brought < LOGS_NEEDED; brought += bag) {
+            placePlayer(game, AWAY);
+            advanceSeconds(game, 0.05);
+            addResource(game, "player", "log", bag - playerLogs(game));
+            placePlayer(game, PLOT.position);
+            advanceSeconds(
+                game,
+                BALANCE.purchases.holdSeconds + bag * BALANCE.transfers.interval + 0.3,
+            );
+        }
+        state = game.store.getState();
+        expect(hasWoodYard(state)).toBe(true);
+        expect(state.inventories.storage.limits?.log).toBe(500);
+        expect(getMaterialsBrought(state, "lumber_yard")).toBe(LOGS_NEEDED);
+        expect(isPurchaseAvailable(state, "lumber_yard")).toBe(false);
+        expect(isPurchaseAvailable(state, "lumberjack_1")).toBe(true);
+        expect(completed).toEqual([{ purchase: "lumber_yard" }]);
     });
 });

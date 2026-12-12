@@ -3,6 +3,7 @@ import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "thr
 /** Metres of ground one texture tile covers. Ground meshes use world metres as their UVs. */
 export const SNOW_TILE = 10;
 export const COBBLE_TILE = 2.4;
+export const DIRT_TILE = 7;
 
 const SIZE = 512;
 
@@ -129,6 +130,37 @@ export function createSnowTextures(): SurfaceTextures {
     return {
         map: makeTexture(image, SNOW_TILE, SRGBColorSpace),
         normalMap: normalMapFrom(height, 22, SNOW_TILE),
+    };
+}
+
+/**
+ * Packed earth in the snow's soft style (a building plot): the same gentle drifts as relief,
+ * a warm darker brown in the hollows and a lighter one on the crests, nothing else.
+ */
+export function createDirtTextures(): SurfaceTextures {
+    const height = tileableNoise(
+        [
+            { cells: 2, weight: 1 },
+            { cells: 5, weight: 0.55 },
+            { cells: 12, weight: 0.3 },
+            { cells: 32, weight: 0.12 },
+        ],
+        19,
+    );
+    const hollow = [150, 104, 66];
+    const crest = [196, 148, 101];
+    const image = new ImageData(SIZE, SIZE);
+    for (let p = 0; p < SIZE * SIZE; p++) {
+        const t = smoothstep(0.28, 0.72, height[p] ?? 0);
+        for (let c = 0; c < 3; c++) {
+            const low = hollow[c] ?? 0;
+            image.data[p * 4 + c] = low + ((crest[c] ?? 0) - low) * t;
+        }
+        image.data[p * 4 + 3] = 255;
+    }
+    return {
+        map: makeTexture(image, DIRT_TILE, SRGBColorSpace),
+        normalMap: normalMapFrom(height, 22, DIRT_TILE),
     };
 }
 

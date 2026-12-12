@@ -25,7 +25,7 @@ import { getAxeMesh } from "@/game/core/render/axeModel";
 import { MergedProps } from "@/game/core/render/MergedProps";
 import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
 import { createTransformScratch } from "@/game/core/render/transformScratch";
-import { getMapLevel } from "@/game/features/terrain";
+import { hasWoodYard } from "@/game/features/storage";
 import type { Game, SceneProps } from "@/game/state/game";
 import { CAMP_AXE, CAMP_PROPS, createCampGeometry, FIRE } from "./lumberCampGeometry";
 
@@ -289,9 +289,10 @@ function Camp({ game }: { game: Game }) {
  * while the crib is full: a stone-ringed campfire with three seat logs round it (two with plaid
  * blankets), stumps, a picnic table with a lantern and mugs, a chopping block with its axe,
  * split wood, a basket of kindling and lanterns. Scenery only: nothing about it is solid. It
- * pops up with the bigger map.
+ * pops up with the log crib once the lumber yard is built (its plot until then: purchases'
+ * `LumberYardSite`).
  */
 export function LumberCamp({ game }: SceneProps) {
-    const level = useStore(game.store, getMapLevel);
-    return level >= 2 ? <Camp game={game} /> : null;
+    const built = useStore(game.store, hasWoodYard);
+    return built ? <Camp game={game} /> : null;
 }

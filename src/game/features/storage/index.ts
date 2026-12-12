@@ -1,5 +1,6 @@
 export {
     addWoodYardObstacle,
+    buildWoodYard,
     createStorageInventory,
     createStorageWorld,
     getStorageSectionCenter,

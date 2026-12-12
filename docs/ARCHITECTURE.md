@@ -4,7 +4,7 @@ Rules for this structure are in `.claude/rules/02-architecture.md`. This file de
 
 ## Current state
 
-Level 1 (Fishing Business) is playable: simulation, rendering, HUD, sound and saving. After it, a house upgrade grows the map to level 2 (bigger settlement, side gates, a forest), where the player and up to three hired lumberjacks chop trees for logs, store them in a log crib by the lumberjacks' camp and sell them. Features and their APIs are listed in `docs/FEATURES.md`.
+Level 1 (Fishing Business) is playable: simulation, rendering, HUD, sound and saving. After it, a house upgrade grows the map to level 2 (bigger settlement, side gates, a forest), where the player builds a lumber yard from logs and money (a log crib and the lumberjacks' camp), then the player and up to three hired lumberjacks chop trees for logs, store them in the crib and sell them. Features and their APIs are listed in `docs/FEATURES.md`.
 
 ## Layout
 

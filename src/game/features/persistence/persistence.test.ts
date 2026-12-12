@@ -6,13 +6,20 @@ import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
 import { createGame, createNewGameState } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer, reachLevel2 } from "@/game/root/simulate";
+import { advanceSeconds, placePlayer, reachLevel2, reachLumberYard } from "@/game/root/simulate";
 import { createSave, parseSave, restoreState, SAVE_VERSION } from ".";
 
 function roundTrip(save: unknown) {
     const parsed = parseSave(JSON.parse(JSON.stringify(save)));
     if (!parsed.ok) throw new Error(parsed.reason);
     return createGame({ save: parsed.save });
+}
+
+/** Migrates and restores a raw save onto a fresh state. */
+function restoreStateOf(save: unknown) {
+    const parsed = parseSave(JSON.parse(JSON.stringify(save)));
+    if (!parsed.ok) throw new Error(parsed.reason);
+    return restoreState(parsed.save, createNewGameState());
 }
 
 describe("persistence", () => {
@@ -110,7 +117,7 @@ describe("persistence", () => {
 
     it("keeps level 2's logs, in the crib and on the counters", () => {
         const game = createGame();
-        reachLevel2(game);
+        reachLumberYard(game);
         addResource(game, "storage", "log", 450);
         addResource(game, "booth:booth_1", "log", 12);
 
@@ -125,7 +132,7 @@ describe("persistence", () => {
 
     it("brings hired lumberjacks back at their seats in the camp, with the logs they carried", () => {
         const game = createGame();
-        reachLevel2(game);
+        reachLumberYard(game);
         const lumberjacks = ["lumberjack_1", "lumberjack_2", "lumberjack_3"] as const;
         earnMoney(
             game,
@@ -153,6 +160,61 @@ describe("persistence", () => {
         const items = restoreState(levelOne.save, createNewGameState()).inventories.storage.items;
         expect(items.fish).toBe(5);
         expect(items.log ?? 0).toBe(0);
+    });
+
+    it("keeps the logs brought to the lumber yard's plot, and builds it again once paid", () => {
+        const game = createGame();
+        reachLevel2(game);
+        addResource(game, "site:lumber_yard", "log", 12);
+        let state = roundTrip(createSave(game.store.getState())).store.getState();
+        expect(state.inventories["site:lumber_yard"].items.log).toBe(12);
+        expect(state.inventories.storage.limits?.log ?? 0).toBe(0); // no log crib yet
+
+        const built = createGame();
+        reachLumberYard(built);
+        const restored = roundTrip(createSave(built.store.getState()));
+        state = restored.store.getState();
+        expect(state.inventories["site:lumber_yard"].items.log).toBe(20);
+        expect(state.inventories.storage.limits?.log).toBe(500);
+        // The crib is solid again.
+        expect(restored.world.terrain.obstacles.length).toBe(built.world.terrain.obstacles.length);
+    });
+
+    it("migrates version 7 saves: a lumber yard already in use is built, else its tutorial resumes", () => {
+        const level2 = {
+            ...createSave(createNewGameState()),
+            version: 7,
+            purchases: { paid: { fisherman_1: 50, house_level_2: 2000 } },
+            staff: { hired: ["fisherman_1"] },
+            tutorial: { step: "finished" },
+            terrain: { level: 2 },
+        };
+        const inUse = [
+            { ...level2, inventories: { storage: { log: 30 } } },
+            {
+                ...level2,
+                purchases: { paid: { ...level2.purchases.paid, lumberjack_1: 300 } },
+                staff: { hired: ["fisherman_1", "lumberjack_1"] },
+            },
+        ];
+        for (const v7 of inUse) {
+            const parsed = parseSave(JSON.parse(JSON.stringify(v7)));
+            if (!parsed.ok) throw new Error(parsed.reason);
+            expect(parsed.save.version).toBe(SAVE_VERSION);
+            expect(parsed.save.economy.money).toBe(v7.economy.money);
+            const state = restoreState(parsed.save, createNewGameState());
+            expect(state.purchases.paid.lumber_yard).toBe(PURCHASES.lumber_yard.cost);
+            expect(state.inventories.storage.limits?.log).toBe(500);
+            expect(state.tutorial.step).toBe("finished");
+        }
+        expect(restoreStateOf(inUse[0]).inventories.storage.items.log).toBe(30);
+
+        const unused = parseSave(JSON.parse(JSON.stringify(level2)));
+        if (!unused.ok) throw new Error(unused.reason);
+        const state = restoreState(unused.save, createNewGameState());
+        expect(state.purchases.paid.lumber_yard).toBeUndefined();
+        expect(state.inventories.storage.limits?.log ?? 0).toBe(0);
+        expect(state.tutorial.step).toBe("chop_logs");
     });
 
     it("migrates version 6 saves: refunds the sawmill, the logs brought to it and every plank", () => {
@@ -183,16 +245,20 @@ describe("persistence", () => {
         expect("sawmill" in parsed.save).toBe(false);
         // $400 for the sawmill, 34 logs it held at $3 and 33 planks at $4.
         expect(parsed.save.economy.money).toBe(100 + 400 + 34 * 3 + 33 * 4);
+        // V8 then builds the lumber yard its lumberjack needs (no money taken).
         expect(parsed.save.purchases.paid).toEqual({
             fisherman_1: 50,
             house_level_2: 2000,
             lumberjack_1: 300,
+            lumber_yard: 250,
         });
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.inventories.storage.items).toEqual({ fish: 3, log: 50 });
+        expect(state.inventories["site:lumber_yard"].items).toEqual({ log: 20 });
         expect(state.inventories["booth:booth_1"].items).toEqual({ fish: 2 });
         expect(state.inventories.player.items).toEqual({});
         expect(Object.keys(state.inventories).some((id) => id.includes("sawmill"))).toBe(false);
+        expect(state.inventories.storage.limits?.log).toBe(500);
         expect(state.staff.hired).toEqual(["fisherman_1", "lumberjack_1"]);
     });
 

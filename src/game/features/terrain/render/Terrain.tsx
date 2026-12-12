@@ -14,7 +14,7 @@ import { Fence } from "./Fence";
 import { Forest } from "./Forest";
 import { FOREST_TREES } from "./forestPieces";
 import { House } from "./House";
-import { createCobbleTextures, createSnowTextures } from "./groundTextures";
+import { createCobbleTextures, createSnowTextures } from "@/game/core/render/groundTextures";
 import { pathsFor } from "./pathLayout";
 import { Pond } from "./Pond";
 import { POND_SHORE } from "./pondVisuals";

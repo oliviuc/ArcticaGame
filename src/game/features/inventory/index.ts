@@ -22,4 +22,4 @@ export type {
     TransferFailure,
     TransferStreamResult,
 } from "./inventory";
-export { boothInventoryId, workerInventoryId } from "./inventoryIds";
+export { boothInventoryId, siteInventoryId, workerInventoryId } from "./inventoryIds";

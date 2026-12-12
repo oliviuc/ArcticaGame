@@ -10,7 +10,6 @@ import { MAP } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
-import { TUTORIAL_LOGS } from "./tutorial";
 import { WORKER_IDS, WORKER_TYPES, WORKERS, type WorkerDef } from "./workers";
 
 describe("level 1 content", () => {
@@ -301,9 +300,18 @@ describe("level 2 content", () => {
         expect(BALANCE.forest.logsPerTree).toBe(2);
         // A lumberjack's bag holds whole trees' logs.
         expect(WORKER_TYPES.lumberjack.capacity % BALANCE.forest.logsPerTree).toBe(0);
-        // The tutorial's logs come from whole trees and fit in one bag.
-        expect(TUTORIAL_LOGS % BALANCE.forest.logsPerTree).toBe(0);
-        expect(TUTORIAL_LOGS).toBeLessThanOrEqual(BALANCE.player.carryCapacity);
+    });
+
+    it("builds the lumber yard after the house upgrade, from 20 logs (ten trees) and $250", () => {
+        const { lumber_yard: yard } = PURCHASES;
+        expect(yard.requires).toEqual([{ purchase: "house_level_2" }]);
+        expect(yard.effect).toEqual({ kind: "construct", building: "lumber_yard" });
+        expect(yard.cost).toBe(250);
+        expect(yard.materials).toEqual({ resource: "log", amount: 20 });
+        // Whole trees' logs, brought in whole bags.
+        const amount = yard.materials?.amount ?? 0;
+        expect(amount % BALANCE.forest.logsPerTree).toBe(0);
+        expect(amount % BALANCE.player.carryCapacity).toBe(0);
     });
 
     it("keeps the crib, its plates and slots and the camp inside the level 2 settlement, clear of the house", () => {
@@ -342,7 +350,36 @@ describe("level 2 content", () => {
         }
     });
 
-    it("hires three lumberjacks after the house upgrade, each with its own seat and crib slot", () => {
+    it("ropes off one plot round the log crib and the camp, its build plate inside, in front", () => {
+        const { site, buildPad } = MAP.lumberYard;
+        const inSite = (p: Point, margin = 0) =>
+            Math.abs(p.x - site.center.x) <= site.halfWidth - margin &&
+            Math.abs(p.z - site.center.z) <= site.halfDepth - margin;
+        // The crib and the camp's fire and seats are on the plot, the logs well inside.
+        for (const point of [woodYard.center, lumberCamp.center, ...lumberCamp.restSpots]) {
+            expect(inSite(point)).toBe(true);
+        }
+        expect(inSite(site.pile, 1.3)).toBe(true);
+        // The plate lies whole inside the plot, in line with its entrance, in front of its
+        // middle (where the sign stands), clear of the log pile.
+        const plate = PURCHASES.lumber_yard;
+        expect(plate.position).toEqual(buildPad);
+        expect(inSite(buildPad, plate.radius)).toBe(true);
+        expect(buildPad.x).toBeCloseTo(site.center.x, 5);
+        expect(buildPad.z).toBeGreaterThan(site.center.z + 1.5);
+        expect(Math.abs(buildPad.x - site.pile.x)).toBeGreaterThan(plate.radius + 1.3);
+        for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+                // The rounded corners, where the rope runs.
+                const inset = site.cornerRadius * (1 - Math.SQRT1_2);
+                const x = site.center.x + sx * (site.halfWidth - inset);
+                const z = site.center.z + sz * (site.halfDepth - inset);
+                expect(signedDistance(settlement, x, z)).toBeLessThan(-0.5);
+            }
+        }
+    });
+
+    it("hires three lumberjacks once the lumber yard stands, each with its own seat and crib slot", () => {
         const lumberjacks = WORKER_IDS.flatMap((id) => {
             const def = WORKERS[id];
             return def.type === "lumberjack" ? [def] : [];
@@ -356,7 +393,7 @@ describe("level 2 content", () => {
         }
         expect(new Set(lumberjacks.map((def) => def.restSpot)).size).toBe(3);
         expect(new Set(lumberjacks.map((def) => def.storageSlot)).size).toBe(3);
-        expect(PURCHASES.lumberjack_1.requires).toEqual([{ purchase: "house_level_2" }]);
+        expect(PURCHASES.lumberjack_1.requires).toEqual([{ purchase: "lumber_yard" }]);
         expect(PURCHASES.lumberjack_2.requires).toEqual([{ purchase: "lumberjack_1" }]);
         expect(PURCHASES.lumberjack_3.requires).toEqual([{ purchase: "lumberjack_2" }]);
         const costs = [PURCHASES.lumberjack_1, PURCHASES.lumberjack_2, PURCHASES.lumberjack_3].map(

@@ -118,6 +118,23 @@ export const MAP = {
      * chopping block and a pile of loose logs stand round it, clear of the ways in and out. Their
      * hiring plate stands at the yard's south-east corner. Visual only: nothing here is solid.
      */
+    /**
+     * The lumber yard (map level 2): the log crib (`woodYard`) and the lumber camp
+     * (`lumberCamp`), built together. Until then, one rounded plot roped off round both, with a
+     * small entrance at the front; its build plate lies inside, right in front of the BUILD sign
+     * in the middle, and the logs brought for it pile up left of the sign.
+     */
+    lumberYard: {
+        site: {
+            center: { x: -18.2, z: -11.9 },
+            halfWidth: 6.6,
+            halfDepth: 4.6,
+            cornerRadius: 1.8,
+            pile: { x: -21.4, z: -10.4 },
+        },
+        buildPad: { x: -18.2, z: -9.4 },
+    },
+
     lumberCamp: {
         /** The campfire. */
         center: { x: -19.9, z: -9.2 },

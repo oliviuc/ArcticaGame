@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 const Count = z.number();
 
@@ -85,7 +85,18 @@ export const SaveV7Schema = z.object({
 });
 
 export type SaveV7 = z.infer<typeof SaveV7Schema>;
-export type CurrentSave = SaveV7;
+
+/**
+ * V8: same shape. The lumber yard (log crib and lumber camp) became a construction built in
+ * logs and money (`site:lumber_yard`), so V7 saves that used it get it built (migration 7).
+ */
+export const SaveV8Schema = z.object({
+    ...SaveV7Schema.shape,
+    version: z.literal(8),
+});
+
+export type SaveV8 = z.infer<typeof SaveV8Schema>;
+export type CurrentSave = SaveV8;
 
 /** The fisherman upgrade purchases V5 saves could hold (`fisherman_2_level_3`). */
 const RETIRED_UPGRADE_PURCHASE = /^fisherman_\d+_level_\d+$/;
@@ -113,6 +124,21 @@ function sawmillRefund(save: SaveV6): number {
         }
     }
     return refund;
+}
+
+/** The lumber yard's construction as V8 introduced it: its purchase, price and plot. */
+const LUMBER_YARD_V8 = {
+    purchase: "lumber_yard",
+    cost: 250,
+    site: "site:lumber_yard",
+    logs: 20,
+    lumberjack: /^lumberjack_\d+$/,
+} as const;
+
+/** A V7 save already used the log crib or the camp: it had lumberjacks or logs in storage. */
+function usedLumberYard(save: SaveV7): boolean {
+    const hasLumberjack = save.staff.hired.some((w) => LUMBER_YARD_V8.lumberjack.test(w));
+    return hasLumberjack || (save.inventories.storage?.log ?? 0) > 0;
 }
 
 const VersionedSchema = z.object({ version: z.int() });
@@ -199,6 +225,30 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
             terrain,
         };
     },
+    /**
+     * V8 made the lumber yard (the log crib and the lumber camp) a construction, built in logs
+     * and money: saves that already used it get it built (paid, its logs on the plot). Otherwise
+     * a finished level 2 tutorial picks up again to guide its building.
+     */
+    7: (save) => {
+        const old = SaveV7Schema.safeParse(save);
+        if (!old.success) return save;
+        const yard = LUMBER_YARD_V8;
+        if (!usedLumberYard(old.data)) {
+            const { step } = old.data.tutorial;
+            return {
+                ...old.data,
+                version: 8,
+                tutorial: { step: step === "finished" ? "chop_logs" : step },
+            };
+        }
+        return {
+            ...old.data,
+            version: 8,
+            inventories: { ...old.data.inventories, [yard.site]: { log: yard.logs } },
+            purchases: { paid: { ...old.data.purchases.paid, [yard.purchase]: yard.cost } },
+        };
+    },
 };
 
 export type ParseSaveFailure = "not_a_save" | "unsupported_version" | "invalid";
@@ -216,6 +266,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV7Schema.safeParse(data);
+    const parsed = SaveV8Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

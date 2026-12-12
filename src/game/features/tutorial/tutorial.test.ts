@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CASH_PILES } from "@/game/content/cashPiles";
 import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
-import { TUTORIAL_LOGS } from "@/game/content/tutorial";
+import { BALANCE } from "@/game/content/balance";
 import { depositCash, earnMoney } from "@/game/features/economy";
-import { addResource, removeResource } from "@/game/features/inventory";
+import { addResource, getCount, removeResource } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { getForestTrees } from "@/game/features/terrain";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
@@ -63,7 +63,7 @@ describe("tutorial", () => {
         expect(getTutorialTarget(game)).toBeNull();
     });
 
-    it("picks up at level 2: chop six logs, then bring them to the log crib", () => {
+    it("picks up at level 2: chop logs, bring them to the lumber yard's plot, then pay for it", () => {
         const game = createGame();
         placePlayer(game, AWAY);
         game.store.setState({ tutorial: { step: "done" } });
@@ -71,6 +71,7 @@ describe("tutorial", () => {
         expect(game.store.getState().tutorial.step).toBe("done");
 
         reachLevel2(game);
+        game.store.setState((s) => ({ economy: { ...s.economy, money: 0 } }));
         advanceSeconds(game, 0.05);
         expect(game.store.getState().tutorial.step).toBe("chop_logs");
         // The arrow stands beside the trunk of a tree.
@@ -83,14 +84,42 @@ describe("tutorial", () => {
         );
         expect(nearest).toBeCloseTo(0.45, 1);
 
-        addResource(game, "player", "log", TUTORIAL_LOGS);
+        const plate = PURCHASES.lumber_yard;
+        const needed = plate.materials?.amount ?? 0;
+        const bag = BALANCE.player.carryCapacity;
+        const step = () => game.store.getState().tutorial.step;
+        // A full bag of logs: off to the plate with them, then back to the trees for the rest.
+        addResource(game, "player", "log", bag);
         advanceSeconds(game, 0.05);
-        expect(game.store.getState().tutorial.step).toBe("deliver_logs");
-        expect(getTutorialTarget(game)).toEqual(MAP.woodYard.dropPad);
-
-        placePlayer(game, MAP.woodYard.dropPad);
-        advanceSeconds(game, 3);
-        expect(game.store.getState().tutorial.step).toBe("finished");
+        expect(step()).toBe("deliver_logs");
+        expect(getTutorialTarget(game)).toEqual(plate.position);
+        for (let brought = 0; brought < needed; brought += bag) {
+            addResource(
+                game,
+                "player",
+                "log",
+                bag - getCount(game.store.getState(), "player", "log"),
+            );
+            placePlayer(game, plate.position);
+            advanceSeconds(
+                game,
+                BALANCE.purchases.holdSeconds + bag * BALANCE.transfers.interval + 0.3,
+            );
+            placePlayer(game, AWAY);
+            advanceSeconds(game, 0.05);
+            if (brought + bag < needed) {
+                expect(step()).toBe("deliver_logs");
+                expect(getTutorialTarget(game)).not.toEqual(plate.position); // a tree
+            }
+        }
+        // All the logs are in: now the money, earned first.
+        expect(step()).toBe("build_yard");
+        expect(getTutorialTarget(game)).not.toEqual(plate.position);
+        earnMoney(game, plate.cost);
+        expect(getTutorialTarget(game)).toEqual(plate.position);
+        placePlayer(game, plate.position);
+        advanceSeconds(game, BALANCE.purchases.holdSeconds + BALANCE.purchases.fillSeconds + 0.5);
+        expect(step()).toBe("finished");
         expect(getTutorialTarget(game)).toBeNull();
     });
 
@@ -102,9 +131,9 @@ describe("tutorial", () => {
         advanceSeconds(game, 0.05);
         addResource(game, "player", "fish", 10);
         expect(getTutorialTarget(game)).toEqual(MAP.storage.dropPad);
-        // Logs in the bag go to the log crib instead.
+        // Logs in the bag go to the lumber yard's plate instead.
         removeResource(game, "player", "fish", 1);
         addResource(game, "player", "log", 1);
-        expect(getTutorialTarget(game)).toEqual(MAP.woodYard.dropPad);
+        expect(getTutorialTarget(game)).toEqual(PURCHASES.lumber_yard.position);
     });
 });

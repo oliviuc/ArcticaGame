@@ -39,20 +39,22 @@
 - **Log crib** (`src/game/features/storage/render/woodYardGeometry.ts`): the storage's open-fronted crib for logs (round posts with snow caps, round rails with sawn ends, a board floor on sleepers, snow drifts), simple generated shapes in palette browns with flat shading, one merged mesh. No pack in use has a log crib.
 
 - **Lumber camp** (`src/game/features/staff/render/lumberCampGeometry.ts`, `LumberCamp.tsx`): the stone-ringed campfire with firewood and coals, its flames and sparks (cones and octahedra), seat logs (copies of the generated log), stumps, picnic table with a lantern and mugs, chopping block, split wood, a rick and a basket, all simple generated shapes in palette colours, merged per material. The plaid on two seat logs and the fire's ground glow are tiny canvas textures painted in code. Lanterns, the water barrel and the bucket are Kenney props from `props.glb`. No pack in use has a camp in this style.
+- **Lumber yard construction site** (`src/game/features/purchases/render/yardSiteGeometry.ts`, `LumberYardSite.tsx`): the fence posts, wrapped and sagging rope, snowbanks, A-frame barriers, the corner lantern and the BUILD sign's board are simple generated shapes in palette colours, merged into one mesh. The dirt (the snow's generated drifts in browns, `core/render/groundTextures.ts`), the barriers' hazard stripes, the lantern's glow and the sign's face (the MDI `hammer` glyph and the localised word) are small canvas textures painted in code. No pack in use has a construction site in this style.
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Icons
 
 White glyphs on the pay plates, drawn from their SVG path data inlined in code (no files shipped). Flat silhouettes in plate colours, so the two sources look alike.
 
-| Glyph                      | Used for                | Source                                                                           | Author                     | Licence    |
-| -------------------------- | ----------------------- | -------------------------------------------------------------------------------- | -------------------------- | ---------- |
-| `fishing` (fish on a hook) | Fisherman hire plates   | game-icons.net, https://game-icons.net/1x1/delapouite/fishing.html               | Delapouite                 | CC BY 3.0  |
-| `account-cash`             | Salesperson hire plates | Material Design Icons, https://pictogrammers.com/library/mdi/icon/account-cash/  | Pictogrammers (Templarian) | Apache 2.0 |
-| `storefront`               | Booth build plates      | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
-| `arrow-up-bold`            | Upgrade badge on plates | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
-| `home`                     | House upgrade plate     | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |
-| `axe`                      | Lumberjack hire plates  | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
+| Glyph                      | Used for                               | Source                                                                           | Author                     | Licence    |
+| -------------------------- | -------------------------------------- | -------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| `fishing` (fish on a hook) | Fisherman hire plates                  | game-icons.net, https://game-icons.net/1x1/delapouite/fishing.html               | Delapouite                 | CC BY 3.0  |
+| `account-cash`             | Salesperson hire plates                | Material Design Icons, https://pictogrammers.com/library/mdi/icon/account-cash/  | Pictogrammers (Templarian) | Apache 2.0 |
+| `storefront`               | Booth build plates                     | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
+| `arrow-up-bold`            | Upgrade badge on plates                | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
+| `home`                     | House upgrade plate                    | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |
+| `axe`                      | Lumberjack hire plates                 | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
+| `hammer`                   | Construction plates and the BUILD sign | Material Design Icons, https://pictogrammers.com/library/mdi/icon/hammer/        | Pictogrammers (Templarian) | Apache 2.0 |
 
 Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the two largest free filled-icon sets. Code: `src/game/features/purchases/render/purchaseVisuals.ts` and `src/game/core/render/plateIcons.ts`.
 

@@ -4,13 +4,13 @@ import { MAP } from "@/game/content/map";
 import { addResource, getCount, getFreeSpaceFor } from "@/game/features/inventory";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import { createGame, stepGame } from "@/game/root/createGame";
-import { advanceSeconds, reachLevel2 } from "@/game/root/simulate";
+import { advanceSeconds, reachLumberYard } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 import { getWorkerEntity, getWorkerStatus, hireWorker } from ".";
 
 function levelTwo(): Game {
     const game = createGame();
-    reachLevel2(game);
+    reachLumberYard(game);
     return game;
 }
 

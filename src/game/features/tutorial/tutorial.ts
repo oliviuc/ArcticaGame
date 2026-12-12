@@ -3,7 +3,7 @@ import { CASH_PILES } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
-import { TUTORIAL_LOGS, type TutorialStepId } from "@/game/content/tutorial";
+import type { TutorialStepId } from "@/game/content/tutorial";
 import { BALANCE } from "@/game/content/balance";
 import type { Point } from "@/game/core/math/vec2";
 import {
@@ -16,23 +16,24 @@ import { findFreeGatherSpot } from "@/game/features/gathering";
 import { boothInventoryId, getCount, getFreeSpace } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
-import { getRemainingCost, isPurchaseAvailable } from "@/game/features/purchases";
+import {
+    getRemainingCost,
+    getRemainingMaterials,
+    isPurchaseAvailable,
+} from "@/game/features/purchases";
 import { isWorkerHired } from "@/game/features/staff";
-import { STORAGE_INVENTORY } from "@/game/features/storage";
+import { hasWoodYard, STORAGE_INVENTORY } from "@/game/features/storage";
 import { findNearestStandingTree, getForestTrees, getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, TutorialState } from "@/game/state/gameState";
 
 const FIRST_BOOTH = "booth_1";
+/** The level 2 tutorial builds the lumber yard: logs from the trees, then money. */
+const YARD = "lumber_yard";
 
-/** Logs already in the log crib. */
-function logsStored(state: GameState): number {
-    return getCount(state, STORAGE_INVENTORY, "log");
-}
-
-/** Logs the player carries plus those already in the log crib. */
-function logsGathered(state: GameState): number {
-    return getCount(state, PLAYER_INVENTORY, "log") + logsStored(state);
+/** Logs the lumber yard's plot still needs. */
+function yardLogsMissing(state: GameState): number {
+    return getRemainingMaterials(state, YARD);
 }
 
 /** The player's bag is full with some logs in it: chopping more is impossible, so go deliver. */
@@ -63,11 +64,14 @@ function nextStep(state: GameState): TutorialStepId | null {
         case "done":
             return getMapLevel(state) >= 2 ? "chop_logs" : null;
         case "chop_logs":
-            return logsGathered(state) >= TUTORIAL_LOGS || isBagFullOfLogs(state)
+            return getCount(state, PLAYER_INVENTORY, "log") >= yardLogsMissing(state) ||
+                isBagFullOfLogs(state)
                 ? "deliver_logs"
                 : null;
         case "deliver_logs":
-            return logsStored(state) >= TUTORIAL_LOGS ? "finished" : null;
+            return yardLogsMissing(state) === 0 ? "build_yard" : null;
+        case "build_yard":
+            return hasWoodYard(state) ? "finished" : null;
         case "finished":
             return null;
     }
@@ -116,10 +120,17 @@ function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
 /** Where the guide stands beside a tree, reused so the per-frame guide never allocates. */
 const treeSide = { x: 0, z: 0 };
 
-/** The drop pad that unloads what the player carries: the log crib's if they carry logs. */
+/** Where logs go: the lumber yard's build plate while its plot needs some, else the log crib. */
+function logDropTarget(state: GameState): Point {
+    return isPurchaseAvailable(state, YARD) && yardLogsMissing(state) > 0
+        ? PURCHASES[YARD].position
+        : MAP.woodYard.dropPad;
+}
+
+/** The drop pad that unloads what the player carries: where logs go, if they carry logs. */
 function unloadTarget(state: GameState): Point {
     return getCount(state, PLAYER_INVENTORY, "log") > 0
-        ? MAP.woodYard.dropPad
+        ? logDropTarget(state)
         : MAP.storage.dropPad;
 }
 
@@ -142,10 +153,10 @@ function choppingTarget(game: Game): Point {
     return treeSide;
 }
 
-/** The log crib's drop pad while the player carries logs, else back to the trees for more. */
+/** Where logs go while the player carries some, else back to the trees for more. */
 function deliveryTarget(game: Game): Point {
     const state = game.store.getState();
-    if (getCount(state, PLAYER_INVENTORY, "log") > 0) return MAP.woodYard.dropPad;
+    if (getCount(state, PLAYER_INVENTORY, "log") > 0) return logDropTarget(state);
     return choppingTarget(game);
 }
 
@@ -165,6 +176,8 @@ export function getTutorialTarget(game: Game): Point | null {
             return choppingTarget(game);
         case "deliver_logs":
             return deliveryTarget(game);
+        case "build_yard":
+            return purchaseTarget(state, YARD);
         case "done":
         case "finished":
             return null;

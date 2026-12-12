@@ -1,4 +1,4 @@
-import type { BoothId } from "@/game/content/buildings";
+import type { BoothId, ConstructionId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
@@ -45,8 +45,12 @@ export interface Inventory {
     readonly items: ResourceCounts;
 }
 
-/** Every container: the player's bag, the storage, each market counter and each employee's bag. */
-export type InventoryId = "player" | "storage" | `booth:${BoothId}` | `worker:${WorkerId}`;
+/**
+ * Every container: the player's bag, the storage, each market counter, each employee's bag and
+ * the materials brought to each construction's plot.
+ */
+export type InventoryId =
+    "player" | "storage" | `booth:${BoothId}` | `worker:${WorkerId}` | `site:${ConstructionId}`;
 
 export type InventoriesState = { readonly [K in InventoryId]: Inventory };
 

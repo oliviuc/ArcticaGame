@@ -1,11 +1,11 @@
 import { BALANCE } from "@/game/content/balance";
-import { storageLimits } from "@/game/content/buildings";
+import { storageLimits, type ResourceLimits } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import type { MapLevel } from "@/game/content/mapLevels";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
-import type { Result } from "@/game/core/result";
+import { fail, type Result } from "@/game/core/result";
 import {
     acceptsResource,
     createLimitedInventory,
@@ -15,7 +15,7 @@ import {
     type CapacityFailure,
 } from "@/game/features/inventory";
 import { facePlayerTowards, isPlayerWithin, PLAYER_INVENTORY } from "@/game/features/player";
-import { addObstacle, boxAround } from "@/game/features/terrain";
+import { addObstacle, boxAround, getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory } from "@/game/state/gameState";
 import type { StoragePad, StorageSection, StorageWorld } from "@/game/state/gameWorld";
@@ -36,9 +36,19 @@ export function createStorageWorld(): StorageWorld {
     return { activePad: null, dwell: 0, transferTimer: 0 };
 }
 
-/** An empty storage for a new game at `level`. */
-export function createStorageInventory(level: MapLevel): Inventory {
-    return createLimitedInventory(storageLimits(level));
+/**
+ * What the storage keeps at `level`: the level's goods, but those of the log crib only once the
+ * lumber yard is built (`yard`).
+ */
+function limitsAt(level: MapLevel, yard: boolean): ResourceLimits {
+    const limits: { [R in ResourceId]?: number } = { ...storageLimits(level) };
+    if (!yard) for (const resource of YARD_GOODS) delete limits[resource];
+    return limits;
+}
+
+/** An empty storage at `level`, with the log crib if the lumber yard is built (`yard`). */
+export function createStorageInventory(level: MapLevel, yard = false): Inventory {
+    return createLimitedInventory(limitsAt(level, yard));
 }
 
 /** Whether the storage keeps `resource` (its take pad is open). */
@@ -46,7 +56,10 @@ export function storesResource(state: GameState, resource: ResourceId): boolean 
     return acceptsResource(state, STORAGE_INVENTORY, resource);
 }
 
-/** The storage keeps logs (map level 2), so its log crib stands by the lumber camp. */
+/**
+ * The storage keeps logs: the lumber yard (the log crib and the lumber camp, map level 2) is
+ * built.
+ */
 export function hasWoodYard(state: GameState): boolean {
     return SECTION_GOODS.yard.some((resource) => storesResource(state, resource));
 }
@@ -78,11 +91,24 @@ export function addWoodYardObstacle(game: Game): void {
     addObstacle(game, boxAround(center.x, center.z, halfWidth, halfDepth));
 }
 
-/** The map grew: the storage keeps the new level's goods too (logs at level 2). */
+/**
+ * The map grew: the storage keeps the new level's goods too, those of the log crib once the
+ * lumber yard is built.
+ */
 export function upgradeStorage(game: Game, level: MapLevel): Result<CapacityFailure> {
-    const hadYard = hasWoodYard(game.store.getState());
-    const result = setLimits(game, STORAGE_INVENTORY, storageLimits(level));
-    if (result.ok && !hadYard) addWoodYardObstacle(game);
+    const yard = hasWoodYard(game.store.getState());
+    return setLimits(game, STORAGE_INVENTORY, limitsAt(level, yard));
+}
+
+/**
+ * The lumber yard's construction is complete: the log crib stands (solid) and the storage keeps
+ * logs in it.
+ */
+export function buildWoodYard(game: Game): Result<CapacityFailure | "already_built"> {
+    const state = game.store.getState();
+    if (hasWoodYard(state)) return fail("already_built");
+    const result = setLimits(game, STORAGE_INVENTORY, limitsAt(getMapLevel(state), true));
+    if (result.ok) addWoodYardObstacle(game);
     return result;
 }
 

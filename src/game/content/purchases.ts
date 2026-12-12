@@ -1,8 +1,9 @@
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
 import { MAP } from "./map";
-import type { BoothId } from "./buildings";
+import type { BoothId, ConstructionId } from "./buildings";
 import type { MapLevel } from "./mapLevels";
+import type { ResourceId } from "./resources";
 import type { WorkerId } from "./workers";
 
 /** Named moments in progression that can gate purchases. */
@@ -12,7 +13,9 @@ export type PurchaseEffect =
     | { readonly kind: "hire"; readonly worker: WorkerId }
     | { readonly kind: "build"; readonly booth: BoothId }
     /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
-    | { readonly kind: "expand"; readonly level: MapLevel };
+    | { readonly kind: "expand"; readonly level: MapLevel }
+    /** Puts up a building paid for with materials as well as money. */
+    | { readonly kind: "construct"; readonly building: ConstructionId };
 
 export type PurchaseRequirement =
     { readonly purchase: PurchaseId } | { readonly milestone: MilestoneId };
@@ -20,6 +23,11 @@ export type PurchaseRequirement =
 export interface PurchaseDef {
     /** Money to pay. */
     readonly cost: number;
+    /**
+     * Resources to bring as well (constructions only): the player drops them on the plate, which
+     * keeps them, while paying. The purchase completes once both are in.
+     */
+    readonly materials?: { readonly resource: ResourceId; readonly amount: number };
     /** Centre of the pad the player stands on to pay. */
     readonly position: Point;
     readonly radius: number;
@@ -92,15 +100,28 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_2" }],
         effect: { kind: "hire", worker: "fisherman_3" },
     },
+    /**
+     * The lumber yard (the log crib and the lumber camp), built in front of its plot
+     * (MAP.lumberYard) once the map has grown: ten trees' logs and some money. The level 2
+     * tutorial walks the player through it.
+     */
+    lumber_yard: {
+        cost: 250,
+        materials: { resource: "log", amount: 20 },
+        position: MAP.lumberYard.buildPad,
+        radius: 1.2,
+        requires: [{ purchase: "house_level_2" }],
+        effect: { kind: "construct", building: "lumber_yard" },
+    },
     /*
-     * Lumberjacks are hired on one plate at the lumber camp's yard (MAP.lumberCamp) once the map
-     * has grown; each next one takes it over once the one before is hired.
+     * Lumberjacks are hired on one plate at the lumber camp's yard (MAP.lumberCamp) once the lumber
+     * yard stands; each next one takes it over once the one before is hired.
      */
     lumberjack_1: {
         cost: 300,
         position: MAP.lumberCamp.hirePad,
         radius: 1,
-        requires: [{ purchase: "house_level_2" }],
+        requires: [{ purchase: "lumber_yard" }],
         effect: { kind: "hire", worker: "lumberjack_1" },
     },
     lumberjack_2: {
@@ -132,7 +153,7 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
 /**
  * Everything the player can buy, with pads placed in the world. Hires and booths complete
  * level 1; the house upgrade (once the first fisherman is hired) opens map level 2, with its
- * extra counters and lumberjacks.
+ * extra counters and the lumber yard, built in logs and money, where lumberjacks are hired.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

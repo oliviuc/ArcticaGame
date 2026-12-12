@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS } from "@/game/content/buildings";
+import { BOOTH_IDS, CONSTRUCTION_IDS } from "@/game/content/buildings";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
@@ -16,7 +16,12 @@ import {
     playerChoppingSystem,
     playerGatheringSystem,
 } from "@/game/features/gathering";
-import { boothInventoryId, createInventory, workerInventoryId } from "@/game/features/inventory";
+import {
+    boothInventoryId,
+    createInventory,
+    siteInventoryId,
+    workerInventoryId,
+} from "@/game/features/inventory";
 import {
     addBuiltBoothObstacles,
     createBoothInventory,
@@ -30,6 +35,7 @@ import { createProgressionState, progressionSystem } from "@/game/features/progr
 import {
     createPurchasesState,
     createPurchasesWorld,
+    createSiteInventory,
     purchasesSystem,
 } from "@/game/features/purchases";
 import {
@@ -88,6 +94,9 @@ function createInventories(): InventoriesState {
         inventories.set(boothInventoryId(booth), createBoothInventory(level));
     for (const worker of WORKER_IDS) {
         inventories.set(workerInventoryId(worker), createInventory(workerCapacity(worker)));
+    }
+    for (const building of CONSTRUCTION_IDS) {
+        inventories.set(siteInventoryId(building), createSiteInventory(building));
     }
     return recordFrom([...inventories.keys()], (id) => inventories.get(id) ?? createInventory(0));
 }

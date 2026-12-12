@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
+import { PURCHASES } from "@/game/content/purchases";
+import { earnMoney } from "@/game/features/economy";
 import { addResource, getCount, getLimit } from "@/game/features/inventory";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
+import {
+    advanceSeconds,
+    AWAY,
+    placePlayer,
+    reachLevel2,
+    reachLumberYard,
+} from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { storesResource } from ".";
+import { hasWoodYard, storesResource } from ".";
 
 const { dropPad } = MAP.storage;
 const yard = MAP.woodYard;
@@ -22,11 +30,27 @@ function standOn(game: Game, pad: { x: number; z: number }, units: number): void
 }
 
 describe("storage", () => {
-    it("keeps only fish until the map grows, then 500 logs too", () => {
+    it("keeps only fish until the lumber yard is built at level 2, then 500 logs too", () => {
         const game = createGame();
         expect(storesResource(game.store.getState(), "log")).toBe(false);
         reachLevel2(game);
+        expect(storesResource(game.store.getState(), "log")).toBe(false);
+        expect(hasWoodYard(game.store.getState())).toBe(false);
+        // Building the yard (logs and money on its plate) opens the log crib.
+        const yardMaterials = PURCHASES.lumber_yard.materials?.amount ?? 0;
+        addResource(game, "player", "log", BALANCE.player.carryCapacity);
+        earnMoney(game, PURCHASES.lumber_yard.cost);
+        for (let brought = 0; brought < yardMaterials; brought += BALANCE.player.carryCapacity) {
+            addResource(
+                game,
+                "player",
+                "log",
+                BALANCE.player.carryCapacity - count(game, "player", "log"),
+            );
+            standOn(game, PURCHASES.lumber_yard.position, BALANCE.player.carryCapacity + 10);
+        }
         const state = game.store.getState();
+        expect(hasWoodYard(state)).toBe(true);
         expect(getLimit(state, "storage", "fish")).toBe(100);
         expect(getLimit(state, "storage", "log")).toBe(500);
     });
@@ -39,7 +63,7 @@ describe("storage", () => {
         expect(count(game, "storage", "fish")).toBe(2);
         expect(count(game, "player", "log")).toBe(3); // level 1 keeps no logs
 
-        reachLevel2(game);
+        reachLumberYard(game);
         addResource(game, "player", "fish", 2);
         standOn(game, dropPad, 5);
         expect(count(game, "player", "log")).toBe(3); // the basket takes only fish
@@ -54,7 +78,7 @@ describe("storage", () => {
 
     it("hands out each good on its own take plate, once it keeps that good", () => {
         const game = createGame();
-        reachLevel2(game);
+        reachLumberYard(game);
         addResource(game, "storage", "fish", 4);
         addResource(game, "storage", "log", 4);
         standOn(game, yard.takePads.log, 4);
@@ -63,9 +87,9 @@ describe("storage", () => {
         expect(count(game, "storage", "fish")).toBe(4);
     });
 
-    it("has a solid log crib at level 2", () => {
+    it("has a solid log crib once the lumber yard is built", () => {
         const game = createGame();
-        reachLevel2(game);
+        reachLumberYard(game);
         // From its drop plate, walk straight at its middle: the player stops at its front.
         const start = yard.dropPad;
         placePlayer(game, start);

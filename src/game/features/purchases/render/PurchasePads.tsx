@@ -10,17 +10,23 @@ import { PayPlate, type PayPlateView } from "@/game/core/render/PayPlate";
 import type { PlateIcon } from "@/game/core/render/plateIcons";
 import { Prop } from "@/game/core/render/Prop";
 import { getMoney } from "@/game/features/economy";
+import { getCount } from "@/game/features/inventory";
 import { isBoothBuilt } from "@/game/features/marketplace";
+import { PLAYER_INVENTORY } from "@/game/features/player";
 import {
     getPaid,
     getPurchaseHold,
     getRemainingCost,
+    getRemainingMaterials,
     isPurchaseAvailable,
 } from "@/game/features/purchases";
 import type { SceneProps } from "@/game/state/game";
+import { LumberYardSite } from "./LumberYardSite";
 import {
     BOOTH_PLATE_ICON,
+    BUILD_PLATE_ICON,
     HOUSE_PLATE_ICON,
+    MATERIALS_PLATE,
     PURCHASE_PLATE,
     WORKER_PLATE_ICONS,
 } from "./purchaseVisuals";
@@ -28,7 +34,7 @@ import {
 /** Bare ground on a plot waiting to be built on. */
 const SITE_GROUND = "#cdb79a";
 
-/** The plate's icon: the worker it hires, the booth it puts up, or the house. */
+/** The plate's icon: the worker it hires, the booth or building it puts up, or the house. */
 function plateIconOf(purchase: PurchaseId): PlateIcon {
     const effect = PURCHASES[purchase].effect;
     switch (effect.kind) {
@@ -36,6 +42,8 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
             return BOOTH_PLATE_ICON;
         case "expand":
             return HOUSE_PLATE_ICON;
+        case "construct":
+            return BUILD_PLATE_ICON;
         case "hire":
             return WORKER_PLATE_ICONS[WORKERS[effect.worker].type];
     }
@@ -51,13 +59,19 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
         view.paid = getPaid(state, purchase) / def.cost;
         view.hold = getPurchaseHold(game, purchase);
         view.affordable = getMoney(state) >= view.price;
+        view.material = def.materials?.resource ?? null;
+        view.materials = getRemainingMaterials(state, purchase);
+        view.materialsAtHand =
+            def.materials !== undefined &&
+            getCount(state, PLAYER_INVENTORY, def.materials.resource) > 0;
     };
+    const plate = def.materials ? MATERIALS_PLATE : PURCHASE_PLATE;
     return (
         <PayPlate
             x={def.position.x}
             z={def.position.z}
-            width={PURCHASE_PLATE.width}
-            depth={PURCHASE_PLATE.depth}
+            width={plate.width}
+            depth={plate.depth}
             icon={plateIconOf(purchase)}
             upgrade={def.effect.kind === "expand"}
             read={read}
@@ -96,11 +110,17 @@ interface SiteProps extends Pick<SceneProps, "game"> {
     readonly booth: BoothId;
 }
 
-/** The booth plot of a purchase that builds one, if it does. */
+/** What stands on a purchase's plot before it is built, if anything. */
 function ConstructionSite({ game, purchase }: Pick<SiteProps, "game" | "purchase">) {
     const effect = PURCHASES[purchase].effect;
-    if (effect.kind !== "build") return null;
-    return <BoothSite game={game} purchase={purchase} booth={effect.booth} />;
+    switch (effect.kind) {
+        case "build":
+            return <BoothSite game={game} purchase={purchase} booth={effect.booth} />;
+        case "construct":
+            return <LumberYardSite game={game} purchase={purchase} />;
+        default:
+            return null;
+    }
 }
 
 /** In-world shop: a pay plate per available purchase, with an icon for what it buys and the price due. */

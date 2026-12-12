@@ -40,7 +40,10 @@ export const BOOTH_TYPE = {
     transactionSeconds: number;
 };
 
-/** Fish in the basket by the pond; from map level 2, logs in the log crib by the lumber camp. */
+/**
+ * Fish in the basket by the pond; from map level 2, once the lumber yard is built, logs in the
+ * log crib by the lumber camp.
+ */
 export const STORAGE = {
     capacity: { fish: 100, log: 500 },
 } as const satisfies StorageDef;
@@ -63,6 +66,10 @@ function limitsFor(
     for (const resource of goods) limits[resource] = limit(resource);
     return limits;
 }
+
+/** Buildings put up through a purchase paid in materials (logs) as well as money. */
+export type ConstructionId = "lumber_yard";
+export const CONSTRUCTION_IDS: readonly ConstructionId[] = ["lumber_yard"];
 
 export const BOOTHS = {
     booth_1: {

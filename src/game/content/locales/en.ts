@@ -17,6 +17,8 @@ export const en = {
         noStock: "Out of stock",
         /** The sign over the market stall. */
         market: "Market",
+        /** The sign on a plot where something is being built. */
+        build: "Build",
     },
     areaUnlocked: {
         title: "New area unlocked!",
