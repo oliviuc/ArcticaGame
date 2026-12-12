@@ -39,6 +39,8 @@ As soon as the tutorial ends (the first fisherman is hired), a plate beside the 
 
 - The fenced settlement gets bigger, to the sides and to the north (about 60 x 38 m instead of 45 x 30), so there is room for more. The south edge, the market and the customers' road stay where they are.
 - The fence gets three more always-open gates, in the middle of its west, north and east sides, and the player can walk out of them into the forest. A trodden path leads straight out of each to the cliffs.
+- Inside, a cobbled path leads in from each new gate: from the north gate down past the cabin to the storage, from the east gate to the cabin's door, and from the west gate to the wood yard and the sawmill site, so every gate joins the rest of the settlement.
+- The settlement is dressed so no corner looks empty: lanterns and a signpost at every gate, a campfire with benches, a workbench corner with crates, sleds, snowmen, barrels and snow piles (scenery only; nothing here is solid or does anything). Level 1 gets its own smaller share around the hut, storage and market.
 - The world beyond the fence is about 4.5 times the old map, filled with snowy pines (the same forest in every game). There is room to walk all the way round the outside of the fence; trees are solid, and the ones hiding the player turn see-through around them, like buildings.
 - The cliffs move out to the new edge of the world.
 

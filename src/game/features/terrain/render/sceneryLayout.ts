@@ -229,24 +229,86 @@ export const BOUNDARY_WALLS: { readonly [L in MapLevel]: readonly (readonly Prop
     2: chunkPieces(WALL_ROCKS[2], WALL_CHUNK_SIZE),
 };
 
-/** Hand-placed decoration inside the settlement (never on paths or pads). */
+/**
+ * Hand-placed decoration inside the settlement at every map level (never on paths or pads; not
+ * solid): small scenes rather than scattered props, so the snow never looks empty. Lanterns
+ * light the paths; the east side has a campfire with benches, a sled and a snowman.
+ */
 export const DECOR: readonly PropPiece[] = [
-    { id: "rocks-small", x: -6.5, z: -9.6, rotation: 2.8 },
-    { id: "snow-pile", x: -20.5, z: -6.5, rotation: 0.3 },
-    { id: "snow-pile", x: 13.5, z: 1.5, rotation: 1.9 },
-    { id: "snow-pile", x: 9.5, z: -5.5, rotation: 0.9 },
+    { id: "rocks-small", x: -7.2, z: -9.8, rotation: 2.8 },
+    { id: "snow-pile", x: 13.5, z: 1.8, rotation: 1.9 },
+    { id: "snow-pile", x: 8.2, z: -6.6, rotation: 0.9 },
     { id: "snow-bunker", x: 12.5, z: 9.5, rotation: -0.4 },
-    { id: "snowman", x: 5.2, z: -1.2, rotation: -0.5 },
+    { id: "snowman", x: 6.4, z: -2.9, rotation: -0.5 },
     { id: "lantern", x: -3.4, z: 1.4 },
-    { id: "lantern", x: 4.6, z: 1.4 },
+    { id: "lantern", x: 5, z: 2 },
     { id: "lantern", x: -8.2, z: 4.4 },
-    { id: "lantern", x: -22.6, z: -2.6 },
     { id: "lantern", x: -10.6, z: 11.6 },
     { id: "lantern", x: 9.5, z: 10.8 },
-    { id: "bench", x: 9.5, z: 2.5, rotation: -Math.PI / 2 },
-    { id: "signpost", x: -9.4, z: 13.6, rotation: 0.3 },
+    { id: "signpost", x: -9.4, z: 13.6, rotation: 0.3, scale: 1.6 },
     { id: "barrel", x: 4.6, z: -4.6 },
     { id: "box", x: 4.5, z: -3.6, rotation: 0.4 },
-    { id: "sled-long", x: -16.5, z: -5.5, rotation: 1.4 },
-    { id: "campfire-pit", x: 9, z: -2.5 },
+    // North of the storage, out of everyone's way.
+    { id: "sled-long", x: -9.8, z: -7.3, rotation: 1.4 },
+    { id: "bucket", x: -11.6, z: -6.4, scale: 1.4 },
+    // A campfire east of the house, with benches round it, a water barrel, a bucket and a crate.
+    { id: "campfire-pit", x: 9.4, z: -3, scale: 1.7 },
+    { id: "bench", x: 9.2, z: -5.4, rotation: 0.15 },
+    { id: "bench", x: 12, z: -3.2, rotation: -Math.PI / 2 + 0.1 },
+    { id: "barrel-open", x: 11.8, z: -5.6 },
+    { id: "bucket", x: 11.2, z: -1.8, scale: 1.4 },
+    { id: "box", x: 13.9, z: -3, rotation: 0.6 },
+    // South-east: a sled with a chest beside it and a snowman in a hat.
+    { id: "sled", x: 8.6, z: 6.4, rotation: 0.5 },
+    { id: "chest", x: 9.9, z: 7.4, rotation: -0.4 },
+    { id: "snowman-hat", x: 13.2, z: 5.6, rotation: -0.3 },
+    { id: "bench", x: 9.6, z: 2.6, rotation: -Math.PI / 2 },
 ];
+
+/**
+ * Decoration only the bigger settlement has room for (map level 2), in the ground it adds:
+ * lanterns at each side gate and at the bends of the paths to them, a signpost at each gate, a
+ * workbench in the north-east, a sled camp in the east and odds and ends by the pond.
+ */
+const DECOR_LEVEL_2: readonly PropPiece[] = [
+    // North gate.
+    { id: "lantern", x: -7.2, z: -17.4 },
+    { id: "lantern", x: -2.6, z: -17.4 },
+    { id: "signpost", x: -2.2, z: -14.2, rotation: -0.4, scale: 1.6 },
+    { id: "snowman-hat", x: -10.4, z: -17.2, rotation: 0.4 },
+    { id: "rocks-medium", x: 4, z: -16.4, rotation: 1.1, scale: 0.6 },
+    { id: "snow-pile", x: 7.4, z: -17.6, rotation: 2.4 },
+    // A workbench in the north-east, with crates, a chest and a barrel around it.
+    { id: "workbench", x: 14, z: -12.4, rotation: 0.2, scale: 1.6 },
+    { id: "box-open", x: 11.8, z: -13.2, rotation: 0.4 },
+    { id: "box-large", x: 16.9, z: -11.4, rotation: -0.3 },
+    { id: "barrel", x: 17.2, z: -13.6 },
+    { id: "chest", x: 11.8, z: -10.8, rotation: 0.3 },
+    { id: "lantern", x: 9.8, z: -9.8 },
+    // East gate and the east side.
+    { id: "lantern", x: 21.6, z: -2.8 },
+    { id: "lantern", x: 21.6, z: 1.8 },
+    { id: "signpost", x: 19.4, z: 2.4, rotation: 2.6, scale: 1.6 },
+    { id: "lantern", x: 15.6, z: 1.6 },
+    { id: "rocks-medium", x: 20.4, z: -8.2, rotation: 0.5, scale: 0.6 },
+    { id: "snow-bunker", x: 18.4, z: -6.4, rotation: 1.3 },
+    { id: "sled-long", x: 19.2, z: 7.4, rotation: -0.4 },
+    { id: "box", x: 18.2, z: 9.2, rotation: 0.3 },
+    { id: "barrel", x: 20.2, z: 9.6 },
+    { id: "snow-pile", x: 16.4, z: 12.6, rotation: 0.7 },
+    // West gate, the road to the storage and the pond's west shore.
+    { id: "lantern", x: -31.6, z: -2.6 },
+    { id: "lantern", x: -31.6, z: 1.6 },
+    { id: "signpost", x: -29.4, z: 1.2, rotation: 0.6, scale: 1.6 },
+    { id: "lantern", x: -22.4, z: -1.7 },
+    { id: "lantern", x: -16.6, z: -7.6 },
+    { id: "snow-pile", x: -26, z: -0.6, rotation: 0.3 },
+    { id: "rocks-small", x: -31.2, z: 8.6, rotation: 0.9, scale: 0.7 },
+    { id: "box", x: -30.4, z: 4.4, rotation: 0.2 },
+    { id: "bucket", x: -29.6, z: 5.1, scale: 1.4 },
+];
+
+export const DECOR_BY_LEVEL: { readonly [L in MapLevel]: readonly PropPiece[] } = {
+    1: [],
+    2: DECOR_LEVEL_2,
+};

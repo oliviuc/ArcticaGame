@@ -21,7 +21,7 @@ import { POND_SHORE } from "./pondVisuals";
 import { createRibbonGeometry } from "./ribbonGeometry";
 import { RevealEffects } from "./RevealEffects";
 import { RevealProps } from "./RevealProps";
-import { BOUNDARY_WALLS, DECOR, WALL_ROCKS } from "./sceneryLayout";
+import { BOUNDARY_WALLS, DECOR, DECOR_BY_LEVEL, WALL_ROCKS } from "./sceneryLayout";
 import { useMapReveal } from "./useMapReveal";
 
 /** Snow trodden into paths through the forest. */
@@ -172,6 +172,7 @@ export function Terrain({ game }: Pick<SceneProps, "game">) {
                     <RevealProps pieces={WALL_ROCKS[from]} clock={clock} motion="sink" />
                     <RevealProps pieces={WALL_ROCKS[level]} clock={clock} motion="rise" />
                     <RevealProps pieces={FOREST_TREES[level]} clock={clock} motion="pop" />
+                    <RevealProps pieces={DECOR_BY_LEVEL[level]} clock={clock} motion="pop" />
                     <RevealEffects clock={clock} level={level} from={from} />
                 </>
             ) : (
@@ -180,6 +181,7 @@ export function Terrain({ game }: Pick<SceneProps, "game">) {
                     {BOUNDARY_WALLS[level].map((pieces, i) => (
                         <MergedProps key={`${level}-${i}`} pieces={pieces} />
                     ))}
+                    <MergedProps key={`decor-${level}`} pieces={DECOR_BY_LEVEL[level]} />
                 </>
             )}
             <MergedProps pieces={DECOR} />

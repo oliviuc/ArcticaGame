@@ -9,18 +9,18 @@
 
 ## Models
 
-| File                                                                                                                         | Source pack                                                       | Author | Licence |
-| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------ | ------- |
-| `models/characters/character-soldier.glb` (player)                                                                           | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
-| `models/characters/character-male-b.glb` (fishermen)                                                                         | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
-| `models/characters/character-female-a.glb` (customer)                                                                        | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
-| `models/characters/character-female-c.glb` (customer)                                                                        | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
-| `models/characters/character-male-d.glb` (customer)                                                                          | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
-| `models/characters/character-male-e.glb` (customer)                                                                          | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
-| `models/characters/character-employee.glb` (sellers)                                                                         | Mini Market (Mini Shop 2.1), https://kenney.nl/assets/mini-market | Kenney | CC0     |
-| `models/props.glb`: snowy trees, rocks, snow pile, snow bunker, cabin pieces, wood floor, lantern, long sled, bench, snowman | Holiday Kit 2.0, https://kenney.nl/assets/holiday-kit             | Kenney | CC0     |
-| `models/props.glb`: fish, barrels, boxes, roofed structure, signposts, planks, wood, old floor, campfire pit                 | Survival Kit 2.0, https://kenney.nl/assets/survival-kit           | Kenney | CC0     |
-| `models/props.glb`: freezer (booth counter)                                                                                  | Mini Market (Mini Shop 2.1), https://kenney.nl/assets/mini-market | Kenney | CC0     |
+| File                                                                                                                                                        | Source pack                                                       | Author | Licence |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------ | ------- |
+| `models/characters/character-soldier.glb` (player)                                                                                                          | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
+| `models/characters/character-male-b.glb` (fishermen)                                                                                                        | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
+| `models/characters/character-female-a.glb` (customer)                                                                                                       | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
+| `models/characters/character-female-c.glb` (customer)                                                                                                       | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
+| `models/characters/character-male-d.glb` (customer)                                                                                                         | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
+| `models/characters/character-male-e.glb` (customer)                                                                                                         | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
+| `models/characters/character-employee.glb` (sellers)                                                                                                        | Mini Market (Mini Shop 2.1), https://kenney.nl/assets/mini-market | Kenney | CC0     |
+| `models/props.glb`: snowy trees, rocks, snow pile, snow bunker, cabin pieces, wood floor, lantern, long sled, sled, bench, snowmen (with and without a hat) | Holiday Kit 2.0, https://kenney.nl/assets/holiday-kit             | Kenney | CC0     |
+| `models/props.glb`: fish, barrels, boxes, roofed structure, signposts, planks, wood, old floor, campfire pit, workbench, bucket, chest                      | Survival Kit 2.0, https://kenney.nl/assets/survival-kit           | Kenney | CC0     |
+| `models/props.glb`: freezer (booth counter)                                                                                                                 | Mini Market (Mini Shop 2.1), https://kenney.nl/assets/mini-market | Kenney | CC0     |
 
 ## Procedural (no third-party asset)
 
