@@ -1,9 +1,8 @@
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
 import { MAP } from "./map";
-import type { BoothId, ConstructionId } from "./buildings";
+import type { BoothId } from "./buildings";
 import type { MapLevel } from "./mapLevels";
-import type { ResourceId } from "./resources";
 import type { WorkerId } from "./workers";
 
 /** Named moments in progression that can gate purchases. */
@@ -13,9 +12,7 @@ export type PurchaseEffect =
     | { readonly kind: "hire"; readonly worker: WorkerId }
     | { readonly kind: "build"; readonly booth: BoothId }
     /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
-    | { readonly kind: "expand"; readonly level: MapLevel }
-    /** Puts up a building paid for with materials as well as money. */
-    | { readonly kind: "construct"; readonly building: ConstructionId };
+    | { readonly kind: "expand"; readonly level: MapLevel };
 
 export type PurchaseRequirement =
     { readonly purchase: PurchaseId } | { readonly milestone: MilestoneId };
@@ -23,11 +20,6 @@ export type PurchaseRequirement =
 export interface PurchaseDef {
     /** Money to pay. */
     readonly cost: number;
-    /**
-     * Resources to bring as well (constructions only): the player drops them on the plate,
-     * which keeps them, while paying. The purchase completes once both are in.
-     */
-    readonly materials?: { readonly resource: ResourceId; readonly amount: number };
     /** Centre of the pad the player stands on to pay. */
     readonly position: Point;
     readonly radius: number;
@@ -101,14 +93,14 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_3" },
     },
     /*
-     * Lumberjacks are hired on one plate beside the sawmill's west end (MAP.lumberCamp), once
-     * the sawmill stands; the second takes it over once the first is hired.
+     * Lumberjacks are hired on one plate at the lumber camp's yard (MAP.lumberCamp) once the map
+     * has grown; each next one takes it over once the one before is hired.
      */
     lumberjack_1: {
         cost: 300,
         position: MAP.lumberCamp.hirePad,
         radius: 1,
-        requires: [{ purchase: "sawmill" }],
+        requires: [{ purchase: "house_level_2" }],
         effect: { kind: "hire", worker: "lumberjack_1" },
     },
     lumberjack_2: {
@@ -118,6 +110,13 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "lumberjack_1" }],
         effect: { kind: "hire", worker: "lumberjack_2" },
     },
+    lumberjack_3: {
+        cost: 800,
+        position: MAP.lumberCamp.hirePad,
+        radius: 1,
+        requires: [{ purchase: "lumberjack_2" }],
+        effect: { kind: "hire", worker: "lumberjack_3" },
+    },
     /** Beside the hut's west wall. Offered as soon as the tutorial ends (first fisherman hired). */
     house_level_2: {
         cost: 2000,
@@ -126,26 +125,14 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "expand", level: 2 },
     },
-    /**
-     * In front of the sawmill's plot (MAP.sawmill), between where its plates will be, in the
-     * bigger settlement. Built with logs and money.
-     */
-    sawmill: {
-        cost: 400,
-        materials: { resource: "log", amount: 30 },
-        position: MAP.sawmill.plotPad,
-        radius: 1.2,
-        requires: [{ purchase: "house_level_2" }],
-        effect: { kind: "construct", building: "sawmill" },
-    },
 } as const;
 
 export type PurchaseId = keyof typeof PURCHASE_DATA;
 
 /**
  * Everything the player can buy, with pads placed in the world. Hires and booths complete
- * level 1; the house upgrade (once the first fisherman is hired) opens map level 2, where the
- * sawmill is built.
+ * level 1; the house upgrade (once the first fisherman is hired) opens map level 2, with its
+ * extra counters and lumberjacks.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

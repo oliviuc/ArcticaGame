@@ -3,7 +3,6 @@ import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { getPileCash } from "@/game/features/economy";
 import { addResource, getCount } from "@/game/features/inventory";
-import { buildSawmill } from "@/game/features/sawmill";
 import { distanceFromSettlement } from "@/game/features/terrain";
 import { createGame } from "@/game/root/createGame";
 import {
@@ -129,7 +128,7 @@ describe("customers", () => {
         expect(getPileCash(game.store.getState(), "market")).toBe(5);
     });
 
-    it("ask only for what the settlement sells: logs at level 2, planks once the sawmill stands", () => {
+    it("ask only for what the settlement sells: fish, and logs too at level 2", () => {
         const asked = (game: Game) => {
             const seen = new Set<string>();
             for (let i = 0; i < 40; i++) {
@@ -147,8 +146,6 @@ describe("customers", () => {
         const levelTwo = createGame({ seed: 11 });
         reachLevel2(levelTwo);
         expect(asked(levelTwo)).toEqual(["fish", "log"]);
-        buildSawmill(levelTwo);
-        expect(asked(levelTwo)).toEqual(["fish", "log", "plank"]);
     });
 
     it("wait for what they asked for once someone has seen them, however long it takes", () => {

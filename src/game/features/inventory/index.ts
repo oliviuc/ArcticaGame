@@ -1,7 +1,6 @@
 export {
     acceptsResource,
     addResource,
-    convertResource,
     createInventory,
     createLimitedInventory,
     getCount,
@@ -23,4 +22,4 @@ export type {
     TransferFailure,
     TransferStreamResult,
 } from "./inventory";
-export { boothInventoryId, siteInventoryId, workerInventoryId } from "./inventoryIds";
+export { boothInventoryId, workerInventoryId } from "./inventoryIds";

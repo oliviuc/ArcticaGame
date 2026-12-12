@@ -31,7 +31,7 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 | Market: second counter | $400 | Fisherman 1                                                    |
 | Salesperson 2          | $200 | Salesperson 1 and Market: second counter                       |
 
-Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (At level 2 the counters also sell logs and planks; see below.)
+Total $1,250 (250 fish). Each fisherman's plate sits on the shore behind their dock; both salespeople are hired on one plate beside the stall's front west corner, in plain view: the second takes it over once the first is hired and the second counter is built. The market extension's plate sits where the second counter will stand, on a construction plot beside the stall; buying it pops up a second stall section and a wider sign. (At level 2 the counters also sell logs; see below.)
 
 ### House upgrade: the map grows
 
@@ -39,7 +39,7 @@ As soon as the tutorial ends (the first fisherman is hired), a plate beside the 
 
 - The fenced settlement gets bigger, to the sides and to the north (about 60 x 38 m instead of 45 x 30), so there is room for more. The south edge, the market and the customers' road stay where they are.
 - The fence gets three more always-open gates, in the middle of its west, north and east sides, and the player can walk out of them into the forest. A trodden path leads straight out of each to the cliffs.
-- Inside, a cobbled path leads in from each new gate: from the north gate down past the cabin to the storage, from the east gate to the cabin's door, and from the west gate to the wood yard and the sawmill site, so every gate joins the rest of the settlement.
+- Inside, a cobbled path leads in from each new gate: from the north gate down past the cabin to the storage, from the east gate to the cabin's door, and from the west gate past the lumber camp (whose cobbled yard runs on up to the log crib) to the north one, so every gate joins the rest of the settlement. A branch off the north path leads to the log crib's east side, the lumberjacks' way in.
 - The settlement is dressed so no corner looks empty: lanterns and a signpost at every gate, a campfire with benches, a workbench corner with crates, sleds, snowmen, barrels and snow piles (scenery only; nothing here is solid or does anything). Level 1 gets its own smaller share around the hut, storage and market.
 - The world beyond the fence is about 4.5 times the old map, filled with snowy pines (the same forest in every game). There is room to walk all the way round the outside of the fence; trees are solid, and the ones hiding the player turn see-through around them, like buildings.
 - The cliffs move out to the new edge of the world.
@@ -63,7 +63,7 @@ When the market has both counters and all employees are hired, a "Fishing Busine
 
 ### Saving
 
-Automatic: wallet, uncollected cash on every pile, inventories (including logs brought to a construction plot and the sawmill's piles), market counters, hires, worker levels, partial payments, the map level, whether the sawmill is built, tutorial step and level completion. Felled trees are not saved: a reload starts with every tree standing. No offline earnings.
+Automatic: wallet, uncollected cash on every pile, inventories, market counters, hires, partial payments, the map level, tutorial step and level completion. Felled trees are not saved: a reload starts with every tree standing. No offline earnings.
 
 ### Presentation
 
@@ -77,9 +77,9 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 **Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
 
-**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and counters, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance); a woody knock with every axe hit, a whoosh and a soft thud when a tree falls (with the pop of its logs landing), fading out with distance so lumberjacks far off stay quiet, and a soft buzz each time the sawmill cuts a log, heard only near it. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
+**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and counters, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance); a woody knock with every axe hit, a whoosh and a soft thud when a tree falls (with the pop of its logs landing), fading out with distance so lumberjacks far off stay quiet. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
 
-## Level 2: Forest and sawmill
+## Level 2: Forest and log crib
 
 The house upgrade opens the forest and a second trade: wood.
 
@@ -89,23 +89,21 @@ Walking up to any standing tree outside the fence chops it automatically: stayin
 
 ### Storage and market
 
-At level 2 the storage also keeps up to 200 logs and 200 planks, in a wood yard right beside the sawmill: a low fenced square split down the middle, logs in the west half and planks in the east half. Along its front: a take plate in front of each half (with the good's badge) and a drop plate between them for all the wood carried. Fish stay in the fish basket, whose drop plate takes only fish. The market's counters stock all three goods (40 fish, 20 logs and 20 planks), with a log stack and a plank stack at their front corners. Customers ask for one good each: fish ($5) twice as often as logs ($3) or planks ($4), and planks only once the sawmill stands. A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of (for its size: half-empty on fish counts the same as half-empty on logs).
+At level 2 the storage also keeps up to 500 logs, in a log crib in the north-west corner of the settlement, between the lumber camp and the north gate: an open-fronted crib of round log posts and rails with snow on top, the logs stacked inside with their sawn ends to the camera. The stack grows with every log and heaps up over the rails when the crib is full. Along its front: a drop plate (west) for the logs carried and a take plate (east). Fish stay in the fish basket, whose drop plate takes only fish. The market's counters stock both goods (40 fish and 20 logs), with a log stack at their front corner. Customers ask for one good each: fish ($5) twice as often as logs ($3). A customer who has been seen at the front of an operated counter waits there until they get what they asked for, however long it takes; salespeople fetch whichever good their counter is shortest of (for its size: half-empty on fish counts the same as half-empty on logs).
 
 At level 2 the market can grow by two more counters, four in all: a third ($800, offered once the house is upgraded and the second counter stands) and a fourth ($1,200, once the third stands). Each plate sits where its stall section will stand, one section east of the last, and buying it pops up the section and a still wider sign. They are extras: the level 1 "Fishing Business Established!" goal does not need them.
 
-### Sawmill
+### Lumber camp and lumberjacks
 
-A plot west of the storage, staked out with lumber and a sign, has a pay plate showing both prices: 30 logs and $400. Standing on it hands over the carried logs (they pile up on the plot) and pays the money, in any order; when both are in, the sawmill pops up: a log lean-to with a snowy board roof, open at the front, with a saw bench between a pile of logs and a pile of planks. It saws on its own: logs dropped on its input plate (up to 20 waiting) go through the saw one at a time, each giving 2 planks after 2 s (the blade spins up and the log slides through it), while the output plate has room (40 planks); the player picks planks up from the output plate and stores or sells them.
+South-west of the log crib, on a cobbled yard, is the lumberjacks' camp: a campfire in a ring of stones, its flames flickering and sparks drifting up, throwing a warm glow on the cobbles, with three seat logs round it (two with red plaid blankets). West of the fire stand two stumps, a picnic table with a lantern and three mugs, a chopping block with an axe stuck in it, split wood, a rick of firewood, a basket of kindling, a water barrel and lanterns. It is scenery only: nothing in it is solid.
 
-### Lumberjacks
-
-Once the sawmill stands, a hire plate (axe icon) at the sawmill's front west corner, in line with its plates, hires a lumberjack: $300 for the first, $500 for the second (two at most). Their camp, just west of it, is a small campfire with two seat logs, some firewood and a barrel. A lumberjack walks out through the west gate to the nearest standing tree no one else is chopping, fells it (2.5 s) and moves on to the next, until their bag (10 logs) can't take another tree's logs, then brings the logs back in through the gate to the wood yard and unloads them. While the wood yard has no room for logs, they sit on their log by the camp fire (a "storage full" sign over them) and go back to work as soon as there is room. They are extras: the level 1 goal does not need them.
+Once the house is upgraded, a hire plate (axe icon) at the camp's south-east corner hires a lumberjack: $300 for the first, $500 for the second and $800 for the third (three at most). Each has their own seat by the fire and their own spot on the crib. A lumberjack walks out through the north gate to the nearest standing tree no one else is chopping, fells it (2.5 s, 2 logs) and moves on to the next, until their bag is full (10 logs, five trees), then brings the logs back in through the gate to the log crib and unloads them one by one. While the crib has no room for logs, they sit on their log by the fire (a "storage full" sign over them) and go back to work as soon as there is room. They walk round the fire and the seats on their way in and out of the camp, never through them. They are extras: the level 1 goal does not need them.
 
 ### Tutorial, level 2
 
-Right after the house upgrade the arrows come back: chop 6 logs (three trees; the arrow stands beside the trunk of the nearest tree, or points at a drop plate when the bag is too full to chop: the wood yard's if it holds logs), then bring them to the sawmill's plot. That is the end of the tutorial.
+Right after the house upgrade the arrows come back: chop 6 logs (three trees; the arrow stands beside the trunk of the nearest tree, or points at a drop plate when the bag is too full to chop: the log crib's if it holds logs), then put them in the log crib. That is the end of the tutorial.
 
 ## Open questions
 
-- Level 2 and beyond: more buildings and recipes for the bigger settlement, workers for the forest and the sawmill, and what comes after wood.
+- Level 2 and beyond: more buildings for the bigger settlement, and what comes after wood.
 - Whether to add offline progress later (one capped calculation if so).

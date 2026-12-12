@@ -53,7 +53,7 @@ export const BALANCE = {
         /** ...plus up to this much randomness, so equal booths share customers. */
         choiceJitter: 0.1,
         /** How often each good is asked for, relative to the others on sale. */
-        orderShares: { fish: 2, log: 1, plank: 1 },
+        orderShares: { fish: 2, log: 1 },
     },
     /** Chopping the forest's trees (map level 2). */
     forest: {

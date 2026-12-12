@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
-import { MAP, toBuildingFrame } from "@/game/content/map";
+import { MAP } from "@/game/content/map";
 import { addResource, getCount, getLimit } from "@/game/features/inventory";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
@@ -10,7 +10,7 @@ import { storesResource } from ".";
 
 const { dropPad } = MAP.storage;
 const yard = MAP.woodYard;
-const count = (game: Game, inventory: "player" | "storage", resource: "fish" | "log" | "plank") =>
+const count = (game: Game, inventory: "player" | "storage", resource: "fish" | "log") =>
     getCount(game.store.getState(), inventory, resource);
 
 /** Stands on a pad long enough to move `units` one by one. */
@@ -22,17 +22,16 @@ function standOn(game: Game, pad: { x: number; z: number }, units: number): void
 }
 
 describe("storage", () => {
-    it("keeps only fish until the map grows, then logs and planks too", () => {
+    it("keeps only fish until the map grows, then 500 logs too", () => {
         const game = createGame();
         expect(storesResource(game.store.getState(), "log")).toBe(false);
         reachLevel2(game);
         const state = game.store.getState();
         expect(getLimit(state, "storage", "fish")).toBe(100);
-        expect(getLimit(state, "storage", "log")).toBe(200);
-        expect(getLimit(state, "storage", "plank")).toBe(200);
+        expect(getLimit(state, "storage", "log")).toBe(500);
     });
 
-    it("unloads fish at the shelter and wood at the yard, each on its own drop plate", () => {
+    it("unloads fish at the basket and logs at the crib, each on its own drop plate", () => {
         const game = createGame();
         addResource(game, "player", "fish", 2);
         addResource(game, "player", "log", 3);
@@ -43,14 +42,14 @@ describe("storage", () => {
         reachLevel2(game);
         addResource(game, "player", "fish", 2);
         standOn(game, dropPad, 5);
-        expect(count(game, "player", "log")).toBe(3); // the shelter takes only fish
+        expect(count(game, "player", "log")).toBe(3); // the basket takes only fish
         expect(count(game, "storage", "fish")).toBe(4);
 
         addResource(game, "player", "fish", 1);
         standOn(game, yard.dropPad, 3);
         expect(count(game, "storage", "log")).toBe(3);
         expect(count(game, "player", "log")).toBe(0);
-        expect(count(game, "player", "fish")).toBe(1); // the yard takes only wood
+        expect(count(game, "player", "fish")).toBe(1); // the crib takes only logs
     });
 
     it("hands out each good on its own take plate, once it keeps that good", () => {
@@ -58,25 +57,25 @@ describe("storage", () => {
         reachLevel2(game);
         addResource(game, "storage", "fish", 4);
         addResource(game, "storage", "log", 4);
-        addResource(game, "storage", "plank", 4);
         standOn(game, yard.takePads.log, 4);
         expect(count(game, "player", "log")).toBe(4);
         expect(count(game, "player", "fish")).toBe(0);
-        standOn(game, yard.takePads.plank, 4);
-        expect(count(game, "player", "plank")).toBe(4);
         expect(count(game, "storage", "fish")).toBe(4);
     });
 
-    it("has a solid fenced wood yard by the sawmill at level 2", () => {
+    it("has a solid log crib at level 2", () => {
         const game = createGame();
         reachLevel2(game);
-        // From the front of the yard (it stands turned), walk straight at its middle.
+        // From its drop plate, walk straight at its middle: the player stops at its front.
         const start = yard.dropPad;
         placePlayer(game, start);
         setMoveIntent(game, yard.center.x - start.x, yard.center.z - start.z);
         advanceSeconds(game, 2);
-        const { x, z } = toBuildingFrame(game.world.player, yard.center, yard.angle);
-        expect(Math.abs(x) < yard.halfWidth && Math.abs(z) < yard.halfDepth).toBe(false);
-        expect(z).toBeGreaterThan(0.3);
+        const { x, z } = game.world.player;
+        expect(
+            Math.abs(x - yard.center.x) < yard.halfWidth &&
+                Math.abs(z - yard.center.z) < yard.halfDepth,
+        ).toBe(false);
+        expect(z).toBeGreaterThan(yard.center.z + yard.halfDepth - 0.1);
     });
 });

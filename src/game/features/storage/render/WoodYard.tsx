@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group } from "three";
 import { useStore } from "zustand";
-import { MAP, toBuildingFrame } from "@/game/content/map";
+import { MAP } from "@/game/content/map";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
@@ -14,85 +14,44 @@ import type { StackLayout } from "@/game/core/render/UnitStack";
 import { getCount, getLimit } from "@/game/features/inventory";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
-import { createWoodYardGeometry } from "./woodYardGeometry";
+import { createWoodYardGeometry, CRIB } from "./woodYardGeometry";
 
-const { center, angle, dropPad, takePads, padRadius, piles } = MAP.woodYard;
-const DROP_PAD = toBuildingFrame(dropPad, center, angle);
-const TAKE_PADS = {
-    log: toBuildingFrame(takePads.log, center, angle),
-    plank: toBuildingFrame(takePads.plank, center, angle),
-};
-const PILE_SPOTS = {
-    log: toBuildingFrame(piles.log, center, angle),
-    plank: toBuildingFrame(piles.plank, center, angle),
-};
+const { center, dropPad, takePads, padRadius } = MAP.woodYard;
 const PLATE_SIZE = padRadius * 2;
+const LOGS = ["log"] as const;
 
 /**
- * Each half's pile: logs pointing at the camera (their sawn ends show), eight across and two
- * deep per layer, each layer settling into the gaps of the one below, and planks the same way,
- * seven across, laid like brickwork. A full yard shows `shown` units (90 logs: six layers; 112 planks: eight layers) and the piles grow in proportion; the label gives the count.
+ * The logs in the crib: pointing at the camera (their sawn ends show), thirteen across and two
+ * deep per layer, each layer settling into the gaps of the one below. A full crib shows six
+ * layers (156 logs, heaped over its rails) and the stack grows in proportion; the label gives
+ * the count.
  */
-const PILES = {
-    log: {
-        layout: {
-            columns: 8,
-            rows: 2,
-            spacingX: 0.4,
-            spacingZ: 1.5,
-            origin: [0, 0.05, 0],
-            yaw: Math.PI / 2,
-            stagger: "x",
-            yawJitter: 0.03,
-        },
-        shown: 90,
+const STACK = {
+    layout: {
+        columns: 13,
+        rows: 2,
+        spacingX: 0.4,
+        spacingZ: 1.4,
+        origin: [0, CRIB.floorY, 0],
+        yaw: Math.PI / 2,
+        stagger: "x",
+        yawJitter: 0.03,
     },
-    plank: {
-        layout: {
-            columns: 7,
-            rows: 2,
-            spacingX: 0.47,
-            spacingZ: 1.45,
-            origin: [0, 0.05, 0],
-            yaw: Math.PI / 2,
-            stagger: "x",
-            yawJitter: 0.03,
-        },
-        shown: 112,
-    },
-} as const satisfies Record<WoodGood, { layout: StackLayout; shown: number }>;
-/** One label over the whole yard (two over each half would overlap): a chip per good. */
-const LABEL_Y = 3;
-type WoodGood = "log" | "plank";
-const WOOD_GOODS: readonly WoodGood[] = ["log", "plank"];
-
-/** One half of the yard: its pile. */
-function YardPile({ game, resource }: { game: Game; resource: WoodGood }) {
-    const { x, z } = PILE_SPOTS[resource];
-    const limit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, resource));
-    const stored = () => getCount(game.store.getState(), STORAGE_INVENTORY, resource);
-    return (
-        <group position={[x, 0, z]}>
-            <ResourceStack
-                resource={resource}
-                capacity={PILES[resource].shown}
-                fullAt={limit}
-                layout={PILES[resource].layout}
-                count={stored}
-            />
-        </group>
-    );
-}
+    shown: 156,
+} as const satisfies { layout: StackLayout; shown: number };
+/** Over the heaped stack. */
+const LABEL_Y = 3.1;
 
 /**
- * The storage's wood yard beside the sawmill (map level 2): a low fenced square, logs piled in its
- * west half and planks in its east half, with a take plate in front of each half and the drop
- * plate for all wood between them. Mounted once the storage keeps wood; it pops up with the map.
+ * The storage's log crib (map level 2), north of the lumber camp: an open-fronted log crib
+ * with the logs stacked in it, the drop plate for logs in front of its west half and the take
+ * plate in front of its east half. Mounted once the storage keeps logs; it pops up with the
+ * map.
  */
 export function WoodYard({ game }: { game: Game }) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
-    const yard = useMemo(() => {
+    const crib = useMemo(() => {
         const geometry = createWoodYardGeometry();
         const material = new MeshStandardMaterial({
             vertexColors: true,
@@ -103,58 +62,63 @@ export function WoodYard({ game }: { game: Game }) {
     }, []);
     useEffect(
         () => () => {
-            yard.geometry.dispose();
-            yard.material.dispose();
+            crib.geometry.dispose();
+            crib.material.dispose();
         },
-        [yard],
+        [crib],
     );
     useFrame((_, delta) => {
         if (group.current) {
             animatePop(group.current, true, pop.current, delta, game.world.time < 1);
         }
     });
-
-    const playerOn = (pad: "yardDrop" | "log" | "plank") => () =>
-        game.world.storage.activePad === pad;
-    // Everything is drawn in the yard's own frame, turned as a whole.
+    const limit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, "log"));
+    const stored = () => getCount(game.store.getState(), STORAGE_INVENTORY, "log");
+    const playerOn = (pad: "yardDrop" | "log") => () => game.world.storage.activePad === pad;
     return (
-        <group position={[center.x, 0, center.z]} rotation-y={angle}>
-            <group ref={group}>
-                <mesh geometry={yard.geometry} material={yard.material} castShadow receiveShadow />
-                <YardPile game={game} resource="log" />
-                <YardPile game={game} resource="plank" />
+        <group>
+            <group position={[center.x, 0, center.z]}>
+                <group ref={group}>
+                    <mesh
+                        geometry={crib.geometry}
+                        material={crib.material}
+                        castShadow
+                        receiveShadow
+                    />
+                    <ResourceStack
+                        resource="log"
+                        capacity={STACK.shown}
+                        fullAt={limit}
+                        layout={STACK.layout}
+                        count={stored}
+                    />
+                </group>
+                <StockLabel
+                    resources={LOGS}
+                    capacity={() => limit}
+                    count={stored}
+                    y={LABEL_Y}
+                    warnWhen="full"
+                />
             </group>
-            <StockLabel
-                resources={WOOD_GOODS}
-                capacity={(resource) =>
-                    getLimit(game.store.getState(), STORAGE_INVENTORY, resource)
-                }
-                count={(resource) => getCount(game.store.getState(), STORAGE_INVENTORY, resource)}
-                y={LABEL_Y}
-                warnWhen="full"
-            />
             <TransferPlate
-                x={DROP_PAD.x}
-                z={DROP_PAD.z}
+                x={dropPad.x}
+                z={dropPad.z}
                 size={PLATE_SIZE}
                 direction="in"
                 buildingSide="north"
                 color={MARKER_COLORS.fish}
                 isActive={playerOn("yardDrop")}
             />
-            {WOOD_GOODS.map((resource) => (
-                <TransferPlate
-                    key={resource}
-                    x={TAKE_PADS[resource].x}
-                    z={TAKE_PADS[resource].z}
-                    size={PLATE_SIZE}
-                    direction="out"
-                    buildingSide="north"
-                    color={MARKER_COLORS.take}
-                    badge={resource}
-                    isActive={playerOn(resource)}
-                />
-            ))}
+            <TransferPlate
+                x={takePads.log.x}
+                z={takePads.log.z}
+                size={PLATE_SIZE}
+                direction="out"
+                buildingSide="north"
+                color={MARKER_COLORS.take}
+                isActive={playerOn("log")}
+            />
         </group>
     );
 }

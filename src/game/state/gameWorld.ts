@@ -23,7 +23,6 @@ export interface GameWorld {
     staff: StaffWorld;
     customers: CustomersWorld;
     purchases: PurchasesWorld;
-    sawmill: SawmillWorld;
 }
 
 /** Axis-aligned rectangle on the ground plane. */
@@ -101,12 +100,12 @@ export interface GatheringWorld {
     chops: TreeChop[];
 }
 
-/** The shelter's drop pad (fish), the wood yard's drop pad (wood), or a good's take pad. */
+/** The fish basket's drop pad (fish), the log crib's drop pad (logs), or a good's take pad. */
 export type StoragePad = "drop" | "yardDrop" | ResourceId;
 
 /**
- * Where in the storage a good lies: the shelter (fish) or the wood yard by the sawmill. One
- * inventory, two places, each with its own pads and worker slots.
+ * Where in the storage a good lies: the shelter (the fish basket) or the yard (the log crib).
+ * One inventory, two places, each with its own pads and worker slots.
  */
 export type StorageSection = "shelter" | "yard";
 
@@ -230,18 +229,4 @@ export interface PurchasesWorld {
      * in the same stay.
      */
     justCompleted: PurchaseId | null;
-    /** Timer for dropping materials (logs) onto the current plate, one at a time. */
-    materialTimer: number;
-}
-
-export type SawmillPad = "input" | "output";
-
-export interface SawmillWorld {
-    /** The plate the player stands on, if any. */
-    activePad: SawmillPad | null;
-    /** Seconds on the current plate. */
-    dwell: number;
-    transferTimer: number;
-    /** Seconds into sawing the current log; 0 while idle. */
-    sawProgress: number;
 }

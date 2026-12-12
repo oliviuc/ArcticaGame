@@ -3,9 +3,7 @@ import { createGame } from "@/game/root/createGame";
 import {
     acceptsResource,
     addResource,
-    convertResource,
     getCount,
-    getFreeSpace,
     getFreeSpaceFor,
     removeResource,
     setLimits,
@@ -115,24 +113,6 @@ describe("inventory", () => {
             reason: "below_contents",
         });
         expect(game.store.getState().inventories.storage.limits).toEqual({ fish: 100, log: 10 });
-    });
-
-    it("converts atomically: all of the input into all of the output, or nothing", () => {
-        const game = createGame();
-        const state = () => game.store.getState();
-        addResource(game, "sawmill:logs", "log", 2);
-        expect(
-            convertResource(game, "sawmill:logs", "log", 1, "sawmill:planks", "plank", 2),
-        ).toEqual({ ok: true });
-        expect(getCount(state(), "sawmill:logs", "log")).toBe(1);
-        expect(getCount(state(), "sawmill:planks", "plank")).toBe(2);
-
-        // The planks plate is nearly full: nothing is sawn and the log stays.
-        addResource(game, "sawmill:planks", "plank", getFreeSpace(state(), "sawmill:planks") - 1);
-        expect(
-            convertResource(game, "sawmill:logs", "log", 1, "sawmill:planks", "plank", 2),
-        ).toEqual({ ok: false, reason: "full" });
-        expect(getCount(state(), "sawmill:logs", "log")).toBe(1);
     });
 
     it("unloads a mixed bag one unit at a time, skipping what the target doesn't take", () => {

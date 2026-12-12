@@ -63,7 +63,7 @@ describe("tutorial", () => {
         expect(getTutorialTarget(game)).toBeNull();
     });
 
-    it("picks up at level 2: chop six logs, then bring them to the sawmill's plot", () => {
+    it("picks up at level 2: chop six logs, then bring them to the log crib", () => {
         const game = createGame();
         placePlayer(game, AWAY);
         game.store.setState({ tutorial: { step: "done" } });
@@ -86,10 +86,10 @@ describe("tutorial", () => {
         addResource(game, "player", "log", TUTORIAL_LOGS);
         advanceSeconds(game, 0.05);
         expect(game.store.getState().tutorial.step).toBe("deliver_logs");
-        expect(getTutorialTarget(game)).toEqual(PURCHASES.sawmill.position);
+        expect(getTutorialTarget(game)).toEqual(MAP.woodYard.dropPad);
 
-        placePlayer(game, PURCHASES.sawmill.position);
-        advanceSeconds(game, 2);
+        placePlayer(game, MAP.woodYard.dropPad);
+        advanceSeconds(game, 3);
         expect(game.store.getState().tutorial.step).toBe("finished");
         expect(getTutorialTarget(game)).toBeNull();
     });
@@ -102,7 +102,7 @@ describe("tutorial", () => {
         advanceSeconds(game, 0.05);
         addResource(game, "player", "fish", 10);
         expect(getTutorialTarget(game)).toEqual(MAP.storage.dropPad);
-        // Logs in the bag go to the wood yard by the sawmill instead.
+        // Logs in the bag go to the log crib instead.
         removeResource(game, "player", "fish", 1);
         addResource(game, "player", "log", 1);
         expect(getTutorialTarget(game)).toEqual(MAP.woodYard.dropPad);

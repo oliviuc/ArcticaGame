@@ -55,6 +55,4 @@ export interface GameEvents {
     };
     /** A stump grew back into a tree. */
     treeRegrown: { tree: number };
-    /** The sawmill sawed a log into planks. */
-    logSawn: { planks: number };
 }

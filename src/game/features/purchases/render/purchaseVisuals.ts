@@ -7,12 +7,9 @@ import type { PlateIcon } from "@/game/core/render/plateIcons";
  */
 export const PURCHASE_PLATE = { width: 2.5, depth: 2.1 } as const;
 
-/** Plates paid in materials as well show two rows (materials, money), so they are deeper. */
-export const MATERIALS_PLATE = { width: 2.6, depth: 2.6 } as const;
-
 /**
- * What each plate shows: the worker it hires, the booth it builds, the house it upgrades or
- * the building it puts up. Glyphs are credited in `public/ASSETS.md`.
+ * What each plate shows: the worker it hires, the booth it builds or the house it upgrades.
+ * Glyphs are credited in `public/ASSETS.md`.
  */
 export const WORKER_PLATE_ICONS: Readonly<Record<WorkerTypeId, PlateIcon>> = {
     /** game-icons.net `fishing` by Delapouite (CC BY 3.0): a fish on a hook. */
@@ -42,10 +39,4 @@ export const BOOTH_PLATE_ICON: PlateIcon = {
 export const HOUSE_PLATE_ICON: PlateIcon = {
     size: 24,
     path: "M10 20v-6h4v6h5v-8h3L12 3L2 12h3v8z",
-};
-
-/** Material Design Icons `saw-blade` (Apache 2.0): a circular saw blade, for the sawmill. */
-export const SAWMILL_PLATE_ICON: PlateIcon = {
-    size: 24,
-    path: "M20,15C20,15 18.6,16.3 21.1,17L18.3,19.8H15.5C15.5,19.8 13.6,19.7 15,22H11L9,20C9,20 7.7,18.6 7,21.1L4.2,18.3V15.5C4.2,15.5 4.3,13.6 2,15V11L4,9C4,9 5.4,7.7 2.8,7.1L5.6,4.2H8.5C8.5,4.2 10.4,4.3 9,2H13L15,4C15,4 16.3,5.4 17,2.8L19.8,5.6V8.5C19.8,8.5 19.7,10.4 22,9V13L20,15M14,12A2,2 0 0,0 12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12Z",
 };

@@ -6,7 +6,7 @@ import type { Group } from "three";
 import { useStore } from "zustand";
 import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
-import { RESOURCE_IDS } from "@/game/content/resources";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { GroundPad } from "@/game/core/render/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
 import { Prop } from "@/game/core/render/Prop";
@@ -41,72 +41,51 @@ const DISPLAY_LAYOUT = {
 } satisfies StackLayout;
 
 /**
- * Where the counter sells wood (map level 2), logs and plank bundles for sale stand at its front
- * corners, running back towards it, in place of the barrel and the crate. A full counter shows
- * `shown` units; the stacks grow in proportion (the label gives the exact count).
+ * Where the counter sells logs (map level 2), the logs for sale stand at its front west corner,
+ * running back towards it, in place of the barrel. A full counter shows `LOGS_SHOWN`; the stack
+ * grows in proportion (the label gives the exact count).
  */
-const WOOD_DISPLAY = {
-    log: {
-        layout: {
-            columns: 2,
-            rows: 1,
-            spacingX: 0.4,
-            spacingZ: 0,
-            origin: [-1.45, 0, 1.05],
-            yaw: Math.PI / 2,
-            yawJitter: 0.04,
-        } satisfies StackLayout,
-        shown: 8,
-    },
-    plank: {
-        layout: {
-            columns: 1,
-            rows: 1,
-            spacingX: 0,
-            spacingZ: 0,
-            origin: [1.2, 0, 1.1],
-            yaw: Math.PI / 2,
-            yawJitter: 0.06,
-        } satisfies StackLayout,
-        shown: 8,
-    },
-} as const;
+const LOGS_SHOWN = 8;
+const LOG_DISPLAY_LAYOUT = {
+    columns: 2,
+    rows: 1,
+    spacingX: 0.4,
+    spacingZ: 0,
+    origin: [-1.45, 0, 1.05],
+    yaw: Math.PI / 2,
+    yawJitter: 0.04,
+} satisfies StackLayout;
 
 /** The stock label floats above the stall, over its counter. */
 const STOCK_LABEL = { y: 5, z: STALL.backZ } as const;
 
-/** What stands on and beside one counter: the goods for sale, and crates where no wood is sold. */
+/** What stands on and beside one counter: the goods for sale, a crate, and a barrel where no logs are sold. */
 function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
     const inventory = boothInventoryId(booth);
-    const sellsWood = useStore(game.store, (s) => acceptsResource(s, inventory, "log"));
+    const sellsLogs = useStore(game.store, (s) => acceptsResource(s, inventory, "log"));
     useFrame((_, delta) => {
         if (!group.current) return;
         const built = isBoothBuilt(game.store.getState(), booth);
         animatePop(group.current, built, pop.current, delta, game.world.time < 1);
     });
-    const count = (resource: "fish" | "log" | "plank") => () =>
+    const count = (resource: ResourceId) => () =>
         getCount(game.store.getState(), inventory, resource);
     return (
         <group ref={group}>
-            {sellsWood ? (
-                (["log", "plank"] as const).map((resource) => (
-                    <ResourceStack
-                        key={resource}
-                        resource={resource}
-                        capacity={WOOD_DISPLAY[resource].shown}
-                        fullAt={BOOTH_CAPACITY[resource]}
-                        layout={WOOD_DISPLAY[resource].layout}
-                        count={count(resource)}
-                    />
-                ))
+            {sellsLogs ? (
+                <ResourceStack
+                    resource="log"
+                    capacity={LOGS_SHOWN}
+                    fullAt={BOOTH_CAPACITY.log}
+                    layout={LOG_DISPLAY_LAYOUT}
+                    count={count("log")}
+                />
             ) : (
-                <>
-                    <Prop id="barrel-open" position={[-1.45, 0, 0.75]} />
-                    <Prop id="box-open" position={[1.4, 0, 0.75]} rotation-y={0.3} />
-                </>
+                <Prop id="barrel-open" position={[-1.45, 0, 0.75]} />
             )}
+            <Prop id="box-open" position={[1.4, 0, 0.75]} rotation-y={0.3} />
             <ResourceStack
                 resource="fish"
                 capacity={FISH_SHOWN}

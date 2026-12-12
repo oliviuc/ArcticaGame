@@ -1,107 +1,297 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import type { Group } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+    AdditiveBlending,
+    CanvasTexture,
+    Color,
+    ConeGeometry,
+    DoubleSide,
+    MeshBasicMaterial,
+    MeshStandardMaterial,
+    RepeatWrapping,
+    type Sprite,
+    SpriteMaterial,
+    SRGBColorSpace,
+    type Group,
+    type InstancedMesh,
+    type Mesh,
+    type PlaneGeometry,
+} from "three";
 import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
-import { getLogMesh, LOG_MODEL } from "@/game/core/render/logModel";
-import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
+import { getAxeMesh } from "@/game/core/render/axeModel";
+import { MergedProps } from "@/game/core/render/MergedProps";
 import { animatePop, createPop, type Pop } from "@/game/core/render/popWhenBuilt";
-import { isSawmillBuilt } from "@/game/features/sawmill";
-import type { SceneProps } from "@/game/state/game";
+import { createTransformScratch } from "@/game/core/render/transformScratch";
+import { getMapLevel } from "@/game/features/terrain";
+import type { Game, SceneProps } from "@/game/state/game";
+import { CAMP_AXE, CAMP_PROPS, createCampGeometry, FIRE } from "./lumberCampGeometry";
 
-const { center, restSpots } = MAP.lumberCamp;
+const { center } = MAP.lumberCamp;
 
-/** The fire pit in the middle and a barrel behind it, relative to the centre. */
-const CAMP: readonly PropPiece[] = [
-    { id: "campfire-pit", x: 0, z: 0, scale: 1.7 },
-    { id: "barrel", x: 1.45, z: -1.1 },
-];
-
-/** A small flame in the pit: an orange cone with a yellow heart, flickering. */
-const FLAME = {
-    y: 0.12,
-    outer: { radius: 0.3, height: 0.8, color: "#ff8a2a" },
-    inner: { radius: 0.17, height: 0.5, color: "#ffd24a" },
-    /** Height wobble: amount and speed (rad/s) of two mixed waves. */
-    flicker: { amount: 0.14, speedA: 11, speedB: 17 },
-} as const;
-
-interface CampLog {
-    readonly x: number;
-    readonly y: number;
-    readonly z: number;
-    /** Around Y; 0 lies along z. */
-    readonly rotation: number;
-    readonly scale: readonly [number, number, number];
+/** A red tartan: dark bands both ways over red, crossed by thin cream lines. */
+function createPlaidTexture(): CanvasTexture {
+    const size = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+        ctx.fillStyle = "#c23b2e";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "rgba(90, 18, 16, 0.55)";
+        for (const at of [0, 32]) {
+            ctx.fillRect(at, 0, 14, size);
+            ctx.fillRect(0, at, size, 14);
+        }
+        ctx.fillStyle = "rgba(255, 238, 205, 0.7)";
+        for (const at of [22, 54]) {
+            ctx.fillRect(at, 0, 2, size);
+            ctx.fillRect(0, at, size, 2);
+        }
+    }
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.repeat.set(3, 2);
+    return texture;
 }
 
-/** A seat log: thicker than a carried log, so a seated lumberjack sits on it. */
-const SEAT_SCALE = [1.6, 1.6, 1.1] as const;
-const FIREWOOD_SCALE = [1, 1, 0.8] as const;
-const R = LOG_MODEL.radius;
-/** A seat under each rest spot, lying across the way to the fire. */
-function seatLog(spot: { x: number; z: number }): CampLog {
-    const x = spot.x - center.x;
-    const z = spot.z - center.z;
-    return { x, y: 0, z, rotation: Math.atan2(-z, x), scale: SEAT_SCALE };
+/** The fire's light on the ground: warm in the middle, fading to nothing at the edge. */
+function createGlowTexture(): CanvasTexture {
+    const size = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+        const half = size / 2;
+        const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
+        gradient.addColorStop(0, "rgba(255, 170, 70, 1)");
+        gradient.addColorStop(0.35, "rgba(255, 130, 40, 0.55)");
+        gradient.addColorStop(1, "rgba(255, 110, 30, 0)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, size, size);
+    }
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
 }
-/** The seats and a little stack of firewood behind the fire, its sawn ends to the camera. */
-const LOGS: readonly CampLog[] = [
-    ...restSpots.map(seatLog),
-    { x: 0.35 - R, y: 0, z: -1.6, rotation: 0, scale: FIREWOOD_SCALE },
-    { x: 0.35 + R, y: 0, z: -1.6, rotation: 0.06, scale: FIREWOOD_SCALE },
-    { x: 0.35, y: R * 1.7, z: -1.6, rotation: -0.04, scale: FIREWOOD_SCALE },
-];
+
+type CampMaterials = ReturnType<typeof useCamp>["materials"];
+
+/** The camp's still parts and their materials, built once. */
+function useCamp() {
+    const camp = useMemo(() => {
+        const geometry = createCampGeometry();
+        const plaid = createPlaidTexture();
+        const glowMap = createGlowTexture();
+        const materials = {
+            props: new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.85,
+                flatShading: true,
+            }),
+            logs: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+            glow: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+            blankets: new MeshStandardMaterial({ map: plaid, roughness: 0.95, side: DoubleSide }),
+            ground: new MeshBasicMaterial({
+                map: glowMap,
+                transparent: true,
+                opacity: FIRE.glow.opacity,
+                blending: AdditiveBlending,
+                depthWrite: false,
+                toneMapped: false,
+            }),
+            halo: new SpriteMaterial({
+                map: glowMap,
+                transparent: true,
+                opacity: FIRE.halo.opacity,
+                blending: AdditiveBlending,
+                depthWrite: false,
+                toneMapped: false,
+            }),
+            flames: new MeshBasicMaterial({ toneMapped: false }),
+            spark: new MeshBasicMaterial({ color: FIRE.sparks.color, toneMapped: false }),
+        };
+        return { geometry, materials, textures: [plaid, glowMap] };
+    }, []);
+    useEffect(
+        () => () => {
+            for (const geometry of Object.values(camp.geometry)) geometry.dispose();
+            for (const material of Object.values(camp.materials)) material.dispose();
+            for (const texture of camp.textures) texture.dispose();
+        },
+        [camp],
+    );
+    return camp;
+}
+
+/** Deterministic 0..1 per spark, so the sparks rise in a fixed, uneven pattern. */
+function sparkSeed(index: number, salt: number): number {
+    return (((index + 1) * 7919 * (salt + 3)) % 97) / 97;
+}
+
+/** One cone, its base at the origin: every tongue of flame, scaled. */
+function useFlameCone(): ConeGeometry {
+    const cone = useMemo(() => new ConeGeometry(1, 1, 7).translate(0, 0.5, 0), []);
+    useEffect(() => () => cone.dispose(), [cone]);
+    return cone;
+}
 
 /**
- * The lumberjacks' camp by the sawmill (map level 2), where they sit by the fire while the wood
- * yard is full. Scenery only: nothing about it is solid. It pops up with the sawmill.
+ * The fire: tongues of flame flickering each on their own beat, sparks drifting up and fading,
+ * a soft halo and the warm glow on the ground pulsing with them. The flames and the sparks are
+ * an instanced mesh each, moved per frame without allocating.
  */
-export function LumberCamp({ game }: SceneProps) {
+function Campfire({ materials }: { materials: CampMaterials }) {
+    const flames = useRef<InstancedMesh>(null);
+    const sparks = useRef<InstancedMesh>(null);
+    const ground = useRef<Mesh<PlaneGeometry, MeshBasicMaterial>>(null);
+    const halo = useRef<Sprite>(null);
+    const cone = useFlameCone();
+    const scratch = useMemo(() => createTransformScratch(), []);
+    useLayoutEffect(() => {
+        const mesh = flames.current;
+        if (!mesh) return;
+        const color = new Color();
+        FIRE.flames.forEach((flame, i) => mesh.setColorAt(i, color.set(flame.color)));
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }, []);
+    useFrame(({ clock }) => {
+        const t = clock.elapsedTime;
+        const { amount, speedA, speedB } = FIRE.flicker;
+        const fire = flames.current;
+        let total = 0;
+        for (let i = 0; i < FIRE.flames.length; i++) {
+            const flame = FIRE.flames[i];
+            if (!fire || !flame) continue;
+            const { phase } = flame;
+            const wobble = (Math.sin(t * speedA + phase) + Math.sin(t * speedB + phase * 1.7)) / 2;
+            const width = flame.radius * (1 - wobble * amount * 0.4);
+            total += wobble;
+            scratch.position.set(flame.x, FIRE.flameY, flame.z);
+            scratch.quaternion.setFromEuler(
+                scratch.euler.set(0, phase, Math.sin(t * 3 + phase) * 0.07),
+            );
+            scratch.scale.set(width, flame.height * (1 + wobble * amount), width);
+            scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
+            fire.setMatrixAt(i, scratch.matrix);
+        }
+        if (fire) fire.instanceMatrix.needsUpdate = true;
+        const pulse = 1 + (total / FIRE.flames.length) * FIRE.glow.pulse;
+        if (ground.current) {
+            ground.current.scale.setScalar(pulse);
+            ground.current.material.opacity = FIRE.glow.opacity * pulse;
+        }
+        if (halo.current) halo.current.scale.setScalar(FIRE.halo.size * pulse);
+        const mesh = sparks.current;
+        if (!mesh) return;
+        const { count, rise, seconds, size, spread } = FIRE.sparks;
+        for (let i = 0; i < count; i++) {
+            const age = (((t / seconds + sparkSeed(i, 1)) % 1) + 1) % 1;
+            const drift = Math.sin(t * 2.3 + i) * 0.12;
+            const angle = sparkSeed(i, 2) * Math.PI * 2;
+            const out = spread * sparkSeed(i, 3) * (1 + age);
+            scratch.position.set(
+                Math.cos(angle) * out + drift,
+                FIRE.flameY + 0.3 + age * rise,
+                Math.sin(angle) * out,
+            );
+            scratch.quaternion.identity();
+            scratch.scale.setScalar(size * (1 - age));
+            scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
+            mesh.setMatrixAt(i, scratch.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+    });
+    return (
+        <group>
+            <mesh
+                ref={ground}
+                position-y={0.03}
+                rotation-x={-Math.PI / 2}
+                material={materials.ground}
+                renderOrder={1}
+            >
+                <planeGeometry args={[FIRE.glow.radius * 2, FIRE.glow.radius * 2]} />
+            </mesh>
+            <instancedMesh
+                ref={flames}
+                args={[cone, materials.flames, FIRE.flames.length]}
+                frustumCulled={false}
+            />
+            <sprite ref={halo} position-y={FIRE.halo.y} material={materials.halo} renderOrder={2} />
+            <instancedMesh
+                ref={sparks}
+                args={[undefined, materials.spark, FIRE.sparks.count]}
+                frustumCulled={false}
+            >
+                <octahedronGeometry args={[1, 0]} />
+            </instancedMesh>
+        </group>
+    );
+}
+
+/** The axe left stuck in the chopping block. */
+function StuckAxe() {
+    const axe = getAxeMesh();
+    return (
+        <group position={[CAMP_AXE.x, 0, CAMP_AXE.z]} rotation-y={CAMP_AXE.yaw}>
+            <mesh
+                geometry={axe.geometry}
+                material={axe.material}
+                position={[0, CAMP_AXE.grip.y, CAMP_AXE.grip.z]}
+                rotation-x={CAMP_AXE.tilt}
+                scale={CAMP_AXE.scale}
+                castShadow
+            />
+        </group>
+    );
+}
+
+function Camp({ game }: { game: Game }) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
-    const built = useStore(game.store, isSawmillBuilt);
-    const flame = useRef<Group>(null);
-    const log = getLogMesh();
-    useFrame(({ clock }, delta) => {
+    const { geometry, materials } = useCamp();
+    useFrame((_, delta) => {
         if (group.current) {
-            animatePop(group.current, built, pop.current, delta, game.world.time < 1);
-        }
-        if (flame.current) {
-            const t = clock.elapsedTime;
-            const { amount, speedA, speedB } = FLAME.flicker;
-            const wobble = (Math.sin(t * speedA) + Math.sin(t * speedB + 1.3)) / 2;
-            flame.current.scale.set(1, 1 + wobble * amount, 1);
+            animatePop(group.current, true, pop.current, delta, game.world.time < 1);
         }
     });
     return (
         <group position={[center.x, 0, center.z]}>
             <group ref={group} visible={false}>
-                <MergedProps pieces={CAMP} />
-                {/* Scaled from its base, so the flame flickers upwards. */}
-                <group ref={flame} position-y={FLAME.y}>
-                    {[FLAME.outer, FLAME.inner].map((cone) => (
-                        <mesh key={cone.color} position-y={cone.height / 2}>
-                            <coneGeometry args={[cone.radius, cone.height, 7]} />
-                            <meshBasicMaterial color={cone.color} />
-                        </mesh>
-                    ))}
-                </group>
-                {LOGS.map((piece, i) => (
-                    <mesh
-                        key={i}
-                        geometry={log.geometry}
-                        material={log.material}
-                        position={[piece.x, piece.y, piece.z]}
-                        rotation-y={piece.rotation}
-                        scale={piece.scale}
-                        castShadow
-                        receiveShadow
-                    />
-                ))}
+                <mesh
+                    geometry={geometry.props}
+                    material={materials.props}
+                    castShadow
+                    receiveShadow
+                />
+                <mesh geometry={geometry.logs} material={materials.logs} castShadow receiveShadow />
+                <mesh
+                    geometry={geometry.blankets}
+                    material={materials.blankets}
+                    castShadow
+                    receiveShadow
+                />
+                <mesh geometry={geometry.glow} material={materials.glow} />
+                <MergedProps pieces={CAMP_PROPS} />
+                <StuckAxe />
+                <Campfire materials={materials} />
             </group>
         </group>
     );
+}
+
+/**
+ * The lumberjacks' camp (map level 2), south-west of the log crib, where they sit by the fire
+ * while the crib is full: a stone-ringed campfire with three seat logs round it (two with plaid
+ * blankets), stumps, a picnic table with a lantern and mugs, a chopping block with its axe,
+ * split wood, a basket of kindling and lanterns. Scenery only: nothing about it is solid. It
+ * pops up with the bigger map.
+ */
+export function LumberCamp({ game }: SceneProps) {
+    const level = useStore(game.store, getMapLevel);
+    return level >= 2 ? <Camp game={game} /> : null;
 }

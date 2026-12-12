@@ -13,7 +13,12 @@ import {
     workerInventoryId,
 } from "@/game/features/inventory";
 import { getStorageSlot, STORAGE_INVENTORY } from "@/game/features/storage";
-import { getForestTrees, getGateFrames, isTreeStanding } from "@/game/features/terrain";
+import {
+    distanceFromSettlement,
+    getForestTrees,
+    getGateFrames,
+    isTreeStanding,
+} from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { ChopperEntity } from "@/game/state/gameWorld";
 import { startAtStorage, startPhase } from "./workerRoutines";
@@ -25,11 +30,12 @@ const GATE_INSIDE = 2.5;
 const GATE_OUTSIDE = 3;
 
 /**
- * The way out to the forest and back: through the side gate nearest the lumber camp, so they
- * never walk through the fence. Fixed per map level (lumberjacks only work from level 2).
+ * The way through the side gate nearest the log crib (where most of their trips start and end),
+ * so they never walk through the fence: a point just inside it and one out in the forest. Fixed
+ * per map level (lumberjacks only work from level 2).
  */
-function gateRoutes(): { toForest: readonly Point[]; fromForest: readonly Point[] } {
-    const { center } = MAP.lumberCamp;
+function gatePoints(): { inside: Point; outside: Point } {
+    const { center } = MAP.woodYard;
     let best: { inside: Point; outside: Point } = { inside: center, outside: center };
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const gate of getGateFrames(2)) {
@@ -42,11 +48,56 @@ function gateRoutes(): { toForest: readonly Point[]; fromForest: readonly Point[
             outside: { x: gate.x + gate.outX * GATE_OUTSIDE, z: gate.z + gate.outZ * GATE_OUTSIDE },
         };
     }
-    return { toForest: [best.inside, best.outside], fromForest: [best.outside, best.inside] };
+    return best;
 }
 
-const { toForest: TO_FOREST, fromForest: FROM_FOREST } = gateRoutes();
-const FOREST_EDGE: Point = TO_FOREST[1] ?? MAP.lumberCamp.center;
+const { inside: GATE_IN, outside: FOREST_EDGE } = gatePoints();
+const { exit: CAMP_EXIT, restApproaches } = MAP.lumberCamp;
+const { corner: YARD_CORNER } = MAP.woodYard;
+
+/** Between the crib and the forest, through the gate. */
+const YARD_TO_FOREST: readonly Point[] = [GATE_IN, FOREST_EDGE];
+const FOREST_TO_YARD: readonly Point[] = [FOREST_EDGE, GATE_IN];
+
+/**
+ * Each seat's ways to and from the camp. A lumberjack gets up and sits down from a step behind
+ * their seat and leaves the camp's yard by its exit, so they walk round the fire and the other
+ * seats; to and from the crib they also go round its front corner rather than over its plates.
+ */
+interface CampRoutes {
+    readonly toForest: readonly Point[];
+    readonly fromForest: readonly Point[];
+    readonly toYard: readonly Point[];
+    readonly fromYard: readonly Point[];
+    /** The last waypoints of a newly hired lumberjack, after the way from the house door. */
+    readonly arriving: readonly Point[];
+}
+
+function routesVia(approach: Point): CampRoutes {
+    return {
+        toForest: [approach, CAMP_EXIT, YARD_CORNER, GATE_IN, FOREST_EDGE],
+        fromForest: [FOREST_EDGE, GATE_IN, YARD_CORNER, CAMP_EXIT, approach],
+        toYard: [approach, CAMP_EXIT, YARD_CORNER],
+        fromYard: [YARD_CORNER, CAMP_EXIT, approach],
+        arriving: [CAMP_EXIT, approach],
+    };
+}
+
+const CAMP_ROUTES: readonly CampRoutes[] = restApproaches.map(routesVia);
+/** For a seat the camp doesn't have (content guarantees one each): straight from the exit. */
+const EXIT_ROUTES = routesVia(CAMP_EXIT);
+
+function campRoutes(def: ChopperWorkerDef): CampRoutes {
+    return CAMP_ROUTES[def.restSpot] ?? EXIT_ROUTES;
+}
+
+/** The arrival route of a newly hired lumberjack: from the house door to behind their seat. */
+export function lumberjackArrivalRoute(
+    def: ChopperWorkerDef,
+    fromDoor: readonly Point[],
+): readonly Point[] {
+    return [...fromDoor, ...campRoutes(def).arriving];
+}
 
 /** Is `tree` someone else's: another lumberjack's target, or the tree the player is chopping? */
 function isTaken(game: Game, self: ChopperEntity, tree: number): boolean {
@@ -74,8 +125,13 @@ function findTree(game: Game, self: ChopperEntity, from: Point): number {
     return best;
 }
 
-/** Heads for a free tree near `from` (through the gate when `viaGate`); false if none stands. */
-function sendToTree(game: Game, entity: ChopperEntity, from: Point, viaGate: boolean): boolean {
+/** Heads for a free tree near `from` along `route`; false if none stands. */
+function sendToTree(
+    game: Game,
+    entity: ChopperEntity,
+    from: Point,
+    route: readonly Point[],
+): boolean {
     const index = findTree(game, entity, from);
     const tree = getForestTrees(game)[index];
     if (!tree) return false;
@@ -86,12 +142,7 @@ function sendToTree(game: Game, entity: ChopperEntity, from: Point, viaGate: boo
     const reach = tree.radius + CHOP_STAND_OFF;
     entity.tree = index;
     startPhase(entity, "walkingToTree");
-    setRoute(
-        entity,
-        viaGate ? TO_FOREST : NO_ROUTE,
-        tree.x + (dx / length) * reach,
-        tree.z + (dz / length) * reach,
-    );
+    setRoute(entity, route, tree.x + (dx / length) * reach, tree.z + (dz / length) * reach);
     return true;
 }
 
@@ -99,27 +150,34 @@ function restSpot(def: ChopperWorkerDef): Point {
     return MAP.lumberCamp.restSpots[def.restSpot] ?? MAP.lumberCamp.center;
 }
 
-/** Back to the camp to rest (in from the forest through the gate when `viaGate`). */
-function sendToRest(entity: ChopperEntity, def: ChopperWorkerDef, viaGate: boolean): void {
+/** Back to their seat at the camp to rest, along `route`. */
+function sendToRest(entity: ChopperEntity, def: ChopperWorkerDef, route: readonly Point[]): void {
     entity.tree = -1;
     startPhase(entity, "walkingToRest");
     const spot = restSpot(def);
-    setRoute(entity, viaGate ? FROM_FOREST : NO_ROUTE, spot.x, spot.z);
+    setRoute(entity, route, spot.x, spot.z);
 }
 
-/** In from the forest to the worker's slot at the wood yard. */
-function sendToYard(entity: ChopperEntity, def: ChopperWorkerDef, viaGate: boolean): void {
+/** To the worker's slot at the log crib, along `route`. */
+function sendToYard(entity: ChopperEntity, def: ChopperWorkerDef, route: readonly Point[]): void {
     entity.tree = -1;
     startPhase(entity, "walkingToStorage");
     const slot = getStorageSlot("chopper", def.storageSlot, "yard");
-    setRoute(entity, viaGate ? FROM_FOREST : NO_ROUTE, slot.x, slot.z);
+    setRoute(entity, route, slot.x, slot.z);
+}
+
+/** Out to the next tree from the crib, or back to the camp if no tree stands. */
+function leaveYard(game: Game, entity: ChopperEntity, def: ChopperWorkerDef): void {
+    if (!sendToTree(game, entity, FOREST_EDGE, YARD_TO_FOREST)) {
+        sendToRest(entity, def, campRoutes(def).fromYard);
+    }
 }
 
 /**
  * Lumberjack cycle: from the camp out through the gate to the nearest free tree → chop it
  * (its logs go in the bag) → the next nearest, until the bag is full → in through the gate to
- * the wood yard → unload one by one → out again. While the wood yard has no room for logs they
- * rest at the camp (with whatever they carry), and set off again once it has.
+ * the log crib → unload one by one → out again. While the crib has no room for logs they rest
+ * at the camp (with whatever they carry), and set off again once it has.
  */
 export function stepLumberjack(
     game: Game,
@@ -144,14 +202,19 @@ export function stepLumberjack(
         }
         case "resting": {
             if (!forest || !yardHasRoom) return;
-            if (carrying > 0) sendToYard(entity, def, false);
-            else sendToTree(game, entity, FOREST_EDGE, true);
+            if (carrying > 0) sendToYard(entity, def, campRoutes(def).toYard);
+            else sendToTree(game, entity, FOREST_EDGE, campRoutes(def).toForest);
             return;
         }
         case "walkingToTree": {
             if (!isTreeStanding(game, entity.tree)) {
-                // Someone else felled it on the way: the next one, from here.
-                if (!sendToTree(game, entity, entity, false)) sendToRest(entity, def, true);
+                // Someone else felled it on the way: the next one, from here (still inside the
+                // fence, out through the gate first).
+                const inside = distanceFromSettlement(2, entity.x, entity.z) < 0;
+                const from = inside ? FOREST_EDGE : entity;
+                if (!sendToTree(game, entity, from, inside ? YARD_TO_FOREST : NO_ROUTE)) {
+                    sendToRest(entity, def, inside ? NO_ROUTE : campRoutes(def).fromForest);
+                }
                 return;
             }
             if (!followRoute(entity, type.walkSpeed, dt)) return;
@@ -162,7 +225,9 @@ export function stepLumberjack(
         }
         case "chopping": {
             if (!isTreeStanding(game, entity.tree)) {
-                if (!sendToTree(game, entity, entity, false)) sendToRest(entity, def, true);
+                if (!sendToTree(game, entity, entity, NO_ROUTE)) {
+                    sendToRest(entity, def, campRoutes(def).fromForest);
+                }
                 return;
             }
             const progress = stepChopping(
@@ -178,12 +243,12 @@ export function stepLumberjack(
                 entity.timer = progress;
                 return;
             }
-            // Felled. Another tree while the bag has room for one's logs and the yard for any.
+            // Felled. Another tree while the bag has room for one's logs and the crib for any.
             const room = getFreeSpace(game.store.getState(), inventory);
             const roomForTree = room >= BALANCE.forest.logsPerTree;
-            if (!yardHasRoom) sendToRest(entity, def, true);
-            else if (!roomForTree || !sendToTree(game, entity, entity, false)) {
-                sendToYard(entity, def, true);
+            if (!yardHasRoom) sendToRest(entity, def, campRoutes(def).fromForest);
+            else if (!roomForTree || !sendToTree(game, entity, entity, NO_ROUTE)) {
+                sendToYard(entity, def, FOREST_TO_YARD);
             }
             return;
         }
@@ -194,7 +259,7 @@ export function stepLumberjack(
         }
         case "depositing": {
             if (carrying === 0) {
-                if (!sendToTree(game, entity, FOREST_EDGE, true)) sendToRest(entity, def, false);
+                leaveYard(game, entity, def);
                 return;
             }
             const result = stepTransferStream(
@@ -208,12 +273,12 @@ export function stepLumberjack(
             );
             entity.timer = result.timer;
             if (result.blocked === "full") {
-                // The yard is full: rest at the camp until it has room again.
-                sendToRest(entity, def, false);
+                // The crib is full: rest at the camp until it has room again.
+                sendToRest(entity, def, campRoutes(def).fromYard);
                 return;
             }
             if (getCount(game.store.getState(), inventory, "log") > 0) return;
-            if (!sendToTree(game, entity, FOREST_EDGE, true)) sendToRest(entity, def, false);
+            leaveYard(game, entity, def);
             return;
         }
     }

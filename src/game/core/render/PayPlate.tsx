@@ -31,8 +31,7 @@ const quantize = (value: number) => Math.round(Math.min(Math.max(value, 0), 1) *
 
 /**
  * The place to stand to pay for something: a see-through slab on the ground with white corner
- * marks, an icon for what it buys and the price still due (and the materials, for buildings
- * paid partly in logs). Its frame loads (a solid trace,
+ * marks, an icon for what it buys and the price still due. Its frame loads (a solid trace,
  * clockwise from the top) while the player stands still before money moves, and it fills from
  * the bottom as it is paid. Drawn into a small canvas texture, redrawn only when something it
  * shows changes.
@@ -46,9 +45,6 @@ export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: Pa
         hold: 0,
         paid: 0,
         affordable: false,
-        material: null,
-        materials: 0,
-        materialsAtHand: false,
     });
     const drawn = useRef<{
         icon: PlateIcon | null;
@@ -58,8 +54,6 @@ export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: Pa
         hold: number;
         paid: number;
         affordable: boolean;
-        materials: number;
-        materialsAtHand: boolean;
     }>({
         icon: null,
         upgrade: false,
@@ -68,8 +62,6 @@ export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: Pa
         hold: -1,
         paid: -1,
         affordable: false,
-        materials: -1,
-        materialsAtHand: false,
     });
 
     const { texture, ctx } = useMemo(() => {
@@ -100,9 +92,7 @@ export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: Pa
             v.price === last.price &&
             hold === last.hold &&
             paid === last.paid &&
-            v.affordable === last.affordable &&
-            v.materials === last.materials &&
-            v.materialsAtHand === last.materialsAtHand
+            v.affordable === last.affordable
         ) {
             return;
         }
@@ -113,8 +103,6 @@ export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: Pa
         last.hold = hold;
         last.paid = paid;
         last.affordable = v.affordable;
-        last.materials = v.materials;
-        last.materialsAtHand = v.materialsAtHand;
         const map = material.current?.map;
         if (!ctx || !map) return;
         drawPayPlate(ctx, icon, upgrade, formatNumber(v.price), v);

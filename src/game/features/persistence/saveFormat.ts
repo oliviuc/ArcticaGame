@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 const Count = z.number();
 
@@ -70,10 +70,50 @@ export const SaveV6Schema = z.object({
 });
 
 export type SaveV6 = z.infer<typeof SaveV6Schema>;
-export type CurrentSave = SaveV6;
+
+/** V7: the sawmill and planks were removed, so no `sawmill` slice. */
+export const SaveV7Schema = z.object({
+    version: z.literal(7),
+    economy: SaveV6Schema.shape.economy,
+    inventories: SaveV6Schema.shape.inventories,
+    purchases: SaveV6Schema.shape.purchases,
+    marketplace: SaveV6Schema.shape.marketplace,
+    staff: SaveV6Schema.shape.staff,
+    tutorial: SaveV6Schema.shape.tutorial,
+    progression: SaveV6Schema.shape.progression,
+    terrain: SaveV6Schema.shape.terrain,
+});
+
+export type SaveV7 = z.infer<typeof SaveV7Schema>;
+export type CurrentSave = SaveV7;
 
 /** The fisherman upgrade purchases V5 saves could hold (`fisherman_2_level_3`). */
 const RETIRED_UPGRADE_PURCHASE = /^fisherman_\d+_level_\d+$/;
+
+/**
+ * What V6 saves held that V7 no longer has, refunded at the prices they had: the sawmill's
+ * purchase, its plot and log pile (logs, $3 each), and planks anywhere ($4 each).
+ */
+const RETIRED_SAWMILL = {
+    purchase: "sawmill",
+    logInventories: ["site:sawmill", "sawmill:logs"],
+    inventories: ["site:sawmill", "sawmill:logs", "sawmill:planks"],
+    logPrice: 3,
+    plankPrice: 4,
+} as const;
+
+/** The V6 → V7 refund: the sawmill's money, the logs it held and every plank, as money. */
+function sawmillRefund(save: SaveV6): number {
+    const count = (n: number | undefined) => Math.max(Math.floor(n ?? 0), 0);
+    let refund = count(save.purchases.paid[RETIRED_SAWMILL.purchase]);
+    for (const [id, items] of Object.entries(save.inventories)) {
+        refund += count(items.plank) * RETIRED_SAWMILL.plankPrice;
+        if (RETIRED_SAWMILL.logInventories.some((retired) => retired === id)) {
+            refund += count(items.log) * RETIRED_SAWMILL.logPrice;
+        }
+    }
+    return refund;
+}
 
 const VersionedSchema = z.object({ version: z.int() });
 
@@ -127,6 +167,38 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
             staff: { hired: old.data.staff.hired },
         };
     },
+    /**
+     * V7 removed the sawmill and planks: what was put into them (the sawmill's price, logs
+     * brought to it and every plank) goes back to the wallet as money.
+     */
+    6: (save) => {
+        const old = SaveV6Schema.safeParse(save);
+        if (!old.success) return save;
+        const { economy, marketplace, staff, tutorial, progression, terrain } = old.data;
+        const inventories: Record<string, Record<string, number>> = {};
+        for (const [id, items] of Object.entries(old.data.inventories)) {
+            if (RETIRED_SAWMILL.inventories.some((retired) => retired === id)) continue;
+            inventories[id] = Object.fromEntries(
+                Object.entries(items).filter(([resource]) => resource !== "plank"),
+            );
+        }
+        const paid = Object.fromEntries(
+            Object.entries(old.data.purchases.paid).filter(
+                ([purchase]) => purchase !== RETIRED_SAWMILL.purchase,
+            ),
+        );
+        return {
+            version: 7,
+            economy: { ...economy, money: economy.money + sawmillRefund(old.data) },
+            inventories,
+            purchases: { paid },
+            marketplace,
+            staff,
+            tutorial,
+            progression,
+            terrain,
+        };
+    },
 };
 
 export type ParseSaveFailure = "not_a_save" | "unsupported_version" | "invalid";
@@ -144,6 +216,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV6Schema.safeParse(data);
+    const parsed = SaveV7Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

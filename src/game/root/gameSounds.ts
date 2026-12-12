@@ -1,4 +1,3 @@
-import { MAP } from "@/game/content/map";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
@@ -83,14 +82,6 @@ const SOUNDS = {
         pitchJitter: 0.06,
         maxVoices: 2,
     },
-    /** The sawmill cuts a log; heard only near it. */
-    saw: {
-        src: "/audio/saw.mp3",
-        volume: 0.16,
-        minIntervalMs: 300,
-        pitchJitter: 0.05,
-        maxVoices: 1,
-    },
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
 } as const satisfies Record<string, SoundDef>;
 
@@ -98,8 +89,6 @@ const SOUNDS = {
 const TUNING = {
     /** Other people's footsteps fade out over this many metres from the player. */
     footstepRange: 30,
-    /** The saw fades out over this many metres from the sawmill. */
-    sawRange: 25,
     /** Chopping and falling trees (the lumberjacks' too) fade out over this many metres. */
     treeRange: 30,
     /** A tree growing back is heard this far away (it is a reward to see, not a noise). */
@@ -201,11 +190,6 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             const at = getForestTrees(game)[tree];
             const volume = at ? closenessToPlayer(game, at.x, at.z, TUNING.growRange) : 0;
             if (volume > 0) player.play("treeGrow", { volume });
-        }),
-        game.events.on("logSawn", () => {
-            const { x, z } = MAP.sawmill.center;
-            const closeness = closenessToPlayer(game, x, z, TUNING.sawRange);
-            if (closeness > 0) player.play("saw", { volume: closeness });
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         // One pop per step of the collection, so it runs and climbs like unloading fish.

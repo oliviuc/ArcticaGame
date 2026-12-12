@@ -1,31 +1,21 @@
 import { BALANCE } from "@/game/content/balance";
-import { CONSTRUCTION_IDS, type ConstructionId } from "@/game/content/buildings";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import { amountPerStep, isWholeAmount } from "@/game/core/math/amount";
-import { recordFrom } from "@/game/core/records";
 import { fail, OK, type Result } from "@/game/core/result";
 import { getMoney, spendMoney } from "@/game/features/economy";
-import {
-    createLimitedInventory,
-    getCount,
-    siteInventoryId,
-    stepTransferStream,
-} from "@/game/features/inventory";
 import { buildBooth, stockMarketGoods } from "@/game/features/marketplace";
 import {
     facePlayerTowards,
     isPlayerWalking,
     isPlayerWithin,
     markPlayerBusy,
-    PLAYER_INVENTORY,
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
-import { buildSawmill } from "@/game/features/sawmill";
 import { hireWorker } from "@/game/features/staff";
 import { upgradeStorage } from "@/game/features/storage";
 import { expandMap } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
-import type { GameState, Inventory, InventoryId, PurchasesState } from "@/game/state/gameState";
+import type { GameState, PurchasesState } from "@/game/state/gameState";
 import type { PurchasesWorld } from "@/game/state/gameWorld";
 
 export type PayFailure = "invalid_amount" | "unavailable" | "insufficient_funds" | "overpay";
@@ -35,30 +25,7 @@ export function createPurchasesState(): PurchasesState {
 }
 
 export function createPurchasesWorld(): PurchasesWorld {
-    return { activePad: null, dwell: 0, justCompleted: null, materialTimer: 0 };
-}
-
-/** The plot each purchase paid partly in materials keeps them in (constructions only). */
-const SITES: { [K in PurchaseId]?: InventoryId } = {};
-for (const purchase of PURCHASE_IDS) {
-    const effect = PURCHASES[purchase].effect;
-    if (effect.kind === "construct") SITES[purchase] = siteInventoryId(effect.building);
-}
-
-/** Each construction's materials, from the purchase that puts it up. */
-const SITE_LIMITS = recordFrom(CONSTRUCTION_IDS, (building) => {
-    for (const purchase of PURCHASE_IDS) {
-        const { effect, materials } = PURCHASES[purchase];
-        if (effect.kind === "construct" && effect.building === building && materials) {
-            return { [materials.resource]: materials.amount };
-        }
-    }
-    return {};
-});
-
-/** An empty construction plot: it takes up to the materials its building needs. */
-export function createSiteInventory(building: ConstructionId): Inventory {
-    return createLimitedInventory(SITE_LIMITS[building]);
+    return { activePad: null, dwell: 0, justCompleted: null };
 }
 
 export function getPaid(state: GameState, purchase: PurchaseId): number {
@@ -69,23 +36,9 @@ export function getRemainingCost(state: GameState, purchase: PurchaseId): number
     return Math.max(0, PURCHASES[purchase].cost - getPaid(state, purchase));
 }
 
-/** Materials already brought to a purchase's plot (0 for purchases paid in money only). */
-export function getMaterialsBrought(state: GameState, purchase: PurchaseId): number {
-    const materials = PURCHASES[purchase].materials;
-    const site = SITES[purchase];
-    return materials && site ? getCount(state, site, materials.resource) : 0;
-}
-
-/** Materials still to bring before the purchase can complete. */
-export function getRemainingMaterials(state: GameState, purchase: PurchaseId): number {
-    const materials = PURCHASES[purchase].materials;
-    if (!materials) return 0;
-    return Math.max(0, materials.amount - getMaterialsBrought(state, purchase));
-}
-
-/** Both the money and the materials are in. */
+/** The money is all in. */
 function isPurchaseComplete(state: GameState, purchase: PurchaseId): boolean {
-    return getRemainingCost(state, purchase) === 0 && getRemainingMaterials(state, purchase) === 0;
+    return getRemainingCost(state, purchase) === 0;
 }
 
 /** Shown in the world and payable: requirements met and not yet bought. */
@@ -120,23 +73,12 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             upgradeStorage(game, effect.level);
             stockMarketGoods(game, effect.level);
             return;
-        case "construct":
-            buildSawmill(game);
-            return;
     }
-}
-
-/** Applies the purchase's effect once its money and materials are all in. */
-function completeIfDone(game: Game, purchase: PurchaseId): void {
-    if (!isPurchaseComplete(game.store.getState(), purchase)) return;
-    applyEffect(game, purchase);
-    game.events.emit("purchaseCompleted", { purchase });
 }
 
 /**
  * Puts `amount` towards a purchase. Never takes more than the remaining cost or the balance.
- * Partial payments are kept. Once the cost is covered (and any materials brought) the effect
- * applies immediately.
+ * Partial payments are kept. Once the cost is covered the effect applies immediately.
  */
 export function payTowardsPurchase(
     game: Game,
@@ -154,42 +96,11 @@ export function payTowardsPurchase(
         purchases: { paid: { ...s.purchases.paid, [purchase]: paid } },
     }));
     game.events.emit("purchasePaid", { purchase, amount });
-    completeIfDone(game, purchase);
+    if (isPurchaseComplete(game.store.getState(), purchase)) {
+        applyEffect(game, purchase);
+        game.events.emit("purchaseCompleted", { purchase });
+    }
     return OK;
-}
-
-/** The player carries some of the materials the purchase still needs. */
-function canDeliver(state: GameState, purchase: PurchaseId): boolean {
-    const materials = PURCHASES[purchase].materials;
-    return (
-        materials !== undefined &&
-        getRemainingMaterials(state, purchase) > 0 &&
-        getCount(state, PLAYER_INVENTORY, materials.resource) > 0
-    );
-}
-
-/**
- * Drops the purchase's materials from the player's bag on its plot, one every transfer
- * interval, and completes the purchase once they and the money are all in. Returns whether
- * anything was dropped.
- */
-function stepDelivery(game: Game, purchase: PurchaseId, dt: number): boolean {
-    const world = game.world.purchases;
-    const materials = PURCHASES[purchase].materials;
-    const site = SITES[purchase];
-    if (!materials || !site) return false;
-    const result = stepTransferStream(
-        game,
-        world.materialTimer,
-        dt,
-        BALANCE.transfers.interval,
-        PLAYER_INVENTORY,
-        site,
-        materials.resource,
-    );
-    world.materialTimer = result.timer;
-    if (result.moved > 0) completeIfDone(game, purchase);
-    return result.moved > 0;
 }
 
 function padUnderPlayer(game: Game, state: GameState): PurchaseId | null {
@@ -206,10 +117,9 @@ function padUnderPlayer(game: Game, state: GameState): PurchaseId | null {
 }
 
 /**
- * Standing still on a pad with money to spend (or materials to bring) loads it for
- * `holdSeconds`, then drains money into it a little each step and drops the materials one by
- * one. Walking resets the wait, so crossing a pad never pays. After a purchase completes,
- * nothing more is paid until the player steps off.
+ * Standing still on a pad with money to spend loads it for `holdSeconds`, then drains money into
+ * it a little each step. Walking resets the wait, so crossing a pad never pays. After a purchase
+ * completes, nothing more is paid until the player steps off.
  */
 export function purchasesSystem(game: Game, dt: number): void {
     const world = game.world.purchases;
@@ -218,7 +128,6 @@ export function purchasesSystem(game: Game, dt: number): void {
     if (pad !== world.activePad) {
         world.activePad = pad;
         world.dwell = 0;
-        world.materialTimer = 0;
     }
     const done = world.justCompleted;
     if (done) {
@@ -227,25 +136,15 @@ export function purchasesSystem(game: Game, dt: number): void {
     }
     if (!pad) return;
     const money = getMoney(state);
-    const paying = money > 0 && getRemainingCost(state, pad) > 0;
-    const delivering = canDeliver(state, pad);
-    if (isPlayerWalking(game) || (!paying && !delivering)) {
+    if (isPlayerWalking(game) || money <= 0) {
         world.dwell = 0;
-        world.materialTimer = 0;
         return;
     }
     world.dwell += dt;
     if (world.dwell < BALANCE.purchases.holdSeconds) return;
-    let worked = false;
-    if (paying) {
-        const rate = amountPerStep(PURCHASES[pad].cost, BALANCE.purchases.fillSeconds, dt);
-        const amount = Math.min(rate, getRemainingCost(state, pad), money);
-        worked = payTowardsPurchase(game, pad, amount).ok;
-    }
-    if (delivering && isPurchaseAvailable(game.store.getState(), pad)) {
-        worked = stepDelivery(game, pad, dt) || worked || world.materialTimer > 0;
-    }
-    if (!worked) return;
+    const rate = amountPerStep(PURCHASES[pad].cost, BALANCE.purchases.fillSeconds, dt);
+    const amount = Math.min(rate, getRemainingCost(state, pad), money);
+    if (!payTowardsPurchase(game, pad, amount).ok) return;
     markPlayerBusy(game, "working");
     facePlayerTowards(game, PURCHASES[pad].position);
     if (isPurchaseComplete(game.store.getState(), pad)) world.justCompleted = pad;

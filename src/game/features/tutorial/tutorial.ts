@@ -16,12 +16,7 @@ import { findFreeGatherSpot } from "@/game/features/gathering";
 import { boothInventoryId, getCount, getFreeSpace } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
-import {
-    getMaterialsBrought,
-    getRemainingCost,
-    isPurchaseAvailable,
-} from "@/game/features/purchases";
-import { isSawmillBuilt } from "@/game/features/sawmill";
+import { getRemainingCost, isPurchaseAvailable } from "@/game/features/purchases";
 import { isWorkerHired } from "@/game/features/staff";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import { findNearestStandingTree, getForestTrees, getMapLevel } from "@/game/features/terrain";
@@ -29,12 +24,15 @@ import type { Game } from "@/game/state/game";
 import type { GameState, TutorialState } from "@/game/state/gameState";
 
 const FIRST_BOOTH = "booth_1";
-/** The purchase the level 2 tutorial brings logs to. */
-const SAWMILL_PURCHASE = "sawmill";
 
-/** Logs the player carries plus those already on the sawmill's plot. */
+/** Logs already in the log crib. */
+function logsStored(state: GameState): number {
+    return getCount(state, STORAGE_INVENTORY, "log");
+}
+
+/** Logs the player carries plus those already in the log crib. */
 function logsGathered(state: GameState): number {
-    return getCount(state, PLAYER_INVENTORY, "log") + getMaterialsBrought(state, SAWMILL_PURCHASE);
+    return getCount(state, PLAYER_INVENTORY, "log") + logsStored(state);
 }
 
 /** The player's bag is full with some logs in it: chopping more is impossible, so go deliver. */
@@ -63,18 +61,13 @@ function nextStep(state: GameState): TutorialStepId | null {
         case "hire_fisherman":
             return isWorkerHired(state, "fisherman_1") ? "done" : null;
         case "done":
-            if (getMapLevel(state) < 2) return null;
-            return isSawmillBuilt(state) ? "finished" : "chop_logs";
+            return getMapLevel(state) >= 2 ? "chop_logs" : null;
         case "chop_logs":
-            if (isSawmillBuilt(state)) return "finished";
             return logsGathered(state) >= TUTORIAL_LOGS || isBagFullOfLogs(state)
                 ? "deliver_logs"
                 : null;
         case "deliver_logs":
-            return isSawmillBuilt(state) ||
-                getMaterialsBrought(state, SAWMILL_PURCHASE) >= TUTORIAL_LOGS
-                ? "finished"
-                : null;
+            return logsStored(state) >= TUTORIAL_LOGS ? "finished" : null;
         case "finished":
             return null;
     }
@@ -123,7 +116,7 @@ function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
 /** Where the guide stands beside a tree, reused so the per-frame guide never allocates. */
 const treeSide = { x: 0, z: 0 };
 
-/** The drop pad that unloads what the player carries: the wood yard's if they carry logs. */
+/** The drop pad that unloads what the player carries: the log crib's if they carry logs. */
 function unloadTarget(state: GameState): Point {
     return getCount(state, PLAYER_INVENTORY, "log") > 0
         ? MAP.woodYard.dropPad
@@ -149,10 +142,10 @@ function choppingTarget(game: Game): Point {
     return treeSide;
 }
 
-/** The sawmill's plot while the player carries logs, else back to the trees for more. */
+/** The log crib's drop pad while the player carries logs, else back to the trees for more. */
 function deliveryTarget(game: Game): Point {
     const state = game.store.getState();
-    if (getCount(state, PLAYER_INVENTORY, "log") > 0) return PURCHASES[SAWMILL_PURCHASE].position;
+    if (getCount(state, PLAYER_INVENTORY, "log") > 0) return MAP.woodYard.dropPad;
     return choppingTarget(game);
 }
 

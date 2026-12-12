@@ -15,7 +15,7 @@ import {
     type CapacityFailure,
 } from "@/game/features/inventory";
 import { facePlayerTowards, isPlayerWithin, PLAYER_INVENTORY } from "@/game/features/player";
-import { addTurnedObstacle } from "@/game/features/terrain";
+import { addObstacle, boxAround } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory } from "@/game/state/gameState";
 import type { StoragePad, StorageSection, StorageWorld } from "@/game/state/gameWorld";
@@ -46,7 +46,7 @@ export function storesResource(state: GameState, resource: ResourceId): boolean 
     return acceptsResource(state, STORAGE_INVENTORY, resource);
 }
 
-/** The storage keeps logs or planks, so its wood yard stands by the sawmill. */
+/** The storage keeps logs (map level 2), so its log crib stands by the lumber camp. */
 export function hasWoodYard(state: GameState): boolean {
     return SECTION_GOODS.yard.some((resource) => storesResource(state, resource));
 }
@@ -61,7 +61,7 @@ export function getStorageSectionGoods(section: StorageSection): readonly Resour
     return SECTION_GOODS[section];
 }
 
-/** The middle of the shelter or the wood yard. */
+/** The middle of the fish basket or the log crib. */
 export function getStorageSectionCenter(section: StorageSection): Point {
     return section === "yard" ? MAP.woodYard.center : MAP.storage.center;
 }
@@ -71,14 +71,14 @@ export function getTakePad(resource: ResourceId): Point {
     return TAKE_PADS[resource];
 }
 
-/** Called once at game creation: a saved storage that keeps wood has its (solid) wood yard. */
+/** Called once at game creation: a saved storage that keeps logs has its (solid) log crib. */
 export function addWoodYardObstacle(game: Game): void {
     if (!hasWoodYard(game.store.getState())) return;
-    const { center, halfWidth, halfDepth, angle } = MAP.woodYard;
-    addTurnedObstacle(game, center, halfWidth, halfDepth, angle);
+    const { center, halfWidth, halfDepth } = MAP.woodYard;
+    addObstacle(game, boxAround(center.x, center.z, halfWidth, halfDepth));
 }
 
-/** The map grew: the storage keeps the new level's goods too (logs and planks at level 2). */
+/** The map grew: the storage keeps the new level's goods too (logs at level 2). */
 export function upgradeStorage(game: Game, level: MapLevel): Result<CapacityFailure> {
     const hadYard = hasWoodYard(game.store.getState());
     const result = setLimits(game, STORAGE_INVENTORY, storageLimits(level));
@@ -119,8 +119,8 @@ function sectionOfPad(pad: StoragePad): StorageSection {
 }
 
 /**
- * Player pads: each drop pad unloads everything the player carries that lies there (fish at the
- * shelter, wood in the yard), and each take pad loads them up with its good.
+ * Player pads: each drop pad unloads everything the player carries that lies there (fish in the
+ * basket, logs in the crib), and each take pad loads them up with its good.
  */
 export function storageSystem(game: Game, dt: number): void {
     const state = game.world.storage;

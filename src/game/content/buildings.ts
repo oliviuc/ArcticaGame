@@ -33,15 +33,16 @@ export interface BoothDef {
 /** Shared numbers for every booth (counter). */
 export const BOOTH_TYPE = {
     /** Most of each good on sale a counter holds, once the map level trades it. */
-    capacity: { fish: 40, log: 20, plank: 20 },
+    capacity: { fish: 40, log: 20 },
     transactionSeconds: 0.5,
 } as const satisfies {
     capacity: { readonly [R in ResourceId]: number };
     transactionSeconds: number;
 };
 
+/** Fish in the basket by the pond; from map level 2, logs in the log crib by the lumber camp. */
 export const STORAGE = {
-    capacity: { fish: 100, log: 200, plank: 200 },
+    capacity: { fish: 100, log: 500 },
 } as const satisfies StorageDef;
 
 /** What the storage keeps at a map level: a limit for each good the settlement trades. */
@@ -62,23 +63,6 @@ function limitsFor(
     for (const resource of goods) limits[resource] = limit(resource);
     return limits;
 }
-
-/** Buildings put up through a purchase paid partly in materials (logs). */
-export type ConstructionId = "sawmill";
-export const CONSTRUCTION_IDS: readonly ConstructionId[] = ["sawmill"];
-
-/**
- * The sawmill (map level 2): logs dropped on its input plate are sawn by themselves into planks,
- * which pile up on its output plate. Positions are in `MAP.sawmill`.
- */
-export const SAWMILL = {
-    /** Most logs waiting to be sawn, and planks waiting to be picked up. */
-    logCapacity: 20,
-    plankCapacity: 40,
-    /** Seconds to saw one log. */
-    sawSeconds: 2,
-    planksPerLog: 2,
-} as const;
 
 export const BOOTHS = {
     booth_1: {

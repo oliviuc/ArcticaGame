@@ -43,7 +43,7 @@ function stackHeight(
 
 /**
  * A mixed load on someone's back: each resource's stack on top of the one before (fish, then
- * logs, then planks), one draw call per resource.
+ * logs), one draw call per resource.
  */
 export function CarriedStack({ capacity, count, layout }: CarriedStackProps) {
     const groups = useRef<(Group | null)[]>([]);

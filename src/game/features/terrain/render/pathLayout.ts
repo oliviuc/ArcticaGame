@@ -10,17 +10,42 @@ export interface PathDef {
     readonly width: number;
 }
 
-const { customerRoad, gate, market, sawmill, storage, woodYard } = MAP;
+const { customerRoad, gate, lumberCamp, market, storage, woodYard } = MAP;
 const lanesZ = (customerRoad.enterLaneZ + customerRoad.exitLaneZ) / 2;
 /** Behind the market stall, clear of its operators' spots. */
 const marketWalkZ = 7.5;
 const WIDTH = 1.9;
 
 /**
+ * The lumber camp's paved yard (map level 2): round the fire, wide enough for the seats, the
+ * stumps, the picnic table and the chopping block, and on up to the log crib's plates.
+ */
+function campYard(): PathDef[] {
+    const fire = lumberCamp.center;
+    const front = woodYard.center.z + woodYard.halfDepth;
+    return [
+        {
+            points: [
+                { x: fire.x - 2.2, z: fire.z - 0.5 },
+                { x: fire.x + 0.3, z: fire.z + 0.1 },
+            ],
+            width: 9.6,
+        },
+        {
+            points: [
+                { x: fire.x + 2.5, z: fire.z - 1.5 },
+                { x: woodYard.center.x, z: front + 1.4 },
+            ],
+            width: 5.2,
+        },
+    ];
+}
+
+/**
  * Paths in from the side gates of the bigger settlement (map level 2), each joining the paths
- * of the base: from the north gate past the house to the fish basket's pads, from the east gate
- * past the campsite to the house door's path, and from the west gate past the lumber camp to
- * the north one, with branches to the sawmill's and the wood yard's plates.
+ * of the base: from the north gate past the house to the fish basket's pads (with a branch to the
+ * log crib, the lumberjacks' way in), from the east gate past the campsite to the house door's
+ * path, and from the west gate past the lumber camp's yard to the north one.
  */
 function gatePaths(level: MapLevel): PathDef[] {
     const paths: PathDef[] = [];
@@ -28,18 +53,30 @@ function gatePaths(level: MapLevel): PathDef[] {
         // Starts at the gate's posts, so it meets the trodden path outside.
         const at = (d: number) => ({ x: gate.x - gate.outX * d, z: gate.z - gate.outZ * d });
         if (gate.side === "north") {
-            paths.push({
-                points: [
-                    at(0.6),
-                    { x: gate.x + 1.2, z: -14 },
-                    { x: -3.5, z: -9.5 },
-                    { x: -3.8, z: -5.6 },
-                    { x: -5.4, z: -2.4 },
-                    { x: -6.6, z: 0.6 },
-                    { x: storage.dropPad.x, z: storage.dropPad.z },
-                ],
-                width: WIDTH,
-            });
+            const fork = { x: gate.x + 0.3, z: -15.6 };
+            paths.push(
+                {
+                    points: [
+                        at(0.6),
+                        fork,
+                        { x: gate.x + 1.2, z: -12.6 },
+                        { x: -3.5, z: -9.5 },
+                        { x: -3.8, z: -5.6 },
+                        { x: -5.4, z: -2.4 },
+                        { x: -6.6, z: 0.6 },
+                        { x: storage.dropPad.x, z: storage.dropPad.z },
+                    ],
+                    width: WIDTH,
+                },
+                {
+                    points: [
+                        fork,
+                        { x: -8, z: -15 },
+                        { x: woodYard.center.x + woodYard.halfWidth + 0.6, z: woodYard.center.z },
+                    ],
+                    width: WIDTH - 0.3,
+                },
+            );
         } else if (gate.side === "east") {
             paths.push({
                 points: [
@@ -52,15 +89,15 @@ function gatePaths(level: MapLevel): PathDef[] {
                 width: WIDTH,
             });
         } else if (gate.side === "west") {
-            const road = { x: -22.5, z: -3.6 };
-            const yardFork = { x: -16.4, z: -5.8 };
+            const yardFork = { x: -18.6, z: -4.1 };
             paths.push(
                 {
                     points: [
                         at(0.6),
-                        { x: -28, z: -1.6 },
-                        road,
+                        { x: -28.2, z: -1.8 },
+                        { x: -23.8, z: -3.2 },
                         yardFork,
+                        { x: -13.4, z: -4.4 },
                         { x: -11.6, z: -4 },
                         { x: -7.4, z: -3.2 },
                         { x: -5.4, z: -2.4 },
@@ -68,13 +105,13 @@ function gatePaths(level: MapLevel): PathDef[] {
                     width: WIDTH,
                 },
                 {
-                    points: [road, { x: sawmill.plotPad.x, z: sawmill.plotPad.z + 0.4 }],
+                    points: [
+                        yardFork,
+                        { x: lumberCamp.center.x + 1.2, z: lumberCamp.center.z + 3 },
+                    ],
                     width: WIDTH - 0.3,
                 },
-                {
-                    points: [yardFork, { x: woodYard.dropPad.x, z: woodYard.dropPad.z + 1 }],
-                    width: WIDTH - 0.3,
-                },
+                ...campYard(),
             );
         }
     }

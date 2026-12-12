@@ -1,4 +1,4 @@
-import type { BoothId, ConstructionId } from "@/game/content/buildings";
+import type { BoothId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
@@ -19,7 +19,6 @@ export interface GameState {
     readonly tutorial: TutorialState;
     readonly progression: ProgressionState;
     readonly terrain: TerrainState;
-    readonly sawmill: SawmillState;
 }
 
 export interface EconomyState {
@@ -46,19 +45,8 @@ export interface Inventory {
     readonly items: ResourceCounts;
 }
 
-/**
- * Every container: the player's bag, the storage, each market counter, each employee's bag, the
- * sawmill's logs waiting to be sawn and its sawn planks, and the materials brought to each
- * construction's plot.
- */
-export type InventoryId =
-    | "player"
-    | "storage"
-    | `booth:${BoothId}`
-    | `worker:${WorkerId}`
-    | "sawmill:logs"
-    | "sawmill:planks"
-    | `site:${ConstructionId}`;
+/** Every container: the player's bag, the storage, each market counter and each employee's bag. */
+export type InventoryId = "player" | "storage" | `booth:${BoothId}` | `worker:${WorkerId}`;
 
 export type InventoriesState = { readonly [K in InventoryId]: Inventory };
 
@@ -86,9 +74,4 @@ export interface ProgressionState {
 export interface TerrainState {
     /** The map level (mapLevels.ts): the house, the fenced settlement and the world grow with it. */
     readonly level: MapLevel;
-}
-
-export interface SawmillState {
-    /** Its construction (a purchase paid in logs and money) is complete. */
-    readonly built: boolean;
 }

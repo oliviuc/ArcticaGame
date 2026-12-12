@@ -126,37 +126,6 @@ export function removeResource(
 }
 
 /**
- * Turns `amount` of one resource in `from` into `made` of another in `to` (the sawmill: a log
- * into planks). Atomic: fails without changes if the input is short or the output doesn't fit.
- */
-export function convertResource(
-    game: Game,
-    from: InventoryId,
-    resource: ResourceId,
-    amount: number,
-    to: InventoryId,
-    product: ResourceId,
-    made: number,
-): Result<AddFailure | RemoveFailure | "same_inventory"> {
-    if (!isWholeAmount(amount) || !isWholeAmount(made)) return fail("invalid_amount");
-    if (from === to) return fail("same_inventory");
-    const { inventories } = game.store.getState();
-    const source = inventories[from];
-    const target = inventories[to];
-    const have = countOf(source, resource);
-    if (have < amount) return fail("insufficient");
-    if (roomFor(target, product) < made) return fail("full");
-    game.store.setState((s) => ({
-        inventories: {
-            ...s.inventories,
-            [from]: withCount(source, resource, have - amount),
-            [to]: withCount(target, product, countOf(target, product) + made),
-        },
-    }));
-    return OK;
-}
-
-/**
  * Changes which resources an inventory holds and how many of each (the storage and the counters
  * as the map grows); its capacity becomes their sum. Never below what it already holds.
  */
@@ -239,7 +208,7 @@ export function stepTransferStream(
 /**
  * Like `stepTransferStream`, for whatever `from` holds that `to` takes: one unit at a time,
  * resources in content order (unloading a mixed bag into the storage or onto a counter).
- * `among` limits it to some goods (the storage's wood yard takes only wood).
+ * `among` limits it to some goods (the storage's log crib takes only logs).
  */
 export function stepTransferAnyStream(
     game: Game,

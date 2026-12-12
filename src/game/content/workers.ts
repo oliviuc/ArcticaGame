@@ -25,12 +25,12 @@ export interface SellerTypeDef {
 }
 
 /**
- * Choppers fell trees in the forest outside the fence and carry the logs to the wood yard,
+ * Choppers fell trees in the forest outside the fence and carry the logs to the log crib,
  * resting at their camp while it is full. Each tree gives `BALANCE.forest.logsPerTree` logs.
  */
 export interface ChopperTypeDef {
     readonly kind: "chopper";
-    /** Most logs carried before walking to the wood yard. */
+    /** Most logs carried before walking to the log crib. */
     readonly capacity: number;
     /** Seconds to fell one tree. */
     readonly chopSeconds: number;
@@ -132,7 +132,7 @@ export const WORKERS = {
         storageSlot: 1,
         arrivalRoute: "doorToMarket",
     },
-    /** Map level 2: two lumberjacks, hired beside the sawmill once it stands. */
+    /** Map level 2: three lumberjacks, hired at their camp once the map has grown. */
     lumberjack_1: {
         level: 2,
         type: "lumberjack",
@@ -145,6 +145,13 @@ export const WORKERS = {
         type: "lumberjack",
         restSpot: 1,
         storageSlot: 1,
+        arrivalRoute: "doorToCamp",
+    },
+    lumberjack_3: {
+        level: 2,
+        type: "lumberjack",
+        restSpot: 2,
+        storageSlot: 2,
         arrivalRoute: "doorToCamp",
     },
 } as const satisfies Record<string, WorkerDef>;

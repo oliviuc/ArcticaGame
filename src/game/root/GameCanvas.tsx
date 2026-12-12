@@ -16,7 +16,6 @@ import { Booths } from "@/game/features/marketplace/render/Booths";
 import { CAMERA_FOV, CameraRig } from "@/game/features/player/render/CameraRig";
 import { PlayerCharacter } from "@/game/features/player/render/PlayerCharacter";
 import { PurchasePads } from "@/game/features/purchases/render/PurchasePads";
-import { Sawmill } from "@/game/features/sawmill/render/Sawmill";
 import { FishermanChairs } from "@/game/features/staff/render/FishermanChairs";
 import { LumberCamp } from "@/game/features/staff/render/LumberCamp";
 import { Workers } from "@/game/features/staff/render/Workers";
@@ -92,7 +91,6 @@ export function GameCanvas({ runtime, paused, onContextLost }: GameCanvasProps) 
                 <FishingSpots game={game} clock={clock} />
                 <TreeRings game={game} clock={clock} />
                 <StorageYard game={game} clock={clock} />
-                <Sawmill game={game} clock={clock} />
                 <LumberCamp game={game} clock={clock} />
                 <FishermanChairs game={game} clock={clock} />
                 <Booths game={game} clock={clock} />

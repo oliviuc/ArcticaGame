@@ -2,12 +2,7 @@ import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { getMapLevelDef } from "@/game/content/mapLevels";
-import {
-    RESOURCE_IDS,
-    RESOURCES,
-    type ResourceDef,
-    type ResourceId,
-} from "@/game/content/resources";
+import { RESOURCE_IDS, RESOURCES, type ResourceId } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
 import {
     beginStep,
@@ -29,7 +24,6 @@ import {
     isBoothOpen,
     isBoothOperated,
 } from "@/game/features/marketplace";
-import { isConstructionBuilt } from "@/game/features/sawmill";
 import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState } from "@/game/state/gameState";
@@ -85,14 +79,9 @@ function spawnInterval(game: Game): number {
     return table[Math.min(Math.max(built, 1), table.length) - 1] ?? table[0];
 }
 
-/**
- * Whether customers ask for `resource`: the counters sell it (the map level trades it) and the
- * building it is made in, if any, stands.
- */
+/** Whether customers ask for `resource`: the counters sell it (the map level trades it). */
 function isOrderable(state: GameState, resource: ResourceId): boolean {
-    if (!getMapLevelDef(getMapLevel(state)).goods.includes(resource)) return false;
-    const { madeAt }: ResourceDef = RESOURCES[resource];
-    return madeAt === undefined || isConstructionBuilt(state, madeAt);
+    return getMapLevelDef(getMapLevel(state)).goods.includes(resource);
 }
 
 /** What the next customer wants: one of the orderable goods, by their `orderShares`. */

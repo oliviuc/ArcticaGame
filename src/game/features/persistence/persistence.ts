@@ -1,4 +1,4 @@
-import { BOOTH_IDS, BOOTHS, CONSTRUCTION_IDS, type BoothId } from "@/game/content/buildings";
+import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
@@ -6,7 +6,7 @@ import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
 import { WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
-import { boothInventoryId, siteInventoryId } from "@/game/features/inventory";
+import { boothInventoryId } from "@/game/features/inventory";
 import { createBoothInventory } from "@/game/features/marketplace";
 import { createStorageInventory, STORAGE_INVENTORY } from "@/game/features/storage";
 import type {
@@ -39,7 +39,6 @@ export function createSave(state: GameState): CurrentSave {
         tutorial: { step: state.tutorial.step },
         progression: { levelComplete: state.progression.levelComplete },
         terrain: { level: state.terrain.level },
-        sawmill: { built: state.sawmill.built },
     };
 }
 
@@ -117,19 +116,6 @@ function restoreTutorialStep(step: string, fresh: TutorialStepId): TutorialStepI
  */
 export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     const paid = restorePaid(save.purchases.paid);
-    // The materials on each construction's plot decide, with the money, whether it is complete.
-    const sites = new Map<InventoryId, Inventory>();
-    for (const building of CONSTRUCTION_IDS) {
-        const id = siteInventoryId(building);
-        sites.set(id, restoreInventory(fresh.inventories[id], save.inventories[id]));
-    }
-    const isComplete = (purchase: keyof typeof PURCHASES) => {
-        const { cost, materials, effect } = PURCHASES[purchase];
-        if ((paid[purchase] ?? 0) < cost) return false;
-        if (!materials || effect.kind !== "construct") return true;
-        const site = sites.get(siteInventoryId(effect.building));
-        return (site?.items[materials.resource] ?? 0) >= materials.amount;
-    };
 
     const built = new Set<BoothId>(fresh.marketplace.built);
     for (const booth of save.marketplace.built) if (isKeyOf(BOOTHS, booth)) built.add(booth);
@@ -137,9 +123,8 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const worker of save.staff.hired) if (isKeyOf(WORKERS, worker)) hired.add(worker);
     // An unknown map level is ignored; the house upgrades bought set the level anyway.
     let mapLevel: MapLevel = isMapLevel(save.terrain.level) ? save.terrain.level : 1;
-    let sawmillBuilt = save.sawmill.built;
     for (const purchase of PURCHASE_IDS) {
-        if (!isComplete(purchase)) continue;
+        if ((paid[purchase] ?? 0) < PURCHASES[purchase].cost) continue;
         const effect = PURCHASES[purchase].effect;
         switch (effect.kind) {
             case "build":
@@ -151,9 +136,6 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
             case "expand":
                 if (effect.level > mapLevel) mapLevel = effect.level;
                 break;
-            case "construct":
-                sawmillBuilt = true;
-                break;
         }
     }
     // The storage and the counters keep more goods on a bigger map, so they are sized before
@@ -162,11 +144,9 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     sized.set(STORAGE_INVENTORY, createStorageInventory(mapLevel));
     for (const booth of BOOTH_IDS)
         sized.set(boothInventoryId(booth), createBoothInventory(mapLevel));
-    const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) => {
-        const site = sites.get(id);
-        if (site) return site;
-        return restoreInventory(sized.get(id) ?? fresh.inventories[id], save.inventories[id]);
-    });
+    const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) =>
+        restoreInventory(sized.get(id) ?? fresh.inventories[id], save.inventories[id]),
+    );
 
     return {
         economy: {
@@ -183,6 +163,5 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         },
         progression: { levelComplete: save.progression.levelComplete },
         terrain: { level: mapLevel },
-        sawmill: { built: sawmillBuilt },
     };
 }

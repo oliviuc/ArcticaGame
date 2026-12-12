@@ -64,8 +64,7 @@ function useFishBasket() {
 
 /**
  * The shared store: the fish basket by the pond with the catch heaped in it, its plates (drop
- * fish, take fish) and,
- * once it keeps wood (map level 2), its wood yard by the sawmill.
+ * fish, take fish) and, once it keeps logs (map level 2), its log crib by the lumber camp.
  */
 export function StorageYard({ game }: SceneProps) {
     const playerOn = (pad: "drop" | ResourceId) => () => game.world.storage.activePad === pad;

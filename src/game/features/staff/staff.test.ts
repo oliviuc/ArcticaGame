@@ -191,11 +191,11 @@ describe("salesperson", () => {
     it("restocks every good on sale at level 2, what the counter is shortest of first", () => {
         const game = createGame({ seed: 3 });
         reachLevel2(game);
-        for (const resource of ["fish", "log", "plank"] as const) {
+        for (const resource of ["fish", "log"] as const) {
             addResource(game, "storage", resource, 30);
         }
         hireWorker(game, "salesperson_1");
-        // Wood is loaded in the wood yard by the sawmill, fish at the shelter.
+        // Logs are loaded at the log crib, fish at the basket.
         const loadedAt = new Set<string>();
         for (let i = 0; i < 500; i++) {
             advanceSeconds(game, 0.05);
@@ -211,7 +211,7 @@ describe("salesperson", () => {
         expect([...loadedAt].sort()).toEqual(["shelter", "yard"]);
         // Some of each good left the storage for the counter.
         const state = game.store.getState();
-        for (const resource of ["fish", "log", "plank"] as const) {
+        for (const resource of ["fish", "log"] as const) {
             expect(getCount(state, "storage", resource)).toBeLessThan(27);
         }
     });

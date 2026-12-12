@@ -32,26 +32,27 @@
 
 - **Fish basket** (`src/game/features/storage/render/fishBasketGeometry.ts`): the storage where fish are kept, a big round woven basket (straw bands, rods, stakes, a rolled rim and rope handles) built in code in palette browns with flat shading, one mesh. No pack in use has a basket. It replaces the Survival Kit `structure-roof` shelter, which is no longer shipped.
 
-- **Logs** (`src/game/core/render/logModel.ts`): every log (piles, the yard, the sawmill, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. It replaces the Survival Kit `tree-log`, which is no longer shipped.
+- **Logs** (`src/game/core/render/logModel.ts`): every log (the log crib, the lumber camp's seats and firewood, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. It replaces the Survival Kit `tree-log`, which is no longer shipped.
 
-- **Planks** (`src/game/core/render/plankModel.ts`): every plank unit is one chunky generated board (0.18 m thick) in the same browns, with darker sides, a lighter top and light sawn ends framed by the sides like the log's, so it reads at a glance. The Survival Kit `resource-planks` bundle is now only scenery on the sawmill's building site.
+- **Axe** (`src/game/core/render/axeModel.ts`): the big axe the player and the lumberjacks chop with (1.6 m, oversized to read from the camera), a wooden handle with a leather grip and a grey steel head with a bright edge, built in code in the palette's flat colours. No pack in use has an axe. The same axe stands stuck in the lumber camp's chopping block.
 
-- **Axe** (`src/game/core/render/axeModel.ts`): the big axe the player and the lumberjacks chop with (1.6 m, oversized to read from the camera), a wooden handle with a leather grip and a grey steel head with a bright edge, built in code in the palette's flat colours. No pack in use has an axe.
+- **Log crib** (`src/game/features/storage/render/woodYardGeometry.ts`): the storage's open-fronted crib for logs (round posts with snow caps, round rails with sawn ends, a board floor on sleepers, snow drifts), simple generated shapes in palette browns with flat shading, one merged mesh. No pack in use has a log crib.
+
+- **Lumber camp** (`src/game/features/staff/render/lumberCampGeometry.ts`, `LumberCamp.tsx`): the stone-ringed campfire with firewood and coals, its flames and sparks (cones and octahedra), seat logs (copies of the generated log), stumps, picnic table with a lantern and mugs, chopping block, split wood, a rick and a basket, all simple generated shapes in palette colours, merged per material. The plaid on two seat logs and the fire's ground glow are tiny canvas textures painted in code. Lanterns, the water barrel and the bucket are Kenney props from `props.glb`. No pack in use has a camp in this style.
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Icons
 
 White glyphs on the pay plates, drawn from their SVG path data inlined in code (no files shipped). Flat silhouettes in plate colours, so the two sources look alike.
 
-| Glyph                      | Used for                   | Source                                                                           | Author                     | Licence    |
-| -------------------------- | -------------------------- | -------------------------------------------------------------------------------- | -------------------------- | ---------- |
-| `fishing` (fish on a hook) | Fisherman hire plates      | game-icons.net, https://game-icons.net/1x1/delapouite/fishing.html               | Delapouite                 | CC BY 3.0  |
-| `account-cash`             | Salesperson hire plates    | Material Design Icons, https://pictogrammers.com/library/mdi/icon/account-cash/  | Pictogrammers (Templarian) | Apache 2.0 |
-| `storefront`               | Booth build plates         | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
-| `arrow-up-bold`            | Upgrade badge on plates    | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
-| `home`                     | House upgrade plate        | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |
-| `saw-blade`                | Sawmill construction plate | Material Design Icons, https://pictogrammers.com/library/mdi/icon/saw-blade/     | Pictogrammers (Templarian) | Apache 2.0 |
-| `axe`                      | Lumberjack hire plates     | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
+| Glyph                      | Used for                | Source                                                                           | Author                     | Licence    |
+| -------------------------- | ----------------------- | -------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| `fishing` (fish on a hook) | Fisherman hire plates   | game-icons.net, https://game-icons.net/1x1/delapouite/fishing.html               | Delapouite                 | CC BY 3.0  |
+| `account-cash`             | Salesperson hire plates | Material Design Icons, https://pictogrammers.com/library/mdi/icon/account-cash/  | Pictogrammers (Templarian) | Apache 2.0 |
+| `storefront`               | Booth build plates      | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
+| `arrow-up-bold`            | Upgrade badge on plates | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
+| `home`                     | House upgrade plate     | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |
+| `axe`                      | Lumberjack hire plates  | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
 
 Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the two largest free filled-icon sets. Code: `src/game/features/purchases/render/purchaseVisuals.ts` and `src/game/core/render/plateIcons.ts`.
 
@@ -71,4 +72,3 @@ Converted from the packs' OGG files to mono 64 kbps MP3, leading silence trimmed
 | `audio/chop.mp3`           | Each axe hit while chopping a tree                                     | Generated with `ffmpeg` (a 95 Hz thump, a 180 Hz knock with a 410 Hz overtone and a band-passed noise crack of splinters, 0.32 s); no third-party asset | n/a    | n/a     |
 | `audio/tree-grow.mp3`      | A felled tree grows back                                               | Generated with `ffmpeg` (a soft sine bloop rising from 300 Hz, then bell notes E6, G6 and B6, 0.95 s); no third-party asset                             | n/a    | n/a     |
 | `audio/tree-fall.mp3`      | A tree comes down                                                      | Generated with `ffmpeg` (a rising band-passed noise whoosh, then a 60 Hz thud with low-passed brown noise, 0.95 s); no third-party asset                | n/a    | n/a     |
-| `audio/saw.mp3`            | The sawmill cuts a log (heard near it)                                 | Generated with `ffmpeg` (a soft 140 Hz sawtooth buzz with vibrato and band-passed noise, low-passed, 0.5 s); no third-party asset                       | n/a    | n/a     |

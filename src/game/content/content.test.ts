@@ -3,10 +3,10 @@ import type { Point } from "@/game/core/math/vec2";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
-import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, CONSTRUCTION_IDS, SAWMILL, STORAGE } from "./buildings";
+import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, STORAGE } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
-import { MAP, toBuildingFrame } from "./map";
+import { MAP } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
@@ -147,9 +147,8 @@ describe("level 1 content", () => {
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
         for (const id of PURCHASE_IDS) {
-            // Buildings and staff bought at level 2 are checked against that level's settlement below.
+            // Staff hired at level 2 are checked against that level's settlement below.
             const { effect } = PURCHASES[id];
-            if (effect.kind === "construct") continue;
             if (effect.kind === "hire" && WORKERS[effect.worker].level !== 1) continue;
             const { x, z } = PURCHASES[id].position;
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
@@ -253,168 +252,175 @@ describe("map levels", () => {
 });
 
 describe("level 2 content", () => {
-    it("puts the wood yard beside the sawmill, apart, their pads clear of both and of each other", () => {
-        const { sawmill, woodYard } = MAP;
-        // Each measured in its own turned frame, where it stands square around the origin.
-        const mill = {
-            at: (p: Point) => toBuildingFrame(p, sawmill.center, sawmill.angle),
-            ...sawmill,
-        };
-        const yard = {
-            at: (p: Point) => toBuildingFrame(p, woodYard.center, woodYard.angle),
-            ...woodYard,
-        };
-        const near = (box: typeof mill | typeof yard, p: Point, margin: number) => {
-            const { x, z } = box.at(p);
-            return Math.abs(x) < box.halfWidth + margin && Math.abs(z) < box.halfDepth + margin;
-        };
-        const corners = (b: typeof mill | typeof yard): Point[] =>
-            (
-                [
-                    [-1, -1],
-                    [1, -1],
-                    [-1, 1],
-                    [1, 1],
-                ] as const
-            ).map(([sx, sz]) => {
-                const lx = sx * b.halfWidth;
-                const lz = sz * b.halfDepth;
-                const cos = Math.cos(b.angle);
-                const sin = Math.sin(b.angle);
-                return { x: b.center.x + lx * cos + lz * sin, z: b.center.z - lx * sin + lz * cos };
-            });
-        // A walkable gap between them, but side by side.
-        const gap = BALANCE.player.radius * 2;
-        for (const corner of corners(mill)) expect(near(yard, corner, gap)).toBe(false);
-        for (const corner of corners(yard)) expect(near(mill, corner, gap)).toBe(false);
-        const apart = Math.hypot(yard.center.x - mill.center.x, yard.center.z - mill.center.z);
-        expect(apart).toBeLessThan(mill.halfWidth + yard.halfWidth + 2.5);
-        const yardPads = [woodYard.dropPad, woodYard.takePads.log, woodYard.takePads.plank];
-        const millPads = [sawmill.inputPad, sawmill.outputPad];
-        for (const pad of yardPads) {
-            expect(near(yard, pad, woodYard.padRadius)).toBe(false);
-            expect(near(mill, pad, woodYard.padRadius)).toBe(false);
-            for (const other of [...yardPads, ...millPads]) {
-                if (other === pad) continue;
-                const apart = Math.hypot(pad.x - other.x, pad.z - other.z);
-                expect(apart).toBeGreaterThanOrEqual(woodYard.padRadius * 2);
-            }
+    const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
+    const { lumberCamp, woodYard } = MAP;
+    const insideCrib = (p: Point, margin: number) =>
+        Math.abs(p.x - woodYard.center.x) < woodYard.halfWidth + margin &&
+        Math.abs(p.z - woodYard.center.z) < woodYard.halfDepth + margin;
+
+    it("puts the log crib's plates in front of it, clear of it and of each other", () => {
+        const pads = [woodYard.dropPad, woodYard.takePads.log];
+        for (const pad of pads) {
+            expect(insideCrib(pad, woodYard.padRadius)).toBe(false);
+            // South of the crib (towards the camera), right in front of its open side.
+            expect(pad.z - woodYard.padRadius).toBeGreaterThan(
+                woodYard.center.z + woodYard.halfDepth,
+            );
+            expect(pad.z - woodYard.padRadius).toBeLessThan(
+                woodYard.center.z + woodYard.halfDepth + 0.5,
+            );
+            expect(Math.abs(pad.x - woodYard.center.x)).toBeLessThan(woodYard.halfWidth);
         }
-        for (const resource of ["log", "plank"] as const) {
-            expect(near(yard, woodYard.piles[resource], 0)).toBe(true);
+        const [drop, take] = pads as [Point, Point];
+        expect(Math.hypot(drop.x - take.x, drop.z - take.z)).toBeGreaterThanOrEqual(
+            woodYard.padRadius * 2,
+        );
+        expect(insideCrib(woodYard.piles.log, 0)).toBe(true);
+        // Workers load and unload beside it, never on it or on its plates.
+        for (const slot of [...woodYard.sellerSlots, ...woodYard.chopperSlots]) {
+            expect(insideCrib(slot, BALANCE.player.radius)).toBe(false);
+            for (const pad of pads) {
+                expect(Math.hypot(slot.x - pad.x, slot.z - pad.z)).toBeGreaterThan(
+                    woodYard.padRadius,
+                );
+            }
         }
     });
 
-    it("trades fish, logs and planks, every good made somewhere that can be built", () => {
+    it("trades fish and logs, and keeps 500 logs from trees of 2 logs each", () => {
+        expect(RESOURCE_IDS).toEqual(["fish", "log"]);
         expect(MAP_LEVELS[1].goods).toEqual(["fish"]);
-        expect(MAP_LEVELS[2].goods).toEqual(["fish", "log", "plank"]);
+        expect(MAP_LEVELS[2].goods).toEqual(["fish", "log"]);
         for (const level of MAP_LEVEL_IDS) {
             for (const resource of MAP_LEVELS[level].goods) {
                 expect(STORAGE.capacity[resource]).toBeGreaterThan(0);
                 expect(BALANCE.customers.orderShares[resource]).toBeGreaterThan(0);
             }
         }
-        expect(STORAGE.capacity).toMatchObject({ log: 200, plank: 200 });
-        for (const resource of RESOURCE_IDS) {
-            const { madeAt } = RESOURCES[resource] as { madeAt?: string };
-            if (madeAt) expect(CONSTRUCTION_IDS).toContain(madeAt);
-        }
-    });
-
-    it("builds the sawmill for logs and money, only on the bigger map", () => {
-        const constructions = PURCHASE_IDS.filter(
-            (id) => PURCHASES[id].effect.kind === "construct",
-        );
-        expect(constructions).toEqual(["sawmill"]);
-        for (const id of PURCHASE_IDS) {
-            // Only constructions are paid in materials.
-            if (PURCHASES[id].materials) expect(constructions).toContain(id);
-        }
-        const { materials, requires } = PURCHASES.sawmill;
-        expect(materials).toEqual({ resource: "log", amount: 30 });
-        expect(requires).toEqual([{ purchase: "house_level_2" }]);
+        expect(STORAGE.capacity.log).toBe(500);
+        expect(BALANCE.forest.logsPerTree).toBe(2);
+        // A lumberjack's bag holds whole trees' logs.
+        expect(WORKER_TYPES.lumberjack.capacity % BALANCE.forest.logsPerTree).toBe(0);
         // The tutorial's logs come from whole trees and fit in one bag.
         expect(TUTORIAL_LOGS % BALANCE.forest.logsPerTree).toBe(0);
         expect(TUTORIAL_LOGS).toBeLessThanOrEqual(BALANCE.player.carryCapacity);
-        expect(SAWMILL.planksPerLog).toBe(2);
-        expect(BALANCE.forest.logsPerTree).toBe(2);
     });
 
-    it("keeps the sawmill, the wood yard, their plates and the plot inside the level 2 settlement, clear of the house", () => {
-        const { sawmill, woodYard } = MAP;
-        const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
-        const points = [
-            sawmill.inputPad,
-            sawmill.outputPad,
-            PURCHASES.sawmill.position,
+    it("keeps the crib, its plates and slots and the camp inside the level 2 settlement, clear of the house", () => {
+        const { center, halfWidth, halfDepth } = woodYard;
+        const points: Point[] = [
             woodYard.dropPad,
+            woodYard.takePads.log,
+            woodYard.corner,
             ...woodYard.sellerSlots,
+            ...woodYard.chopperSlots,
+            lumberCamp.center,
+            lumberCamp.hirePad,
+            lumberCamp.exit,
+            ...lumberCamp.restSpots,
+            ...lumberCamp.restApproaches,
         ];
-        // The corners of both turned buildings.
-        for (const b of [sawmill, woodYard]) {
-            const cos = Math.cos(b.angle);
-            const sin = Math.sin(b.angle);
-            for (const [sx, sz] of [
-                [-1, -1],
-                [1, -1],
-                [-1, 1],
-                [1, 1],
-            ] as const) {
-                const lx = sx * b.halfWidth;
-                const lz = sz * b.halfDepth;
-                points.push({
-                    x: b.center.x + lx * cos + lz * sin,
-                    z: b.center.z - lx * sin + lz * cos,
-                });
+        for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+                points.push({ x: center.x + sx * halfWidth, z: center.z + sz * halfDepth });
             }
         }
         for (const point of points) {
             expect(signedDistance(settlement, point.x, point.z)).toBeLessThan(-1);
         }
-        // Plates stand in front of their building (south in its frame), apart from each other.
-        for (const pad of [sawmill.inputPad, sawmill.outputPad]) {
-            const { z } = toBuildingFrame(pad, sawmill.center, sawmill.angle);
-            expect(z - sawmill.padRadius).toBeGreaterThanOrEqual(sawmill.halfDepth - 0.3);
-        }
-        expect(
-            Math.hypot(
-                sawmill.inputPad.x - sawmill.outputPad.x,
-                sawmill.inputPad.z - sawmill.outputPad.z,
-            ),
-        ).toBeGreaterThan(2 * sawmill.padRadius);
         const house = MAP_LEVELS[2].house;
-        expect(sawmill.center.x + sawmill.halfWidth + 1).toBeLessThan(
-            house.center.x - house.halfWidth,
-        );
+        expect(center.x + halfWidth + 1).toBeLessThan(house.center.x - house.halfWidth);
+        // The camp stands apart from the crib, with room to walk between them.
+        for (const point of [
+            lumberCamp.center,
+            lumberCamp.hirePad,
+            lumberCamp.exit,
+            ...lumberCamp.restSpots,
+            ...lumberCamp.restApproaches,
+        ]) {
+            expect(insideCrib(point, 1)).toBe(false);
+        }
     });
 
-    it("hires at most two lumberjacks after the sawmill, each with its own rest spot and yard slot", () => {
+    it("hires three lumberjacks after the house upgrade, each with its own seat and crib slot", () => {
         const lumberjacks = WORKER_IDS.flatMap((id) => {
             const def = WORKERS[id];
             return def.type === "lumberjack" ? [def] : [];
         });
-        expect(lumberjacks).toHaveLength(2);
+        expect(lumberjacks).toHaveLength(3);
         for (const def of lumberjacks) {
             expect(def.level).toBe(2);
-            expect(MAP.lumberCamp.restSpots[def.restSpot]).toBeDefined();
-            expect(MAP.woodYard.chopperSlots[def.storageSlot]).toBeDefined();
+            expect(lumberCamp.restSpots[def.restSpot]).toBeDefined();
+            expect(lumberCamp.restApproaches[def.restSpot]).toBeDefined();
+            expect(woodYard.chopperSlots[def.storageSlot]).toBeDefined();
         }
-        expect(new Set(lumberjacks.map((def) => def.restSpot)).size).toBe(2);
-        expect(new Set(lumberjacks.map((def) => def.storageSlot)).size).toBe(2);
-        expect(PURCHASES.lumberjack_1.requires).toContainEqual({ purchase: "sawmill" });
+        expect(new Set(lumberjacks.map((def) => def.restSpot)).size).toBe(3);
+        expect(new Set(lumberjacks.map((def) => def.storageSlot)).size).toBe(3);
+        expect(PURCHASES.lumberjack_1.requires).toEqual([{ purchase: "house_level_2" }]);
+        expect(PURCHASES.lumberjack_2.requires).toEqual([{ purchase: "lumberjack_1" }]);
+        expect(PURCHASES.lumberjack_3.requires).toEqual([{ purchase: "lumberjack_2" }]);
+        const costs = [PURCHASES.lumberjack_1, PURCHASES.lumberjack_2, PURCHASES.lumberjack_3].map(
+            (purchase) => purchase.cost,
+        );
+        expect(costs).toEqual([300, 500, 800]);
     });
 
-    it("keeps the lumber camp and its hire pad inside the level 2 settlement, clear of the sawmill", () => {
-        const { lumberCamp, sawmill } = MAP;
-        const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
-        for (const point of [lumberCamp.center, lumberCamp.hirePad, ...lumberCamp.restSpots]) {
-            expect(signedDistance(settlement, point.x, point.z)).toBeLessThan(-1);
-        }
-        for (const point of [lumberCamp.center, lumberCamp.hirePad]) {
-            const { x, z } = toBuildingFrame(point, sawmill.center, sawmill.angle);
-            const outside =
-                Math.abs(x) > sawmill.halfWidth + 1 || Math.abs(z) > sawmill.halfDepth + 1;
-            expect(outside).toBe(true);
+    it("seats the lumberjacks round the fire, their ways to the camp's exit clear of it and of the other seats", () => {
+        const { center, restSpots, restApproaches, exit, seatLength } = lumberCamp;
+        const pointToSegment = (p: Point, a: Point, b: Point) => {
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const t = Math.min(
+                Math.max(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz), 0),
+                1,
+            );
+            return Math.hypot(p.x - (a.x + t * dx), p.z - (a.z + t * dz));
+        };
+        const segmentToSegment = (a: Point, b: Point, c: Point, d: Point) => {
+            let best = Number.POSITIVE_INFINITY;
+            for (let i = 0; i <= 100; i++) {
+                const t = i / 100;
+                best = Math.min(
+                    best,
+                    pointToSegment({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, c, d),
+                    pointToSegment({ x: c.x + (d.x - c.x) * t, z: c.z + (d.z - c.z) * t }, a, b),
+                );
+            }
+            return best;
+        };
+        // Each seat log lies across the way to the fire, under its rest spot.
+        const seatLog = (spot: Point): [Point, Point] => {
+            const dx = spot.x - center.x;
+            const dz = spot.z - center.z;
+            const length = Math.hypot(dx, dz);
+            const half = seatLength / 2;
+            return [
+                { x: spot.x + (dz / length) * half, z: spot.z - (dx / length) * half },
+                { x: spot.x - (dz / length) * half, z: spot.z + (dx / length) * half },
+            ];
+        };
+        restSpots.forEach((spot, i) => {
+            const approach = restApproaches[i] as Point;
+            const fromFire = Math.hypot(spot.x - center.x, spot.z - center.z);
+            expect(fromFire).toBeCloseTo(2.15, 1);
+            // A step behind the seat, away from the fire.
+            expect(Math.hypot(approach.x - center.x, approach.z - center.z)).toBeCloseTo(
+                fromFire + 1,
+                1,
+            );
+            // Clear of the stone ring (0.9 m) by a body's width.
+            expect(pointToSegment(center, approach, exit)).toBeGreaterThan(1.2);
+            restSpots.forEach((other, j) => {
+                if (j === i) return;
+                const [a, b] = seatLog(other);
+                expect(segmentToSegment(approach, exit, a, b)).toBeGreaterThan(0.6);
+            });
+        });
+        // From the exit they go round the crib's corner, south of its plates, never over them.
+        for (const pad of [woodYard.dropPad, woodYard.takePads.log]) {
+            expect(pointToSegment(pad, exit, woodYard.corner)).toBeGreaterThan(
+                woodYard.padRadius + BALANCE.player.radius,
+            );
         }
     });
 });

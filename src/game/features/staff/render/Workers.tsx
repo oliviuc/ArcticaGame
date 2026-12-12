@@ -21,6 +21,7 @@ import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
 import { getWorkerEntity, getWorkerStatus, type WorkerStatus } from "@/game/features/staff";
 import { SIT_LIFT } from "./FishermanChairs";
+import { CAMP_SEAT_LIFT } from "./lumberCampGeometry";
 import type { Game, SceneProps } from "@/game/state/game";
 import type { WorkerEntity } from "@/game/state/gameWorld";
 
@@ -60,6 +61,13 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
     }
 }
 
+/** Seated workers are lifted onto their seat: a fisherman's chair or a lumberjack's log. */
+function seatLift(entity: WorkerEntity): number {
+    if (entity.phase === "sitting") return SIT_LIFT;
+    if (entity.phase === "resting" && !isMoving(entity)) return CAMP_SEAT_LIFT;
+    return 0;
+}
+
 const STATUS_TEXT = {
     storageFull: "world.storageFull",
     noStock: "world.noStock",
@@ -87,7 +95,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
         out.visible = entity !== undefined;
         if (!entity) return;
         interpolateMover(entity, clock.alpha, out);
-        out.y = entity.phase === "sitting" ? SIT_LIFT : 0; // up on their chair
+        out.y = seatLift(entity);
         out.animation = animationFor(entity);
         out.holding = entity.kind === "chopper" && entity.phase === "chopping";
     };

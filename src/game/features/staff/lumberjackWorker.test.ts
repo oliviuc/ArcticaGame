@@ -14,10 +14,12 @@ function levelTwo(): Game {
     return game;
 }
 
+const LUMBERJACKS = ["lumberjack_1", "lumberjack_2", "lumberjack_3"] as const;
+
 const logsIn = (game: Game, inventory: "storage" | "worker:lumberjack_1") =>
     getCount(game.store.getState(), inventory, "log");
 
-/** Fills the wood yard's log pile to the brim. */
+/** Fills the log crib to the brim. */
 function fillYard(game: Game): void {
     addResource(
         game,
@@ -28,14 +30,14 @@ function fillYard(game: Game): void {
 }
 
 describe("lumberjack", () => {
-    it("chops trees out in the forest and brings the logs to the wood yard", () => {
+    it("chops trees out in the forest and brings the logs to the log crib", () => {
         const game = levelTwo();
         hireWorker(game, "lumberjack_1");
         advanceSeconds(game, 90);
         expect(logsIn(game, "storage")).toBeGreaterThanOrEqual(6);
     });
 
-    it("rests at the camp while the yard has no room for logs, then goes back to work", () => {
+    it("rests at the camp while the crib has no room for logs, then goes back to work", () => {
         const game = levelTwo();
         fillYard(game);
         hireWorker(game, "lumberjack_1");
@@ -65,7 +67,7 @@ describe("lumberjack", () => {
         expect(logsIn(game, "storage")).toBeGreaterThan(0);
     });
 
-    it("stops chopping and rests with its logs once the yard fills while it is out", () => {
+    it("stops chopping and rests with its logs once the crib fills while it is out", () => {
         const game = levelTwo();
         hireWorker(game, "lumberjack_1");
         // Out until it fells its first tree.
@@ -79,21 +81,51 @@ describe("lumberjack", () => {
         expect(logsIn(game, "worker:lumberjack_1")).toBeGreaterThan(0);
     });
 
-    it("never has two lumberjacks on the same tree", () => {
+    it("fills its bag with 10 logs, 2 from each tree, then unloads them all into the crib", () => {
         const game = levelTwo();
         hireWorker(game, "lumberjack_1");
-        hireWorker(game, "lumberjack_2");
-        let bothOut = 0;
+        const bag: number[] = [];
+        for (let i = 0; i < 300 / STEP_SECONDS && logsIn(game, "storage") < 10; i++) {
+            stepGame(game, STEP_SECONDS);
+            const carried = logsIn(game, "worker:lumberjack_1");
+            if (carried !== bag[bag.length - 1]) bag.push(carried);
+        }
+        // Two logs a tree, until the bag is full; then every log goes into the crib.
+        expect(bag.slice(0, 6)).toEqual([0, 2, 4, 6, 8, 10]);
+        expect(logsIn(game, "storage")).toBe(10);
+        expect(logsIn(game, "worker:lumberjack_1")).toBe(0);
+    });
+
+    it("seats each of three lumberjacks on their own log by the fire while the crib is full", () => {
+        const game = levelTwo();
+        fillYard(game);
+        for (const id of LUMBERJACKS) hireWorker(game, id);
+        advanceSeconds(game, 40);
+        LUMBERJACKS.forEach((id, seat) => {
+            const worker = getWorkerEntity(game, id);
+            const spot = MAP.lumberCamp.restSpots[seat];
+            expect(worker?.phase).toBe("resting");
+            expect(
+                Math.hypot((worker?.x ?? 0) - (spot?.x ?? 0), (worker?.z ?? 0) - (spot?.z ?? 0)),
+            ).toBeLessThan(0.3);
+        });
+    });
+
+    it("never has two of the three lumberjacks on the same tree", () => {
+        const game = levelTwo();
+        for (const id of LUMBERJACKS) hireWorker(game, id);
+        let allOut = 0;
         for (let i = 0; i < 120 / STEP_SECONDS; i++) {
             stepGame(game, STEP_SECONDS);
-            const a = getWorkerEntity(game, "lumberjack_1");
-            const b = getWorkerEntity(game, "lumberjack_2");
-            if (a?.kind !== "chopper" || b?.kind !== "chopper") throw new Error("not choppers");
-            if (a.tree >= 0 && b.tree >= 0) {
-                bothOut++;
-                expect(a.tree).not.toBe(b.tree);
-            }
+            const trees = LUMBERJACKS.map((id) => {
+                const worker = getWorkerEntity(game, id);
+                if (worker?.kind !== "chopper") throw new Error("not a chopper");
+                return worker.tree;
+            });
+            const targeted = trees.filter((tree) => tree >= 0);
+            expect(new Set(targeted).size).toBe(targeted.length);
+            if (targeted.length === LUMBERJACKS.length) allOut++;
         }
-        expect(bothOut).toBeGreaterThan(0);
+        expect(allOut).toBeGreaterThan(0);
     });
 });

@@ -1,41 +1,6 @@
 import type { Point } from "@/game/core/math/vec2";
 
 /**
- * A turned building's frame: `pivot` is its centre, `angle` its turn (radians, three's y
- * rotation: positive lifts the east end towards the north). The sawmill and the wood yard stand
- * side by side, each turned a little (the sawmill a little more) so the pair looks natural
- * rather than ruled.
- */
-interface BuildingFrame {
-    readonly pivot: Point;
-    readonly angle: number;
-}
-
-const SAWMILL_FRAME: BuildingFrame = { pivot: { x: -24.7, z: -10.3 }, angle: 0.7 };
-const WOOD_YARD_FRAME: BuildingFrame = { pivot: { x: -15.75, z: -14 }, angle: 0.2 };
-
-/** A point in a building's frame (x east, z south of its centre, before the turn) in map metres. */
-function onFrame({ pivot, angle }: BuildingFrame, x: number, z: number): Point {
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return { x: pivot.x + x * cos + z * sin, z: pivot.z - x * sin + z * cos };
-}
-const onSawmill = (x: number, z: number) => onFrame(SAWMILL_FRAME, x, z);
-const onWoodYard = (x: number, z: number) => onFrame(WOOD_YARD_FRAME, x, z);
-
-/**
- * The inverse: where map `point` is relative to a turned building's `center`, in that building's
- * own frame (`angle` its turn), for drawing inside its turned group and for footprint checks.
- */
-export function toBuildingFrame(point: Point, center: Point, angle: number): Point {
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const dx = point.x - center.x;
-    const dz = point.z - center.z;
-    return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
-}
-
-/**
  * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
  * right of the screen, z grows towards the camera (down the screen). The house is at the top, the
  * fishing pond in the bottom-left corner with the fish basket on its shore, and the market at
@@ -112,62 +77,70 @@ export const MAP = {
     },
 
     /**
-     * The sawmill (map level 2), north-west of the house on the way to the west and north
-     * gates: a solid box with two plates on its front (south) face, logs in on the west and
-     * planks out on the east. Its construction plate (purchases) sits on its plot. Inside its
-     * open front, the waiting logs lie behind the input plate and the planks behind the output.
-     * It and the wood yard are laid out together in one frame turned by `YARD_FRAME.angle`.
-     */
-    sawmill: {
-        center: SAWMILL_FRAME.pivot,
-        angle: SAWMILL_FRAME.angle,
-        halfWidth: 3.8,
-        halfDepth: 2,
-        inputPad: onSawmill(-2.2, 3.25),
-        outputPad: onSawmill(2.2, 3.25),
-        padRadius: 0.95,
-        logPile: onSawmill(-2.8, 1.15),
-        plankPile: onSawmill(2.8, 1.15),
-        /** The construction plate, in front of its plot. */
-        plotPad: onSawmill(0, 3),
-    },
-
-    /**
-     * The storage's wood yard (map level 2), just east of the sawmill and turned a little less: a fenced
-     * square, solid, split down the middle into a log half (west, beside the sawmill's plank
-     * plate) and a plank half (east). Along its front (south) face: a take pad in front of each
-     * half and the drop pad between them, which unloads all the wood carried. The goods it keeps
-     * are the keys of `piles`; everything else the storage keeps stays in the fish basket.
+     * The wood yard (map level 2): the storage's logs, piled in a big timber log crib in the
+     * north-west, between the lumber camp and the north gate the lumberjacks use. Solid. Its two
+     * plates stand along its front (south) face: the drop plate unloads the logs carried, the
+     * take plate hands them out. The goods it keeps are the keys of `piles`; everything else the
+     * storage keeps stays in the fish basket.
      */
     woodYard: {
-        center: WOOD_YARD_FRAME.pivot,
-        angle: WOOD_YARD_FRAME.angle,
-        halfWidth: 3.6,
-        halfDepth: 2,
-        dropPad: onWoodYard(0, 3.25),
-        takePads: { log: onWoodYard(-2.5, 3.25), plank: onWoodYard(2.5, 3.25) },
+        center: { x: -14.5, z: -15.2 },
+        halfWidth: 3,
+        halfDepth: 1.55,
+        dropPad: { x: -16, z: -12.4 },
+        takePads: { log: { x: -13, z: -12.4 } },
         padRadius: 0.95,
-        /** The middle of each half, where its pile lies. */
-        piles: { log: onWoodYard(-1.8, 0), plank: onWoodYard(1.8, 0) },
-        /** Where each salesperson stands to load wood (east side, towards the market). */
-        sellerSlots: [onWoodYard(4.2, -0.9), onWoodYard(4.2, 0), onWoodYard(4.2, 0.9)],
-        /** Where each lumberjack stands to unload logs: at the front, either side of the drop pad. */
-        chopperSlots: [onWoodYard(-1.25, 2.45), onWoodYard(1.25, 2.45)],
+        /** Where each good's pile lies. */
+        piles: { log: { x: -14.5, z: -15.2 } },
+        /** Where each salesperson stands to load logs: past the crib's front east corner. */
+        sellerSlots: [
+            { x: -11, z: -12.7 },
+            { x: -10.2, z: -13.1 },
+            { x: -10.4, z: -12.2 },
+        ],
+        /** Where each lumberjack stands to unload: along its east side, in from the north gate. */
+        chopperSlots: [
+            { x: -10.75, z: -16.1 },
+            { x: -10.75, z: -15.2 },
+            { x: -10.75, z: -14.3 },
+        ],
+        /**
+         * South-east of the crib: lumberjacks walking between it and the camp go round it here,
+         * passing south of its plates rather than over them.
+         */
+        corner: { x: -11, z: -10.9 },
     },
 
     /**
-     * The lumberjacks' camp (map level 2), west of the sawmill on the way to the west gate: a
-     * campfire with a seat log either side (diagonally, so their status labels don't overlap),
-     * where they sit while the wood yard is full (one rest spot on each log, facing the fire). Their hiring plate stands at the sawmill's front
-     * west corner, in line with its plates. Visual only: nothing here is solid.
+     * The lumberjacks' camp (map level 2), on a cobbled yard south-west of the log crib: a campfire
+     * with three seat logs round it (north, south-east and south-south-west, two with plaid
+     * blankets), where they sit while the crib is full, facing the fire. Stumps, a picnic table, a
+     * chopping block and a pile of loose logs stand round it, clear of the ways in and out. Their
+     * hiring plate stands at the yard's south-east corner. Visual only: nothing here is solid.
      */
     lumberCamp: {
-        center: { x: -29.9, z: -4.5 },
+        /** The campfire. */
+        center: { x: -19.9, z: -9.2 },
+        /** The middle of each seat log, 2.15 m from the fire. */
         restSpots: [
-            { x: -31.15, z: -5.3 },
-            { x: -28.65, z: -3.7 },
+            { x: -19.9, z: -11.35 },
+            { x: -18.25, z: -7.82 },
+            { x: -20.97, z: -7.34 },
         ],
-        hirePad: { x: -26.8, z: -4.4 },
+        /**
+         * A step back behind each seat, where its lumberjack gets up and sits down from. Walking
+         * between there and `exit` goes round the fire and the other seats.
+         */
+        restApproaches: [
+            { x: -19.9, z: -12.35 },
+            { x: -17.49, z: -7.18 },
+            { x: -21.47, z: -6.47 },
+        ],
+        /** Each seat log's length, lying across the way to the fire. */
+        seatLength: 1.7,
+        hirePad: { x: -15.9, z: -5.9 },
+        /** Where lumberjacks leave and enter the camp's yard: its east side, towards the crib. */
+        exit: { x: -15.95, z: -10.64 },
     },
 
     market: {
@@ -204,12 +177,14 @@ export const MAP = {
 export const ROUTES = {
     doorToPond: [{ x: 2.45, z: 0.6 }],
     doorToMarket: [{ x: 2.45, z: 1.8 }],
-    /** West past the house and north of the pond, out to the lumber camp. */
+    /** West in front of the cabin, past the sled, then up into the lumber camp's yard. */
     doorToCamp: [
-        { x: 2.45, z: -1.2 },
-        { x: -6.5, z: -0.5 },
-        { x: -13.5, z: -0.3 },
-        { x: -21, z: -1.5 },
+        { x: 2.45, z: -1.6 },
+        { x: -2.2, z: -1.6 },
+        { x: -8.2, z: -3.6 },
+        { x: -12.6, z: -5.2 },
+        { x: -13.6, z: -8.6 },
+        MAP.lumberCamp.exit,
     ],
 } as const satisfies Record<string, readonly Point[]>;
 

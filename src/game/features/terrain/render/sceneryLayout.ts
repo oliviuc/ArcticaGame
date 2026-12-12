@@ -301,7 +301,7 @@ const DECOR_LEVEL_2: readonly PropPiece[] = [
     { id: "lantern", x: -31.6, z: 1.6 },
     { id: "signpost", x: -29.4, z: 1.2, rotation: 0.6, scale: 1.6 },
     { id: "lantern", x: -22.4, z: -1.7 },
-    { id: "lantern", x: -16.6, z: -7.6 },
+    { id: "lantern", x: -15, z: -7.8 },
     { id: "snow-pile", x: -26, z: -0.6, rotation: 0.3 },
     { id: "rocks-small", x: -31.2, z: 8.6, rotation: 0.9, scale: 0.7 },
     { id: "box", x: -30.4, z: 4.4, rotation: 0.2 },

@@ -159,7 +159,7 @@ function ResourceFlights({
 }
 
 /**
- * Units flying between holders: storage, booths, characters, the sawmill, fishing holes and
+ * Units flying between holders: storage, booths, characters, fishing holes and
  * felled trees. A fixed pool of flights per resource; purely visual.
  */
 export function TransferFx(props: TransferFxProps) {

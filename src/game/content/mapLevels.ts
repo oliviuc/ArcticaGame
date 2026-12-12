@@ -54,10 +54,7 @@ export interface MapLevelDef {
         readonly halfDepth: number;
     };
     readonly forest: ForestDef | null;
-    /**
-     * What the settlement trades: the storage keeps these and the market's counters sell them.
-     * Customers only ask for a good made in a building (`ResourceDef.madeAt`) once it stands.
-     */
+    /** What the settlement trades: the storage keeps these and the market's counters sell them. */
     readonly goods: readonly ResourceId[];
 }
 
@@ -121,7 +118,7 @@ export const MAP_LEVELS = {
             pathWidth: 5,
             edgeMargin: 1,
         },
-        goods: ["fish", "log", "plank"],
+        goods: ["fish", "log"],
     },
 } as const satisfies Record<number, MapLevelDef>;
 

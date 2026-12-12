@@ -89,8 +89,8 @@ export function isSellerOutOfStock(state: GameState, def: SellerWorkerDef): bool
 }
 
 /**
- * Heads for the part of the storage where the good the counter needs most lies: the shelter for
- * fish, the wood yard for logs and planks.
+ * Heads for the part of the storage where the good the counter needs most lies: the fish basket
+ * for fish, the log crib for logs.
  */
 function sendToFetch(entity: SellerEntity, def: SellerWorkerDef, good: ResourceId | null): void {
     entity.section = good ? storageSectionOf(good) : "shelter";
@@ -100,7 +100,7 @@ function sendToFetch(entity: SellerEntity, def: SellerWorkerDef, good: ResourceI
 /**
  * Salesperson cycle: sell at the booth until a good on sale falls to the restock threshold,
  * finish the current customer, fetch goods from storage (what the counter is shortest of first,
- * from the shelter or the wood yard, wherever it lies; then whatever else lies there), restock,
+ * from the fish basket or the log crib, wherever it lies; then whatever else lies there), restock,
  * repeat. If storage is empty they keep selling what's left and wait at the booth (or at storage
  * when both are empty, moving to the other part of it when what the counter needs turns up there).
  */

@@ -19,7 +19,7 @@ import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import type { StaffWorld, WorkerEntity } from "@/game/state/gameWorld";
 import { stepGatherer } from "./gathererWorker";
-import { stepLumberjack } from "./lumberjackWorker";
+import { lumberjackArrivalRoute, stepLumberjack } from "./lumberjackWorker";
 import { isSellerOutOfStock, stepSeller } from "./sellerWorker";
 import { isWorkerHired } from "./staffState";
 
@@ -76,7 +76,10 @@ function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const workplace = workplaceOf(worker);
     const start = arriving ? MAP_LEVELS[game.store.getState().terrain.level].house.door : workplace;
     const entity = createWorkerEntity(worker, createRouteWalker(start.x, start.z, 0));
-    setRoute(entity, arriving ? ROUTES[def.arrivalRoute] : NO_ROUTE, workplace.x, workplace.z);
+    const fromDoor = ROUTES[def.arrivalRoute];
+    // A lumberjack goes round the camp fire to their seat.
+    const route = def.type === "lumberjack" ? lumberjackArrivalRoute(def, fromDoor) : fromDoor;
+    setRoute(entity, arriving ? route : NO_ROUTE, workplace.x, workplace.z);
     game.world.staff.workers.push(entity);
     if (def.type === "salesperson") setBoothStaffed(game, def.booth);
 }
@@ -118,7 +121,7 @@ export function getWorkerStatus(game: Game, worker: WorkerId): WorkerStatus | nu
     if (!entity) return null;
     // A fisherman goes to their chair only while the storage has no room for their fish.
     if (entity.phase === "walkingToChair" || entity.phase === "sitting") return "storageFull";
-    // A lumberjack rests at the camp only while the wood yard is full.
+    // A lumberjack rests at the camp only while the log crib is full.
     if (entity.kind === "chopper" && entity.phase === "resting") {
         const yardFull = getFreeSpaceFor(game.store.getState(), STORAGE_INVENTORY, "log") === 0;
         return yardFull ? "storageFull" : null;
