@@ -242,14 +242,14 @@ export const DECOR: readonly PropPiece[] = [
     { id: "snowman", x: 6.4, z: -2.9, rotation: -0.5 },
     { id: "lantern", x: -3.4, z: 1.4 },
     { id: "lantern", x: 5, z: 2 },
-    { id: "lantern", x: -8.2, z: 4.4 },
     { id: "lantern", x: -10.6, z: 11.6 },
     { id: "lantern", x: 9.5, z: 10.8 },
     { id: "signpost", x: -9.4, z: 13.6, rotation: 0.3, scale: 1.6 },
     { id: "barrel", x: 4.6, z: -4.6 },
     { id: "box", x: 4.5, z: -3.6, rotation: 0.4 },
-    // North of the storage, out of everyone's way.
-    { id: "sled-long", x: -9.8, z: -7.3, rotation: 1.4 },
+    // A sled with a crate and a bucket north of the pond, off the paths.
+    { id: "sled-long", x: -9.4, z: -6.6, rotation: 0.15 },
+    { id: "box", x: -8, z: -6.2, rotation: 0.4 },
     { id: "bucket", x: -11.6, z: -6.4, scale: 1.4 },
     // A campfire east of the house, with benches round it, a water barrel, a bucket and a crate.
     { id: "campfire-pit", x: 9.4, z: -3, scale: 1.7 },

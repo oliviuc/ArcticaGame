@@ -18,9 +18,9 @@ const WIDTH = 1.9;
 
 /**
  * Paths in from the side gates of the bigger settlement (map level 2), each joining the paths
- * of the base: from the north gate past the house to the storage's pads, from the east gate
+ * of the base: from the north gate past the house to the fish basket's pads, from the east gate
  * past the campsite to the house door's path, and from the west gate past the lumber camp to
- * the storage, with branches to the sawmill's and the wood yard's plates.
+ * the north one, with branches to the sawmill's and the wood yard's plates.
  */
 function gatePaths(level: MapLevel): PathDef[] {
     const paths: PathDef[] = [];
@@ -35,7 +35,8 @@ function gatePaths(level: MapLevel): PathDef[] {
                     { x: -3.5, z: -9.5 },
                     { x: -3.8, z: -5.6 },
                     { x: -5.4, z: -2.4 },
-                    { x: storage.takePads.fish.x + 1.2, z: storage.takePads.fish.z + 0.2 },
+                    { x: -6.6, z: 0.6 },
+                    { x: storage.dropPad.x, z: storage.dropPad.z },
                 ],
                 width: WIDTH,
             });
@@ -55,7 +56,15 @@ function gatePaths(level: MapLevel): PathDef[] {
             const yardFork = { x: -16.4, z: -5.8 };
             paths.push(
                 {
-                    points: [at(0.6), { x: -28, z: -1.6 }, road, yardFork, { x: -12.8, z: -4.4 }],
+                    points: [
+                        at(0.6),
+                        { x: -28, z: -1.6 },
+                        road,
+                        yardFork,
+                        { x: -11.6, z: -4 },
+                        { x: -7.4, z: -3.2 },
+                        { x: -5.4, z: -2.4 },
+                    ],
                     width: WIDTH,
                 },
                 {
@@ -73,8 +82,8 @@ function gatePaths(level: MapLevel): PathDef[] {
 }
 
 /**
- * Narrow paths to the places that matter and nowhere else: a walk behind the market stall
- * from the docks' shore, with the house door and the storage joining it, and the customers'
+ * Narrow paths to the places that matter and nowhere else: a walk from the fish basket by the
+ * docks to behind the market stall, with the house door's path joining it, and the customers'
  * road in through the gate to their lanes, with a short stretch up to each counter where its queue
  * forms. Everything else stays snow. Visual only: nothing blocks or slows anyone on them. The
  * paths reach the counters of the map level (the market grows east at level 2).
@@ -84,11 +93,12 @@ export function pathsFor(level: MapLevel): readonly PathDef[] {
     const { door } = MAP_LEVELS[level].house;
     const lastX = Math.max(...booths.map((booth) => booth.position.x));
     return [
-        // Behind the market, from the docks' shore to where the house door's path joins it.
+        // From the fish basket's pads, behind the market to where the house door's path joins it.
         {
             points: [
-                { x: -9.8, z: 3 },
-                { x: -7.6, z: marketWalkZ },
+                { x: storage.dropPad.x, z: storage.dropPad.z },
+                { x: storage.takePads.fish.x, z: storage.takePads.fish.z + 0.6 },
+                { x: -6.4, z: marketWalkZ },
                 { x: -3, z: marketWalkZ + 0.2 },
                 { x: Math.max(1.4, lastX + 0.8), z: marketWalkZ },
             ],
@@ -103,16 +113,6 @@ export function pathsFor(level: MapLevel): readonly PathDef[] {
                 { x: 0.9, z: marketWalkZ },
             ],
             width: WIDTH,
-        },
-        // The storage's pads down to it.
-        {
-            points: [
-                { x: storage.takePads.fish.x + 1.2, z: storage.takePads.fish.z + 0.2 },
-                { x: -5.9, z: 1.4 },
-                { x: -5.4, z: 3.5 },
-                { x: -4.8, z: marketWalkZ + 0.1 },
-            ],
-            width: WIDTH - 0.2,
         },
         ...gatePaths(level),
         // The customers' road in through the gate, and their lanes along the queues.

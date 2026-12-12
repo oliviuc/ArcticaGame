@@ -38,7 +38,8 @@ export function toBuildingFrame(point: Point, center: Point, angle: number): Poi
 /**
  * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
  * right of the screen, z grows towards the camera (down the screen). The house is at the top, the
- * storage to its west, the fishing pond in the bottom-left corner and the market at the bottom.
+ * fishing pond in the bottom-left corner with the fish basket on its shore, and the market at
+ * the bottom.
  * A wooden fence runs around the settlement; customers come and go through its gate in the
  * middle of the bottom side.
  */
@@ -80,31 +81,38 @@ export const MAP = {
         ],
     },
 
-    /** West of the base and north-east of the docks, off the direct pond-to-market path. */
+    /**
+     * The fish basket: a big woven basket on the pond's north-east shore, just past the docks
+     * on the way to the market, so the catch goes straight in.
+     */
     storage: {
-        center: { x: -10, z: -2.6 },
-        halfWidth: 1.6,
-        halfDepth: 1.3,
-        /** Player pads east of it: the drop pad unloads the fish carried, the take pad hands it out. */
-        dropPad: { x: -7.4, z: -3.6 },
-        takePads: { fish: { x: -7.4, z: -1.5 } },
+        center: { x: -9.85, z: 2.75 },
+        /** The basket is round; it blocks the square around it. */
+        halfWidth: 1.2,
+        halfDepth: 1.2,
+        /**
+         * Player pads east of it, on the walk to the market: the drop pad unloads the fish
+         * carried, the take pad hands it out.
+         */
+        dropPad: { x: -7.6, z: 1.7 },
+        takePads: { fish: { x: -7.6, z: 3.8 } },
         padRadius: 0.95,
         /** Where each fisherman stands to unload (west side, towards the docks). */
         gathererSlots: [
-            { x: -12.4, z: -3.6 },
-            { x: -12.4, z: -2.8 },
-            { x: -12.4, z: -2 },
+            { x: -11.45, z: 2.5 },
+            { x: -11.4, z: 3.35 },
+            { x: -11.1, z: 4.1 },
         ],
         /** Where each salesperson stands to load up (south side, facing the market). */
         sellerSlots: [
-            { x: -11, z: -0.6 },
-            { x: -9.8, z: -0.6 },
-            { x: -8.6, z: -0.6 },
+            { x: -10.3, z: 4.45 },
+            { x: -9.5, z: 4.55 },
+            { x: -8.7, z: 4.5 },
         ],
     },
 
     /**
-     * The sawmill (map level 2), north-west of the storage on the way to the west and north
+     * The sawmill (map level 2), north-west of the house on the way to the west and north
      * gates: a solid box with two plates on its front (south) face, logs in on the west and
      * planks out on the east. Its construction plate (purchases) sits on its plot. Inside its
      * open front, the waiting logs lie behind the input plate and the planks behind the output.
@@ -129,7 +137,7 @@ export const MAP = {
      * square, solid, split down the middle into a log half (west, beside the sawmill's plank
      * plate) and a plank half (east). Along its front (south) face: a take pad in front of each
      * half and the drop pad between them, which unloads all the wood carried. The goods it keeps
-     * are the keys of `piles`; everything else the storage keeps stays in the shelter.
+     * are the keys of `piles`; everything else the storage keeps stays in the fish basket.
      */
     woodYard: {
         center: WOOD_YARD_FRAME.pivot,
@@ -196,7 +204,7 @@ export const MAP = {
 export const ROUTES = {
     doorToPond: [{ x: 2.45, z: 0.6 }],
     doorToMarket: [{ x: 2.45, z: 1.8 }],
-    /** Past the south of the storage and north of the pond, out west to the lumber camp. */
+    /** West past the house and north of the pond, out to the lumber camp. */
     doorToCamp: [
         { x: 2.45, z: -1.2 },
         { x: -6.5, z: -0.5 },

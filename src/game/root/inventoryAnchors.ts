@@ -53,7 +53,7 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
             return true;
         }
         if (inventory === STORAGE_INVENTORY) {
-            // Fish go in the shelter; logs and planks onto their piles in the wood yard.
+            // Fish go in the fish basket; logs and planks onto their piles in the wood yard.
             const pile = YARD_PILES[resource] ?? MAP.storage.center;
             out.set(pile.x, STORAGE_HEIGHT, pile.z);
             return true;

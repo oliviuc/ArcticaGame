@@ -97,7 +97,7 @@ test("keyboard arrows walk the player", async ({ page }) => {
 /** Booth 1: behind the counter, and the market's cash pile beside the stall. */
 const BOOTH_1_OPERATOR = [-6, 8.85] as const;
 /** The dock nearest the market: free until the third fisherman is hired. */
-const DOCK_1 = [-12.4, 4.6] as const;
+const DOCK_1 = [-14.09, 3.62] as const;
 const MARKET_CASH = [-9, 9.2] as const;
 
 function economy(page: Page) {
@@ -116,7 +116,7 @@ test("the carry indicator appears with the first fish and hides when it's all dr
     await expect(fish).toBeVisible();
     await expect(fish).toHaveText(/^🐟\s*[1-9]\/10$/);
 
-    await standAt(page, -7.4, -3.6, 3); // storage drop pad
+    await standAt(page, -7.6, 1.7, 3); // fish basket drop pad
     await expect(fish).toHaveAttribute("data-count", "0");
     await expect(fish).toBeHidden();
     expect(errors).toEqual([]);
@@ -155,7 +155,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, ...MARKET_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
-    await standAt(page, -17.68, -1.45, 3); // fisherman 1's hiring pad, behind dock 3
+    await standAt(page, -17.99, -1.63, 3); // fisherman 1's hiring pad, behind dock 3
     await expect.poll(() => tutorialStep(page)).toBe("done");
 
     // Sell more and leave the money on the pile.
@@ -189,12 +189,12 @@ async function buyEverything(page: Page) {
     await standAt(page, -6, 8.85, 12); // first sale unlocks hiring
     await page.evaluate(() => window.__arcticGame!.grantMoney(1250));
     const pads: readonly (readonly [number, number])[] = [
-        [-17.68, -1.45],
+        [-17.99, -1.63],
         [-8.9, 11.7],
-        [-14.39, 0.45],
+        [-15.39, -0.13],
         [-2.6, 10.3], // the market's second counter
         [-8.9, 11.7], // the second salesperson, on the first one's pad
-        [-11.1, 2.35],
+        [-12.79, 1.37],
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
 }

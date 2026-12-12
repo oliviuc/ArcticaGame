@@ -19,7 +19,7 @@
 | `models/characters/character-male-e.glb` (customer)                                                                                                         | Mini Characters 2.0, https://kenney.nl/assets/mini-characters     | Kenney | CC0     |
 | `models/characters/character-employee.glb` (sellers)                                                                                                        | Mini Market (Mini Shop 2.1), https://kenney.nl/assets/mini-market | Kenney | CC0     |
 | `models/props.glb`: snowy trees, rocks, snow pile, snow bunker, cabin pieces, wood floor, lantern, long sled, sled, bench, snowmen (with and without a hat) | Holiday Kit 2.0, https://kenney.nl/assets/holiday-kit             | Kenney | CC0     |
-| `models/props.glb`: fish, barrels, boxes, roofed structure, signposts, planks, wood, old floor, campfire pit, workbench, bucket, chest                      | Survival Kit 2.0, https://kenney.nl/assets/survival-kit           | Kenney | CC0     |
+| `models/props.glb`: fish, barrels, boxes, signposts, planks, wood, old floor, campfire pit, workbench, bucket, chest                                        | Survival Kit 2.0, https://kenney.nl/assets/survival-kit           | Kenney | CC0     |
 | `models/props.glb`: freezer (booth counter)                                                                                                                 | Mini Market (Mini Shop 2.1), https://kenney.nl/assets/mini-market | Kenney | CC0     |
 
 ## Procedural (no third-party asset)
@@ -29,6 +29,8 @@
 - **Fence** (`src/game/features/terrain/render/fenceGeometry.ts`): the palisade around the map, its lantern posts and the gate are simple generated shapes (six-sided stakes with pointed tips, boxes, four-sided roofs) in Kenney palette colours with flat shading, merged into one mesh. None of the packs in use has a palisade.
 
 - **Market stall** (`src/game/features/marketplace/render/marketStallGeometry.ts`, `MarketStall.tsx`): the wooden counter, deck, posts, striped awning with its scalloped edge, bulbs and the sign board are simple generated shapes in Kenney palette colours with flat shading, one merged mesh per section; the sign's face is painted on a canvas with the localised name. None of the packs in use has a market stall.
+
+- **Fish basket** (`src/game/features/storage/render/fishBasketGeometry.ts`): the storage where fish are kept, a big round woven basket (straw bands, rods, stakes, a rolled rim and rope handles) built in code in palette browns with flat shading, one mesh. No pack in use has a basket. It replaces the Survival Kit `structure-roof` shelter, which is no longer shipped.
 
 - **Logs** (`src/game/core/render/logModel.ts`): every log (piles, the yard, the sawmill, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. It replaces the Survival Kit `tree-log`, which is no longer shipped.
 

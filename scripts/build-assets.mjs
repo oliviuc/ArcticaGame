@@ -88,7 +88,6 @@ const PROPS = [
     ["survival-kit", "box"],
     ["survival-kit", "box-open"],
     ["survival-kit", "box-large"],
-    ["survival-kit", "structure-roof"],
     ["survival-kit", "signpost"],
     ["survival-kit", "signpost-single"],
     ["survival-kit", "resource-planks"],

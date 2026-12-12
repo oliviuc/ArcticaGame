@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect, useMemo } from "react";
+import { MeshStandardMaterial } from "three";
 import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
 import type { ResourceId } from "@/game/content/resources";
 import { MARKER_COLORS } from "@/game/core/render/groundMarkers";
-import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { ResourceStack } from "@/game/core/render/ResourceStack";
 import { StockLabel } from "@/game/core/render/StockLabel";
 import type { StackLayout } from "@/game/core/render/UnitStack";
@@ -12,36 +13,58 @@ import { TransferPlate } from "@/game/core/render/TransferPlate";
 import { getCount, getLimit } from "@/game/features/inventory";
 import { hasWoodYard, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { SceneProps } from "@/game/state/game";
+import {
+    createFishBasketGeometry,
+    FISH_BASKET_LABEL_Y,
+    FISH_BASKET_SHAPE,
+} from "./fishBasketGeometry";
 import { WoodYard } from "./WoodYard";
 
 const { center, dropPad, takePads, padRadius } = MAP.storage;
 const PLATE_SIZE = padRadius * 2;
 
-/** Fish pile: 3 x 6 per layer inside the shelter (clear of the barrels and crate), up to 100. */
+/**
+ * The catch heaped in the basket: 2 x 3 per layer on its floor, five layers at most, so a full
+ * store rises well above the rim. Each fish shown then stands for a few (the label gives the
+ * count).
+ */
 const PILE_LAYOUT = {
-    columns: 3,
-    rows: 6,
-    spacingX: 0.95,
-    spacingZ: 0.56,
-    origin: [0, 0.32, -0.18],
+    columns: 2,
+    rows: 3,
+    spacingX: 0.92,
+    spacingZ: 0.5,
+    origin: [0, FISH_BASKET_SHAPE.floorY, 0],
+    yawJitter: 0.18,
 } satisfies StackLayout;
-const STOCK_LABEL_Y = 3.6;
+const PILE_UNITS = 30;
 const FISH = ["fish"] as const;
 
-/** Floor boards, roof and clutter, relative to the storage centre. */
-const SHELTER: readonly PropPiece[] = [
-    { id: "floor-old", x: -0.7, z: -0.65, scale: [2.3, 1, 1.9] },
-    { id: "floor-old", x: 0.7, z: -0.65, scale: [2.3, 1, 1.9] },
-    { id: "floor-old", x: -0.7, z: 0.65, scale: [2.3, 1, 1.9] },
-    { id: "floor-old", x: 0.7, z: 0.65, scale: [2.3, 1, 1.9] },
-    { id: "structure-roof", x: 0, z: 0, scale: [2.4, 1.25, 2] },
-    { id: "barrel", x: -1.45, z: -1.15 },
-    { id: "barrel-open", x: 1.45, z: -1.15 },
-    { id: "box-large", x: -1.55, z: 0.9, rotation: 0.2 },
-];
+/** The basket (one mesh, built once). */
+function useFishBasket() {
+    const basket = useMemo(
+        () => ({
+            geometry: createFishBasketGeometry(),
+            material: new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.9,
+                flatShading: true,
+            }),
+        }),
+        [],
+    );
+    useEffect(
+        () => () => {
+            basket.geometry.dispose();
+            basket.material.dispose();
+        },
+        [basket],
+    );
+    return basket;
+}
 
 /**
- * The shared store: the shelter with the fish pile and its plates (drop fish, take fish) and,
+ * The shared store: the fish basket by the pond with the catch heaped in it, its plates (drop
+ * fish, take fish) and,
  * once it keeps wood (map level 2), its wood yard by the sawmill.
  */
 export function StorageYard({ game }: SceneProps) {
@@ -49,24 +72,28 @@ export function StorageYard({ game }: SceneProps) {
     const storedFish = () => getCount(game.store.getState(), STORAGE_INVENTORY, "fish");
     const fishLimit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, "fish"));
     const wood = useStore(game.store, hasWoodYard);
+    const basket = useFishBasket();
     return (
         <group>
             <group position={[center.x, 0, center.z]}>
-                <MergedProps pieces={SHELTER} seeThrough />
-                <group position={[0, 0.12, 0]}>
-                    <ResourceStack
-                        resource="fish"
-                        capacity={fishLimit}
-                        layout={PILE_LAYOUT}
-                        count={storedFish}
-                        insideSeeThrough
-                    />
-                </group>
+                <mesh
+                    geometry={basket.geometry}
+                    material={basket.material}
+                    castShadow
+                    receiveShadow
+                />
+                <ResourceStack
+                    resource="fish"
+                    capacity={Math.min(PILE_UNITS, fishLimit)}
+                    fullAt={fishLimit}
+                    layout={PILE_LAYOUT}
+                    count={storedFish}
+                />
                 <StockLabel
                     resources={FISH}
                     capacity={() => fishLimit}
                     count={storedFish}
-                    y={STOCK_LABEL_Y}
+                    y={FISH_BASKET_LABEL_Y}
                     warnWhen="full"
                 />
             </group>
