@@ -114,7 +114,7 @@ describe("sawmill construction", () => {
         advanceSeconds(game, 2);
         // It never gets in (it may slide along the wall: the walls are a row of boxes), and stays
         // outside its footprint, measured in the sawmill's own turned frame.
-        const { x, z } = toBuildingFrame(game.world.player, center);
+        const { x, z } = toBuildingFrame(game.world.player, center, MAP.sawmill.angle);
         const inside = Math.abs(x) < MAP.sawmill.halfWidth && Math.abs(z) < halfDepth;
         expect(inside).toBe(false);
     });

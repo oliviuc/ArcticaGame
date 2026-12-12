@@ -1,35 +1,38 @@
 import type { Point } from "@/game/core/math/vec2";
 
 /**
- * The sawmill and the wood yard stand side by side in one frame, turned a little so the pair
- * looks natural rather than ruled: `pivot` is the sawmill's centre, `angle` the turn (radians,
- * three's y rotation: positive lifts the east end towards the north).
+ * A turned building's frame: `pivot` is its centre, `angle` its turn (radians, three's y
+ * rotation: positive lifts the east end towards the north). The sawmill and the wood yard stand
+ * side by side, each turned a little (the sawmill a little more) so the pair looks natural
+ * rather than ruled.
  */
-export const YARD_FRAME = { pivot: { x: -23, z: -12.4 }, angle: 0.2 } as const;
+interface BuildingFrame {
+    readonly pivot: Point;
+    readonly angle: number;
+}
 
-/** A point in the yard frame (x east, z south of the pivot, before the turn) in map metres. */
-function onYard(x: number, z: number): Point {
-    const { pivot, angle } = YARD_FRAME;
+const SAWMILL_FRAME: BuildingFrame = { pivot: { x: -24.7, z: -10.3 }, angle: 0.7 };
+const WOOD_YARD_FRAME: BuildingFrame = { pivot: { x: -15.75, z: -14 }, angle: 0.2 };
+
+/** A point in a building's frame (x east, z south of its centre, before the turn) in map metres. */
+function onFrame({ pivot, angle }: BuildingFrame, x: number, z: number): Point {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     return { x: pivot.x + x * cos + z * sin, z: pivot.z - x * sin + z * cos };
 }
+const onSawmill = (x: number, z: number) => onFrame(SAWMILL_FRAME, x, z);
+const onWoodYard = (x: number, z: number) => onFrame(WOOD_YARD_FRAME, x, z);
 
-/** The inverse: a map point as an offset in the yard frame, for drawing inside its turned group. */
-export function toYardFrame(point: Point): Point {
-    const { pivot, angle } = YARD_FRAME;
+/**
+ * The inverse: where map `point` is relative to a turned building's `center`, in that building's
+ * own frame (`angle` its turn), for drawing inside its turned group and for footprint checks.
+ */
+export function toBuildingFrame(point: Point, center: Point, angle: number): Point {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const dx = point.x - pivot.x;
-    const dz = point.z - pivot.z;
+    const dx = point.x - center.x;
+    const dz = point.z - center.z;
     return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
-}
-
-/** Where `point` is relative to a yard-frame building's `center`, in that building's turned frame. */
-export function toBuildingFrame(point: Point, center: Point): Point {
-    const at = toYardFrame(point);
-    const origin = toYardFrame(center);
-    return { x: at.x - origin.x, z: at.z - origin.z };
 }
 
 /**
@@ -110,38 +113,38 @@ export const MAP = {
      * It and the wood yard are laid out together in one frame turned by `YARD_FRAME.angle`.
      */
     sawmill: {
-        center: onYard(0, 0),
-        angle: YARD_FRAME.angle,
-        halfWidth: 3.3,
+        center: SAWMILL_FRAME.pivot,
+        angle: SAWMILL_FRAME.angle,
+        halfWidth: 3.8,
         halfDepth: 2,
-        inputPad: onYard(-1.9, 3.25),
-        outputPad: onYard(1.9, 3.25),
+        inputPad: onSawmill(-2.2, 3.25),
+        outputPad: onSawmill(2.2, 3.25),
         padRadius: 0.95,
-        logPile: onYard(-2.3, 1.15),
-        plankPile: onYard(2.35, 1.15),
+        logPile: onSawmill(-2.8, 1.15),
+        plankPile: onSawmill(2.8, 1.15),
         /** The construction plate, in front of its plot. */
-        plotPad: onYard(0, 3),
+        plotPad: onSawmill(0, 3),
     },
 
     /**
-     * The storage's wood yard (map level 2), just east of the sawmill and turned with it: a fenced
+     * The storage's wood yard (map level 2), just east of the sawmill and turned a little less: a fenced
      * square, solid, split down the middle into a log half (west, beside the sawmill's plank
      * plate) and a plank half (east). Along its front (south) face: a take pad in front of each
      * half and the drop pad between them, which unloads all the wood carried. The goods it keeps
      * are the keys of `piles`; everything else the storage keeps stays in the shelter.
      */
     woodYard: {
-        center: onYard(8.1, 0),
-        angle: YARD_FRAME.angle,
+        center: WOOD_YARD_FRAME.pivot,
+        angle: WOOD_YARD_FRAME.angle,
         halfWidth: 3.6,
         halfDepth: 2,
-        dropPad: onYard(8.1, 3.25),
-        takePads: { log: onYard(5.6, 3.25), plank: onYard(10.6, 3.25) },
+        dropPad: onWoodYard(0, 3.25),
+        takePads: { log: onWoodYard(-2.5, 3.25), plank: onWoodYard(2.5, 3.25) },
         padRadius: 0.95,
         /** The middle of each half, where its pile lies. */
-        piles: { log: onYard(6.3, 0), plank: onYard(9.9, 0) },
+        piles: { log: onWoodYard(-1.8, 0), plank: onWoodYard(1.8, 0) },
         /** Where each salesperson stands to load wood (east side, towards the market). */
-        sellerSlots: [onYard(12.3, -0.9), onYard(12.3, 0), onYard(12.3, 0.9)],
+        sellerSlots: [onWoodYard(4.2, -0.9), onWoodYard(4.2, 0), onWoodYard(4.2, 0.9)],
     },
 
     market: {

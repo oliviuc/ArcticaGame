@@ -46,7 +46,7 @@ export const SAWMILL_SHAPE = {
     /** The roof's high back edge and low front edge (heights and z). */
     roof: { backZ: -halfDepth - 0.2, frontZ: 0.6, top: 3.4, low: 2.8, boards: 7, snowShare: 0.5 },
     /** The saw bench: centre z, table size and top, and the blade's radius. */
-    bench: { z: 1.05, width: 1.8, depth: 0.72, top: 0.9, bladeRadius: 0.44 },
+    bench: { z: 1.05, width: 3.3, depth: 1.3, top: 1.05, bladeRadius: 0.85 },
 } as const;
 
 /** The shed, deck and saw bench (everything that never moves), as one geometry. */
@@ -166,26 +166,26 @@ function addBench(parts: BufferGeometry[]): void {
     );
     for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-            const leg = new BoxGeometry(0.1, top - 0.08, 0.1);
-            const x = sx * (width / 2 - 0.1);
-            const legZ = z + sz * (depth / 2 - 0.1);
+            const leg = new BoxGeometry(0.18, top - 0.08, 0.18);
+            const x = sx * (width / 2 - 0.12);
+            const legZ = z + sz * (depth / 2 - 0.12);
             parts.push(placePart(leg, SAWMILL_COLORS.tableLeg, x, (top - 0.08) / 2, legZ));
         }
     }
-    const rail = new BoxGeometry(width - 0.2, 0.08, 0.06);
+    const rail = new BoxGeometry(width - 0.24, 0.1, 0.08);
     for (const sz of [-1, 1]) {
-        const railZ = z + sz * (depth / 2 - 0.1);
+        const railZ = z + sz * (depth / 2 - 0.12);
         parts.push(placePart(rail.clone(), SAWMILL_COLORS.tableLeg, 0, 0.3, railZ));
     }
     rail.dispose();
-    const motor = new RoundedBoxGeometry(0.46, 0.36, 0.4, 2, 0.05);
+    const motor = new RoundedBoxGeometry(0.8, 0.6, 0.7, 2, 0.09);
     parts.push(placePart(motor, SAWMILL_COLORS.motor, 0, 0.5, z - 0.05));
-    const housing = new BoxGeometry(0.16, 0.22, 0.34);
-    parts.push(placePart(housing, SAWMILL_COLORS.steelDark, 0, top - 0.17, z));
-    const sawdust = new ConeGeometry(0.3, 0.16, 7);
-    parts.push(placePart(sawdust, SAWMILL_COLORS.sawdust, 0.45, 0.14, z + depth / 2 + 0.2));
-    const sawdustSmall = new ConeGeometry(0.16, 0.09, 6);
-    parts.push(placePart(sawdustSmall, SAWMILL_COLORS.sawdust, 0.05, 0.1, z + depth / 2 + 0.35));
+    const housing = new BoxGeometry(0.3, 0.4, 0.62);
+    parts.push(placePart(housing, SAWMILL_COLORS.steelDark, 0, top - 0.28, z));
+    const sawdust = new ConeGeometry(0.5, 0.25, 7);
+    parts.push(placePart(sawdust, SAWMILL_COLORS.sawdust, 0.55, 0.16, z + depth / 2 + 0.25));
+    const sawdustSmall = new ConeGeometry(0.2, 0.11, 6);
+    parts.push(placePart(sawdustSmall, SAWMILL_COLORS.sawdust, 0.05, 0.1, z + depth / 2 + 0.4));
 }
 
 /** The circular saw blade (its teeth and hub), facing +z, centred on the origin. */
@@ -202,9 +202,9 @@ export function createSawBladeGeometry(): BufferGeometry {
         shape.lineTo(Math.cos(b) * bladeRadius, Math.sin(b) * bladeRadius);
     }
     shape.closePath();
-    const blade = new ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false });
-    blade.translate(0, 0, -0.015);
-    const hub = new CylinderGeometry(0.08, 0.08, 0.07, 10);
+    const blade = new ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false });
+    blade.translate(0, 0, -0.025);
+    const hub = new CylinderGeometry(0.15, 0.15, 0.11, 10);
     return mergeParts([
         placePart(blade, SAWMILL_COLORS.steel, 0, 0, 0),
         placePart(hub, SAWMILL_COLORS.steelDark, 0, 0, 0, Math.PI / 2),

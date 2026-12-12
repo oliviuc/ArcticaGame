@@ -29,10 +29,10 @@ import type { Game, RenderClock, SceneProps } from "@/game/state/game";
 import { createSawBladeGeometry, createSawmillGeometry, SAWMILL_SHAPE } from "./sawmillGeometry";
 
 const { center, angle, inputPad, outputPad, padRadius, logPile, plankPile } = MAP.sawmill;
-const LOG_PILE = toBuildingFrame(logPile, center);
-const PLANK_PILE = toBuildingFrame(plankPile, center);
-const INPUT_PAD = toBuildingFrame(inputPad, center);
-const OUTPUT_PAD = toBuildingFrame(outputPad, center);
+const LOG_PILE = toBuildingFrame(logPile, center, angle);
+const PLANK_PILE = toBuildingFrame(plankPile, center, angle);
+const INPUT_PAD = toBuildingFrame(inputPad, center, angle);
+const OUTPUT_PAD = toBuildingFrame(outputPad, center, angle);
 const PLATE_SIZE = padRadius * 2;
 
 /**
@@ -70,8 +70,8 @@ const SAW = {
     /** Blade speed (radians per second) while cutting, and how quickly it spins up and down. */
     spin: 22,
     spinUp: 3,
-    /** The log being cut slides along the bench, centre from -travel to +travel. */
-    travel: 0.85,
+    /** The log being cut slides along the bench, centre from -travel to +travel (ends stay on it). */
+    travel: 0.9,
     /** It judders a little while the blade bites. */
     judder: 0.008,
 } as const;

@@ -6,7 +6,7 @@ import { BALANCE } from "./balance";
 import { BOOTH_IDS, BOOTHS, CONSTRUCTION_IDS, SAWMILL, STORAGE } from "./buildings";
 import { CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
-import { MAP, toYardFrame } from "./map";
+import { MAP, toBuildingFrame } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
@@ -250,27 +250,47 @@ describe("map levels", () => {
 });
 
 describe("level 2 content", () => {
-    it("puts the wood yard beside the sawmill, both turned alike, their pads clear of both and of each other", () => {
+    it("puts the wood yard beside the sawmill, apart, their pads clear of both and of each other", () => {
         const { sawmill, woodYard } = MAP;
-        expect(woodYard.angle).toBe(sawmill.angle);
-        // Measured in the pair's own frame, where they stand square.
-        const frame = toYardFrame;
-        const mill = { c: frame(sawmill.center), hw: sawmill.halfWidth, hd: sawmill.halfDepth };
-        const yard = { c: frame(woodYard.center), hw: woodYard.halfWidth, hd: woodYard.halfDepth };
-        const gap = yard.c.x - yard.hw - (mill.c.x + mill.hw);
-        expect(gap).toBeGreaterThan(BALANCE.player.radius * 2);
-        expect(gap).toBeLessThan(2);
-        const near = (
-            box: { c: Point; hw: number; hd: number },
-            p: { x: number; z: number },
-            margin: number,
-        ) => Math.abs(p.x - box.c.x) < box.hw + margin && Math.abs(p.z - box.c.z) < box.hd + margin;
+        // Each measured in its own turned frame, where it stands square around the origin.
+        const mill = {
+            at: (p: Point) => toBuildingFrame(p, sawmill.center, sawmill.angle),
+            ...sawmill,
+        };
+        const yard = {
+            at: (p: Point) => toBuildingFrame(p, woodYard.center, woodYard.angle),
+            ...woodYard,
+        };
+        const near = (box: typeof mill | typeof yard, p: Point, margin: number) => {
+            const { x, z } = box.at(p);
+            return Math.abs(x) < box.halfWidth + margin && Math.abs(z) < box.halfDepth + margin;
+        };
+        const corners = (b: typeof mill | typeof yard): Point[] =>
+            (
+                [
+                    [-1, -1],
+                    [1, -1],
+                    [-1, 1],
+                    [1, 1],
+                ] as const
+            ).map(([sx, sz]) => {
+                const lx = sx * b.halfWidth;
+                const lz = sz * b.halfDepth;
+                const cos = Math.cos(b.angle);
+                const sin = Math.sin(b.angle);
+                return { x: b.center.x + lx * cos + lz * sin, z: b.center.z - lx * sin + lz * cos };
+            });
+        // A walkable gap between them, but side by side.
+        const gap = BALANCE.player.radius * 2;
+        for (const corner of corners(mill)) expect(near(yard, corner, gap)).toBe(false);
+        for (const corner of corners(yard)) expect(near(mill, corner, gap)).toBe(false);
+        const apart = Math.hypot(yard.center.x - mill.center.x, yard.center.z - mill.center.z);
+        expect(apart).toBeLessThan(mill.halfWidth + yard.halfWidth + 2.5);
         const yardPads = [woodYard.dropPad, woodYard.takePads.log, woodYard.takePads.plank];
         const millPads = [sawmill.inputPad, sawmill.outputPad];
         for (const pad of yardPads) {
-            const at = frame(pad);
-            expect(near(yard, at, woodYard.padRadius)).toBe(false);
-            expect(near(mill, at, woodYard.padRadius)).toBe(false);
+            expect(near(yard, pad, woodYard.padRadius)).toBe(false);
+            expect(near(mill, pad, woodYard.padRadius)).toBe(false);
             for (const other of [...yardPads, ...millPads]) {
                 if (other === pad) continue;
                 const apart = Math.hypot(pad.x - other.x, pad.z - other.z);
@@ -278,7 +298,7 @@ describe("level 2 content", () => {
             }
         }
         for (const resource of ["log", "plank"] as const) {
-            expect(near(yard, frame(woodYard.piles[resource]), 0)).toBe(true);
+            expect(near(yard, woodYard.piles[resource], 0)).toBe(true);
         }
     });
 
@@ -350,9 +370,8 @@ describe("level 2 content", () => {
         }
         // Plates stand in front of their building (south in its frame), apart from each other.
         for (const pad of [sawmill.inputPad, sawmill.outputPad]) {
-            expect(toYardFrame(pad).z - sawmill.padRadius).toBeGreaterThanOrEqual(
-                toYardFrame(sawmill.center).z + sawmill.halfDepth - 0.3,
-            );
+            const { z } = toBuildingFrame(pad, sawmill.center, sawmill.angle);
+            expect(z - sawmill.padRadius).toBeGreaterThanOrEqual(sawmill.halfDepth - 0.3);
         }
         expect(
             Math.hypot(

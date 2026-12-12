@@ -17,14 +17,14 @@ import type { Game } from "@/game/state/game";
 import { createWoodYardGeometry } from "./woodYardGeometry";
 
 const { center, angle, dropPad, takePads, padRadius, piles } = MAP.woodYard;
-const DROP_PAD = toBuildingFrame(dropPad, center);
+const DROP_PAD = toBuildingFrame(dropPad, center, angle);
 const TAKE_PADS = {
-    log: toBuildingFrame(takePads.log, center),
-    plank: toBuildingFrame(takePads.plank, center),
+    log: toBuildingFrame(takePads.log, center, angle),
+    plank: toBuildingFrame(takePads.plank, center, angle),
 };
 const PILE_SPOTS = {
-    log: toBuildingFrame(piles.log, center),
-    plank: toBuildingFrame(piles.plank, center),
+    log: toBuildingFrame(piles.log, center, angle),
+    plank: toBuildingFrame(piles.plank, center, angle),
 };
 const PLATE_SIZE = padRadius * 2;
 

@@ -75,7 +75,7 @@ describe("storage", () => {
         placePlayer(game, start);
         setMoveIntent(game, yard.center.x - start.x, yard.center.z - start.z);
         advanceSeconds(game, 2);
-        const { x, z } = toBuildingFrame(game.world.player, yard.center);
+        const { x, z } = toBuildingFrame(game.world.player, yard.center, yard.angle);
         expect(Math.abs(x) < yard.halfWidth && Math.abs(z) < yard.halfDepth).toBe(false);
         expect(z).toBeGreaterThan(0.3);
     });
