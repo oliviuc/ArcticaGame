@@ -1,7 +1,7 @@
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
-import { getMapLevelDef } from "@/game/content/mapLevels";
+import { getMapLevelDef, type MapLevel } from "@/game/content/mapLevels";
 import { RESOURCE_IDS, RESOURCES, type ResourceId } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
 import {
@@ -31,20 +31,41 @@ import type { CustomerEntity, CustomersWorld } from "@/game/state/gameWorld";
 
 const { entrance, exit, enterLaneZ, exitLaneZ } = MAP.customerRoad;
 
-/**
- * Static paths per booth, so moving customers never allocate. Both go through the gate in the
- * south fence (MAP.gate): in up the road and along the enter lane, out along the exit lane.
- */
-const APPROACH_ROUTES = recordFrom(BOOTH_IDS, (booth): readonly Point[] => [
-    entrance,
-    { x: entrance.x, z: enterLaneZ },
-    { x: getBoothPoints(booth).front.x, z: enterLaneZ },
-]);
+type BoothRoutes = Readonly<Record<BoothId, readonly Point[]>>;
 
-const EXIT_ROUTES = recordFrom(BOOTH_IDS, (booth): readonly Point[] => {
-    const lane = getBoothPoints(booth).exitLane;
-    return [lane, { x: lane.x, z: exitLaneZ }, { x: exit.x, z: exitLaneZ }];
-});
+/**
+ * Static paths per map level (the market moves with it) and booth, so moving customers never
+ * allocate. Both go through the gate in the south fence (MAP.gate): in up the road and along
+ * the enter lane, out along the exit lane.
+ */
+const approachRoutesAt = (level: MapLevel): BoothRoutes => {
+    const laneZ = enterLaneZ + getMapLevelDef(level).marketShift.z;
+    return recordFrom(BOOTH_IDS, (booth) => [
+        entrance,
+        { x: entrance.x, z: laneZ },
+        { x: getBoothPoints(level, booth).front.x, z: laneZ },
+    ]);
+};
+const APPROACH_ROUTES: { readonly [L in MapLevel]: BoothRoutes } = {
+    1: approachRoutesAt(1),
+    2: approachRoutesAt(2),
+};
+/** From this waypoint of an approach route on, a customer is inside the fence, on the lane. */
+const APPROACH_LANE_INDEX = 2;
+
+const exitRoutesAt = (level: MapLevel): BoothRoutes => {
+    const laneZ = exitLaneZ + getMapLevelDef(level).marketShift.z;
+    return recordFrom(BOOTH_IDS, (booth) => {
+        const lane = getBoothPoints(level, booth).exitLane;
+        return [lane, { x: lane.x, z: laneZ }, { x: exit.x, z: laneZ }];
+    });
+};
+const EXIT_ROUTES: { readonly [L in MapLevel]: BoothRoutes } = {
+    1: exitRoutesAt(1),
+    2: exitRoutesAt(2),
+};
+/** Past this many waypoints of an exit route, a customer is back on the road out. */
+const EXIT_ROAD_INDEX = 3;
 
 function createCustomer(slot: number): CustomerEntity {
     return {
@@ -139,6 +160,7 @@ function trySpawn(game: Game): boolean {
     const resource = chooseOrder(game);
     const booth = chooseBooth(game, resource);
     if (!booth) return false;
+    const level = getMapLevel(game.store.getState());
     const queue = world.queues[booth];
     customer.serial = world.nextSerial++;
     customer.phase = "approaching";
@@ -154,9 +176,9 @@ function trySpawn(game: Game): boolean {
     customer.heading = customer.prevHeading = Math.PI; // walking north, up the road
     setRoute(
         customer,
-        APPROACH_ROUTES[booth],
-        getBoothPoints(booth).front.x,
-        getQueueSlotZ(booth, customer.queueIndex),
+        APPROACH_ROUTES[level][booth],
+        getBoothPoints(level, booth).front.x,
+        getQueueSlotZ(level, booth, customer.queueIndex),
     );
     queue.push(customer.slot);
     return true;
@@ -194,18 +216,52 @@ function moveCustomer(customer: CustomerEntity, dt: number): void {
 
 function leaveQueue(game: Game, booth: BoothId): void {
     const world = game.world.customers;
+    const level = getMapLevel(game.store.getState());
     const queue = world.queues[booth];
     const slot = queue.shift();
     const customer = slot === undefined ? undefined : world.slots[slot];
     if (customer) {
         customer.phase = "leaving";
-        setRoute(customer, EXIT_ROUTES[booth], exit.x, exit.z);
+        setRoute(customer, EXIT_ROUTES[level][booth], exit.x, exit.z);
     }
     for (let i = 0; i < queue.length; i++) {
         const next = world.slots[queue[i] ?? -1];
         if (!next) continue;
         next.queueIndex = i;
-        next.targetZ = getQueueSlotZ(booth, i);
+        next.targetZ = getQueueSlotZ(level, booth, i);
+    }
+}
+
+/**
+ * The map grew from `from` and the market moved: everyone at it (in a
+ * queue, or on the lanes to and from it) moves with it, and whoever is on the road walks on to
+ * where their counter stands now.
+ */
+export function moveCustomersWithMarket(game: Game, from: MapLevel): void {
+    const level = getMapLevel(game.store.getState());
+    const to = getMapLevelDef(level).marketShift;
+    const was = getMapLevelDef(from).marketShift;
+    for (const customer of game.world.customers.slots) {
+        if (customer.phase === "inactive") continue;
+        const leaving = customer.phase === "leaving";
+        const atMarket = leaving
+            ? customer.routeIndex < EXIT_ROAD_INDEX
+            : customer.phase === "queued" || customer.routeIndex >= APPROACH_LANE_INDEX;
+        if (atMarket) {
+            customer.x += to.x - was.x;
+            customer.prevX += to.x - was.x;
+            customer.z += to.z - was.z;
+            customer.prevZ += to.z - was.z;
+        }
+        if (leaving) {
+            customer.route = EXIT_ROUTES[level][customer.booth];
+            continue;
+        }
+        if (customer.phase === "approaching") {
+            customer.route = APPROACH_ROUTES[level][customer.booth];
+        }
+        customer.targetX = getBoothPoints(level, customer.booth).front.x;
+        customer.targetZ = getQueueSlotZ(level, customer.booth, customer.queueIndex);
     }
 }
 

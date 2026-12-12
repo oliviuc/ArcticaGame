@@ -1,8 +1,8 @@
 import { BOOTHS } from "@/game/content/buildings";
-import { CASH_PILES } from "@/game/content/cashPiles";
+import { cashPilePosition } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
-import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { purchasePosition, type PurchaseId } from "@/game/content/purchases";
 import type { TutorialStepId } from "@/game/content/tutorial";
 import { BALANCE } from "@/game/content/balance";
 import type { Point } from "@/game/core/math/vec2";
@@ -94,7 +94,7 @@ function fishingTarget(state: GameState): Point {
 
 /** Where to go to earn money right now: fish, fetch, or sell. */
 function earningTarget(state: GameState): Point {
-    const booth = getBoothPoints(FIRST_BOOTH).operator;
+    const booth = getBoothPoints(getMapLevel(state), FIRST_BOOTH).operator;
     if (getCount(state, PLAYER_INVENTORY, "fish") > 0) return booth;
     if (getCount(state, boothInventoryId(FIRST_BOOTH), "fish") > 0) return booth;
     if (getCount(state, STORAGE_INVENTORY, "fish") > 0) return MAP.storage.takePads.fish;
@@ -104,14 +104,15 @@ function earningTarget(state: GameState): Point {
 /** Where the most uncollected cash waits, if any pile has some. */
 function fullestPile(state: GameState): Point | null {
     const pile = getFullestPile(state);
-    return pile ? CASH_PILES[pile].position : null;
+    return pile ? cashPilePosition(getMapLevel(state), pile) : null;
 }
 
 /** The pad when affordable, else the cash that would make it affordable, else earn more. */
 function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
     const cost = getRemainingCost(state, purchase);
     const money = getMoney(state);
-    if (isPurchaseAvailable(state, purchase) && money >= cost) return PURCHASES[purchase].position;
+    if (isPurchaseAvailable(state, purchase) && money >= cost)
+        return purchasePosition(getMapLevel(state), purchase);
     if (money + getUncollectedCash(state) >= cost)
         return fullestPile(state) ?? earningTarget(state);
     return earningTarget(state);
@@ -123,7 +124,7 @@ const treeSide = { x: 0, z: 0 };
 /** Where logs go: the lumber yard's build plate while its plot needs some, else the log crib. */
 function logDropTarget(state: GameState): Point {
     return isPurchaseAvailable(state, YARD) && yardLogsMissing(state) > 0
-        ? PURCHASES[YARD].position
+        ? purchasePosition(getMapLevel(state), YARD)
         : MAP.woodYard.dropPad;
 }
 
@@ -169,7 +170,10 @@ export function getTutorialTarget(game: Game): Point | null {
         case "sell_fish":
             return earningTarget(state);
         case "collect_cash":
-            return fullestPile(state) ?? CASH_PILES[BOOTHS[FIRST_BOOTH].cashPile].position;
+            return (
+                fullestPile(state) ??
+                cashPilePosition(getMapLevel(state), BOOTHS[FIRST_BOOTH].cashPile)
+            );
         case "hire_fisherman":
             return purchaseTarget(state, "fisherman_1");
         case "chop_logs":

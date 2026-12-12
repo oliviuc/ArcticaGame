@@ -30,7 +30,7 @@ export function placePlayer(game: Game, point: Point): void {
 
 /** Puts the player behind a booth's counter, which opens it to customers. */
 export function placeAtBooth(game: Game, booth: BoothId): void {
-    placePlayer(game, getBoothPoints(booth).operator);
+    placePlayer(game, getBoothPoints(game.store.getState().terrain.level, booth).operator);
 }
 
 /** Fish held by an inventory. */

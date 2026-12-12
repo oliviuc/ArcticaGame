@@ -76,6 +76,13 @@ export function addObstacle(game: Game, box: Box): void {
     game.world.terrain.obstacles.push(box);
 }
 
+/** Takes away a box added with `addObstacle` (the same object). */
+export function removeObstacle(game: Game, box: Box): void {
+    const { obstacles } = game.world.terrain;
+    const index = obstacles.indexOf(box);
+    if (index >= 0) obstacles.splice(index, 1);
+}
+
 /** Pushes a circle of `radius` out of a box, along the shallowest axis. */
 function pushOutOfBox(point: { x: number; z: number }, radius: number, box: Box): void {
     const closestX = Math.min(Math.max(point.x, box.minX), box.maxX);
@@ -177,7 +184,7 @@ function keepInsideWorld(mover: Mover, radius: number, level: MapLevel): void {
 }
 
 /**
- * Keeps a walking circle out of solid buildings, the pond, the trees and the fence (except
+ * Keeps a walking circle out of solid buildings and scenery, the pond, the trees and the fence (except
  * through its gates), and inside the world.
  */
 export function constrainToTerrain(game: Game, mover: Mover, radius: number): void {

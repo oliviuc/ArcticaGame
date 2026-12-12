@@ -4,6 +4,7 @@ export {
     getWorkerEntity,
     getWorkerStatus,
     hireWorker,
+    moveSellersWithMarket,
     restoreWorkers,
     staffSystem,
 } from "./staff";

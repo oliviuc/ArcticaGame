@@ -1,5 +1,12 @@
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS, BOOTH_TYPE, boothLimits, BOOTHS, type BoothId } from "@/game/content/buildings";
+import {
+    BOOTH_IDS,
+    BOOTH_TYPE,
+    boothLimits,
+    boothPosition,
+    BOOTHS,
+    type BoothId,
+} from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import type { MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
@@ -13,7 +20,7 @@ import {
     type CapacityFailure,
 } from "@/game/features/inventory";
 import { isPlayerWithin, markPlayerBusy, PLAYER_INVENTORY } from "@/game/features/player";
-import { addObstacle, boxAround } from "@/game/features/terrain";
+import { addObstacle, boxAround, getMapLevel, removeObstacle } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory, MarketplaceState } from "@/game/state/gameState";
 import type { BoothRuntime, MarketplaceWorld } from "@/game/state/gameWorld";
@@ -45,10 +52,10 @@ function createBoothRuntime(): BoothRuntime {
 }
 
 export function createMarketplaceWorld(): MarketplaceWorld {
-    return { booths: recordFrom(BOOTH_IDS, createBoothRuntime) };
+    return { booths: recordFrom(BOOTH_IDS, createBoothRuntime), counters: {} };
 }
 
-/** Fixed positions around a booth, derived from its counter position. */
+/** Positions around a booth at a map level, derived from its counter position there. */
 export interface BoothPoints {
     readonly counter: Point;
     /** Where the operator (player or salesperson) stands, behind the counter. */
@@ -59,24 +66,30 @@ export interface BoothPoints {
     readonly exitLane: Point;
 }
 
-const BOOTH_POINTS = recordFrom(BOOTH_IDS, (id): BoothPoints => {
-    const { x, z } = BOOTHS[id].position;
-    const { operatorOffsetZ, frontOffsetZ, exitLaneOffsetX, exitLaneOffsetZ } = MAP.market;
-    return {
-        counter: { x, z },
-        operator: { x, z: z + operatorOffsetZ },
-        front: { x, z: z + frontOffsetZ },
-        exitLane: { x: x + exitLaneOffsetX, z: z + frontOffsetZ + exitLaneOffsetZ },
-    };
-});
+const boothPointsAt = (level: MapLevel) =>
+    recordFrom(BOOTH_IDS, (id): BoothPoints => {
+        const { x, z } = boothPosition(level, id);
+        const { operatorOffsetZ, frontOffsetZ, exitLaneOffsetX, exitLaneOffsetZ } = MAP.market;
+        return {
+            counter: { x, z },
+            operator: { x, z: z + operatorOffsetZ },
+            front: { x, z: z + frontOffsetZ },
+            exitLane: { x: x + exitLaneOffsetX, z: z + frontOffsetZ + exitLaneOffsetZ },
+        };
+    });
+const BOOTH_POINTS: { readonly [L in MapLevel]: Readonly<Record<BoothId, BoothPoints>> } = {
+    1: boothPointsAt(1),
+    2: boothPointsAt(2),
+};
 
-export function getBoothPoints(booth: BoothId): BoothPoints {
-    return BOOTH_POINTS[booth];
+/** The market moves with the map level (`MapLevelDef.marketShift`), so its points do too. */
+export function getBoothPoints(level: MapLevel, booth: BoothId): BoothPoints {
+    return BOOTH_POINTS[level][booth];
 }
 
 /** World z of queue place `index` (0 = front) at a booth; x is `front.x`. */
-export function getQueueSlotZ(booth: BoothId, index: number): number {
-    return BOOTH_POINTS[booth].front.z + index * MAP.market.queueSpacing;
+export function getQueueSlotZ(level: MapLevel, booth: BoothId, index: number): number {
+    return BOOTH_POINTS[level][booth].front.z + index * MAP.market.queueSpacing;
 }
 
 export function isBoothBuilt(state: GameState, booth: BoothId): boolean {
@@ -87,22 +100,30 @@ export function countBuiltBooths(state: GameState): number {
     return state.marketplace.built.length;
 }
 
-function counterBox(booth: BoothId) {
-    const { x, z } = BOOTHS[booth].position;
-    return boxAround(x, z, MAP.market.counterHalfWidth, MAP.market.counterHalfDepth);
+/** Makes a built booth's counter solid where the market stands now. */
+function placeCounter(game: Game, booth: BoothId): void {
+    const { counters } = game.world.marketplace;
+    const old = counters[booth];
+    if (old) removeObstacle(game, old);
+    const { x, z } = boothPosition(getMapLevel(game.store.getState()), booth);
+    const box = boxAround(x, z, MAP.market.counterHalfWidth, MAP.market.counterHalfDepth);
+    counters[booth] = box;
+    addObstacle(game, box);
 }
 
-/** Called once at game creation for booths that already exist. */
-export function addBuiltBoothObstacles(game: Game): void {
-    for (const booth of game.store.getState().marketplace.built)
-        addObstacle(game, counterBox(booth));
+/**
+ * Makes every built booth's counter solid where the market stands at the current map level:
+ * once at game creation, and again when the map grows and the market moves.
+ */
+export function placeMarket(game: Game): void {
+    for (const booth of game.store.getState().marketplace.built) placeCounter(game, booth);
 }
 
 export function buildBooth(game: Game, booth: BoothId): Result<"already_built"> {
     const state = game.store.getState();
     if (isBoothBuilt(state, booth)) return fail("already_built");
     game.store.setState({ marketplace: { built: [...state.marketplace.built, booth] } });
-    addObstacle(game, counterBox(booth));
+    placeCounter(game, booth);
     return OK;
 }
 
@@ -140,11 +161,12 @@ export function isBoothOpen(game: Game, booth: BoothId): boolean {
  */
 export function marketplaceSystem(game: Game, dt: number): void {
     const state = game.store.getState();
+    const points = BOOTH_POINTS[getMapLevel(state)];
     for (const booth of BOOTH_IDS) {
         const runtime = game.world.marketplace.booths[booth];
         const operating =
             isBoothBuilt(state, booth) &&
-            isPlayerWithin(game, BOOTH_POINTS[booth].operator, MAP.market.operatorZoneRadius);
+            isPlayerWithin(game, points[booth].operator, MAP.market.operatorZoneRadius);
         if (!operating) {
             runtime.playerOperating = false;
             runtime.restockTimer = 0;

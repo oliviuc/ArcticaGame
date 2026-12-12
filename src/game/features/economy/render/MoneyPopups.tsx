@@ -3,12 +3,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { Group } from "three";
-import { BOOTHS } from "@/game/content/buildings";
-import { PURCHASES } from "@/game/content/purchases";
+import { boothPosition } from "@/game/content/buildings";
+import { purchasePosition } from "@/game/content/purchases";
 import { formatNumber } from "@/game/core/i18n/i18n";
 import type { LabelZRange } from "@/game/core/render/labels/labelRegistry";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { CashIcon } from "@/game/core/ui/CashIcon";
+import { getMapLevel } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 
 const POOL_SIZE = 8;
@@ -95,11 +96,11 @@ export function MoneyPopups({ game }: SceneProps) {
             Object.assign(popup, { active: true, age: 0, x, z, kind, text, dirty: true });
         };
         const offSale = game.events.on("saleCompleted", ({ booth, money }) => {
-            const { x, z } = BOOTHS[booth].position;
+            const { x, z } = boothPosition(getMapLevel(game.store.getState()), booth);
             show(x, z, "cash", `+${formatNumber(money)}`);
         });
         const offBuy = game.events.on("purchaseCompleted", ({ purchase }) => {
-            const { x, z } = PURCHASES[purchase].position;
+            const { x, z } = purchasePosition(getMapLevel(game.store.getState()), purchase);
             show(x, z, "done", "✓");
         });
         return () => {

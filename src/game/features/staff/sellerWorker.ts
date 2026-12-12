@@ -1,7 +1,9 @@
 import { BALANCE } from "@/game/content/balance";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { WORKER_TYPES, type SellerWorkerDef } from "@/game/content/workers";
-import { followRoute, walkTo } from "@/game/core/movement/mover";
+import { getMapLevelDef, type MapLevel } from "@/game/content/mapLevels";
+import type { Point } from "@/game/core/math/vec2";
+import { followRoute, NO_ROUTE, setRoute } from "@/game/core/movement/mover";
 import { isBoothServing } from "@/game/features/customers";
 import {
     acceptsResource,
@@ -20,14 +22,41 @@ import {
     STORAGE_INVENTORY,
     storageSectionOf,
 } from "@/game/features/storage";
+import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, InventoryId } from "@/game/state/gameState";
-import type { SellerEntity } from "@/game/state/gameWorld";
+import type { SellerEntity, StorageSection } from "@/game/state/gameWorld";
 import { sendToStorage, startAtStorage, startPhase } from "./workerRoutines";
 
-function sendToBooth(entity: SellerEntity, def: SellerWorkerDef): void {
+type SectionRoutes = Readonly<Record<StorageSection, readonly Point[]>>;
+
+/**
+ * The ways round the level's village square, if it has one, by the part of the storage at the
+ * other end: to the market's counters, and back from them.
+ */
+function routesRoundPlaza(level: MapLevel, toMarket: boolean): SectionRoutes {
+    const { plaza } = getMapLevelDef(level);
+    if (!plaza) return { shelter: NO_ROUTE, yard: NO_ROUTE };
+    const [west, east] = plaza.passNorth;
+    return { shelter: [plaza.passBasket], yard: toMarket ? [west, east] : [east, west] };
+}
+const TO_MARKET: { readonly [L in MapLevel]: SectionRoutes } = {
+    1: routesRoundPlaza(1, true),
+    2: routesRoundPlaza(2, true),
+};
+const FROM_MARKET: { readonly [L in MapLevel]: SectionRoutes } = {
+    1: routesRoundPlaza(1, false),
+    2: routesRoundPlaza(2, false),
+};
+
+/** Heads back to the counter: round the square from the storage, straight from anywhere else. */
+export function sendToBooth(game: Game, entity: SellerEntity, def: SellerWorkerDef): void {
+    const level = getMapLevel(game.store.getState());
+    const { operator } = getBoothPoints(level, def.booth);
+    const fromStorage = entity.phase === "collecting" || entity.phase === "waitingAtStorage";
+    const route = fromStorage ? TO_MARKET[level][entity.section] : NO_ROUTE;
     entity.phase = "walkingToBooth";
-    walkTo(entity, getBoothPoints(def.booth).operator);
+    setRoute(entity, route, operator.x, operator.z);
 }
 
 /** Whether the salesperson carries anything the counter has room for. */
@@ -92,9 +121,20 @@ export function isSellerOutOfStock(state: GameState, def: SellerWorkerDef): bool
  * Heads for the part of the storage where the good the counter needs most lies: the fish basket
  * for fish, the log crib for logs.
  */
-function sendToFetch(entity: SellerEntity, def: SellerWorkerDef, good: ResourceId | null): void {
+function sendToFetch(
+    game: Game,
+    entity: SellerEntity,
+    def: SellerWorkerDef,
+    good: ResourceId | null,
+): void {
+    // From the counter they go round the village square; between the basket and the crib, straight.
+    const fromBooth = entity.phase === "selling";
     entity.section = good ? storageSectionOf(good) : "shelter";
     sendToStorage(entity, def, entity.section);
+    if (fromBooth) {
+        const level = getMapLevel(game.store.getState());
+        setRoute(entity, FROM_MARKET[level][entity.section], entity.targetX, entity.targetZ);
+    }
 }
 
 /**
@@ -145,7 +185,7 @@ export function stepSeller(
                 isRunningLow(state, boothInventory, type.restockThreshold) &&
                 !isBoothServing(game, def.booth)
             ) {
-                sendToFetch(entity, def, goodToFetch(state, inventory, boothInventory));
+                sendToFetch(game, entity, def, goodToFetch(state, inventory, boothInventory));
             }
             break;
         }
@@ -166,8 +206,9 @@ export function stepSeller(
                 // Nothing (more) to fetch here: deliver what we have, go where the counter's
                 // goods are now, or wait here if the booth is empty too.
                 const elsewhere = goodToFetch(state, inventory, boothInventory);
-                if (carried > 0 || getTotal(state, boothInventory) > 0) sendToBooth(entity, def);
-                else if (elsewhere) sendToFetch(entity, def, elsewhere);
+                if (carried > 0 || getTotal(state, boothInventory) > 0)
+                    sendToBooth(game, entity, def);
+                else if (elsewhere) sendToFetch(game, entity, def, elsewhere);
                 else entity.phase = "waitingAtStorage";
             } else {
                 entity.phase = "collecting";

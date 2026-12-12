@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
+import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { PURCHASES } from "@/game/content/purchases";
 import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
 import { addResource, getCount } from "@/game/features/inventory";
+import { getBoothPoints } from "@/game/features/marketplace";
+import { getWorkerEntity, hireWorker, isWorkerHired } from "@/game/features/staff";
 import { hasWoodYard } from "@/game/features/storage";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import {
@@ -232,5 +235,65 @@ describe("lumber yard construction", () => {
         expect(isPurchaseAvailable(state, "lumber_yard")).toBe(false);
         expect(isPurchaseAvailable(state, "lumberjack_1")).toBe(true);
         expect(completed).toEqual([{ purchase: "lumber_yard" }]);
+    });
+});
+
+describe("the map growing", () => {
+    it("moves the market east: its counters, whoever runs them and their customers", () => {
+        const game = createGame({ seed: 5 });
+        addResource(game, "storage", "fish", 60);
+        hireWorker(game, "salesperson_1");
+        advanceSeconds(game, 30);
+        const seller = getWorkerEntity(game, "salesperson_1");
+        const before = getBoothPoints(1, "booth_1");
+        const inQueue = () => game.world.customers.slots.filter((c) => c.phase === "queued");
+        // Until they are behind the counter with customers waiting.
+        for (let i = 0; i < 400; i++) {
+            if (seller?.phase === "selling" && inQueue().length > 0) break;
+            advanceSeconds(game, 0.25);
+        }
+        expect(seller?.phase).toBe("selling");
+        expect(seller?.x).toBe(before.operator.x);
+        const queued = inQueue();
+        expect(queued.length).toBeGreaterThan(0);
+
+        reachLevel2(game);
+        const shift = MAP_LEVELS[2].marketShift;
+        const after = getBoothPoints(2, "booth_1");
+        expect(after.operator.x).toBe(before.operator.x + shift.x);
+        expect(after.operator.z).toBeCloseTo(before.operator.z + shift.z, 9);
+        // The salesperson and the queue stand where the market is now, and trade goes on.
+        expect(seller?.x).toBe(after.operator.x);
+        for (const customer of queued) expect(customer.targetX).toBe(after.front.x);
+        const earned = game.store.getState().economy.totalEarned;
+        advanceSeconds(game, 60);
+        expect(game.store.getState().economy.totalEarned).toBeGreaterThan(earned);
+        for (const customer of game.world.customers.slots) {
+            if (customer.phase === "queued") expect(customer.x).toBe(after.front.x);
+        }
+
+        // The counter is solid where it stands now, and no longer where it stood.
+        const solidAt = (p: { x: number; z: number }) =>
+            game.world.terrain.obstacles.some(
+                (box) => p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ,
+            );
+        expect(solidAt(after.counter)).toBe(true);
+        expect(solidAt(before.counter)).toBe(false);
+    });
+
+    it("moves the market's plates and cash pile with it", () => {
+        const game = createGame();
+        reachLevel2(game);
+        const shift = MAP_LEVELS[2].marketShift;
+        const pad = PURCHASES.salesperson_1.position;
+        earnMoney(game, PURCHASES.salesperson_1.cost);
+        // Nothing where the plate was...
+        placePlayer(game, pad);
+        advanceSeconds(game, 3);
+        expect(getPaid(game.store.getState(), "salesperson_1")).toBe(0);
+        // ...it is beside the market's new place.
+        placePlayer(game, { x: pad.x + shift.x, z: pad.z + shift.z });
+        advanceSeconds(game, 3);
+        expect(isWorkerHired(game.store.getState(), "salesperson_1")).toBe(true);
     });
 });

@@ -4,7 +4,7 @@ import type { Point } from "@/game/core/math/vec2";
  * Layout in metres that every map level shares (per-level shapes: mapLevels.ts). x grows to the
  * right of the screen, z grows towards the camera (down the screen). The house is at the top, the
  * fishing pond in the bottom-left corner with the fish basket on its shore, and the market at
- * the bottom.
+ * the bottom (in the south-east corner at level 2: `MapLevelDef.marketShift`).
  * A wooden fence runs around the settlement; customers come and go through its gate in the
  * middle of the bottom side.
  */
@@ -180,7 +180,7 @@ export const MAP = {
     /**
      * Customers arrive up the road south of the gate, walk in through its west half and along
      * `enterLaneZ` to their booth. Leaving, they walk along `exitLaneZ` and out through its east
-     * half. Both ends are far enough down the road to be out of sight from anywhere on the map.
+     * half. The lanes move with the market (`MapLevelDef.marketShift`). Both ends are far enough down the road to be out of sight from anywhere on the map.
      */
     customerRoad: {
         entrance: { x: -0.7, z: 44 },
@@ -192,7 +192,11 @@ export const MAP = {
 
 /** Arrival routes for new employees: the waypoints after the house door (mapLevels.ts) on their way to their workplace. */
 export const ROUTES = {
-    doorToPond: [{ x: 2.45, z: 0.6 }],
+    /** West past the house front, north of where the village square is (map level 2). */
+    doorToPond: [
+        { x: 2.45, z: 0.3 },
+        { x: -3.5, z: -1.5 },
+    ],
     doorToMarket: [{ x: 2.45, z: 1.8 }],
     /** West in front of the cabin, past the sled, then up into the lumber camp's yard. */
     doorToCamp: [

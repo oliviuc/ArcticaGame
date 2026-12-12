@@ -2,10 +2,11 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
+import { getMapLevel } from "@/game/features/terrain";
 import type { InstancedMesh, Vector3 } from "three";
-import { BOOTH_IDS, BOOTHS } from "@/game/content/buildings";
-import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
-import { PURCHASES } from "@/game/content/purchases";
+import { BOOTH_IDS, boothPosition, BOOTHS, type BoothId } from "@/game/content/buildings";
+import { cashPilePosition, type CashPileId } from "@/game/content/cashPiles";
+import { purchasePosition } from "@/game/content/purchases";
 import {
     advanceFlight,
     arcPosition,
@@ -27,9 +28,9 @@ import { bundlesFor, CASH_FX, CASH_PILE_VISUAL, pileTopFor } from "./cashPileVis
 /** Bills landing on the player, who may be moving, refresh `to` every frame. */
 type BillFlight = ArcFlight<{ toPlayer: boolean }>;
 
-/** Where each pile's bills are thrown from: its booth's counter line. */
-const COUNTER_Z = new Map<CashPileId, number>(
-    BOOTH_IDS.map((booth) => [BOOTHS[booth].cashPile, BOOTHS[booth].position.z]),
+/** Each pile's bills are thrown from its booth's counter line. */
+const PILE_BOOTH = new Map<CashPileId, BoothId>(
+    BOOTH_IDS.map((booth) => [BOOTHS[booth].cashPile, booth]),
 );
 
 function playerChest(game: Game, clock: RenderClock, pose: GroundPose, out: Vector3): void {
@@ -86,8 +87,10 @@ export function CashFx({ game, clock }: SceneProps) {
         let lastPayment = -Infinity;
         const offDeposit = game.events.on("cashDeposited", ({ pile, amount }) => {
             const { deposit } = CASH_FX;
-            const { x, z } = CASH_PILES[pile].position;
-            const counterZ = COUNTER_Z.get(pile) ?? z;
+            const level = getMapLevel(game.store.getState());
+            const { x, z } = cashPilePosition(level, pile);
+            const booth = PILE_BOOTH.get(pile);
+            const counterZ = booth ? boothPosition(level, booth).z : z;
             const before = getPileCash(game.store.getState(), pile) - amount;
             // One bill per drawn bundle sold; each lands on the height the pile reaches with it.
             const bills = Math.min(
@@ -108,7 +111,7 @@ export function CashFx({ game, clock }: SceneProps) {
         const offCollect = game.events.on("cashCollected", ({ pile, remaining }) => {
             const flight = launchFlight(flights, CASH_FX.collect.seconds, CASH_FX.collect.arc);
             if (!flight) return;
-            const { x, z } = CASH_PILES[pile].position;
+            const { x, z } = cashPilePosition(getMapLevel(game.store.getState()), pile);
             flight.data.toPlayer = true;
             flight.from.set(x, pileTopFor(remaining), z);
             chest(flight.to);
@@ -120,7 +123,7 @@ export function CashFx({ game, clock }: SceneProps) {
             lastPayment = now;
             const flight = launchFlight(flights, payment.seconds, payment.arc);
             if (!flight) return;
-            const { x, z } = PURCHASES[purchase].position;
+            const { x, z } = purchasePosition(getMapLevel(game.store.getState()), purchase);
             flight.data.toPlayer = false;
             chest(flight.from);
             flight.to.set(x, payment.landingHeight, z);

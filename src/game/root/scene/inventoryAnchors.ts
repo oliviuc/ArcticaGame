@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
+import { BOOTH_IDS, boothPosition, type BoothId } from "@/game/content/buildings";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import type { ResourceId } from "@/game/content/resources";
@@ -60,7 +60,7 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         }
         const booth = BOOTH_BY_INVENTORY.get(inventory);
         if (booth) {
-            const { x, z } = BOOTHS[booth].position;
+            const { x, z } = boothPosition(game.store.getState().terrain.level, booth);
             out.set(x, COUNTER_HEIGHT, z);
             return true;
         }

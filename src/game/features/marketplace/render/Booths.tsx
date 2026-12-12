@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import { useStore } from "zustand";
-import { BOOTH_IDS, BOOTHS, type BoothId } from "@/game/content/buildings";
+import { BOOTH_IDS, boothPosition, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { GroundPad } from "@/game/core/render/ground/GroundPad";
@@ -20,6 +20,7 @@ import {
     getBoothRuntime,
     isBoothBuilt,
 } from "@/game/features/marketplace";
+import { getMapLevel } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import { STALL } from "./marketStallGeometry";
 import { MarketStall } from "./MarketStall";
@@ -99,7 +100,7 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
 
 /** Behind-the-counter spot: the player sells here when no salesperson is hired. */
 function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
-    const { operator } = getBoothPoints(booth);
+    const { operator } = getBoothPoints(useStore(game.store, getMapLevel), booth);
     const runtime = getBoothRuntime(game, booth);
     return (
         <GroundPad
@@ -115,11 +116,12 @@ function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothI
 
 /** The market stall and, at each counter, its displayed stock and sell spot. */
 export function Booths({ game }: SceneProps) {
+    const level = useStore(game.store, getMapLevel);
     return (
         <group>
             <MarketStall game={game} />
             {BOOTH_IDS.map((booth) => {
-                const { x, z } = BOOTHS[booth].position;
+                const { x, z } = boothPosition(level, booth);
                 return (
                     <group key={booth}>
                         <group position={[x, 0, z]}>

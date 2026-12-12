@@ -21,6 +21,7 @@ import { POND_SHORE } from "@/game/features/terrain/render/pond/pondVisuals";
 import { createRibbonGeometry } from "./ribbonGeometry";
 import { RevealEffects } from "@/game/features/terrain/render/reveal/RevealEffects";
 import { RevealProps } from "@/game/features/terrain/render/reveal/RevealProps";
+import { Plaza } from "@/game/features/terrain/render/plaza/Plaza";
 import { BOUNDARY_WALLS, DECOR, DECOR_BY_LEVEL, WALL_ROCKS } from "./sceneryLayout";
 import { useMapReveal } from "@/game/features/terrain/render/reveal/useMapReveal";
 
@@ -158,6 +159,7 @@ function Ground({ level }: { level: MapLevel }) {
 export function Terrain({ game }: Pick<SceneProps, "game">) {
     const level = useStore(game.store, getMapLevel);
     const { clock, from } = useMapReveal(game);
+    const { plaza } = MAP_LEVELS[level];
     return (
         <group>
             <Ground level={level} />
@@ -185,6 +187,7 @@ export function Terrain({ game }: Pick<SceneProps, "game">) {
                 </>
             )}
             <MergedProps pieces={DECOR} />
+            {plaza && <Plaza key={level} game={game} plaza={plaza} />}
         </group>
     );
 }

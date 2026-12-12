@@ -3,12 +3,12 @@ import type { Point } from "@/game/core/math/vec2";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
-import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, STORAGE } from "./buildings";
-import { CASH_PILES } from "./cashPiles";
+import { BOOTH_IDS, BOOTH_TYPE, boothPosition, BOOTHS, STORAGE } from "./buildings";
+import { cashPilePosition, CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
 import { MAP } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
-import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "./purchases";
+import { PURCHASE_IDS, purchasePosition, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
 import { WORKER_IDS, WORKER_TYPES, WORKERS, type WorkerDef } from "./workers";
 
@@ -251,6 +251,7 @@ describe("map levels", () => {
 });
 
 describe("level 2 content", () => {
+    const reachOf = BALANCE.player.radius;
     const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
     const { lumberCamp, woodYard } = MAP;
     const insideCrib = (p: Point, margin: number) =>
@@ -284,6 +285,93 @@ describe("level 2 content", () => {
                 );
             }
         }
+    });
+
+    it("moves the whole market south-east, inside the bigger settlement", () => {
+        const shift = MAP_LEVELS[2].marketShift;
+        expect(shift.x).toBeGreaterThan(0);
+        const reach = BALANCE.player.radius;
+        const enterLaneZ = MAP.customerRoad.enterLaneZ + shift.z;
+        const exitLaneZ = MAP.customerRoad.exitLaneZ + shift.z;
+        for (const booth of BOOTH_IDS) {
+            const { x, z } = boothPosition(2, booth);
+            expect({ x, z }).toEqual({
+                x: BOOTHS[booth].position.x + shift.x,
+                z: BOOTHS[booth].position.z + shift.z,
+            });
+            // East of the customers' road in through the gate, lanes and all.
+            expect(x - MAP.market.counterHalfWidth).toBeGreaterThan(MAP.gate.x);
+            const laneX = x + MAP.market.exitLaneOffsetX;
+            expect(signedDistance(settlement, x, enterLaneZ)).toBeLessThan(-reach);
+            expect(signedDistance(settlement, laneX, exitLaneZ)).toBeLessThan(-reach);
+        }
+        const pile = cashPilePosition(2, "market");
+        expect(pile).toEqual({
+            x: CASH_PILES.market.position.x + shift.x,
+            z: CASH_PILES.market.position.z + shift.z,
+        });
+        for (const id of PURCHASE_IDS) {
+            const pad = purchasePosition(2, id);
+            const moved = pad.x !== PURCHASES[id].position.x;
+            expect(moved).toBe(PURCHASES[id].atMarket === true);
+            expect(signedDistance(settlement, pad.x, pad.z)).toBeLessThan(-reach);
+            // Standing on a pad must not also collect cash.
+            expect(Math.hypot(pad.x - pile.x, pad.z - pile.z)).toBeGreaterThan(
+                BALANCE.cash.collectRadius + PURCHASES[id].radius,
+            );
+        }
+    });
+
+    it("keeps the village square clear of the house, the pads and the market", () => {
+        const { plaza, house } = MAP_LEVELS[2];
+        expect(MAP_LEVELS[1].plaza).toBeNull();
+        if (!plaza) throw new Error("level 2 has no village square");
+        const { center, radius } = plaza;
+        const gap = (p: Point) => Math.hypot(p.x - center.x, p.z - center.z) - radius;
+        expect(signedDistance(settlement, center.x, center.z)).toBeLessThan(-radius);
+        // Clear of the house and the way out of its door.
+        expect(center.z - radius).toBeGreaterThan(house.center.z + house.halfDepth);
+        expect(gap(house.door)).toBeGreaterThan(1);
+        expect(gap(MAP.playerSpawn)).toBeGreaterThan(1);
+        // Clear of every plate and of where anyone stands at the fish basket.
+        const { storage } = MAP;
+        for (const pad of [storage.dropPad, storage.takePads.fish]) {
+            expect(gap(pad)).toBeGreaterThan(storage.padRadius);
+        }
+        for (const slot of [...storage.gathererSlots, ...storage.sellerSlots]) {
+            expect(gap(slot)).toBeGreaterThan(reachOf);
+        }
+        for (const id of PURCHASE_IDS) {
+            if (id === "house_level_2") continue; // bought before the square exists
+            expect(gap(purchasePosition(2, id))).toBeGreaterThan(PURCHASES[id].radius);
+        }
+        for (const booth of BOOTH_IDS) {
+            const { x, z } = boothPosition(2, booth);
+            expect(gap({ x, z: z + MAP.market.operatorOffsetZ })).toBeGreaterThan(1);
+        }
+        // The ways round it lie outside it, and everything solid on it lies inside.
+        for (const pass of [plaza.passBasket, ...plaza.passNorth]) {
+            expect(gap(pass)).toBeGreaterThan(reachOf);
+        }
+        // Customers walking in from the gate pass south of it.
+        expect(MAP.customerRoad.enterLaneZ + MAP_LEVELS[2].marketShift.z).toBeGreaterThan(
+            center.z + radius + 1,
+        );
+        const farthest = Math.max(
+            plaza.fireRadius,
+            Math.hypot(plaza.bench.distance + plaza.bench.halfDepth, plaza.bench.halfLength),
+            Math.hypot(plaza.board.offsetZ + plaza.board.halfDepth, plaza.board.halfWidth),
+            Math.hypot(plaza.planter.distance + plaza.planter.halfDepth, plaza.planter.halfWidth),
+        );
+        expect(farthest).toBeLessThan(radius);
+        // Room to walk between the fire and each bench.
+        expect(plaza.bench.distance - plaza.bench.halfDepth - plaza.fireRadius).toBeGreaterThan(
+            2 * reachOf,
+        );
+        // Each planter stands behind its bench, not in it.
+        expect(plaza.planter.distance - plaza.planter.halfDepth).toBeGreaterThan(
+            plaza.bench.distance + plaza.bench.halfDepth,
+        );
     });
 
     it("trades fish and logs, and keeps 500 logs from trees of 2 logs each", () => {

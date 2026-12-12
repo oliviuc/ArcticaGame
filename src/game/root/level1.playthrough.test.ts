@@ -31,7 +31,7 @@ function targetOf(game: Game, plan: Plan): Point {
             return spot ? GATHER_SPOTS[spot].position : MAP.storage.takePads.fish;
         }
         case "sell":
-            return getBoothPoints(plan.booth).operator;
+            return getBoothPoints(1, plan.booth).operator;
         case "drop":
             return MAP.storage.dropPad;
         case "collect":

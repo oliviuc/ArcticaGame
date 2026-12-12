@@ -23,11 +23,11 @@ import {
     workerInventoryId,
 } from "@/game/features/inventory";
 import {
-    addBuiltBoothObstacles,
     createBoothInventory,
     createMarketplaceState,
     createMarketplaceWorld,
     marketplaceSystem,
+    placeMarket,
 } from "@/game/features/marketplace";
 import { restoreState, type CurrentSave } from "@/game/features/persistence";
 import { createPlayerWorld, PLAYER_INVENTORY, playerMovementSystem } from "@/game/features/player";
@@ -145,7 +145,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
         events: createEventBus<GameEvents>(),
         rng: createRng(options.seed ?? 1),
     };
-    addBuiltBoothObstacles(game);
+    placeMarket(game);
     addWoodYardObstacle(game);
     restoreWorkers(game);
     return game;

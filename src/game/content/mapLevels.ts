@@ -33,6 +33,45 @@ export interface ForestDef {
     readonly edgeMargin: number;
 }
 
+/**
+ * The village square (scenery only: nothing on it is solid): a round cobbled plaza with a
+ * fire pit in the middle, a bench on each northern diagonal facing it, a notice board on its
+ * south rim and a planter of berry bushes on every diagonal, set along the rim, their middle facing the fire. Offsets and
+ * distances are from `center`.
+ */
+export interface PlazaDef {
+    readonly center: Point;
+    /** The paving's radius. */
+    readonly radius: number;
+    /** The fire pit's ring of stones. */
+    readonly fireRadius: number;
+    /** One north-west and one north-east of the fire, turned 45° to face it. */
+    readonly bench: {
+        readonly distance: number;
+        readonly halfLength: number;
+        readonly halfDepth: number;
+    };
+    /** South of the fire, facing the camera. */
+    readonly board: {
+        readonly offsetZ: number;
+        readonly halfWidth: number;
+        readonly halfDepth: number;
+    };
+    /** One on each diagonal, its length along the rim (behind the benches in the north). */
+    readonly planter: {
+        readonly distance: number;
+        readonly halfWidth: number;
+        readonly halfDepth: number;
+    };
+    /**
+     * Salespeople walk round the square, never across it, between it and the house: between
+     * the fish basket and the market by `passBasket`, between the log crib and the market by
+     * the two `passNorth` points (west one first).
+     */
+    readonly passBasket: Point;
+    readonly passNorth: readonly [Point, Point];
+}
+
 export interface MapLevelDef {
     /**
      * The fenced settlement: a rounded box (exponent 4: gently curving sides and wide round
@@ -56,6 +95,12 @@ export interface MapLevelDef {
     readonly forest: ForestDef | null;
     /** What the settlement trades: the storage keeps these and the market's counters sell them. */
     readonly goods: readonly ResourceId[];
+    /**
+     * How far from its level-1 place the whole market stands: the stall and its counters, its
+     * cash pile, the plates beside it and the customers' queues and lanes (`atMarket`).
+     */
+    readonly marketShift: Point;
+    readonly plaza: PlazaDef | null;
 }
 
 const SETTLEMENT_1 = {
@@ -69,7 +114,8 @@ const SETTLEMENT_1 = {
  * Map levels. Level 1 is just the fenced settlement around a small hut. Upgrading the house
  * (a purchase) to level 2 turns the hut into a log cabin, widens the settlement to the sides and
  * the north, opens gates west, north and east, and grows the world about 4.5 times, filled with
- * forest. The south edge never moves: the market and the customers' road stay put.
+ * forest. The south edge and the customers' road never move; the market moves into the
+ * south-east corner (`marketShift`) and a village square takes the middle.
  */
 export const MAP_LEVELS = {
     1: {
@@ -90,6 +136,8 @@ export const MAP_LEVELS = {
         },
         forest: null,
         goods: ["fish"],
+        marketShift: { x: 0, z: 0 },
+        plaza: null,
     },
     2: {
         settlement: {
@@ -119,6 +167,21 @@ export const MAP_LEVELS = {
             edgeMargin: 1,
         },
         goods: ["fish", "log"],
+        // The market moves to the south-east corner, leaving the middle to the village square.
+        marketShift: { x: 14.5, z: -4 },
+        plaza: {
+            center: { x: -0.2, z: 6.3 },
+            radius: 4.3,
+            fireRadius: 1.1,
+            bench: { distance: 2.45, halfLength: 1, halfDepth: 0.38 },
+            board: { offsetZ: 3.3, halfWidth: 1.1, halfDepth: 0.25 },
+            planter: { distance: 3.55, halfWidth: 0.85, halfDepth: 0.42 },
+            passBasket: { x: 0, z: 1.2 },
+            passNorth: [
+                { x: -2.4, z: -1.7 },
+                { x: 3.6, z: -0.9 },
+            ],
+        },
     },
 } as const satisfies Record<number, MapLevelDef>;
 
@@ -129,6 +192,12 @@ export const MAP_LEVEL_IDS: readonly MapLevel[] = [1, 2];
 
 export function isMapLevel(level: number): level is MapLevel {
     return MAP_LEVEL_IDS.some((known) => known === level);
+}
+
+/** Where something that stands with the market (given by its level-1 place) is at `level`. */
+export function atMarket(level: MapLevel, point: Point): Point {
+    const { x, z } = MAP_LEVELS[level].marketShift;
+    return { x: point.x + x, z: point.z + z };
 }
 
 export function getMapLevelDef(level: MapLevel): MapLevelDef {

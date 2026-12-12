@@ -152,3 +152,13 @@ Same setup (Apple M4 Pro, headless Chromium on Metal, 390 × 844 @2x), from `npm
 Walking, CPU slowed 4×: no late frames in 380; frame-to-frame change in scrolling speed 2.5–3.9% before (the canvas's own clock), 0.05–0.09% after. With the CPU slowed 50× the governor went from `high` to `low` at an even 30 in about 5 s and back to `high` within 40 s of the slowdown ending.
 
 Still unmeasured: a real phone. The desktop numbers say where the time goes, not whether a given phone holds 60; check with `?perf` on the device.
+
+### Market in the south-east corner, village square (2026-12-12)
+
+Same setup. The square is two draw calls of scenery plus the shared campfire; the level 2 market scene no longer has the house and the storage in view.
+
+| Scene               | Draw calls | Triangles | Graphics ms | Script ms at 4× |
+| ------------------- | ---------- | --------- | ----------- | --------------- |
+| Level 2 lumber camp | 156        | 413k      | 3.0         | 2.3             |
+| Level 2 busy market | 129        | 362k      | 2.8         | 2.0             |
+| Level 2 forest      | 81         | 210k      | 2.4         | 2.1             |

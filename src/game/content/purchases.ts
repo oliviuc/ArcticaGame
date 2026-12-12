@@ -1,8 +1,8 @@
 import type { Point } from "@/game/core/math/vec2";
-import { keysOf } from "@/game/core/records";
+import { keysOf, recordFrom } from "@/game/core/records";
 import { MAP } from "./map";
 import type { BoothId, ConstructionId } from "./buildings";
-import type { MapLevel } from "./mapLevels";
+import { atMarket, type MapLevel } from "./mapLevels";
 import type { ResourceId } from "./resources";
 import type { WorkerId } from "./workers";
 
@@ -28,8 +28,12 @@ export interface PurchaseDef {
      * keeps them, while paying. The purchase completes once both are in.
      */
     readonly materials?: { readonly resource: ResourceId; readonly amount: number };
-    /** Centre of the pad the player stands on to pay. */
+    /**
+     * Centre of the pad the player stands on to pay, at map level 1: a pad `atMarket` moves
+     * with the market (`purchasePosition`).
+     */
     readonly position: Point;
+    readonly atMarket?: boolean;
     readonly radius: number;
     /** The pad appears once all of these are met. */
     readonly requires: readonly PurchaseRequirement[];
@@ -52,6 +56,7 @@ const PURCHASE_DATA = {
     salesperson_1: {
         cost: 100,
         position: { x: -8.9, z: 11.7 },
+        atMarket: true,
         radius: 0.95,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "salesperson_1" },
@@ -67,6 +72,7 @@ const PURCHASE_DATA = {
     booth_2: {
         cost: 400,
         position: { x: -2.6, z: 10.3 },
+        atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "build", booth: "booth_2" },
@@ -75,6 +81,7 @@ const PURCHASE_DATA = {
     booth_3: {
         cost: 800,
         position: { x: 0.8, z: 10.3 },
+        atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "house_level_2" }, { purchase: "booth_2" }],
         effect: { kind: "build", booth: "booth_3" },
@@ -82,6 +89,7 @@ const PURCHASE_DATA = {
     booth_4: {
         cost: 1200,
         position: { x: 4.2, z: 10.3 },
+        atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "booth_3" }],
         effect: { kind: "build", booth: "booth_4" },
@@ -89,6 +97,7 @@ const PURCHASE_DATA = {
     salesperson_2: {
         cost: 200,
         position: { x: -8.9, z: 11.7 },
+        atMarket: true,
         radius: 0.95,
         requires: [{ purchase: "salesperson_1" }, { purchase: "booth_2" }],
         effect: { kind: "hire", worker: "salesperson_2" },
@@ -158,3 +167,18 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 
 export const PURCHASE_IDS = keysOf(PURCHASES);
+
+const padPositionsAt = (level: MapLevel) =>
+    recordFrom(PURCHASE_IDS, (id) => {
+        const { position, atMarket: moves } = PURCHASES[id];
+        return moves ? atMarket(level, position) : position;
+    });
+const PAD_POSITIONS: { readonly [L in MapLevel]: Readonly<Record<PurchaseId, Point>> } = {
+    1: padPositionsAt(1),
+    2: padPositionsAt(2),
+};
+
+/** Centre of a purchase's pad at a map level. */
+export function purchasePosition(level: MapLevel, purchase: PurchaseId): Point {
+    return PAD_POSITIONS[level][purchase];
+}

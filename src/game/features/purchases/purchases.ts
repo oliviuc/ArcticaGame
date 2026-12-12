@@ -1,6 +1,12 @@
 import { BALANCE } from "@/game/content/balance";
 import { CONSTRUCTION_IDS, type ConstructionId } from "@/game/content/buildings";
-import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import type { MapLevel } from "@/game/content/mapLevels";
+import {
+    PURCHASE_IDS,
+    purchasePosition,
+    PURCHASES,
+    type PurchaseId,
+} from "@/game/content/purchases";
 import { amountPerStep, isWholeAmount } from "@/game/core/math/amount";
 import { recordFrom } from "@/game/core/records";
 import { fail, OK, type Result } from "@/game/core/result";
@@ -11,7 +17,8 @@ import {
     siteInventoryId,
     stepTransferStream,
 } from "@/game/features/inventory";
-import { buildBooth, stockMarketGoods } from "@/game/features/marketplace";
+import { moveCustomersWithMarket } from "@/game/features/customers";
+import { buildBooth, placeMarket, stockMarketGoods } from "@/game/features/marketplace";
 import {
     facePlayerTowards,
     isPlayerWalking,
@@ -20,9 +27,9 @@ import {
     PLAYER_INVENTORY,
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
-import { hireWorker } from "@/game/features/staff";
+import { hireWorker, moveSellersWithMarket } from "@/game/features/staff";
 import { buildWoodYard, upgradeStorage } from "@/game/features/storage";
-import { expandMap } from "@/game/features/terrain";
+import { expandMap, getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory, InventoryId, PurchasesState } from "@/game/state/gameState";
 import type { PurchasesWorld } from "@/game/state/gameWorld";
@@ -115,15 +122,24 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             return;
         case "expand":
             // The bigger settlement trades more: the storage keeps it and the market sells it.
-            expandMap(game, effect.level);
-            upgradeStorage(game, effect.level);
-            stockMarketGoods(game, effect.level);
+            // The market moves along the south side, and everyone at it with it.
+            growMap(game, effect.level);
             return;
         case "construct":
             // The lumber yard: the log crib opens; the camp beside it shows with it.
             buildWoodYard(game);
             return;
     }
+}
+
+function growMap(game: Game, level: MapLevel): void {
+    const from = getMapLevel(game.store.getState());
+    if (!expandMap(game, level).ok) return;
+    upgradeStorage(game, level);
+    stockMarketGoods(game, level);
+    placeMarket(game);
+    moveCustomersWithMarket(game, from);
+    moveSellersWithMarket(game, from);
 }
 
 /** Applies the purchase's effect once its money and materials are all in. */
@@ -193,10 +209,11 @@ function stepDelivery(game: Game, purchase: PurchaseId, dt: number): boolean {
 }
 
 function padUnderPlayer(game: Game, state: GameState): PurchaseId | null {
+    const level = getMapLevel(state);
     for (const purchase of PURCHASE_IDS) {
-        const def = PURCHASES[purchase];
+        const position = purchasePosition(level, purchase);
         if (
-            isPlayerWithin(game, def.position, def.radius) &&
+            isPlayerWithin(game, position, PURCHASES[purchase].radius) &&
             isPurchaseAvailable(state, purchase)
         ) {
             return purchase;
@@ -222,7 +239,8 @@ export function purchasesSystem(game: Game, dt: number): void {
     }
     const done = world.justCompleted;
     if (done) {
-        if (isPlayerWithin(game, PURCHASES[done].position, PURCHASES[done].radius)) return;
+        const position = purchasePosition(getMapLevel(state), done);
+        if (isPlayerWithin(game, position, PURCHASES[done].radius)) return;
         world.justCompleted = null;
     }
     if (!pad) return;
@@ -247,7 +265,7 @@ export function purchasesSystem(game: Game, dt: number): void {
     }
     if (!worked) return;
     markPlayerBusy(game, "working");
-    facePlayerTowards(game, PURCHASES[pad].position);
+    facePlayerTowards(game, purchasePosition(getMapLevel(state), pad));
     if (isPurchaseComplete(game.store.getState(), pad)) world.justCompleted = pad;
 }
 

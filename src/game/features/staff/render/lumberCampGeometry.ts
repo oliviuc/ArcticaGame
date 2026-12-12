@@ -83,30 +83,6 @@ const SEAT_RADIUS = LOG_MODEL.radius * SEAT_SCALE.x;
 export const CAMP_SEAT_LIFT = SEAT_RADIUS * 2 - 0.04;
 const HIPS_BEHIND = 0.14;
 
-/** The fire's flames and sparks (animated in `LumberCamp`), above the crossed firewood. */
-export const FIRE = {
-    flameY: 0.16,
-    /**
-     * Each tongue of flame: offset from the middle, radius, height, colour and flicker phase. A
-     * tall one in the middle, lower ones round it and a yellow heart in front, towards the
-     * camera.
-     */
-    flames: [
-        { x: 0, z: 0, radius: 0.27, height: 1.05, color: "#ff7a22", phase: 0 },
-        { x: -0.17, z: 0.02, radius: 0.18, height: 0.7, color: "#ff5a1c", phase: 1.7 },
-        { x: 0.17, z: -0.04, radius: 0.18, height: 0.76, color: "#ff8f2a", phase: 3.1 },
-        { x: 0, z: -0.17, radius: 0.15, height: 0.6, color: "#ffa431", phase: 5.2 },
-        { x: 0.02, z: 0.17, radius: 0.14, height: 0.52, color: "#ffd84a", phase: 4.4 },
-    ],
-    /** Height wobble: amount and speed (rad/s) of two mixed waves. */
-    flicker: { amount: 0.18, speedA: 11, speedB: 17 },
-    sparks: { count: 14, rise: 2.1, seconds: 1.6, size: 0.07, spread: 0.3, color: "#ffc24a" },
-    /** The warm light the fire throws on the cobbles: a soft disc, pulsing with the flames. */
-    glow: { radius: 2.8, opacity: 0.55, pulse: 0.12 },
-    /** A soft halo round the flames. */
-    halo: { y: 0.6, size: 2, opacity: 0.4 },
-} as const;
-
 const BLOCK_TOP = 0.52;
 
 /**

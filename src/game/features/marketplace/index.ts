@@ -1,5 +1,4 @@
 export {
-    addBuiltBoothObstacles,
     BOOTH_CAPACITY,
     buildBooth,
     countBuiltBooths,
@@ -13,6 +12,7 @@ export {
     isBoothOpen,
     isBoothOperated,
     marketplaceSystem,
+    placeMarket,
     setBoothStaffed,
     setSellerPresent,
     stockMarketGoods,

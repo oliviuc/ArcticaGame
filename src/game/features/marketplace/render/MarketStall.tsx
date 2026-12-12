@@ -9,12 +9,14 @@ import {
     SRGBColorSpace,
     type Group,
 } from "three";
-import { BOOTH_IDS, BOOTHS } from "@/game/content/buildings";
+import { useStore } from "zustand";
+import { BOOTH_IDS, boothPosition } from "@/game/content/buildings";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { CANVAS_FONT } from "@/game/core/render/plates/payPlateCanvas";
 import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
 import type { SeeThroughPart } from "@/game/core/render/seeThrough/seeThrough";
 import { countBuiltBooths, isBoothBuilt } from "@/game/features/marketplace";
+import { getMapLevel } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import {
     createSignBoardGeometry,
@@ -78,7 +80,7 @@ function StallSection({ game, booth, parts }: StallSectionProps) {
         const built = isBoothBuilt(game.store.getState(), booth);
         animatePop(group.current, built, pop.current, delta, game.world.time < 1);
     });
-    const { x, z } = BOOTHS[booth].position;
+    const { x, z } = boothPosition(useStore(game.store, getMapLevel), booth);
     return (
         <group position={[x, 0, z]}>
             <group ref={group}>
@@ -101,8 +103,9 @@ function StallSign({ game, sections, label }: StallSignProps) {
     const group = useRef<Group>(null);
     const pop = useRef<Pop>(createPop());
     const counters = BOOTH_IDS.slice(0, sections);
-    const x = counters.reduce((sum, id) => sum + BOOTHS[id].position.x, 0) / sections;
-    const z = BOOTHS[BOOTH_IDS[0] ?? "booth_1"].position.z + STALL.backZ;
+    const level = useStore(game.store, getMapLevel);
+    const x = counters.reduce((sum, id) => sum + boothPosition(level, id).x, 0) / sections;
+    const z = boothPosition(level, BOOTH_IDS[0] ?? "booth_1").z + STALL.backZ;
     const width = sections * STALL.width - STALL.sign.inset * 2;
     const { height, depth } = STALL.sign;
 

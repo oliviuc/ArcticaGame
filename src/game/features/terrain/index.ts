@@ -8,6 +8,7 @@ export {
     distanceFromSettlement,
     expandMap,
     getMapLevel,
+    removeObstacle,
     type ExpandFailure,
 } from "./terrain";
 export {

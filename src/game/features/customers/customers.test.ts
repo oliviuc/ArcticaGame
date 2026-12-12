@@ -158,7 +158,7 @@ describe("customers", () => {
         if (!front) throw new Error("no customer");
         front.resource = "log";
         front.order = front.remaining = 2;
-        advanceSeconds(game, 15); // they reach the counter: the player sees them
+        advanceSeconds(game, 25); // they reach the counter: the player sees them
         expect(front.phase).toBe("queued");
         expect(fishIn(game, "booth:booth_1")).toBe(20); // fish isn't what they want
 

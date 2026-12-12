@@ -129,6 +129,8 @@ export interface BoothRuntime {
 
 export interface MarketplaceWorld {
     booths: Record<BoothId, BoothRuntime>;
+    /** Each built counter's solid box, where the market stands now. */
+    counters: Partial<Record<BoothId, Box>>;
 }
 
 export type GathererPhase =

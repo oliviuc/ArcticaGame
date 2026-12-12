@@ -1,7 +1,7 @@
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { BALANCE } from "@/game/content/balance";
 import { MAP, ROUTES } from "@/game/content/map";
-import { MAP_LEVELS } from "@/game/content/mapLevels";
+import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
 import {
     beginStep,
@@ -16,11 +16,12 @@ import { fail, OK, type Result } from "@/game/core/result";
 import { getFreeSpaceFor } from "@/game/features/inventory";
 import { getBoothPoints, setBoothStaffed } from "@/game/features/marketplace";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
+import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { StaffWorld, WorkerEntity } from "@/game/state/gameWorld";
 import { stepGatherer } from "./gathererWorker";
 import { lumberjackArrivalRoute, stepLumberjack } from "./lumberjackWorker";
-import { isSellerOutOfStock, stepSeller } from "./sellerWorker";
+import { isSellerOutOfStock, sendToBooth, stepSeller } from "./sellerWorker";
 import { isWorkerHired } from "./staffState";
 
 export function createStaffWorld(): StaffWorld {
@@ -28,13 +29,13 @@ export function createStaffWorld(): StaffWorld {
 }
 
 /** Workplace position: the fishing spot, the booth's operator spot or the lumber camp spot. */
-function workplaceOf(worker: WorkerId): Point {
+function workplaceOf(game: Game, worker: WorkerId): Point {
     const def = WORKERS[worker];
     switch (def.type) {
         case "fisherman":
             return GATHER_SPOTS[def.spot].position;
         case "salesperson":
-            return getBoothPoints(def.booth).operator;
+            return getBoothPoints(getMapLevel(game.store.getState()), def.booth).operator;
         case "lumberjack":
             return MAP.lumberCamp.restSpots[def.restSpot] ?? MAP.lumberCamp.center;
     }
@@ -73,7 +74,7 @@ function createWorkerEntity(worker: WorkerId, walker: RouteWalker): WorkerEntity
  */
 function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const def = WORKERS[worker];
-    const workplace = workplaceOf(worker);
+    const workplace = workplaceOf(game, worker);
     const start = arriving ? MAP_LEVELS[game.store.getState().terrain.level].house.door : workplace;
     const entity = createWorkerEntity(worker, createRouteWalker(start.x, start.z, 0));
     const fromDoor = ROUTES[def.arrivalRoute];
@@ -90,6 +91,28 @@ export function hireWorker(game: Game, worker: WorkerId): Result<"already_hired"
     game.store.setState({ staff: { ...state.staff, hired: [...state.staff.hired, worker] } });
     spawnWorker(game, worker, true);
     return OK;
+}
+
+/**
+ * The map grew from `from` and the market moved: salespeople behind their
+ * counters move with it, and those on their way back to it head for where it stands now.
+ */
+export function moveSellersWithMarket(game: Game, from: MapLevel): void {
+    const level = getMapLevel(game.store.getState());
+    const to = MAP_LEVELS[level].marketShift;
+    const was = MAP_LEVELS[from].marketShift;
+    for (const entity of game.world.staff.workers) {
+        const def = WORKERS[entity.id];
+        if (entity.kind !== "seller" || def.type !== "salesperson") continue;
+        if (entity.phase === "selling" || entity.phase === "restocking") {
+            entity.x += to.x - was.x;
+            entity.prevX += to.x - was.x;
+            entity.z += to.z - was.z;
+            entity.prevZ += to.z - was.z;
+        } else if (entity.phase === "walkingToBooth") {
+            sendToBooth(game, entity, def);
+        }
+    }
 }
 
 /** Recreates entities for workers in a loaded save. */

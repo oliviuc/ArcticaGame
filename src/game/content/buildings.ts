@@ -1,7 +1,8 @@
 import { keysOf } from "@/game/core/records";
 import type { Point } from "@/game/core/math/vec2";
 import type { CashPileId } from "./cashPiles";
-import { MAP_LEVELS, type MapLevel } from "./mapLevels";
+import { recordFrom } from "@/game/core/records";
+import { atMarket, MAP_LEVELS, type MapLevel } from "./mapLevels";
 import type { ResourceId } from "./resources";
 
 /** How many of each resource something can hold. */
@@ -24,7 +25,10 @@ export interface BoothDef {
     readonly level: MapLevel;
     /** Built when a new game starts (otherwise bought through a purchase). */
     readonly initiallyBuilt: boolean;
-    /** Centre of the counter. Operator stands behind it (-z), customers in front (+z). */
+    /**
+     * Centre of the counter at map level 1 (the market moves with the level: `boothPosition`).
+     * Operator stands behind it (-z), customers in front (+z).
+     */
     readonly position: Point;
     /** Where customers' payments pile up until the player collects them. */
     readonly cashPile: CashPileId;
@@ -105,3 +109,15 @@ export const MARKET_SECTION_WIDTH = 3.4;
 
 export type BoothId = keyof typeof BOOTHS;
 export const BOOTH_IDS = keysOf(BOOTHS);
+
+const boothPositionsAt = (level: MapLevel) =>
+    recordFrom(BOOTH_IDS, (booth) => atMarket(level, BOOTHS[booth].position));
+const BOOTH_POSITIONS: { readonly [L in MapLevel]: Readonly<Record<BoothId, Point>> } = {
+    1: boothPositionsAt(1),
+    2: boothPositionsAt(2),
+};
+
+/** Centre of a counter at a map level. */
+export function boothPosition(level: MapLevel, booth: BoothId): Point {
+    return BOOTH_POSITIONS[level][booth];
+}

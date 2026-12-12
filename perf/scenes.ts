@@ -20,8 +20,8 @@ const LEVEL_2_PADS: readonly (readonly [number, number])[] = [
     [-15.9, -5.9], // lumberjack 1
     [-15.9, -5.9], // lumberjack 2
     [-15.9, -5.9], // lumberjack 3
-    [0.8, 10.3], // the market's third counter
-    [4.2, 10.3], // the market's fourth counter
+    [15.3, 6.3], // the market's third counter (the market stands south-east at level 2)
+    [18.7, 6.3], // the market's fourth counter
 ];
 
 /** Opens a brand-new game and waits until its scene is drawn. */
@@ -108,7 +108,7 @@ export async function lumberCamp(page: Page): Promise<void> {
     await stockUp(page);
     await page.evaluate(() => {
         const game = window.__arcticGame!;
-        game.placePlayer(-6, 8.85);
+        game.placePlayer(8.5, 4.85);
         game.advance(60);
         game.placePlayer(-15.5, -9);
     });
@@ -122,9 +122,9 @@ export async function busyMarketLevel2(page: Page): Promise<void> {
     await stockUp(page);
     await page.evaluate(() => {
         const game = window.__arcticGame!;
-        game.placePlayer(-6, 8.85);
+        game.placePlayer(8.5, 4.85);
         game.advance(90);
-        game.placePlayer(-1, 12.5);
+        game.placePlayer(13.5, 8.5);
     });
     await stockUp(page);
     await page.waitForTimeout(9000);

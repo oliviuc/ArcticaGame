@@ -162,7 +162,7 @@ describe("salesperson", () => {
         hireWorker(game, "salesperson_1");
         advanceSeconds(game, 20);
         const worker = getWorkerEntity(game, "salesperson_1");
-        const { operator } = getBoothPoints("booth_1");
+        const { operator } = getBoothPoints(1, "booth_1");
         expect(worker?.phase).toBe("selling");
         expect(worker?.x).toBeCloseTo(operator.x);
         expect(worker?.z).toBeCloseTo(operator.z);
@@ -202,9 +202,15 @@ describe("salesperson", () => {
         hireWorker(game, "salesperson_1");
         // Logs are loaded at the log crib, fish at the basket.
         const loadedAt = new Set<string>();
-        for (let i = 0; i < 500; i++) {
+        const plaza = MAP_LEVELS[2].plaza;
+        let nearestToSquare = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < 1600; i++) {
             advanceSeconds(game, 0.05);
             const worker = getWorkerEntity(game, "salesperson_1");
+            if (worker && plaza) {
+                const gap = Math.hypot(worker.x - plaza.center.x, worker.z - plaza.center.z);
+                nearestToSquare = Math.min(nearestToSquare, gap - plaza.radius);
+            }
             if (worker?.phase !== "collecting") continue;
             const nearYard =
                 Math.hypot(worker.x - MAP.woodYard.center.x, worker.z - MAP.woodYard.center.z) < 5;
@@ -214,6 +220,8 @@ describe("salesperson", () => {
             if (nearShelter) loadedAt.add("shelter");
         }
         expect([...loadedAt].sort()).toEqual(["shelter", "yard"]);
+        // On the way they go round the village square, never across it.
+        expect(nearestToSquare).toBeGreaterThan(0);
         // Some of each good left the storage for the counter.
         const state = game.store.getState();
         for (const resource of ["fish", "log"] as const) {

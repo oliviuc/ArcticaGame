@@ -2,9 +2,16 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
+import { getMapLevel } from "@/game/features/terrain";
 import type { Group } from "three";
+import { useStore } from "zustand";
 import { BOOTHS, type BoothId } from "@/game/content/buildings";
-import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import {
+    PURCHASE_IDS,
+    purchasePosition,
+    PURCHASES,
+    type PurchaseId,
+} from "@/game/content/purchases";
 import { WORKERS } from "@/game/content/workers";
 import { PayPlate, type PayPlateView } from "@/game/core/render/plates/PayPlate";
 import type { PlateIcon } from "@/game/core/render/plates/plateIcons";
@@ -66,10 +73,11 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
             getCount(state, PLAYER_INVENTORY, def.materials.resource) > 0;
     };
     const plate = def.materials ? MATERIALS_PLATE : PURCHASE_PLATE;
+    const position = purchasePosition(useStore(game.store, getMapLevel), purchase);
     return (
         <PayPlate
-            x={def.position.x}
-            z={def.position.z}
+            x={position.x}
+            z={position.z}
             width={plate.width}
             depth={plate.depth}
             icon={plateIconOf(purchase)}
@@ -84,7 +92,7 @@ function PurchasePlate({ game, purchase }: Pick<SceneProps, "game"> & { purchase
  * of a later map level only once the map has grown).
  */
 function BoothSite({ game, purchase, booth }: SiteProps) {
-    const def = PURCHASES[purchase];
+    const position = purchasePosition(useStore(game.store, getMapLevel), purchase);
     const group = useRef<Group>(null);
     useFrame(() => {
         if (!group.current) return;
@@ -93,7 +101,7 @@ function BoothSite({ game, purchase, booth }: SiteProps) {
             !isBoothBuilt(state, booth) && state.terrain.level >= BOOTHS[booth].level;
     });
     return (
-        <group ref={group} position={[def.position.x, 0, def.position.z]}>
+        <group ref={group} position={[position.x, 0, position.z]}>
             <Prop id="resource-planks" position={[-1.6, 0, -0.6]} rotation-y={0.4} />
             <Prop id="resource-wood" position={[1.7, 0, -0.5]} rotation-y={-0.3} />
             <Prop id="signpost-single" position={[1.9, 0, 0.6]} rotation-y={-0.5} />

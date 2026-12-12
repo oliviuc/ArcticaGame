@@ -1,5 +1,6 @@
 import { BALANCE } from "@/game/content/balance";
-import { CASH_PILE_IDS, CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
+import { CASH_PILE_IDS, cashPilePosition, type CashPileId } from "@/game/content/cashPiles";
+import { getMapLevel } from "@/game/features/terrain";
 import { amountPerStep, isWholeAmount } from "@/game/core/math/amount";
 import { fail, OK, type Result } from "@/game/core/result";
 import { isPlayerWithin } from "@/game/features/player";
@@ -85,9 +86,10 @@ function collectSeconds(amount: number): number {
 }
 
 function pileUnderPlayer(game: Game, state: GameState): CashPileId | null {
+    const level = getMapLevel(state);
     for (const pile of CASH_PILE_IDS) {
         if (getPileCash(state, pile) <= 0) continue;
-        if (isPlayerWithin(game, CASH_PILES[pile].position, BALANCE.cash.collectRadius))
+        if (isPlayerWithin(game, cashPilePosition(level, pile), BALANCE.cash.collectRadius))
             return pile;
     }
     return null;
