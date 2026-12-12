@@ -129,6 +129,9 @@ export type SellerPhase =
     | "collecting"
     | "waitingAtStorage";
 
+export type ChopperPhase =
+    "walkingToRest" | "resting" | "walkingToTree" | "chopping" | "walkingToStorage" | "depositing";
+
 interface WorkerEntityBase extends RouteWalker {
     readonly id: WorkerId;
     /** Seconds accumulated towards the phase's next action (catch, transfer). */
@@ -147,7 +150,14 @@ export interface SellerEntity extends WorkerEntityBase {
     section: StorageSection;
 }
 
-export type WorkerEntity = GathererEntity | SellerEntity;
+export interface ChopperEntity extends WorkerEntityBase {
+    readonly kind: "chopper";
+    phase: ChopperPhase;
+    /** The tree they are walking to or chopping (a forest index), or -1. */
+    tree: number;
+}
+
+export type WorkerEntity = GathererEntity | SellerEntity | ChopperEntity;
 
 export interface StaffWorld {
     /** Hired workers in hiring order. */

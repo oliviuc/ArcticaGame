@@ -42,8 +42,17 @@ export interface GameEvents {
     mapExpanded: { from: MapLevel; level: MapLevel };
     /** An axe hit while chopping a tree (index at the current map level). Feedback only. */
     treeChopHit: { tree: number };
-    /** A tree came down; its logs went into `inventory`. */
-    treeFelled: { tree: number; inventory: InventoryId; amount: number };
+    /**
+     * A tree came down; its logs went into `inventory`. Whoever felled it stood at
+     * (`fromX`, `fromZ`): it falls away from them.
+     */
+    treeFelled: {
+        tree: number;
+        inventory: InventoryId;
+        amount: number;
+        fromX: number;
+        fromZ: number;
+    };
     /** A stump grew back into a tree. */
     treeRegrown: { tree: number };
     /** The sawmill sawed a log into planks. */

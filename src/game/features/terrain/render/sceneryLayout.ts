@@ -231,7 +231,6 @@ export const BOUNDARY_WALLS: { readonly [L in MapLevel]: readonly (readonly Prop
 
 /** Hand-placed decoration inside the settlement (never on paths or pads). */
 export const DECOR: readonly PropPiece[] = [
-    { id: "rocks-small", x: -27.5, z: -4.5, rotation: 1.2 },
     { id: "rocks-small", x: -6.5, z: -9.6, rotation: 2.8 },
     { id: "snow-pile", x: -20.5, z: -6.5, rotation: 0.3 },
     { id: "snow-pile", x: 13.5, z: 1.5, rotation: 1.9 },

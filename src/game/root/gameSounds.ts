@@ -1,6 +1,7 @@
 import { MAP } from "@/game/content/map";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
+import { getForestTrees } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 
@@ -87,6 +88,8 @@ const TUNING = {
     footstepRange: 30,
     /** The saw fades out over this many metres from the sawmill. */
     sawRange: 25,
+    /** Chopping and falling trees (the lumberjacks' too) fade out over this many metres. */
+    treeRange: 30,
     /** Playback rate per foot, so steps alternate a little in pitch. */
     footRate: { left: 0.94, right: 1.04 },
 } as const;
@@ -137,6 +140,10 @@ function closenessToPlayer(game: Game, x: number, z: number, range: number): num
 export function connectGameSounds(game: Game, options: { muted: boolean }): GameSounds {
     const player = createSoundPlayer(SOUNDS);
     player.setMuted(options.muted);
+    const treeCloseness = (tree: number) => {
+        const at = getForestTrees(game)[tree];
+        return at ? closenessToPlayer(game, at.x, at.z, TUNING.treeRange) : 0;
+    };
 
     const subscriptions = [
         game.events.on("resourceGathered", ({ inventory }) =>
@@ -154,11 +161,16 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             if (closeness <= 0) return;
             player.play("personFootstep", { rate: TUNING.footRate[foot], volume: closeness });
         }),
-        game.events.on("treeChopHit", () => player.play("chop")),
+        game.events.on("treeChopHit", ({ tree }) => {
+            const volume = treeCloseness(tree);
+            if (volume > 0) player.play("chop", { volume });
+        }),
         // The fall, and the pop of its logs landing in the bag.
-        game.events.on("treeFelled", ({ inventory }) => {
-            player.play("treeFall");
-            player.play(popFor(isPlayer(inventory)));
+        game.events.on("treeFelled", ({ tree, inventory }) => {
+            const volume = treeCloseness(tree);
+            if (volume <= 0) return;
+            player.play("treeFall", { volume });
+            player.play(popFor(isPlayer(inventory)), { volume });
         }),
         game.events.on("logSawn", () => {
             const { x, z } = MAP.sawmill.center;

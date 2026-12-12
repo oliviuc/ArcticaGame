@@ -48,6 +48,7 @@ White glyphs on the pay plates, drawn from their SVG path data inlined in code (
 | `arrow-up-bold`            | Upgrade badge on plates       | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
 | `home`                     | House upgrade plate           | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |
 | `saw-blade`                | Sawmill construction plate    | Material Design Icons, https://pictogrammers.com/library/mdi/icon/saw-blade/     | Pictogrammers (Templarian) | Apache 2.0 |
+| `axe`                      | Lumberjack hire plates        | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
 
 Kenney's CC0 packs have no fishing, till or shop glyphs, so these come from the two largest free filled-icon sets. Code: `src/game/features/purchases/render/purchaseVisuals.ts` and `src/game/core/render/plateIcons.ts`.
 

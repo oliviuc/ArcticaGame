@@ -55,6 +55,7 @@ const KEEP_ANIMATIONS = new Set([
     "emote-yes",
     "pick-up",
     "attack-melee-right",
+    "sit",
 ]);
 
 /** [pack, model, optional scale override]. The output node is named after the model. */

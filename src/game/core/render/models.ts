@@ -24,7 +24,8 @@ export type CharacterAnimation =
     | "holding-right"
     | "emote-yes"
     | "pick-up"
-    | "attack-melee-right";
+    | "attack-melee-right"
+    | "sit";
 
 /** Draco is not used; meshopt is decoded in JS without extra downloads. */
 const USE_DRACO = false;

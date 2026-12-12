@@ -30,6 +30,7 @@ const NARROW_STACK_MAX = 10;
 const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId>> = {
     fisherman: "fisher",
     salesperson: "clerk",
+    lumberjack: "shopperB",
 };
 
 function animationFor(entity: WorkerEntity): CharacterAnimation {
@@ -37,6 +38,10 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
     switch (entity.phase) {
         case "gathering":
             return "holding-right";
+        case "chopping":
+            return "attack-melee-right";
+        case "resting":
+            return "sit"; // on their seat log by the camp fire
         case "depositing":
         case "collecting":
         case "restocking":

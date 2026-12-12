@@ -246,14 +246,14 @@ function FallingTree({
     );
 }
 
-/** Trees the player fells, toppling over where they stood. */
+/** Felled trees (by the player or a lumberjack), toppling away from whoever felled them. */
 function FallingTrees({ game, level }: { game: Game; level: MapLevel }) {
     const falls = useRef<Fall[]>(
         Array.from({ length: FALL_SLOTS }, () => ({ tree: -1, startedAt: 0, heading: 0 })),
     );
     useEffect(
         () =>
-            game.events.on("treeFelled", ({ tree }) => {
+            game.events.on("treeFelled", ({ tree, fromX, fromZ }) => {
                 const piece = FOREST_TREES[level][tree];
                 if (!piece) return;
                 let slot = falls.current[0];
@@ -261,10 +261,9 @@ function FallingTrees({ game, level }: { game: Game; level: MapLevel }) {
                     if (slot && fall.startedAt < slot.startedAt) slot = fall;
                 }
                 if (!slot) return;
-                const { x, z } = game.world.player;
                 slot.tree = tree;
                 slot.startedAt = nowSeconds();
-                slot.heading = Math.atan2(piece.x - x, piece.z - z);
+                slot.heading = Math.atan2(piece.x - fromX, piece.z - fromZ);
             }),
         [game, level],
     );

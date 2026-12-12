@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CASH_PILES } from "@/game/content/cashPiles";
+import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
@@ -132,6 +133,25 @@ describe("persistence", () => {
         expect(state.inventories["sawmill:planks"].items.plank).toBe(8);
         // The mill is solid again.
         expect(restored.world.terrain.obstacles.length).toBe(game.world.terrain.obstacles.length);
+    });
+
+    it("brings a hired lumberjack back at its rest spot in the camp, with the logs it carried", () => {
+        const game = createGame();
+        reachLevel2(game);
+        earnMoney(game, PURCHASES.sawmill.cost + PURCHASES.lumberjack_1.cost);
+        addResource(game, "site:sawmill", "log", PURCHASES.sawmill.materials?.amount ?? 0);
+        payTowardsPurchase(game, "sawmill", PURCHASES.sawmill.cost);
+        expect(payTowardsPurchase(game, "lumberjack_1", PURCHASES.lumberjack_1.cost)).toEqual({
+            ok: true,
+        });
+        addResource(game, "worker:lumberjack_1", "log", 4);
+
+        const restored = roundTrip(createSave(game.store.getState()));
+        const state = restored.store.getState();
+        expect(state.staff.hired).toContain("lumberjack_1");
+        expect(state.inventories["worker:lumberjack_1"]?.items.log).toBe(4);
+        const worker = restored.world.staff.workers.find((w) => w.id === "lumberjack_1");
+        expect(worker).toMatchObject({ kind: "chopper", ...MAP.lumberCamp.restSpots[0] });
     });
 
     it("builds the sawmill whose money and logs are all in, and drops goods a level doesn't keep", () => {

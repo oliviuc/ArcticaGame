@@ -21,3 +21,4 @@ export {
     type FellFailure,
 } from "./forestState";
 export type { Tree } from "./forest";
+export { getGateFrames, type GateFrame } from "./mapShapes";

@@ -51,7 +51,15 @@ describe("chopping", () => {
         expect(logs(game)).toBe(logsPerTree);
         expect(isTreeStanding(game, tree)).toBe(false);
         expect(hits).toEqual([tree, tree]);
-        expect(felled).toEqual([{ tree, inventory: "player", amount: logsPerTree }]);
+        expect(felled).toEqual([
+            {
+                tree,
+                inventory: "player",
+                amount: logsPerTree,
+                fromX: game.world.player.x,
+                fromZ: game.world.player.z,
+            },
+        ]);
     });
 
     it("chops while the player walks into the tree, but not while walking past", () => {

@@ -88,16 +88,13 @@ export function upgradeStorage(game: Game, level: MapLevel): Result<CapacityFail
 
 /** Where a worker of the given kind stands to unload or load at a part of the storage. */
 export function getStorageSlot(
-    kind: "gatherer" | "seller",
+    kind: "gatherer" | "seller" | "chopper",
     index: number,
     section: StorageSection = "shelter",
 ): Point {
-    const slots =
-        section === "yard"
-            ? MAP.woodYard.sellerSlots
-            : kind === "gatherer"
-              ? MAP.storage.gathererSlots
-              : MAP.storage.sellerSlots;
+    const yardSlots = kind === "chopper" ? MAP.woodYard.chopperSlots : MAP.woodYard.sellerSlots;
+    const shelterSlots = kind === "gatherer" ? MAP.storage.gathererSlots : MAP.storage.sellerSlots;
+    const slots = section === "yard" ? yardSlots : shelterSlots;
     return slots[index] ?? getStorageSectionCenter(section);
 }
 

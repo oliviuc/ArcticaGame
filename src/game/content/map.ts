@@ -143,6 +143,23 @@ export const MAP = {
         piles: { log: onWoodYard(-1.8, 0), plank: onWoodYard(1.8, 0) },
         /** Where each salesperson stands to load wood (east side, towards the market). */
         sellerSlots: [onWoodYard(4.2, -0.9), onWoodYard(4.2, 0), onWoodYard(4.2, 0.9)],
+        /** Where each lumberjack stands to unload logs: at the front, either side of the drop pad. */
+        chopperSlots: [onWoodYard(-1.25, 2.45), onWoodYard(1.25, 2.45)],
+    },
+
+    /**
+     * The lumberjacks' camp (map level 2), west of the sawmill on the way to the west gate: a
+     * campfire with a seat log either side (diagonally, so their status labels don't overlap),
+     * where they sit while the wood yard is full (one rest spot on each log, facing the fire). Their hiring plate stands at the sawmill's front
+     * west corner, in line with its plates. Visual only: nothing here is solid.
+     */
+    lumberCamp: {
+        center: { x: -29.9, z: -4.5 },
+        restSpots: [
+            { x: -31.15, z: -5.3 },
+            { x: -28.65, z: -3.7 },
+        ],
+        hirePad: { x: -26.8, z: -4.4 },
     },
 
     market: {
@@ -179,6 +196,13 @@ export const MAP = {
 export const ROUTES = {
     doorToPond: [{ x: 2.45, z: 0.6 }],
     doorToMarket: [{ x: 2.45, z: 1.8 }],
+    /** Past the south of the storage and north of the pond, out west to the lumber camp. */
+    doorToCamp: [
+        { x: 2.45, z: -1.2 },
+        { x: -6.5, z: -0.5 },
+        { x: -13.5, z: -0.3 },
+        { x: -21, z: -1.5 },
+    ],
 } as const satisfies Record<string, readonly Point[]>;
 
 export type RouteId = keyof typeof ROUTES;

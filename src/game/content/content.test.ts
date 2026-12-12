@@ -17,10 +17,10 @@ describe("level 1 content", () => {
     it("costs $1,250 in total to complete, i.e. 250 fish", () => {
         // Upgrades (of workers and of the house) are not needed to complete it.
         const completesLevel = (id: PurchaseId) => {
-            const { kind } = PURCHASES[id].effect;
-            if (kind === "hire") return true;
-            // A counter of a later map level is an extra, not part of level 1.
-            return kind === "build" && BOOTHS[PURCHASES[id].effect.booth].level === 1;
+            const { effect } = PURCHASES[id];
+            // Counters and staff of a later map level are extras, not part of level 1.
+            if (effect.kind === "hire") return WORKERS[effect.worker].level === 1;
+            return effect.kind === "build" && BOOTHS[effect.booth].level === 1;
         };
         const total = PURCHASE_IDS.filter(completesLevel).reduce(
             (sum, id) => sum + PURCHASES[id].cost,
@@ -148,8 +148,10 @@ describe("level 1 content", () => {
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
         for (const id of PURCHASE_IDS) {
-            // A building bought at level 2 is checked against that level's settlement below.
-            if (PURCHASES[id].effect.kind === "construct") continue;
+            // Buildings and staff bought at level 2 are checked against that level's settlement below.
+            const { effect } = PURCHASES[id];
+            if (effect.kind === "construct") continue;
+            if (effect.kind === "hire" && WORKERS[effect.worker].level !== 1) continue;
             const { x, z } = PURCHASES[id].position;
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
@@ -385,5 +387,35 @@ describe("level 2 content", () => {
         expect(sawmill.center.x + sawmill.halfWidth + 1).toBeLessThan(
             house.center.x - house.halfWidth,
         );
+    });
+
+    it("hires at most two lumberjacks after the sawmill, each with its own rest spot and yard slot", () => {
+        const lumberjacks = WORKER_IDS.flatMap((id) => {
+            const def = WORKERS[id];
+            return def.type === "lumberjack" ? [def] : [];
+        });
+        expect(lumberjacks).toHaveLength(2);
+        for (const def of lumberjacks) {
+            expect(def.level).toBe(2);
+            expect(MAP.lumberCamp.restSpots[def.restSpot]).toBeDefined();
+            expect(MAP.woodYard.chopperSlots[def.storageSlot]).toBeDefined();
+        }
+        expect(new Set(lumberjacks.map((def) => def.restSpot)).size).toBe(2);
+        expect(new Set(lumberjacks.map((def) => def.storageSlot)).size).toBe(2);
+        expect(PURCHASES.lumberjack_1.requires).toContainEqual({ purchase: "sawmill" });
+    });
+
+    it("keeps the lumber camp and its hire pad inside the level 2 settlement, clear of the sawmill", () => {
+        const { lumberCamp, sawmill } = MAP;
+        const settlement = createConvexPolygon(superellipseOutline(MAP_LEVELS[2].settlement, 160));
+        for (const point of [lumberCamp.center, lumberCamp.hirePad, ...lumberCamp.restSpots]) {
+            expect(signedDistance(settlement, point.x, point.z)).toBeLessThan(-1);
+        }
+        for (const point of [lumberCamp.center, lumberCamp.hirePad]) {
+            const { x, z } = toBuildingFrame(point, sawmill.center, sawmill.angle);
+            const outside =
+                Math.abs(x) > sawmill.halfWidth + 1 || Math.abs(z) > sawmill.halfDepth + 1;
+            expect(outside).toBe(true);
+        }
     });
 });

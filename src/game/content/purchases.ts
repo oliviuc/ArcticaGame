@@ -148,6 +148,24 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_3_level_2" }],
         effect: { kind: "upgrade", worker: "fisherman_3", level: 3 },
     },
+    /*
+     * Lumberjacks are hired on one plate beside the sawmill's west end (MAP.lumberCamp), once
+     * the sawmill stands; the second takes it over once the first is hired.
+     */
+    lumberjack_1: {
+        cost: 300,
+        position: MAP.lumberCamp.hirePad,
+        radius: 1,
+        requires: [{ purchase: "sawmill" }],
+        effect: { kind: "hire", worker: "lumberjack_1" },
+    },
+    lumberjack_2: {
+        cost: 500,
+        position: MAP.lumberCamp.hirePad,
+        radius: 1,
+        requires: [{ purchase: "lumberjack_1" }],
+        effect: { kind: "hire", worker: "lumberjack_2" },
+    },
     /** Beside the hut's west wall. Offered as soon as the tutorial ends (first fisherman hired). */
     house_level_2: {
         cost: 2000,

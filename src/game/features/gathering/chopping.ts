@@ -1,8 +1,10 @@
 import { BALANCE } from "@/game/content/balance";
+import type { Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpace } from "@/game/features/inventory";
 import { isPlayerHeldInPlace, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
 import { fellTree, findNearestStandingTree, getForestTrees } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
+import type { InventoryId } from "@/game/state/gameState";
 
 const { chopSeconds, chopHits, logsPerTree, chopReach } = BALANCE.forest;
 
@@ -11,6 +13,37 @@ function treeInReach(game: Game): number {
     if (!isPlayerHeldInPlace(game)) return -1;
     const { x, z } = game.world.player;
     return findNearestStandingTree(game, x, z, BALANCE.player.radius + chopReach);
+}
+
+/**
+ * One step of chopping standing `tree` for `seconds` in all (`chopHits` axe hits), by whoever
+ * stands at `from` and keeps the logs in `inventory`. Shared by the player and the lumberjacks.
+ * Returns the progress so far, or -1 once the tree has fallen and its logs (as many as fit)
+ * went into `inventory`. With no room for a single log it never falls.
+ */
+export function stepChopping(
+    game: Game,
+    tree: number,
+    inventory: InventoryId,
+    progress: number,
+    dt: number,
+    seconds: number,
+    from: Point,
+): number {
+    const hitSeconds = seconds / chopHits;
+    const after = progress + dt;
+    if (after < seconds) {
+        // One axe hit each time progress crosses a hit mark; the last one fells the tree.
+        if (Math.floor(after / hitSeconds) > Math.floor(progress / hitSeconds)) {
+            game.events.emit("treeChopHit", { tree });
+        }
+        return after;
+    }
+    const logs = Math.min(logsPerTree, getFreeSpace(game.store.getState(), inventory));
+    if (logs <= 0 || !addResource(game, inventory, "log", logs).ok) return progress;
+    fellTree(game, tree);
+    game.events.emit("treeFelled", { tree, inventory, amount: logs, fromX: from.x, fromZ: from.z });
+    return -1;
 }
 
 /**
@@ -41,21 +74,20 @@ export function playerChoppingSystem(game: Game, dt: number): void {
     }
     state.playerBlockedFull = false;
     markPlayerWorkingAt(game, "chopping", target);
-    const hitSeconds = chopSeconds / chopHits;
-    const before = state.chopProgress;
-    const after = before + dt;
-    if (after < chopSeconds) {
-        // One axe hit each time progress crosses a hit mark; the last one fells the tree.
-        if (Math.floor(after / hitSeconds) > Math.floor(before / hitSeconds)) {
-            game.events.emit("treeChopHit", { tree });
-        }
-        state.chopProgress = after;
+    const { player } = game.world;
+    const progress = stepChopping(
+        game,
+        tree,
+        PLAYER_INVENTORY,
+        state.chopProgress,
+        dt,
+        chopSeconds,
+        player,
+    );
+    if (progress >= 0) {
+        state.chopProgress = progress;
         return;
     }
-    const logs = Math.min(logsPerTree, free);
-    if (!addResource(game, PLAYER_INVENTORY, "log", logs).ok) return;
-    fellTree(game, tree);
-    game.events.emit("treeFelled", { tree, inventory: PLAYER_INVENTORY, amount: logs });
     state.choppingTree = -1;
     state.chopProgress = 0;
 }

@@ -10,4 +10,9 @@ export {
     stepGathering,
 } from "./gathering";
 export type { GatherStepResult } from "./gathering";
-export { getPlayerChoppingTree, getPlayerChopProgress, playerChoppingSystem } from "./chopping";
+export {
+    getPlayerChoppingTree,
+    getPlayerChopProgress,
+    playerChoppingSystem,
+    stepChopping,
+} from "./chopping";
