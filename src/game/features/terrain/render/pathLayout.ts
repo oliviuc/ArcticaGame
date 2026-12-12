@@ -1,5 +1,5 @@
 import { BOOTHS } from "@/game/content/buildings";
-import type { MapLevel } from "@/game/content/mapLevels";
+import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 
@@ -9,7 +9,7 @@ export interface PathDef {
     readonly width: number;
 }
 
-const { customerRoad, gate, houseDoor, market, storage } = MAP;
+const { customerRoad, gate, market, storage } = MAP;
 const lanesZ = (customerRoad.enterLaneZ + customerRoad.exitLaneZ) / 2;
 /** Behind the market stall, clear of its operators' spots. */
 const marketWalkZ = 7.5;
@@ -24,6 +24,7 @@ const WIDTH = 1.9;
  */
 export function pathsFor(level: MapLevel): readonly PathDef[] {
     const booths = Object.values(BOOTHS).filter((booth) => booth.level <= level);
+    const { door } = MAP_LEVELS[level].house;
     const lastX = Math.max(...booths.map((booth) => booth.position.x));
     return [
         // Behind the market, from the docks' shore to where the house door's path joins it.
@@ -39,8 +40,8 @@ export function pathsFor(level: MapLevel): readonly PathDef[] {
         // The house door down to it.
         {
             points: [
-                { x: houseDoor.x, z: houseDoor.z + 0.4 },
-                { x: houseDoor.x - 0.2, z: 1.8 },
+                { x: door.x, z: door.z + 0.4 },
+                { x: door.x - 0.2, z: 1.8 },
                 { x: 1.4, z: 3.8 },
                 { x: 0.9, z: marketWalkZ },
             ],

@@ -27,6 +27,8 @@ interface HouseDesign {
     readonly gables: readonly Gable[];
     /** The boards in front of the door. */
     readonly porch: PropPiece;
+    /** Dressing around it (x, z in metres from the house's centre). */
+    readonly extras: readonly PropPiece[];
 }
 
 /**
@@ -57,9 +59,13 @@ const HUT: HouseDesign = {
         [0.5, 0, Math.PI, true],
     ],
     porch: { id: "floor-old", x: 0.5 * TILE, z: 0.75 * TILE, scale: [0.8, 1, 0.5] },
+    extras: [],
 };
 
-/** Level 2: a 2 x 2 tile log cabin with windows, a chimney and a snowy porch. */
+/**
+ * Level 2: a 2 x 2 tile log cabin with windows, a chimney and a snowy porch, dressed like a home:
+ * a lantern either side of the door, a bench under the window, and a barrel and a crate by the west wall.
+ */
 const CABIN: HouseDesign = {
     walls: [
         ["cabin-doorway", 0.5, 0.5, 0],
@@ -88,6 +94,14 @@ const CABIN: HouseDesign = {
         [0.5, -0.5, Math.PI, true],
     ],
     porch: { id: "floor-wood-snow", x: 0.5 * TILE, z: 1.2 * TILE, scale: [1, 1, 0.6] },
+    extras: [
+        { id: "lantern", x: 0.15, z: 3.5 },
+        { id: "lantern", x: 2.35, z: 3.5 },
+        { id: "bench", x: -1.25, z: 3.15, rotation: Math.PI },
+        { id: "barrel", x: -3.3, z: 1.7 },
+        { id: "box", x: -3.4, z: 0.7, rotation: 0.4 },
+        { id: "snow-pile", x: 3.6, z: 3.3, rotation: 0.6 },
+    ],
 };
 
 const DESIGNS: { readonly [L in MapLevel]: HouseDesign } = { 1: HUT, 2: CABIN };
@@ -110,6 +124,11 @@ function buildHouse(level: MapLevel): PropPiece[] {
         })),
         ...design.roof.map((piece) => at(piece, TILE)),
         { ...design.porch, x: center.x + design.porch.x, z: center.z + design.porch.z },
+        ...design.extras.map((piece) => ({
+            ...piece,
+            x: center.x + piece.x,
+            z: center.z + piece.z,
+        })),
     ];
 }
 

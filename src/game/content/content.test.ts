@@ -226,20 +226,20 @@ describe("map levels", () => {
     });
 
     it("grows the house backwards from its door, clear of pads and storage", () => {
-        const { houseDoor, storage } = MAP;
+        const { storage } = MAP;
         const reach = BALANCE.player.radius;
         for (const level of MAP_LEVEL_IDS) {
-            const { center, halfWidth, halfDepth } = MAP_LEVELS[level].house;
+            const { center, door, halfWidth, halfDepth } = MAP_LEVELS[level].house;
             const box = {
                 minX: center.x - halfWidth,
                 maxX: center.x + halfWidth,
                 minZ: center.z - halfDepth,
                 maxZ: center.z + halfDepth,
             };
-            // The door is just in front of the house, the same at every level.
-            expect(houseDoor.z - box.maxZ).toBeGreaterThan(0);
-            expect(houseDoor.z - box.maxZ).toBeLessThan(reach + 0.1);
-            expect(Math.abs(houseDoor.x - center.x)).toBeLessThan(halfWidth);
+            // The door is just in front of the house, at every level, under its front.
+            expect(door.z - box.maxZ).toBeGreaterThan(0);
+            expect(door.z - box.maxZ).toBeLessThan(reach + 0.1);
+            expect(Math.abs(door.x - center.x)).toBeLessThan(halfWidth);
             for (const id of PURCHASE_IDS) {
                 const { x, z } = PURCHASES[id].position;
                 expect(isInside(box, x, z, PURCHASES[id].radius)).toBe(false);

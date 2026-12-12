@@ -1,6 +1,7 @@
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { BALANCE } from "@/game/content/balance";
-import { MAP, ROUTES } from "@/game/content/map";
+import { ROUTES } from "@/game/content/map";
+import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
 import {
     beginStep,
@@ -37,7 +38,7 @@ function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const def = WORKERS[worker];
     const kind = WORKER_TYPES[def.type].kind;
     const workplace = workplaceOf(worker);
-    const start = arriving ? MAP.houseDoor : workplace;
+    const start = arriving ? MAP_LEVELS[game.store.getState().terrain.level].house.door : workplace;
     const walker = createRouteWalker(start.x, start.z, 0);
     const entity: WorkerEntity =
         kind === "gatherer"

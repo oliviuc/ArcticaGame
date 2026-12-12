@@ -43,9 +43,13 @@ export interface MapLevelDef {
     readonly world: Rect;
     /** Openings in the fence. Each is MAP.gate.halfWidth either side of its middle. */
     readonly gates: readonly GateSide[];
-    /** The house, a solid box; its front (+z) is always at the door (MAP.houseDoor). */
+    /**
+     * The house, a solid box. Its front (+z) is at the door: new employees walk out of `door`,
+     * just in front of it, and its paths start there.
+     */
     readonly house: {
         readonly center: Point;
+        readonly door: Point;
         readonly halfWidth: number;
         readonly halfDepth: number;
     };
@@ -81,7 +85,12 @@ export const MAP_LEVELS = {
         },
         gates: ["south"],
         // One tile deep: a 5 x 2.5 m hut, its front where the cabin's will be.
-        house: { center: { x: 1.2, z: -2.55 }, halfWidth: 2.6, halfDepth: 1.35 },
+        house: {
+            center: { x: 1.2, z: -2.55 },
+            door: { x: 2.45, z: -0.8 },
+            halfWidth: 2.6,
+            halfDepth: 1.35,
+        },
         forest: null,
         goods: ["fish"],
     },
@@ -94,8 +103,14 @@ export const MAP_LEVELS = {
         },
         world: { minX: -56, maxX: 42, minZ: -44, maxZ: 18.5 },
         gates: ["south", "west", "north", "east"],
-        // Two tiles deep: the 5 x 5 m log cabin.
-        house: { center: { x: 1.2, z: -3.8 }, halfWidth: 2.6, halfDepth: 2.6 },
+        // Two tiles deep: the 5 x 5 m log cabin, set back north of the hut's front by 1.6 m,
+        // with a deck and a few steps to its door.
+        house: {
+            center: { x: 1.2, z: -5.4 },
+            door: { x: 2.45, z: -2.4 },
+            halfWidth: 2.6,
+            halfDepth: 2.6,
+        },
         forest: {
             seed: 20261211,
             spacing: 3.6,

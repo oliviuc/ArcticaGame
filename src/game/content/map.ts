@@ -57,8 +57,6 @@ export const MAP = {
     },
     /** In front of the house door. */
     playerSpawn: { x: 2.45, z: 0.3 },
-    /** New employees walk out of this door (the house's footprint grows backwards from it). */
-    houseDoor: { x: 2.45, z: -0.8 },
 
     pond: {
         /** Height of the open water, below the snow inside a short ice wall (visual only). */
@@ -177,10 +175,10 @@ export const MAP = {
     },
 } as const;
 
-/** Arrival routes for new employees, from the house door to their workplace. */
+/** Arrival routes for new employees: the waypoints after the house door (mapLevels.ts) on their way to their workplace. */
 export const ROUTES = {
-    doorToPond: [MAP.houseDoor, { x: 2.45, z: 0.6 }],
-    doorToMarket: [MAP.houseDoor, { x: 2.45, z: 1.8 }],
+    doorToPond: [{ x: 2.45, z: 0.6 }],
+    doorToMarket: [{ x: 2.45, z: 1.8 }],
 } as const satisfies Record<string, readonly Point[]>;
 
 export type RouteId = keyof typeof ROUTES;

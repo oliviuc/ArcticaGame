@@ -48,7 +48,7 @@ describe("map reveal", () => {
         const clock = createRevealClock();
         expect(clock.elapsed).toBe(REVEAL_IDLE);
         startReveal(clock, 2);
-        expect(clock).toEqual({ elapsed: 0, originX: 1.2, originZ: -3.8 });
+        expect(clock).toEqual({ elapsed: 0, originX: 1.2, originZ: -5.4 });
         expect(advanceReveal(clock, 1, 2)).toBe(true);
         expect(advanceReveal(clock, 1.5, 2)).toBe(false);
         expect(clock.elapsed).toBe(REVEAL_IDLE);

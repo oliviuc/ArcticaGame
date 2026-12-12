@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAP } from "@/game/content/map";
+import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
@@ -21,6 +22,15 @@ describe("fisherman", () => {
         expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(5);
         advanceSeconds(game, 60);
         expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(15);
+    });
+
+    it("walks out of the door of the house the map has at that level", () => {
+        const game = createGame();
+        hireWorker(game, "fisherman_1");
+        expect(getWorkerEntity(game, "fisherman_1")).toMatchObject(MAP_LEVELS[1].house.door);
+        reachLevel2(game);
+        hireWorker(game, "fisherman_2");
+        expect(getWorkerEntity(game, "fisherman_2")).toMatchObject(MAP_LEVELS[2].house.door);
     });
 
     it("keeps its fish and waits while storage is full, then resumes", () => {
