@@ -6,7 +6,7 @@ import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/Animat
 import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation } from "@/game/core/render/models";
 import { CarriedStack } from "@/game/core/render/CarriedStack";
-import { HeldAxe } from "@/game/core/render/HeldAxe";
+import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/HeldAxe";
 import { BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
 import { isPlayerBlockedFull } from "@/game/features/gathering";
@@ -61,6 +61,7 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
             model="soldier"
             pose={pose}
             loopSeconds={LOOP_SECONDS}
+            loopStart={CHOP_SWING_START}
             rightHand={<HeldAxe />}
         >
             <CarriedStack

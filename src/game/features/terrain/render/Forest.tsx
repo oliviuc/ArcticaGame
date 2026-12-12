@@ -7,12 +7,13 @@ import type { MapLevel } from "@/game/content/mapLevels";
 import { MergedProps, type PropPiece } from "@/game/core/render/MergedProps";
 import { Prop } from "@/game/core/render/Prop";
 import { createTransformScratch } from "@/game/core/render/transformScratch";
-import { hashNoise } from "@/game/core/random/hashNoise";
 import type { Game } from "@/game/state/game";
 import { getForestTrees, getForestVersion, isTreeStanding } from "../forestState";
-import { MAP_SHAPES } from "../mapShapes";
-
-const TREE_MODELS = ["tree-snow-a", "tree-snow-b", "tree-snow-c"] as const;
+import { FALL, FOREST_TREES, TREE_MODELS, treeHash } from "./forestPieces";
+import { ForestFx } from "./ForestFx";
+import { LooseTreeViews } from "./LooseTreeViews";
+import { createLooseTrees, isTreeLoose, nowSeconds, type LooseTrees } from "./looseTrees";
+import { Saplings } from "./Saplings";
 
 /**
  * Trees are merged in squares this big: each square is culled off screen on its own, and has
@@ -20,27 +21,6 @@ const TREE_MODELS = ["tree-snow-a", "tree-snow-b", "tree-snow-c"] as const;
  * only its square.
  */
 const CHUNK_SIZE = 16;
-
-function hash(n: number): number {
-    return hashNoise(n, 41.3, 289.1);
-}
-
-/** The level's trees (mapShapes.ts) as props, by tree index. */
-function forestTrees(level: MapLevel): PropPiece[] {
-    return MAP_SHAPES[level].trees.map((tree, i): PropPiece => ({
-        id: TREE_MODELS[Math.floor(hash(i) * TREE_MODELS.length)] ?? TREE_MODELS[0],
-        x: tree.x,
-        z: tree.z,
-        rotation: hash(i + 0.5) * Math.PI * 2,
-        scale: tree.size,
-    }));
-}
-
-/** Every tree of each level (for the reveal, which pops them up one by one, and falling trees). */
-export const FOREST_TREES: { readonly [L in MapLevel]: readonly PropPiece[] } = {
-    1: forestTrees(1),
-    2: forestTrees(2),
-};
 
 /** One square of trees, by tree index. */
 type Chunk = readonly number[];
@@ -61,27 +41,42 @@ const FOREST_CHUNKS: { readonly [L in MapLevel]: readonly Chunk[] } = {
     2: chunkTrees(2),
 };
 
-/** The square's standing trees, as a key that changes only when one of them falls or regrows. */
-function standingKey(game: Game, chunk: Chunk): string {
+/**
+ * The square's still standing trees (not felled, not drawn loose), as a key that changes only
+ * when one of them falls, grows back, or comes loose to move.
+ */
+function standingKey(game: Game, loose: LooseTrees, chunk: Chunk): string {
     let key = "";
-    for (const tree of chunk) key += isTreeStanding(game, tree) ? "1" : "0";
+    for (const tree of chunk) {
+        key += isTreeStanding(game, tree) && !isTreeLoose(loose, tree) ? "1" : "0";
+    }
     return key;
 }
 
-/** A square of standing trees, re-merged when one of its trees falls or grows back. */
-function ForestChunk({ game, level, chunk }: { game: Game; level: MapLevel; chunk: Chunk }) {
-    const [standing, setStanding] = useState(() => standingKey(game, chunk));
+interface ForestChunkProps {
+    readonly game: Game;
+    readonly level: MapLevel;
+    readonly chunk: Chunk;
+    readonly loose: LooseTrees;
+}
+
+/** A square of standing trees, re-merged when one of its trees falls, regrows or moves. */
+function ForestChunk({ game, level, chunk, loose }: ForestChunkProps) {
+    const [standing, setStanding] = useState(() => standingKey(game, loose, chunk));
     useEffect(() => {
-        const update = ({ tree }: { tree: number }) => {
-            if (chunk.includes(tree)) setStanding(standingKey(game, chunk));
+        const update = () => setStanding(standingKey(game, loose, chunk));
+        const onTree = ({ tree }: { tree: number }) => {
+            if (chunk.includes(tree)) update();
         };
-        const offFelled = game.events.on("treeFelled", update);
-        const offRegrown = game.events.on("treeRegrown", update);
+        const offFelled = game.events.on("treeFelled", onTree);
+        const offRegrown = game.events.on("treeRegrown", onTree);
+        loose.listeners.add(update);
         return () => {
             offFelled();
             offRegrown();
+            loose.listeners.delete(update);
         };
-    }, [game, chunk]);
+    }, [game, chunk, loose]);
     const pieces = useMemo(() => {
         const trees = FOREST_TREES[level];
         const kept: PropPiece[] = [];
@@ -136,7 +131,7 @@ function Stumps({ game }: { game: Game }) {
             if (!tree || isTreeStanding(game, i)) continue;
             const size = tree.size;
             scratch.position.set(tree.x, 0, tree.z);
-            scratch.euler.set(0, hash(i + 0.5) * Math.PI * 2, 0);
+            scratch.euler.set(0, treeHash(i + 0.5) * Math.PI * 2, 0);
             scratch.quaternion.setFromEuler(scratch.euler);
             scratch.scale.set(STUMP.radius * size, STUMP.height * size, STUMP.radius * size);
             scratch.matrix.compose(scratch.position, scratch.quaternion, scratch.scale);
@@ -166,13 +161,7 @@ function Stumps({ game }: { game: Game }) {
     );
 }
 
-/** A felled tree topples away from the player, then sinks into the snow. */
-const FALL = {
-    seconds: 0.65,
-    angle: Math.PI / 2 - 0.08,
-    sinkSeconds: 0.45,
-    sinkDepth: 1.2,
-} as const;
+const FALL_TOTAL = FALL.seconds + FALL.bounceSeconds + FALL.restSeconds + FALL.sinkSeconds;
 /** Trees falling at once; a new fall takes over the oldest. */
 const FALL_SLOTS = 3;
 
@@ -183,8 +172,6 @@ interface Fall {
     /** Heading the tree falls towards (away from the player). */
     heading: number;
 }
-
-const nowSeconds = () => performance.now() / 1000;
 
 /** One falling tree (`falls[index]`): the felled tree's own model, tipped over, then sunk away. */
 function FallingTree({
@@ -206,7 +193,7 @@ function FallingTree({
         const fall = falls.current[index];
         if (!y || !t || !fall) return;
         const age = nowSeconds() - fall.startedAt;
-        y.visible = fall.tree >= 0 && age < FALL.seconds + FALL.sinkSeconds;
+        y.visible = fall.tree >= 0 && age < FALL_TOTAL;
         if (!y.visible) return;
         const piece = FOREST_TREES[level][fall.tree];
         if (!piece) return;
@@ -222,11 +209,17 @@ function FallingTree({
             }
         }
         const falling = Math.min(age / FALL.seconds, 1);
-        const sinking = Math.max(age - FALL.seconds, 0) / FALL.sinkSeconds;
+        const landed = age - FALL.seconds;
+        const bounce =
+            landed > 0 && landed < FALL.bounceSeconds
+                ? Math.sin((landed / FALL.bounceSeconds) * Math.PI) * FALL.bounce
+                : 0;
+        const sinkFrom = FALL.seconds + FALL.bounceSeconds + FALL.restSeconds;
+        const sinking = Math.max(age - sinkFrom, 0) / FALL.sinkSeconds;
         y.position.set(piece.x, -FALL.sinkDepth * sinking * sinking, piece.z);
         y.rotation.y = fall.heading;
-        // Slow to start, then crashing down: the angle grows with the square of time.
-        t.rotation.x = FALL.angle * falling * falling;
+        // Slow to start, creaking, then crashing down: the angle grows with the cube of time.
+        t.rotation.x = FALL.angle * falling * falling * falling - bounce;
     });
     return (
         <group ref={yaw} visible={false}>
@@ -282,13 +275,23 @@ function FallingTrees({ game, level }: { game: Game; level: MapLevel }) {
  */
 export function Forest({ game, level }: { game: Game; level: MapLevel }) {
     const chunks = FOREST_CHUNKS[level];
+    const loose = useMemo(() => createLooseTrees(), []);
     return (
         <group>
             {chunks.map((chunk, i) => (
-                <ForestChunk key={`${level}-${i}`} game={game} level={level} chunk={chunk} />
+                <ForestChunk
+                    key={`${level}-${i}`}
+                    game={game}
+                    level={level}
+                    chunk={chunk}
+                    loose={loose}
+                />
             ))}
+            <LooseTreeViews game={game} level={level} loose={loose} />
             <Stumps game={game} />
+            <Saplings game={game} level={level} />
             <FallingTrees game={game} level={level} />
+            <ForestFx game={game} level={level} />
         </group>
     );
 }

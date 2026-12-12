@@ -9,7 +9,6 @@ import { ServeRings } from "@/game/features/customers/render/ServeRings";
 import { CashFx } from "@/game/features/economy/render/CashFx";
 import { CashPiles } from "@/game/features/economy/render/CashPiles";
 import { MoneyPopups } from "@/game/features/economy/render/MoneyPopups";
-import { ChopChips } from "@/game/features/gathering/render/ChopChips";
 import { FishingSpots } from "@/game/features/gathering/render/FishingSpots";
 import { TreeRings } from "@/game/features/gathering/render/TreeRings";
 import { TransferFx } from "@/game/features/inventory/render/TransferFx";
@@ -91,7 +90,6 @@ export function GameCanvas({ runtime, paused, onContextLost }: GameCanvasProps) 
                 <Terrain game={game} />
                 <FishingSpots game={game} clock={clock} />
                 <TreeRings game={game} clock={clock} />
-                <ChopChips game={game} clock={clock} />
                 <StorageYard game={game} clock={clock} />
                 <Sawmill game={game} clock={clock} />
                 <LumberCamp game={game} clock={clock} />

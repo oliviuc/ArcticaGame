@@ -15,7 +15,7 @@ import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/Animat
 import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models";
 import { CarriedStack } from "@/game/core/render/CarriedStack";
-import { HeldAxe } from "@/game/core/render/HeldAxe";
+import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/HeldAxe";
 import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
@@ -95,6 +95,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
             model={WORKER_MODELS[def.type]}
             pose={pose}
             loopSeconds={chopper ? CHOPPER_LOOP_SECONDS : undefined}
+            loopStart={chopper ? CHOP_SWING_START : undefined}
             rightHand={chopper ? <HeldAxe /> : undefined}
         >
             <CarriedStack

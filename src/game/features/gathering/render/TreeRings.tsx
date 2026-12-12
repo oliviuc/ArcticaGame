@@ -20,6 +20,41 @@ import { createTreeRingMaterial, RING_PROGRESS_ATTRIBUTE } from "./treeRingMater
 const RING = { inner: 1.55, outer: 1.82 } as const;
 /** A stump's ring is this much smaller: snug round it, clear of its neighbours' rings. */
 const STUMP_RING_SCALE = 0.5;
+/** Each axe hit kicks a chopped tree's ring out by this much, springing back. */
+const HIT_PULSE = { grow: 0.14, damping: 9 } as const;
+/** Recent hits remembered for the pulse (one per tree being chopped). */
+const HIT_SLOTS = 6;
+
+interface RecentHit {
+    tree: number;
+    /** `performance.now()` seconds. */
+    at: number;
+}
+
+/** Remembers an axe hit on `tree` for its ring's pulse, over the oldest one. */
+function rememberHit(hits: RecentHit[], tree: number): void {
+    let slot = hits[0];
+    for (const hit of hits) {
+        if (hit.tree === tree) {
+            slot = hit;
+            break;
+        }
+        if (slot && hit.at < slot.at) slot = hit;
+    }
+    if (!slot) return;
+    slot.tree = tree;
+    slot.at = performance.now() / 1000;
+}
+
+/** 1 for a ring with no recent hit, more just after one. */
+function pulseOf(hits: readonly RecentHit[], tree: number, now: number): number {
+    for (const hit of hits) {
+        if (hit.tree === tree)
+            return 1 + HIT_PULSE.grow * Math.exp(-(now - hit.at) * HIT_PULSE.damping);
+    }
+    return 1;
+}
+
 /** Rings drawn at once: every chop slot and plenty of stumps (the rest wait their turn). */
 const MAX_RINGS = 100;
 
@@ -80,7 +115,16 @@ export function TreeRings({ game, clock }: SceneProps) {
         target.current = { mesh: m, progress, scratch };
     };
 
+    const hits = useRef<RecentHit[]>(
+        Array.from({ length: HIT_SLOTS }, () => ({ tree: -1, at: 0 })),
+    );
+    useEffect(
+        () => game.events.on("treeChopHit", ({ tree }) => rememberHit(hits.current, tree)),
+        [game],
+    );
+
     useFrame(() => {
+        const now = performance.now() / 1000;
         const t = target.current;
         if (!t) return;
         const m = t.mesh;
@@ -90,7 +134,8 @@ export function TreeRings({ game, clock }: SceneProps) {
             const tree = trees[chop.tree];
             if (!tree || !isTreeChopActive(game, chop) || count >= MAX_RINGS) continue;
             const value = Math.min(chop.progress + chop.rate * clock.alpha, 1);
-            placeRing(t, count++, tree, 1, value, COLORS.chop);
+            const pulse = pulseOf(hits.current, chop.tree, now);
+            placeRing(t, count++, tree, pulse, value, COLORS.chop);
         }
         for (const index of getFelledTrees(game)) {
             const tree = trees[index];

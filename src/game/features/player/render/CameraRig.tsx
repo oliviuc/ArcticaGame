@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type RefObject } from "react";
 import { Fog, Vector3, type DirectionalLight, type PerspectiveCamera } from "three";
+import { stepCameraShake } from "@/game/core/render/cameraShake";
 import { getCameraShot, stepCameraShot } from "@/game/core/render/cameraShot";
 import { damp, interpolateMover, lerp, type GroundPose } from "@/game/core/render/interpolate";
 import { setSeeThroughTarget } from "@/game/core/render/seeThrough";
@@ -37,6 +38,7 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
     const pose = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const offset = useMemo(() => new Vector3(), []);
     const view = useMemo(() => new Vector3(), []);
+    const shake = useMemo(() => new Vector3(), []);
     /** The fog and far plane the game root set up, for the follow distance. */
     const depth = useRef<{ near: number; far: number; cameraFar: number } | null>(null);
     const sunOffset = useMemo(() => new Vector3(8, 18, 6), []);
@@ -70,6 +72,8 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
         offset.set(0, Math.sin(PITCH) * distance, Math.cos(PITCH) * distance);
         camera.position.copy(view).add(offset);
         camera.lookAt(view);
+        // Impacts jolt the camera without moving what it follows (or the sun).
+        camera.position.add(stepCameraShake(delta, shake));
         const light = sun?.current;
         if (light) {
             snapToShadowTexels(light, view, sunOffset, sunAxes);

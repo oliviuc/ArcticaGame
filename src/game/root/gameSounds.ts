@@ -61,16 +61,28 @@ const SOUNDS = {
     /** Under `unlock`: a payment-confirmed sound, very quiet. */
     purchase: { src: "/audio/purchase.mp3", volume: 0.05, maxVoices: 1 },
     full: { src: "/audio/full.mp3", volume: 0.4, maxVoices: 1 },
-    /** Each axe hit on a tree: a short, woody knock. */
+    /**
+     * Each axe hit on a tree: a deep thunk with a crack of splinters. The hits on one tree climb
+     * in pitch towards its fall.
+     */
     chop: {
         src: "/audio/chop.mp3",
-        volume: 0.45,
+        volume: 0.6,
         minIntervalMs: 120,
-        pitchJitter: 0.08,
+        pitchJitter: 0.05,
         maxVoices: 2,
+        streak: { step: 0.07, max: 0.14, resetMs: 900 },
     },
     /** A tree comes down: a soft whoosh and a thud in the snow. */
-    treeFall: { src: "/audio/tree-fall.mp3", volume: 0.5, pitchJitter: 0.06, maxVoices: 1 },
+    treeFall: { src: "/audio/tree-fall.mp3", volume: 0.6, pitchJitter: 0.06, maxVoices: 1 },
+    /** A felled tree grows back: a soft rising bloop and three bright bell notes. */
+    treeGrow: {
+        src: "/audio/tree-grow.mp3",
+        volume: 0.32,
+        minIntervalMs: 150,
+        pitchJitter: 0.06,
+        maxVoices: 2,
+    },
     /** The sawmill cuts a log; heard only near it. */
     saw: {
         src: "/audio/saw.mp3",
@@ -90,6 +102,11 @@ const TUNING = {
     sawRange: 25,
     /** Chopping and falling trees (the lumberjacks' too) fade out over this many metres. */
     treeRange: 30,
+    /** A tree growing back is heard this far away (it is a reward to see, not a noise). */
+    growRange: 22,
+    /** Phone vibrations (ms) for the player's own chopping: each axe hit, and the tree's fall. */
+    chopVibrateMs: 12,
+    fallVibrateMs: [0, 30, 40, 50],
     /** Playback rate per foot, so steps alternate a little in pitch. */
     footRate: { left: 0.94, right: 1.04 },
 } as const;
@@ -136,6 +153,11 @@ function closenessToPlayer(game: Game, x: number, z: number, range: number): num
     return closeness > 0 ? closeness * closeness : 0;
 }
 
+/** A light tap where phones support it (Android; iOS Safari has no vibration API). */
+function vibrate(pattern: number | number[]): void {
+    if ("vibrate" in navigator) navigator.vibrate(pattern);
+}
+
 /** Plays feedback sounds for simulation events until disposed. */
 export function connectGameSounds(game: Game, options: { muted: boolean }): GameSounds {
     const player = createSoundPlayer(SOUNDS);
@@ -161,9 +183,11 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             if (closeness <= 0) return;
             player.play("personFootstep", { rate: TUNING.footRate[foot], volume: closeness });
         }),
-        game.events.on("treeChopHit", ({ tree }) => {
+        game.events.on("treeChopHit", ({ tree, fromX, fromZ }) => {
             const volume = treeCloseness(tree);
             if (volume > 0) player.play("chop", { volume });
+            const { x, z } = game.world.player;
+            if (fromX === x && fromZ === z) vibrate(TUNING.chopVibrateMs);
         }),
         // The fall, and the pop of its logs landing in the bag.
         game.events.on("treeFelled", ({ tree, inventory }) => {
@@ -171,6 +195,12 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             if (volume <= 0) return;
             player.play("treeFall", { volume });
             player.play(popFor(isPlayer(inventory)), { volume });
+            if (isPlayer(inventory)) vibrate([...TUNING.fallVibrateMs]);
+        }),
+        game.events.on("treeRegrown", ({ tree }) => {
+            const at = getForestTrees(game)[tree];
+            const volume = at ? closenessToPlayer(game, at.x, at.z, TUNING.growRange) : 0;
+            if (volume > 0) player.play("treeGrow", { volume });
         }),
         game.events.on("logSawn", () => {
             const { x, z } = MAP.sawmill.center;
@@ -197,7 +227,7 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         playUi(id) {
             const { sound, rate, vibrateMs } = UI_FEEDBACK[id];
             player.play(sound, { rate });
-            if ("vibrate" in navigator) navigator.vibrate(vibrateMs);
+            vibrate(vibrateMs);
         },
         dispose() {
             for (const off of subscriptions) off();

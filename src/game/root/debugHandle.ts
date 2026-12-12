@@ -1,5 +1,6 @@
 import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
+import { getForestTrees, type Tree } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameRuntime } from "./gameRuntime";
 import { advanceSeconds, placePlayer } from "./simulate";
@@ -11,6 +12,8 @@ interface DebugHandle {
     placePlayer(x: number, z: number): void;
     move(x: number, z: number): void;
     grantMoney(amount: number): void;
+    /** The current map level's trees, by index (to stand the player by one). */
+    trees(): readonly Tree[];
     /** Wipes the save and reloads into a new game. */
     reset(): void;
 }
@@ -31,6 +34,7 @@ export function installDebugHandle(runtime: GameRuntime): () => void {
         placePlayer: (x, z) => placePlayer(game, { x, z }),
         move: (x, z) => setMoveIntent(game, x, z),
         grantMoney: (amount) => earnMoney(game, amount),
+        trees: () => getForestTrees(game),
         reset() {
             runtime.discardSave();
             window.location.reload();

@@ -28,11 +28,22 @@ interface AnimatedCharacterProps {
     castShadow?: boolean;
     /** Seconds one loop of an animation takes, where it must keep time with the simulation. */
     loopSeconds?: Readonly<Partial<Record<CharacterAnimation, number>>>;
+    /**
+     * Where in an animation (0..1) it starts, so a beat inside it (the axe striking) lands when
+     * the simulation's loop comes round rather than at its start.
+     */
+    loopStart?: Readonly<Partial<Record<CharacterAnimation, number>>>;
     /** Held in the right fist (in metres, grip at the origin) while the pose says `holding`. */
     rightHand?: ReactNode;
 }
 
 const FADE_SECONDS = 0.18;
+
+/** Fades `action` in from `start` (0..1 of its clip) at `timeScale`. */
+function fadeInFrom(action: AnimationAction, timeScale: number, start: number): void {
+    action.reset().setEffectiveTimeScale(timeScale).fadeIn(FADE_SECONDS).play();
+    action.time = start * action.getClip().duration;
+}
 
 /** The rig's right arm bone, and where its fist is along it (bone units, before the model's scale). */
 const RIGHT_ARM = { bone: "arm-right", fist: [-0.25, 0, 0.02] } as const;
@@ -62,6 +73,7 @@ export function AnimatedCharacter({
     children,
     castShadow = true,
     loopSeconds,
+    loopStart,
     rightHand,
 }: AnimatedCharacterProps) {
     const gltf = useCharacterGltf(model);
@@ -100,7 +112,7 @@ export function AnimatedCharacter({
         if (!next) return;
         const seconds = loopSeconds?.[p.animation];
         const timeScale = seconds ? next.getClip().duration / seconds : 1;
-        next.reset().setEffectiveTimeScale(timeScale).fadeIn(FADE_SECONDS).play();
+        fadeInFrom(next, timeScale, loopStart?.[p.animation] ?? 0);
         current.current?.fadeOut(FADE_SECONDS);
         current.current = next;
         currentName.current = p.animation;

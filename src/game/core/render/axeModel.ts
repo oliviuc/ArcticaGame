@@ -14,13 +14,15 @@ import { mergeParts, placePart } from "./paintGeometry";
  * blade facing +z.
  */
 export const AXE_MODEL = {
-    handle: { radius: 0.055, from: -0.12, to: 0.95, color: "#9a5f34" },
-    head: { y: 0.8, height: 0.3, thickness: 0.11, back: -0.11, front: 0.38, color: "#8f9aa3" },
-    edge: { depth: 0.08, color: "#f2f5f7" },
+    handle: { radius: 0.075, from: -0.16, to: 1.4, color: "#a8683a" },
+    /** A dark leather wrap where the fist holds it. */
+    grip: { radius: 0.088, from: -0.14, to: 0.2, color: "#5b3720" },
+    head: { y: 1.17, height: 0.46, thickness: 0.17, back: -0.17, front: 0.56, color: "#8d99a3" },
+    edge: { depth: 0.12, color: "#f4f7f9" },
 } as const;
 
 function createAxeGeometry(): BufferGeometry {
-    const { handle, head, edge } = AXE_MODEL;
+    const { handle, grip, head, edge } = AXE_MODEL;
     const length = handle.to - handle.from;
     const parts = [
         placePart(
@@ -28,6 +30,13 @@ function createAxeGeometry(): BufferGeometry {
             handle.color,
             0,
             handle.from + length / 2,
+            0,
+        ),
+        placePart(
+            new CylinderGeometry(grip.radius, grip.radius, grip.to - grip.from, 8),
+            grip.color,
+            0,
+            (grip.from + grip.to) / 2,
             0,
         ),
     ];
