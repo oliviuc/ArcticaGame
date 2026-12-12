@@ -12,7 +12,8 @@ export {
 export type { GatherStepResult } from "./gathering";
 export {
     getPlayerChoppingTree,
-    getPlayerChopProgress,
+    getTreeChops,
+    isTreeChopActive,
     playerChoppingSystem,
     stepChopping,
 } from "./chopping";

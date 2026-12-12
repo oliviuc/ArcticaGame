@@ -1,9 +1,9 @@
 "use client";
 
 import { useAnimations } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { createPortal, useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import type { AnimationAction, Group, Object3D } from "three";
+import { Vector3, type AnimationAction, type Group, type Object3D } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useCharacterGltf, type CharacterAnimation, type CharacterModelId } from "./models";
 
@@ -14,6 +14,8 @@ export interface CharacterPose {
     heading: number;
     visible: boolean;
     animation: CharacterAnimation;
+    /** Shows what the character holds in its right hand (`rightHand`). */
+    holding: boolean;
 }
 
 interface AnimatedCharacterProps {
@@ -26,9 +28,23 @@ interface AnimatedCharacterProps {
     castShadow?: boolean;
     /** Seconds one loop of an animation takes, where it must keep time with the simulation. */
     loopSeconds?: Readonly<Partial<Record<CharacterAnimation, number>>>;
+    /** Held in the right fist (in metres, grip at the origin) while the pose says `holding`. */
+    rightHand?: ReactNode;
 }
 
 const FADE_SECONDS = 0.18;
+
+/** The rig's right arm bone, and where its fist is along it (bone units, before the model's scale). */
+const RIGHT_ARM = { bone: "arm-right", fist: [-0.25, 0, 0.02] } as const;
+
+/** The right arm bone of a character copy, with the scale that undoes the model's own. */
+function findRightArm(root: Object3D): { bone: Object3D; unscale: number } | null {
+    const bone = root.getObjectByName(RIGHT_ARM.bone);
+    if (!bone) return null;
+    root.updateMatrixWorld(true);
+    const scale = bone.getWorldScale(new Vector3()).x;
+    return { bone, unscale: scale > 0 ? 1 / scale : 1 };
+}
 
 function setCastShadow(root: Object3D, castShadow: boolean): void {
     root.traverse((object) => {
@@ -46,6 +62,7 @@ export function AnimatedCharacter({
     children,
     castShadow = true,
     loopSeconds,
+    rightHand,
 }: AnimatedCharacterProps) {
     const gltf = useCharacterGltf(model);
     const scene = useMemo(() => {
@@ -53,6 +70,8 @@ export function AnimatedCharacter({
         setCastShadow(copy, castShadow);
         return copy;
     }, [gltf.scene, castShadow]);
+    const rightArm = useMemo(() => (rightHand ? findRightArm(scene) : null), [scene, rightHand]);
+    const hand = useRef<Group>(null);
     const group = useRef<Group>(null);
     const { actions } = useAnimations(gltf.animations, group);
     const current = useRef<AnimationAction | null>(null);
@@ -63,6 +82,7 @@ export function AnimatedCharacter({
         heading: 0,
         visible: true,
         animation: "idle",
+        holding: false,
     });
 
     useFrame(() => {
@@ -74,6 +94,7 @@ export function AnimatedCharacter({
         if (!p.visible) return;
         g.position.set(p.x, 0, p.z);
         g.rotation.y = p.heading;
+        if (hand.current) hand.current.visible = p.holding;
         if (p.animation === currentName.current) return;
         const next = actions[p.animation];
         if (!next) return;
@@ -88,6 +109,18 @@ export function AnimatedCharacter({
     return (
         <group ref={group}>
             <primitive object={scene} />
+            {rightArm &&
+                createPortal(
+                    <group
+                        ref={hand}
+                        position={RIGHT_ARM.fist}
+                        scale={rightArm.unscale}
+                        visible={false}
+                    >
+                        {rightHand}
+                    </group>,
+                    rightArm.bone,
+                )}
             {children}
         </group>
     );

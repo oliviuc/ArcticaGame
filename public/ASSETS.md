@@ -34,6 +34,7 @@
 
 - **Planks** (`src/game/core/render/plankModel.ts`): every plank unit is one chunky generated board (0.18 m thick) in the same browns, with darker sides, a lighter top and light sawn ends framed by the sides like the log's, so it reads at a glance. The Survival Kit `resource-planks` bundle is now only scenery on the sawmill's building site.
 
+- **Axe** (`src/game/core/render/axeModel.ts`): the axe the player and the lumberjacks chop with, a wooden handle and a grey steel head with a bright edge, built in code in the palette's flat colours. No pack in use has an axe.
 - **Paper money** (cash piles, flying bills): two flat-coloured boxes built in code (`src/game/core/render/cashVisuals.ts`), green with a cream band, matching the palette look. No Kenney pack has banknotes. The HUD/price icon (`src/game/core/ui/CashIcon.tsx`) is an inline SVG drawn from the same colours.
 
 ## Icons

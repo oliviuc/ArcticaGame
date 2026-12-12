@@ -93,7 +93,7 @@ The house upgrade opens the forest and a second trade: wood.
 
 ### Chopping
 
-Walking up to any standing tree outside the fence chops it automatically: staying by its trunk (standing still or walking into it) swings the axe three times over 1.5 s (as long as a catch), a yellow ring at the player's feet filling meanwhile. Then the tree topples away from the player and 2 logs jump onto their back (fewer if the bag has less room; a full bag doesn't chop). A stump is left, which the player can walk over; after 3 minutes it grows back into a tree (not while the player stands on it). Logs share the bag with fish (10 in all).
+Walking up to any standing tree outside the fence chops it automatically: staying by its trunk (standing still or walking into it) swings an axe (shown in hand only while chopping) three times over 1.5 s (as long as a catch), wood chips flying with each hit and a yellow ring round the tree filling meanwhile (lumberjacks' trees get one too). Then the tree topples away from the player and 2 logs jump onto their back (fewer if the bag has less room; a full bag doesn't chop). A stump is left, which the player can walk over, with a green ring round it filling until it grows back into a tree after 3 minutes (not while the player stands on it). Logs share the bag with fish (10 in all).
 
 ### Storage and market
 

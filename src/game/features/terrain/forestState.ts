@@ -33,6 +33,22 @@ export function isTreeStanding(game: Game, tree: number): boolean {
     );
 }
 
+/** The felled trees' indices, in no order. */
+export function getFelledTrees(game: Game): readonly number[] {
+    return game.world.terrain.forest.felledList;
+}
+
+/**
+ * 0..1 of a felled tree's time to grow back (1 once due, even while the player stands in its
+ * way), or -1 for a standing tree.
+ */
+export function getTreeRegrowProgress(game: Game, tree: number): number {
+    if (isTreeStanding(game, tree)) return -1;
+    const { regrowAt } = game.world.terrain.forest;
+    const left = (regrowAt[tree] ?? 0) - game.world.time;
+    return Math.min(Math.max(1 - left / BALANCE.forest.regrowSeconds, 0), 1);
+}
+
 /** Goes up whenever a tree falls or grows back. */
 export function getForestVersion(game: Game): number {
     return game.world.terrain.forest.version;

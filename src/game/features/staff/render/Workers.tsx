@@ -1,5 +1,6 @@
 "use client";
 
+import { BALANCE } from "@/game/content/balance";
 import {
     maxWorkerLevel,
     WORKER_IDS,
@@ -14,6 +15,7 @@ import { AnimatedCharacter, type CharacterPose } from "@/game/core/render/Animat
 import { interpolateMover } from "@/game/core/render/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models";
 import { CarriedStack } from "@/game/core/render/CarriedStack";
+import { HeldAxe } from "@/game/core/render/HeldAxe";
 import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/resourceVisuals";
 import { useLiveText } from "@/game/core/render/useLiveText";
 import { WorldLabel } from "@/game/core/render/WorldLabel";
@@ -26,6 +28,11 @@ import type { WorkerEntity } from "@/game/state/gameWorld";
 const STATUS_Y = 2.5;
 /** Most units on a single-column back stack; bigger loads use two columns. */
 const NARROW_STACK_MAX = 10;
+
+/** Lumberjacks swing once per axe hit the simulation counts. */
+const CHOPPER_LOOP_SECONDS = {
+    "attack-melee-right": WORKER_TYPES.lumberjack.chopSeconds / BALANCE.forest.chopHits,
+} as const;
 
 const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId>> = {
     fisherman: "fisher",
@@ -80,9 +87,16 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
         if (!entity) return;
         interpolateMover(entity, clock.alpha, out);
         out.animation = animationFor(entity);
+        out.holding = entity.kind === "chopper" && entity.phase === "chopping";
     };
+    const chopper = def.type === "lumberjack";
     return (
-        <AnimatedCharacter model={WORKER_MODELS[def.type]} pose={pose}>
+        <AnimatedCharacter
+            model={WORKER_MODELS[def.type]}
+            pose={pose}
+            loopSeconds={chopper ? CHOPPER_LOOP_SECONDS : undefined}
+            rightHand={chopper ? <HeldAxe /> : undefined}
+        >
             <CarriedStack
                 capacity={capacity}
                 layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}

@@ -6,13 +6,14 @@ import {
     findNearestStandingTree,
     getForestTrees,
     getForestVersion,
+    getTreeRegrowProgress,
     isTreeStanding,
     type Tree,
 } from "@/game/features/terrain";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import { getPlayerChoppingTree, isPlayerBlockedFull } from ".";
+import { getPlayerChoppingTree, getTreeChops, isPlayerBlockedFull, isTreeChopActive } from ".";
 
 const { chopSeconds, logsPerTree, regrowSeconds } = BALANCE.forest;
 const RADIUS = BALANCE.player.radius;
@@ -62,6 +63,25 @@ describe("chopping", () => {
         ]);
     });
 
+    it("shows the chop's progress at the tree while it lasts, and drops it when it stops", () => {
+        const { game, tree } = besideTree();
+        const active = () => getTreeChops(game).filter((chop) => isTreeChopActive(game, chop));
+        advanceSeconds(game, chopSeconds / 2);
+        expect(active()).toHaveLength(1);
+        expect(active()[0]?.tree).toBe(tree);
+        expect(active()[0]?.progress).toBeCloseTo(0.5, 1);
+
+        // Walking off stops it.
+        placePlayer(game, AWAY);
+        advanceSeconds(game, 0.2);
+        expect(active()).toHaveLength(0);
+
+        // Felled: its slot is freed.
+        const other = besideTree();
+        advanceSeconds(other.game, chopSeconds + 0.1);
+        expect(getTreeChops(other.game).some((chop) => chop.tree === other.tree)).toBe(false);
+    });
+
     it("chops while the player walks into the tree, but not while walking past", () => {
         const { game, tree } = besideTree();
         setMoveIntent(game, -1, 0); // into the trunk: held in place
@@ -88,15 +108,20 @@ describe("chopping", () => {
         setMoveIntent(game, 0, 0);
         expect(game.world.player.x).toBeLessThan(at.x + 0.1);
 
-        // Standing on it holds it back; once they leave it grows back.
-        advanceSeconds(game, regrowSeconds);
+        // Its regrowth shows how far along it is; standing on it holds it back.
+        expect(getTreeRegrowProgress(game, tree)).toBeLessThan(0.01);
+        advanceSeconds(game, regrowSeconds / 2);
+        expect(getTreeRegrowProgress(game, tree)).toBeCloseTo(0.5, 2);
+        advanceSeconds(game, regrowSeconds / 2);
         expect(isTreeStanding(game, tree)).toBe(false);
+        expect(getTreeRegrowProgress(game, tree)).toBe(1);
         const regrown: number[] = [];
         game.events.on("treeRegrown", (event) => regrown.push(event.tree));
         placePlayer(game, AWAY);
         advanceSeconds(game, 0.1);
         expect(isTreeStanding(game, tree)).toBe(true);
         expect(regrown).toEqual([tree]);
+        expect(getTreeRegrowProgress(game, tree)).toBe(-1);
     });
 
     it("takes only the logs that fit, and stops with a full bag", () => {

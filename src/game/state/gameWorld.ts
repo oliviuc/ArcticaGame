@@ -74,6 +74,18 @@ export interface EconomyWorld {
     collectRate: number;
 }
 
+/** A tree someone is chopping (player or lumberjack), kept for its progress ring. */
+export interface TreeChop {
+    /** Tree index at the current map level, or -1 for a free slot. */
+    tree: number;
+    /** 0..1 towards felling it, as of the last step it was chopped. */
+    progress: number;
+    /** Progress one step adds (renderers draw between steps with it). */
+    rate: number;
+    /** Simulation time it was last chopped; a chop not stepped since has stopped. */
+    at: number;
+}
+
 export interface GatheringWorld {
     /** The free spot the player is standing at, if any. */
     playerSpot: GatherSpotId | null;
@@ -85,6 +97,8 @@ export interface GatheringWorld {
     choppingTree: number;
     /** Seconds into chopping it. */
     chopProgress: number;
+    /** Trees being chopped right now, by anyone: a few fixed slots, reused. */
+    chops: TreeChop[];
 }
 
 /** The shelter's drop pad (fish), the wood yard's drop pad (wood), or a good's take pad. */

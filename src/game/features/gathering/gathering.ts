@@ -10,6 +10,7 @@ import {
     markPlayerBusy,
     PLAYER_INVENTORY,
 } from "@/game/features/player";
+import { createTreeChops } from "./chopping";
 import type { Game } from "@/game/state/game";
 import type { GameState, InventoryId } from "@/game/state/gameState";
 import type { GatheringWorld } from "@/game/state/gameWorld";
@@ -28,6 +29,7 @@ export function createGatheringWorld(): GatheringWorld {
         playerBlockedFull: false,
         choppingTree: -1,
         chopProgress: 0,
+        chops: createTreeChops(),
     };
 }
 

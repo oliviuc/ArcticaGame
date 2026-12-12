@@ -1,12 +1,58 @@
-import { BALANCE } from "@/game/content/balance";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import type { Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpace } from "@/game/features/inventory";
 import { isPlayerHeldInPlace, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
 import { fellTree, findNearestStandingTree, getForestTrees } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
+import type { TreeChop } from "@/game/state/gameWorld";
 
 const { chopSeconds, chopHits, logsPerTree, chopReach } = BALANCE.forest;
+
+/** Trees chopped at once: the player and both lumberjacks, and one spare. */
+const CHOP_SLOTS = 4;
+
+export function createTreeChops(): TreeChop[] {
+    return Array.from({ length: CHOP_SLOTS }, () => ({ tree: -1, progress: 0, rate: 0, at: 0 }));
+}
+
+/** Was `chop` stepped just now (a chop that stopped is left behind)? */
+export function isTreeChopActive(game: Game, chop: TreeChop): boolean {
+    return chop.tree >= 0 && game.world.time - chop.at <= STEP_SECONDS * 1.5;
+}
+
+/** The trees being chopped, for their progress rings: check each with `isTreeChopActive`. */
+export function getTreeChops(game: Game): readonly TreeChop[] {
+    return game.world.gathering.chops;
+}
+
+/**
+ * Notes `tree`'s progress for its ring: in its own slot, else a free or stopped one. Two
+ * choppers at one tree show the furthest along.
+ */
+function recordChop(game: Game, tree: number, progress: number, rate: number): void {
+    const { chops } = game.world.gathering;
+    let slot: TreeChop | undefined;
+    for (const chop of chops) {
+        if (chop.tree === tree) {
+            slot = chop;
+            break;
+        }
+        if (!slot && !isTreeChopActive(game, chop)) slot = chop;
+    }
+    if (!slot) return;
+    const now = game.world.time;
+    if (slot.tree === tree && slot.at === now && slot.progress > progress) return;
+    slot.tree = tree;
+    slot.progress = progress;
+    slot.rate = rate;
+    slot.at = now;
+}
+
+/** Frees `tree`'s slot once it has fallen. */
+function clearChop(game: Game, tree: number): void {
+    for (const chop of game.world.gathering.chops) if (chop.tree === tree) chop.tree = -1;
+}
 
 /** The tree the player can chop right now: one within reach while they stay put, else -1. */
 function treeInReach(game: Game): number {
@@ -35,13 +81,15 @@ export function stepChopping(
     if (after < seconds) {
         // One axe hit each time progress crosses a hit mark; the last one fells the tree.
         if (Math.floor(after / hitSeconds) > Math.floor(progress / hitSeconds)) {
-            game.events.emit("treeChopHit", { tree });
+            game.events.emit("treeChopHit", { tree, fromX: from.x, fromZ: from.z });
         }
+        recordChop(game, tree, after / seconds, dt / seconds);
         return after;
     }
     const logs = Math.min(logsPerTree, getFreeSpace(game.store.getState(), inventory));
     if (logs <= 0 || !addResource(game, inventory, "log", logs).ok) return progress;
     fellTree(game, tree);
+    clearChop(game, tree);
     game.events.emit("treeFelled", { tree, inventory, amount: logs, fromX: from.x, fromZ: from.z });
     return -1;
 }
@@ -95,9 +143,4 @@ export function playerChoppingSystem(game: Game, dt: number): void {
 /** The tree the player is chopping right now, or -1. */
 export function getPlayerChoppingTree(game: Game): number {
     return game.world.gathering.choppingTree;
-}
-
-/** 0..1 progress towards felling the player's current tree, for the progress ring. */
-export function getPlayerChopProgress(game: Game): number {
-    return game.world.gathering.chopProgress / chopSeconds;
 }

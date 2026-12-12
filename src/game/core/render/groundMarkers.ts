@@ -19,4 +19,6 @@ export const MARKER_COLORS = {
     sell: "#5ee38a",
     /** Chopping a tree. */
     chop: "#ffd45c",
+    /** A felled tree growing back. */
+    regrow: "#7fdc6a",
 } as const;
