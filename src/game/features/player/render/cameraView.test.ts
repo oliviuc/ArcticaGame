@@ -1,6 +1,12 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { CAMERA_FOV, CAMERA_PITCH, followDistance, visibleVolume } from "./cameraView";
+import {
+    CAMERA_FOV,
+    CAMERA_PITCH,
+    distanceToFitDepth,
+    followDistance,
+    visibleVolume,
+} from "./cameraView";
 
 /** Where a real camera, placed as the rig places it, sees a screen corner at a height. */
 function cornerSeenByCamera(aspect: number, sx: number, sy: number, height: number): Vector3 {
@@ -24,6 +30,26 @@ describe("camera view", () => {
         const [nearLeft, , , nearRight, , , farLeft, , , farRight] = visibleVolume(aspect, 0);
         expect((nearRight ?? 0) - (nearLeft ?? 0)).toBeLessThan(18);
         expect((farRight ?? 0) - (farLeft ?? 0)).toBeGreaterThan(18);
+    });
+
+    it("fits a depth of ground between the screen's centre and its bottom edge, at any aspect", () => {
+        const distance = distanceToFitDepth(60);
+        for (const aspect of [0.4, 1.5]) {
+            const camera = new PerspectiveCamera(CAMERA_FOV, aspect, 1, 1000);
+            camera.position.set(
+                0,
+                Math.sin(CAMERA_PITCH) * distance,
+                Math.cos(CAMERA_PITCH) * distance,
+            );
+            camera.lookAt(0, 0, 0);
+            camera.updateMatrixWorld();
+            const onRay = new Vector3(0, -1, 0.5).unproject(camera);
+            const direction = onRay.sub(camera.position).normalize();
+            const t = -camera.position.y / direction.y;
+            const bottom = camera.position.clone().addScaledVector(direction, t);
+            // The bottom edge is 30 m south (+z) of the point looked at.
+            expect(bottom.z).toBeCloseTo(30, 3);
+        }
     });
 
     it("stays within its distance limits on very tall and very wide screens", () => {

@@ -5,11 +5,14 @@
  * never waits for it.
  */
 export interface CameraShot {
-    /** Ground point to look at. */
+    /** Middle of the ground to show. */
     readonly x: number;
     readonly z: number;
-    /** Ground width to fit across the screen there, in metres. */
-    readonly width: number;
+    /**
+     * Ground to fit from the screen's top to its bottom (north to south), in metres. Phones are
+     * portrait, so what is wider than the screen runs off its sides.
+     */
+    readonly depth: number;
     /** Seconds easing out to the shot, holding it, and easing back to the player. */
     readonly easeIn: number;
     readonly hold: number;

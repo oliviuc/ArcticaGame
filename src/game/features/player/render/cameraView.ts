@@ -16,6 +16,23 @@ export function distanceToFit(aspect: number, visibleWidth: number): number {
     return visibleWidth / 2 / (HALF_FOV_TAN * Math.max(aspect, 1e-6));
 }
 
+/**
+ * Ground the screen shows south of the point looked at (down to its bottom edge), per metre of
+ * camera distance. The north half is longer, but drawn smaller, so it is the south half that
+ * decides how far back the camera must be to show something around that point.
+ */
+const NEAR_GROUND_PER_DISTANCE =
+    Math.sin(CAMERA_PITCH) *
+    (1 / Math.tan(CAMERA_PITCH) - 1 / Math.tan(CAMERA_PITCH + (CAMERA_FOV * Math.PI) / 360));
+
+/**
+ * Distance at which `depth` metres of ground, centred on the point looked at, fit between the
+ * screen's top and bottom, whatever its aspect.
+ */
+export function distanceToFitDepth(depth: number): number {
+    return depth / 2 / NEAR_GROUND_PER_DISTANCE;
+}
+
 /** How far the camera stays from the point it follows. */
 export function followDistance(aspect: number): number {
     return Math.min(Math.max(distanceToFit(aspect, VISIBLE_WIDTH), MIN_DISTANCE), MAX_DISTANCE);

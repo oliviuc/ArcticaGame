@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getCameraShot, playCameraShot, stepCameraShot } from "./cameraShot";
 
-const SHOT = { x: 1, z: 2, width: 60, easeIn: 1, hold: 2, easeOut: 1 };
+const SHOT = { x: 1, z: 2, depth: 60, easeIn: 1, hold: 2, easeOut: 1 };
 
 /** Steps the shot in 0.1 s frames; returns the weight after each. */
 function run(seconds: number, cut = false): number[] {

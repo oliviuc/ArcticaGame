@@ -26,8 +26,13 @@ const SHOT = {
     easeOut: 1,
     skippable: false,
 } as const;
-/** Extra ground kept in view either side of the settlement, in metres. */
-const SHOT_MARGIN = 4;
+/**
+ * Ground kept in view beyond the settlement, in metres: a few rows of forest to the north,
+ * where the map grew, and only a strip of the unchanged south wall. The fence's west and east
+ * ends run off a portrait screen.
+ */
+const SHOT_NORTH_MARGIN = 14;
+const SHOT_SOUTH_MARGIN = 4;
 
 /** The transition's time and where its ripples run from, read once per frame by the terrain. */
 export interface RevealClock {
@@ -77,11 +82,13 @@ export function useMapReveal(game: Game, render: RenderClock): MapReveal {
         () =>
             game.events.on("mapExpanded", ({ from, level }) => {
                 setFrom(from);
-                const { center, halfWidth } = MAP_LEVELS[level].settlement;
+                const { center, halfDepth } = MAP_LEVELS[level].settlement;
+                const north = center.z - halfDepth - SHOT_NORTH_MARGIN;
+                const south = center.z + halfDepth + SHOT_SOUTH_MARGIN;
                 playCameraShot({
                     x: center.x,
-                    z: center.z,
-                    width: 2 * (halfWidth + SHOT_MARGIN),
+                    z: (north + south) / 2,
+                    depth: south - north,
                     ...SHOT,
                 });
             }),

@@ -15,7 +15,7 @@ import { aimSun } from "@/game/core/render/lighting/sunShadow";
 import { setSeeThroughTarget } from "@/game/core/render/seeThrough/seeThrough";
 import type { SceneProps } from "@/game/state/game";
 import { isPlayerWalking } from "@/game/features/player/player";
-import { CAMERA_PITCH, distanceToFit, followDistance } from "./cameraView";
+import { CAMERA_PITCH, distanceToFitDepth, followDistance } from "./cameraView";
 
 /** Looks slightly ahead (north) of the player so more of what's ahead is on screen. */
 const LOOK_AHEAD_Z = -1.2;
@@ -57,7 +57,7 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
         const shot = getCameraShot();
         if (shot && shotWeight > 0) {
             view.set(lerp(target.x, shot.x, shotWeight), 0, lerp(target.z, shot.z, shotWeight));
-            const wide = Math.max(distanceToFit(aspect, shot.width), follow);
+            const wide = Math.max(distanceToFitDepth(shot.depth), follow);
             distance = lerp(follow, wide, shotWeight);
         }
         pushBackDepth(scene.fog, camera as PerspectiveCamera, distance - follow, depth);
