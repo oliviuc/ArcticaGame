@@ -49,10 +49,10 @@ Checked by `npm run perf` in five scenes (level 1 start and busy market; level 2
 
 | What                                              | Budget     | Worst scene now |
 | ------------------------------------------------- | ---------- | --------------- |
-| Draw calls per frame, shadow pass included        | ≤ 190      | 156 (camp)      |
-| Triangles per frame, shadow pass included         | ≤ 450k     | 434k (camp)     |
-| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.7 ms (camp)   |
-| Memory allocated per frame                        | ≤ 150 KB   | 74 KB (market)  |
+| Draw calls per frame, shadow pass included        | ≤ 190      | 157 (camp)      |
+| Triangles per frame, shadow pass included         | ≤ 450k     | 439k (camp)     |
+| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.9 ms (forest) |
+| Memory allocated per frame                        | ≤ 150 KB   | 88 KB (market)  |
 | Walking: frames that miss their refresh           | ≤ 2 of 380 | 0               |
 | Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.07%           |
 
@@ -90,7 +90,7 @@ Each of these was a measured problem once.
 - Repeated objects are instanced (`UnitStack`/`ResourceStack`, `TransferFx`, `CashFx`, which share one pooled arc-flight helper); static scenery built from many props is merged per material (`MergedProps`).
 - The lumber camp is four merged meshes (flat-shaded parts, smooth logs, plaid blankets, unlit glow), its Kenney props merged per material, the axe, and the fire: the flames and the sparks are one instanced mesh each, moved per frame without allocating, plus the ground glow and a halo sprite (additive). The log crib is one merged see-through mesh (the shed), its instanced log stack (at most 156 logs, ~180 triangles each), its stock sign (board and painted face), and its lanterns' unlit glass and additive halos (one mesh each).
 - Cash piles: one instanced mesh each (at most 48 bundles, however much money), no shadow casting; flying bills share one pooled instanced mesh (40). Empty piles draw nothing.
-- Customers (up to 40; draw calls with 40 not yet re-measured) use one instanced blob shadow instead of shadow-map shadows. The goods they carry away are one instanced batch per good for the whole crowd (no shadow pass; hidden while nobody carries that good), not a stack per customer.
+- Customers (a pool of 70; one draw call and ~920 triangles each while shown, no shadow pass) use one instanced blob shadow instead of shadow-map shadows. The goods they carry away are one instanced batch per good for the whole crowd (no shadow pass; hidden while nobody carries that good), not a stack per customer.
 - See-through buildings (`core/render/seeThrough/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building per frame: about 5-15 µs per building on a desktop CPU.
 - The fence is two merged static meshes built when its level is first drawn (~12 ms): wood with vertex colours (level 1: 315 stakes, 22 posts, rails in 105 short pieces to follow the curve: ~9.4k triangles, casts shadows; level 2 has about 1.3 times as much and four gates) and the lanterns' unlit glass. 3 draw calls including its shadow. Both levels' layouts are computed at load (a few hundred stakes each).
 - The ground's textures are painted per pixel on canvases at load (snow and cobbles, each a 512 px colour map and normal map: ~6 MB of GPU memory with mipmaps; ~40 ms for all four on a desktop CPU, so expect a few hundred ms on a phone). Ground is the snow sheet, one merged transparent mesh of all cobbled paths and, at level 2, one of the side-gate paths: 2–3 draw calls, no shadows cast.
@@ -182,3 +182,7 @@ The market is one procedural hall (one merged mesh per material: painted wood, g
 ### Hire stop, market stock board, guide over decks (2026-12-14)
 
 The fishermen's hire stand (merged parts plus three instanced lamps), the market's stock board (a third part of its sign) and the guide's see-through pass add little: the level 2 lumber camp used 156 draw calls, 434k triangles and 59 KB per frame with 2.7 ms of script at 4× CPU slowdown; the busy markets 112 and 116 draw calls, 313k and 426k triangles. All six checks passed; the walking check recorded 384 frames with none late and 0.07% speed jitter. The arrival effects live for a few seconds after a hire and are not part of any measured scene.
+
+### Customers' waiting line (2026-12-14)
+
+Customers now keep coming into a waiting line while every queue is full (20 places at level 1, 31 at level 2), so up to 41 wait at once and up to 63 are about (pool of 70). The six checks: level 1 busy market 116 draw calls, 316k triangles, 2.0 ms of script at 4× CPU slowdown; level 2 busy market 123 calls, 425k triangles, 2.6 ms; lumber camp 157 calls, 439k triangles, 2.8 ms; all passed, the walking check 384 frames with none late and 0.07% speed jitter. The line is empty in those scenes (the counters keep up), so a full line was measured on its own, shelves stocked: level 1 by the gate 126 calls and 313k triangles; level 2 in front of the market 120 calls and 439k triangles. Standing on the lane south of the village square, which shows the square, the market and nearly the whole line, it is 153 calls and 487k triangles (442k with nobody about: the ~44 customers in view add 44k), over the 450k budget; graphics time went from 3.5 to 3.6 ms and script stayed at 2.1–2.8 ms at 4×.

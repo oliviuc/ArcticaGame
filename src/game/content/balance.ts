@@ -54,7 +54,12 @@ export const BALANCE = {
         maxQueue: 5,
         /** At the front of a counter nobody operates, a customer gives up and leaves after this long. */
         patienceSeconds: 5,
-        maxActive: 40,
+        /**
+         * The pool of customers. Never what stops them coming: measured, at most 63 are about at
+         * once (map level 2, top market, both counters serving through a full waiting line while
+         * those served walk out).
+         */
+        maxActive: 70,
         walkSpeed: 3,
         /** Choosing a counter: queue length, plus this for one closed or out of their good... */
         emptyBoothPenalty: 1.5,

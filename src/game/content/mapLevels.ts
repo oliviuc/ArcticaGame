@@ -100,6 +100,13 @@ export interface MapLevelDef {
      * cash pile, the plates beside it and the customers' queues and lanes (`atMarket`).
      */
     readonly marketShift: Point;
+    /**
+     * Where customers wait while every counter's queue is full: one line back along their way in
+     * (`MAP.customerRoad`), from its first place through each turn after it, then down the road
+     * to where they appear. Its first place is on the way in to every counter, as close to the
+     * queues as the lanes leave room for.
+     */
+    readonly customerLine: readonly Point[];
     readonly plaza: PlazaDef | null;
 }
 
@@ -137,6 +144,9 @@ export const MAP_LEVELS = {
         forest: null,
         goods: ["fish"],
         marketShift: { x: 0, z: 0 },
+        // Just inside the gate: the second counter's queue and the leaving customers' lane
+        // leave no room nearer the counters.
+        customerLine: [{ x: -0.7, z: 18.2 }],
         plaza: null,
     },
     2: {
@@ -169,6 +179,11 @@ export const MAP_LEVELS = {
         goods: ["fish", "log"],
         // The market moves to the south-east corner, leaving the middle to the village square.
         marketShift: { x: 14.5, z: -4 },
+        // On the enter lane just short of the first counter's queue, back along it to the road.
+        customerLine: [
+            { x: 7, z: 11.9 },
+            { x: -0.7, z: 11.9 },
+        ],
         plaza: {
             center: { x: -0.2, z: 6.3 },
             radius: 4.3,

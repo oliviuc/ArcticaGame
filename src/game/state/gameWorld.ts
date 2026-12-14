@@ -213,7 +213,8 @@ export interface StaffWorld {
     workers: WorkerEntity[];
 }
 
-export type CustomerPhase = "inactive" | "approaching" | "queued" | "leaving";
+/** `waiting`: in the line that forms while every counter's queue is full (`waitingLine`). */
+export type CustomerPhase = "inactive" | "waiting" | "approaching" | "queued" | "leaving";
 
 export interface CustomerEntity extends RouteWalker {
     /** Fixed pool index; also picks the look. */
@@ -222,7 +223,7 @@ export interface CustomerEntity extends RouteWalker {
     serial: number;
     phase: CustomerPhase;
     booth: BoothId;
-    /** Position in the booth's queue (0 = being served next). */
+    /** Position in the booth's queue (0 = being served next), or in the waiting line. */
     queueIndex: number;
     /** What they came to buy, and how many. */
     resource: ResourceId;
@@ -245,6 +246,11 @@ export interface CustomersWorld {
     nextSerial: number;
     /** Customer slots per booth, front first (includes customers still walking there). */
     queues: Record<BoothId, number[]>;
+    /**
+     * Customer slots waiting for room in a queue (`MapLevelDef.customerLine`), first first;
+     * includes those still walking up to it. No booth is chosen until they leave it.
+     */
+    waitingLine: number[];
     /** Seconds into the booth's current transaction; 0 when none is running. */
     serveTimers: Record<BoothId, number>;
 }

@@ -7,3 +7,4 @@ export {
     isBoothServing,
     moveCustomersWithMarket,
 } from "./customers";
+export { getLineCapacity } from "./waitingLine";
