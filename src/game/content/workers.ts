@@ -76,7 +76,7 @@ interface WorkerBase {
     readonly level: MapLevel;
     /** Index into the storage slots for this worker's kind (MAP.storage / MAP.woodYard). */
     readonly storageSlot: number;
-    /** Path from the house door to the workplace when first hired. */
+    /** Path to the workplace from where they appear when first hired. */
     readonly arrivalRoute: RouteId;
 }
 
@@ -108,21 +108,21 @@ export const WORKERS = {
         type: "fisherman",
         spot: "dock_3",
         storageSlot: 0,
-        arrivalRoute: "doorToPond",
+        arrivalRoute: "stopToDock3",
     },
     fisherman_2: {
         level: 1,
         type: "fisherman",
         spot: "dock_2",
         storageSlot: 1,
-        arrivalRoute: "doorToPond",
+        arrivalRoute: "stopToDock2",
     },
     fisherman_3: {
         level: 1,
         type: "fisherman",
         spot: "dock_1",
         storageSlot: 2,
-        arrivalRoute: "doorToPond",
+        arrivalRoute: "stopToDock1",
     },
     salesperson_1: {
         level: 1,

@@ -14,7 +14,6 @@ import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { GroundPad } from "@/game/core/render/ground/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
-import { StockLabel } from "@/game/core/render/labels/StockLabel";
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
@@ -28,8 +27,6 @@ import {
 } from "@/game/features/marketplace";
 import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
-import { hallTop } from "./marketHallGeometry";
-import { HALL, HALL_STYLES } from "./marketHallStyle";
 import { getShelfDisplay } from "./marketShelves";
 import { MarketHall } from "./MarketHall";
 import { MarketUpgradeFx } from "./MarketUpgradeFx";
@@ -73,6 +70,7 @@ function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothI
             z={operator.z - origin.z}
             radius={MAP.market.operatorZoneRadius}
             color={MARKER_COLORS.sell}
+            onDeck
             isVisible={() => isBoothBuilt(game.store.getState(), booth) && !runtime.staffed}
             isActive={() => runtime.playerOperating}
         />
@@ -89,7 +87,7 @@ interface Halls {
 
 /**
  * The market: one hall that grows a level with each upgrade (wider, taller, grander), its
- * storage on the shelves behind the counters, a stock label over it and a sell spot behind each
+ * storage on the shelves behind the counters, its stock on the sign and a sell spot behind each
  * open counter. When the map grows and the market moves, it squashes away at its old place and
  * springs up at the new one (mapTransition.ts).
  */
@@ -107,10 +105,15 @@ export function Market({ game, clock }: SceneProps) {
     const count = useStackCount(game, MARKET_INVENTORY, (resource) =>
         getCount(game.store.getState(), MARKET_INVENTORY, resource),
     );
+    /** The sign's numbers tick up as each delivery lands on the shelves. */
+    const stock = {
+        count,
+        capacity: (resource: ResourceId) =>
+            getLimit(game.store.getState(), MARKET_INVENTORY, resource),
+    };
     const origin = marketOrigin(level);
     const half = marketWidth(market) / 2;
     const center = { x: origin.x + half, z: origin.z };
-    const style = HALL_STYLES[market];
     return (
         <>
             <SquashGroup
@@ -124,6 +127,7 @@ export function Market({ game, clock }: SceneProps) {
                             key={halls.leaving}
                             market={halls.leaving}
                             sellsLogs={sellsLogs}
+                            stock={stock}
                             label={label}
                             celebrate={false}
                             leaving
@@ -134,6 +138,7 @@ export function Market({ game, clock }: SceneProps) {
                         key={market}
                         market={market}
                         sellsLogs={sellsLogs}
+                        stock={stock}
                         label={label}
                         celebrate={halls.celebrate}
                     >
@@ -148,19 +153,6 @@ export function Market({ game, clock }: SceneProps) {
                             />
                         ))}
                     </MarketHall>
-                    <group position={[style.tower ? half * 0.55 : half, 0, HALL.back]}>
-                        <StockLabel
-                            resources={RESOURCE_IDS}
-                            capacity={(resource) =>
-                                getLimit(game.store.getState(), MARKET_INVENTORY, resource)
-                            }
-                            count={(resource) =>
-                                getCount(game.store.getState(), MARKET_INVENTORY, resource)
-                            }
-                            y={hallTop(market) + (style.tower ? -3 : 1)}
-                            warnWhen="empty"
-                        />
-                    </group>
                     {BOOTH_IDS.map((booth) => (
                         <OperatorPad key={booth} game={game} booth={booth} />
                     ))}

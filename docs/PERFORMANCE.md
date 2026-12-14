@@ -49,12 +49,12 @@ Checked by `npm run perf` in five scenes (level 1 start and busy market; level 2
 
 | What                                              | Budget     | Worst scene now |
 | ------------------------------------------------- | ---------- | --------------- |
-| Draw calls per frame, shadow pass included        | ≤ 190      | 179 (camp)      |
-| Triangles per frame, shadow pass included         | ≤ 450k     | 429k (camp)     |
+| Draw calls per frame, shadow pass included        | ≤ 190      | 156 (camp)      |
+| Triangles per frame, shadow pass included         | ≤ 450k     | 434k (camp)     |
 | Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.7 ms (camp)   |
-| Memory allocated per frame                        | ≤ 150 KB   | 100 KB (start)  |
+| Memory allocated per frame                        | ≤ 150 KB   | 74 KB (market)  |
 | Walking: frames that miss their refresh           | ≤ 2 of 380 | 0               |
-| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.09%           |
+| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.07%           |
 
 Not checked automatically: GPU texture memory (≤ 128 MB), and the initial download (as small as possible; heavy assets load on demand).
 
@@ -178,3 +178,7 @@ Customers' goods are one instanced batch per good; every fish at a counter is no
 ### One market hall with four levels (2026-12-14)
 
 The market is one procedural hall (one merged mesh per material: painted wood, gold, unlit glow, plus additive halos) instead of a stall section and a display per counter; at level 4 the hall is about 16k triangles (level 1: 3k), and its shelves show up to 192 fish and 48 logs. The level 1 busy market used 108 draw calls, 315k triangles and 69 KB per frame; the level 2 busy market (market level 4) 108 draw calls (was 137), 424k triangles (was 399k) and 57 KB per frame with 2.6 ms of script at 4× CPU slowdown. The level 2 lumber camp used 150 draw calls and 427k triangles. All six checks passed; the walking check recorded 383 frames with one late and 0.09% speed jitter. The level 2 scenes are now within about 25k triangles of the 450k budget.
+
+### Hire stop, market stock board, guide over decks (2026-12-14)
+
+The fishermen's hire stand (merged parts plus three instanced lamps), the market's stock board (a third part of its sign) and the guide's see-through pass add little: the level 2 lumber camp used 156 draw calls, 434k triangles and 59 KB per frame with 2.7 ms of script at 4× CPU slowdown; the busy markets 112 and 116 draw calls, 313k and 426k triangles. All six checks passed; the walking check recorded 384 frames with none late and 0.07% speed jitter. The arrival effects live for a few seconds after a hire and are not part of any measured scene.

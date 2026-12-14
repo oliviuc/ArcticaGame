@@ -69,14 +69,20 @@ function createWorkerEntity(worker: WorkerId, walker: RouteWalker): WorkerEntity
     }
 }
 
+/** Where a newly hired worker appears: fishermen at their hire stop, the others at the door. */
+function arrivalPoint(game: Game, worker: WorkerId): Point {
+    if (WORKERS[worker].type === "fisherman") return MAP.fisherStop.pad;
+    return MAP_LEVELS[getMapLevel(game.store.getState())].house.door;
+}
+
 /**
- * Adds the worker's entity. Arriving workers walk out of the house door to their workplace;
- * restored ones (loading a save) start at the workplace.
+ * Adds the worker's entity. Arriving workers head to their workplace from where they appear (a
+ * fisherman first drops in, `BALANCE.hiring`); restored ones (loading a save) start there.
  */
 function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const def = WORKERS[worker];
     const workplace = workplaceOf(game, worker);
-    const start = arriving ? MAP_LEVELS[getMapLevel(game.store.getState())].house.door : workplace;
+    const start = arriving ? arrivalPoint(game, worker) : workplace;
     const entity = createWorkerEntity(worker, createRouteWalker(start.x, start.z, 0));
     const fromDoor = ROUTES[def.arrivalRoute];
     // A lumberjack goes round the camp fire to their seat; a salesperson round the market hall
@@ -91,6 +97,10 @@ function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     setRoute(entity, arriving ? route : NO_ROUTE, workplace.x, workplace.z);
     game.world.staff.workers.push(entity);
     if (def.type === "salesperson") setBoothStaffed(game, def.booth);
+    if (arriving && entity.kind === "gatherer") {
+        entity.phase = "arriving";
+        game.events.emit("workerArriving", { worker, x: start.x, z: start.z });
+    }
 }
 
 export function hireWorker(game: Game, worker: WorkerId): Result<"already_hired"> {

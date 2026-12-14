@@ -17,6 +17,7 @@ import { Market } from "@/game/features/marketplace/render/Market";
 import { PlayerCharacter } from "@/game/features/player/render/PlayerCharacter";
 import { PurchasePads } from "@/game/features/purchases/render/PurchasePads";
 import { FishermanChairs } from "@/game/features/staff/render/FishermanChairs";
+import { HireArrivalFx } from "@/game/features/staff/render/HireArrivalFx";
 import { LumberCamp } from "@/game/features/staff/render/LumberCamp";
 import { Workers } from "@/game/features/staff/render/Workers";
 import { StorageYard } from "@/game/features/storage/render/StorageYard";
@@ -74,6 +75,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
             <PurchasePads game={game} clock={clock} />
             <PlayerCharacter game={game} clock={clock} />
             <Workers game={game} clock={clock} />
+            <HireArrivalFx game={game} clock={clock} />
             <ServeRings game={game} clock={clock} />
             <Customers game={game} clock={clock} hauls={hauls} />
             <TransferFx

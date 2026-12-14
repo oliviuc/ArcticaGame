@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group, MeshBasicMaterial } from "three";
-import { GROUND_MARKER } from "./groundMarkers";
+import { DECK_MARKER, GROUND_MARKER } from "./groundMarkers";
 
 interface GroundPadProps {
     readonly x: number;
@@ -14,13 +14,24 @@ interface GroundPadProps {
     readonly isActive?: () => boolean;
     /** Polled every frame. */
     readonly isVisible?: () => boolean;
+    /** It lies on a building's plank floor rather than the snow. */
+    readonly onDeck?: boolean;
 }
 
 const BASE_OPACITY = 0.22;
 const ACTIVE_OPACITY = 0.5;
 
 /** Flat marker on the ground showing where to stand for an interaction. */
-export function GroundPad({ x, z, radius, color, isActive, isVisible }: GroundPadProps) {
+export function GroundPad({
+    x,
+    z,
+    radius,
+    color,
+    isActive,
+    isVisible,
+    onDeck = false,
+}: GroundPadProps) {
+    const { height, renderOrder } = onDeck ? DECK_MARKER : GROUND_MARKER;
     const group = useRef<Group>(null);
     const fill = useRef<MeshBasicMaterial>(null);
 
@@ -36,8 +47,8 @@ export function GroundPad({ x, z, radius, color, isActive, isVisible }: GroundPa
     });
 
     return (
-        <group ref={group} position={[x, GROUND_MARKER.height.pad, z]}>
-            <mesh rotation-x={-Math.PI / 2} renderOrder={GROUND_MARKER.renderOrder.padFill}>
+        <group ref={group} position={[x, height.pad, z]}>
+            <mesh rotation-x={-Math.PI / 2} renderOrder={renderOrder.padFill}>
                 <circleGeometry args={[radius, 40]} />
                 <meshBasicMaterial
                     ref={fill}
@@ -48,7 +59,7 @@ export function GroundPad({ x, z, radius, color, isActive, isVisible }: GroundPa
                     toneMapped={false}
                 />
             </mesh>
-            <mesh rotation-x={-Math.PI / 2} renderOrder={GROUND_MARKER.renderOrder.padEdge}>
+            <mesh rotation-x={-Math.PI / 2} renderOrder={renderOrder.padEdge}>
                 <ringGeometry args={[radius - 0.1, radius, 48]} />
                 <meshBasicMaterial
                     color={color}

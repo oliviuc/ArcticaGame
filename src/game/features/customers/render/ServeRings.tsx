@@ -37,6 +37,7 @@ export function ServeRings({ game, clock }: SceneProps) {
                             z={0}
                             {...RING}
                             color={MARKER_COLORS.sell}
+                            onDeck
                             progress={() => {
                                 if (!isBoothBuilt(game.store.getState(), booth)) return null;
                                 if (!isBoothOperated(game, booth)) return null;

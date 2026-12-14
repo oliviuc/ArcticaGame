@@ -53,9 +53,9 @@ describe("footsteps of other people", () => {
             const worker = game.world.staff.workers[0];
             if (worker && Math.hypot(worker.x - x, worker.z - z) < 0.01) steps.push(foot);
         });
-        hireWorker(game, "fisherman_1"); // walks out from the cabin to the pond
-        advanceSeconds(game, 6);
-        expect(steps.length).toBeGreaterThan(5);
+        hireWorker(game, "fisherman_1"); // drops in, then walks over to the dock
+        advanceSeconds(game, BALANCE.hiring.arrivalSeconds + 1);
+        expect(steps.length).toBeGreaterThanOrEqual(2);
         advanceSeconds(game, 10); // arrived and fishing in place
         steps.length = 0;
         advanceSeconds(game, 1);

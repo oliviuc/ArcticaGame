@@ -184,5 +184,5 @@ export const HALL = {
      * The sign leans back this far from upright, to face the camera; less in front of an
      * upstairs, which stands close behind it.
      */
-    signTilt: { plain: 0.6, upstairs: 0.35 },
+    signTilt: { plain: 0.6, upstairs: 0.3 },
 } as const;

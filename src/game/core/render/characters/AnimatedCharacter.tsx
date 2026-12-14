@@ -25,6 +25,8 @@ export interface CharacterPose {
     x: number;
     /** Height above the ground (seated on a chair); eased towards, so they hop up and down. */
     y: number;
+    /** Takes `y` as it is, without easing (a drop from the sky). Reset before every `pose`. */
+    snapY: boolean;
     z: number;
     heading: number;
     visible: boolean;
@@ -35,6 +37,11 @@ export interface CharacterPose {
      * every `pose` call, so only an owner that squashes sets it.
      */
     size: number;
+    /**
+     * Stretched tall (above 1) or squashed flat (below 1), keeping their volume: the drop from
+     * the sky and its landing. Reset to 1 before every `pose` call, like `size`.
+     */
+    stretch: number;
 }
 
 interface AnimatedCharacterProps {
@@ -102,6 +109,8 @@ export function AnimatedCharacter({
         visible: true,
         animation: "idle",
         size: 1,
+        snapY: false,
+        stretch: 1,
     });
 
     /** Fades from the animation playing to `name`; false if the rig has no such clip. */
@@ -121,6 +130,8 @@ export function AnimatedCharacter({
         if (!g) return;
         const p = state.current;
         p.size = 1;
+        p.snapY = false;
+        p.stretch = 1;
         pose(p);
         if (!p.visible) {
             // A hidden character (a free pool slot) animates nothing until it is shown again.
@@ -133,9 +144,13 @@ export function AnimatedCharacter({
             return;
         }
         g.visible = true;
-        g.position.set(p.x, easeTowards(g.position.y, p.y, delta), p.z);
+        g.position.set(p.x, p.snapY ? p.y : easeTowards(g.position.y, p.y, delta), p.z);
         g.rotation.y = p.heading;
         squashScale(g, p.size);
+        if (p.stretch !== 1) {
+            const narrow = 1 / Math.sqrt(p.stretch);
+            g.scale.set(g.scale.x * narrow, g.scale.y * p.stretch, g.scale.z * narrow);
+        }
         if (p.animation !== currentName.current) play(p.animation);
         mixer.update(delta);
     });

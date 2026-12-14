@@ -99,6 +99,8 @@ const BOOTH_1_OPERATOR = [-6, 8.85] as const;
 /** The dock nearest the market: free until the third fisherman is hired. */
 const DOCK_1 = [-14.09, 3.62] as const;
 const MARKET_CASH = [-9.6, 8.7] as const;
+/** The fishermen's hire stop, west of the far dock. */
+const FISHER_STOP = [-21.8, -0.9] as const;
 
 function economy(page: Page) {
     return page.evaluate(() => window.__arcticGame!.game.store.getState().economy);
@@ -166,7 +168,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     await standAt(page, ...BOOTH_1_OPERATOR, 20);
     await standAt(page, ...MARKET_CASH, 1.5);
     await page.evaluate(() => window.__arcticGame!.grantMoney(50));
-    await standAt(page, -17.99, -1.63, 3); // fisherman 1's hiring pad, behind dock 3
+    await standAt(page, ...FISHER_STOP, 3); // the fishermen's hiring pad, beside dock 3
     await expect.poll(() => tutorialStep(page)).toBe("done");
 
     // Sell more and leave the money on the pile.
@@ -200,12 +202,12 @@ async function buyEverything(page: Page) {
     await standAt(page, -6, 8.85, 12); // first sale unlocks hiring
     await page.evaluate(() => window.__arcticGame!.grantMoney(1250));
     const pads: readonly (readonly [number, number])[] = [
-        [-17.99, -1.63],
+        FISHER_STOP,
         [-8.9, 11.7],
-        [-15.39, -0.13],
+        FISHER_STOP, // every fisherman is hired on the one pad
         [-2.4, 9.3], // the market's second level
         [-8.9, 11.7], // the second salesperson, on the first one's pad
-        [-12.79, 1.37],
+        FISHER_STOP,
     ];
     for (const [x, z] of pads) await standAt(page, x, z, 3);
 }
@@ -257,7 +259,7 @@ test("level 2 deploys axes outside the gate and sweeps a cluster into one log re
     const errors: string[] = [];
     await startNewGame(page, errors);
     await page.evaluate(() => window.__arcticGame!.grantMoney(3000));
-    await standAt(page, -17.99, -1.63, 4);
+    await standAt(page, ...FISHER_STOP, 4);
     await standAt(page, -2.9, -2.5, 4);
     expect(await mapLevel(page)).toBe(2);
     const visibleAxes = () =>

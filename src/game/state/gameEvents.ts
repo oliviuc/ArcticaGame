@@ -4,6 +4,7 @@ import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
+import type { WorkerId } from "@/game/content/workers";
 import type { Foot } from "@/game/core/movement/mover";
 import type { InventoryId } from "./gameState";
 
@@ -49,6 +50,10 @@ export interface GameEvents {
     purchasePaid: { purchase: PurchaseId; amount: number };
     purchaseCompleted: { purchase: PurchaseId };
     levelCompleted: { level: number };
+    /** A hired fisherman starts dropping in at (`x`, `z`), their hire stop. Feedback only. */
+    workerArriving: { worker: WorkerId; x: number; z: number };
+    /** They touched down there. Feedback only. */
+    workerLanded: { worker: WorkerId; x: number; z: number };
     /** The market hall went up a level (a purchase): it rebuilds itself bigger, with a celebration. */
     marketUpgraded: { from: MarketLevel; level: MarketLevel };
     /** The map grew (the house upgrade): the reveal, the camera's pull-back and the banner. */

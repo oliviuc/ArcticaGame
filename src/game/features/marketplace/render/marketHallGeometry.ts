@@ -29,6 +29,7 @@ import {
 } from "./marketHallParts";
 import { addBunting, addFlags, addRoof, addStringLights } from "./marketHallRoof";
 import { HALL, HALL_COLORS as C, HALL_STYLES } from "./marketHallStyle";
+import { STOCK_BOARD, stockBoardDrop } from "./marketSign";
 import { bayCenterX, logBayCount, SHELF } from "./marketShelves";
 
 /**
@@ -320,40 +321,51 @@ function addWalls(parts: Parts, hall: Hall): void {
 }
 
 /**
- * The sign's place: standing on the canvas just above the eave, leaning back to face the
- * camera (less where the upstairs wall stands close behind it).
+ * The name sign's place: the stock board stands on the canvas by the eave and the name sign on
+ * top of it, both leaning back to face the camera. Where there is an upstairs they lean less
+ * and stand further forward, and the name sign is shorter, so both stay under its roof.
  */
 function signOf(hall: Hall): HallGeometry["sign"] {
     const { upperFloor, stars } = hall.style;
     const width = upperFloor ? 4.4 : Math.min(Math.max(hall.width * 0.6, 2.8), 6.6);
-    const height = 1.15 + 0.1 * stars;
+    const height = upperFloor ? 1.2 : 1.15 + 0.1 * stars;
     const tilt = upperFloor ? HALL.signTilt.upstairs : HALL.signTilt.plain;
-    const footZ = hall.canvas.eaveZ - (upperFloor ? 0.12 : 0.3);
-    const y = slopeY(hall.canvas, footZ) + 0.12 + (height / 2) * Math.cos(tilt);
-    const z = footZ - (height / 2) * Math.sin(tilt);
+    const footZ = hall.canvas.eaveZ + (upperFloor ? 0.3 : -0.3);
+    /** From the stock board's foot up the sign's lean to the name sign's middle. */
+    const up = STOCK_BOARD.height / 2 + stockBoardDrop(height);
+    const y = slopeY(hall.canvas, footZ) + 0.1 + up * Math.cos(tilt);
+    const z = footZ - up * Math.sin(tilt);
     return { width, height, y, z, tilt };
 }
 
-/** Two posts from the canvas up behind the sign. */
+/** Two posts from the canvas up behind the signs, leaning with them. */
 function addSignPosts(parts: Parts, hall: Hall): void {
     const sign = signOf(hall);
-    const z = sign.z - 0.12;
-    const foot = slopeY(hall.canvas, z) - 0.05;
-    const top = sign.y + sign.height * 0.3;
+    const sin = Math.sin(sign.tilt);
+    const cos = Math.cos(sign.tilt);
+    // Measured along the lean from the name sign's middle: from in the canvas to well up it.
+    const from = -(STOCK_BOARD.height / 2 + stockBoardDrop(sign.height)) - 0.25;
+    const to = sign.height * 0.2;
+    const middle = (from + to) / 2;
+    const y = sign.y + middle * cos - 0.15 * sin;
+    const z = sign.z - middle * sin - 0.15 * cos;
     for (const side of [-1, 1]) {
-        const post = new CylinderGeometry(0.07, 0.08, top - foot, 7);
+        const post = new CylinderGeometry(0.07, 0.08, to - from, 7);
         const x = side * sign.width * 0.32;
-        parts.wood.push(placePart(post, C.post, x, (top + foot) / 2, z));
+        parts.wood.push(placePart(post, C.post, x, y, z, -sign.tilt));
     }
 }
 
 /** How far in from the hall's east end its clock tower stands, clear of the sign. */
 const TOWER_INSET = 1.7;
 
-/** The hall's highest point at `market` level: its ridge, or the vane on its clock tower. */
+/** The hall's highest point at `market` level: its ridge or sign, or the vane on its tower. */
 export function hallTop(market: MarketLevel): number {
-    const { ridgeY } = describeHall(market, false);
-    return HALL_STYLES[market].tower ? ridgeY - 0.3 + VANE_HEIGHT + 0.3 : ridgeY + 0.4;
+    const hall = describeHall(market, false);
+    const { ridgeY } = hall;
+    const roof = hall.style.tower ? ridgeY - 0.3 + VANE_HEIGHT + 0.3 : ridgeY + 0.4;
+    const sign = signOf(hall);
+    return Math.max(roof, sign.y + (sign.height / 2 + 0.13) * Math.cos(sign.tilt));
 }
 
 /** Builds the market hall at `market` level, with log racks where the market sells logs. */

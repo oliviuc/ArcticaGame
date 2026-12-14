@@ -45,7 +45,8 @@ src/
                             ground textures
         plates/             PayPlate (every place the player pays), TransferPlate
         labels/             DOM labels over the world: WorldLabel, the label layer and
-                            its one projection pass, StockLabel, useLiveText
+                            its one projection pass, useLiveText
+        signs/              Painted sign faces (the stock counts)
         seeThrough/         See-through buildings (seeThrough, SeeThroughMeshes)
         camera/             Camera shake and shots
         lighting/           The sun's shadow box, fitted to what the screen shows

@@ -7,12 +7,13 @@ import type { Group } from "three";
 import { useStore } from "zustand";
 import { MARKET_LEVELS, marketExtension, type MarketLevel } from "@/game/content/buildings";
 import {
+    isFishermanHire,
     PURCHASE_IDS,
     purchasePosition,
     PURCHASES,
     type PurchaseId,
 } from "@/game/content/purchases";
-import { WORKERS } from "@/game/content/workers";
+import { WORKER_IDS, WORKERS } from "@/game/content/workers";
 import { PayPlate, type PayPlateView } from "@/game/core/render/plates/PayPlate";
 import type { PlateIcon } from "@/game/core/render/plates/plateIcons";
 import { Prop } from "@/game/core/render/models/Prop";
@@ -20,6 +21,7 @@ import { getMoney } from "@/game/features/economy";
 import { getCount } from "@/game/features/inventory";
 import { getMarketLevel } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
+import { getWorkerEntity } from "@/game/features/staff";
 import {
     getPaid,
     getPurchaseHold,
@@ -27,8 +29,9 @@ import {
     getRemainingMaterials,
     isPurchaseAvailable,
 } from "@/game/features/purchases";
-import type { SceneProps } from "@/game/state/game";
+import type { Game, SceneProps } from "@/game/state/game";
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
+import { FisherHireStand } from "./FisherHireStand";
 import { LumberYardSite } from "./LumberYardSite";
 import { PAD_PLACES } from "./purchasePlaces";
 import {
@@ -58,6 +61,12 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
     }
 }
 
+/** A new fisherman is still on the plate: the next hire's plate waits for them to set off. */
+function isDroppingInOn(game: Game, purchase: PurchaseId): boolean {
+    if (!isFishermanHire(purchase)) return false;
+    return WORKER_IDS.some((id) => getWorkerEntity(game, id)?.phase === "arriving");
+}
+
 /**
  * A purchase's pay plate. When the map grows, a plate that moves (with the market) squashes
  * away and springs up at its new place, and one the bigger map opens springs up with it.
@@ -66,7 +75,7 @@ function PurchasePlate({ game, clock, purchase }: SceneProps & { purchase: Purch
     const def = PURCHASES[purchase];
     const read = (view: PayPlateView) => {
         const state = game.store.getState();
-        view.visible = isPurchaseAvailable(state, purchase);
+        view.visible = isPurchaseAvailable(state, purchase) && !isDroppingInOn(game, purchase);
         if (!view.visible) return;
         view.price = getRemainingCost(state, purchase);
         view.paid = getPaid(state, purchase) / def.cost;
@@ -161,6 +170,7 @@ function ConstructionSite({ game, clock, purchase }: SceneProps & { purchase: Pu
 export function PurchasePads({ game, clock }: SceneProps) {
     return (
         <group>
+            <FisherHireStand game={game} clock={clock} />
             {PURCHASE_IDS.map((purchase) => (
                 <group key={purchase}>
                     <ConstructionSite game={game} clock={clock} purchase={purchase} />

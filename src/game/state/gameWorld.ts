@@ -73,6 +73,10 @@ export interface PlayerWorld extends Mover {
     intentZ: number;
     /** What the player is doing this step; drives animation. */
     activity: PlayerActivity;
+    /** A shove in progress (something landed where they stood): its velocity and time left. */
+    pushX: number;
+    pushZ: number;
+    pushLeft: number;
 }
 
 export interface EconomyWorld {
@@ -156,6 +160,8 @@ export interface MarketplaceWorld {
 }
 
 export type GathererPhase =
+    /** Just hired: dropping in at the hire stop (`BALANCE.hiring`). */
+    | "arriving"
     | "walkingToSpot"
     | "gathering"
     | "walkingToStorage"

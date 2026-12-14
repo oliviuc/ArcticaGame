@@ -7,9 +7,11 @@ import {
     type BufferGeometry,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { RESOURCE_IDS } from "@/game/content/resources";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 import { CANVAS_FONT } from "@/game/core/render/plates/payPlateCanvas";
 import type { SeeThroughPart } from "@/game/core/render/seeThrough/seeThrough";
+import { createStockFace, type StockFace } from "@/game/core/render/signs/stockFace";
 import { HALL_COLORS } from "./marketHallStyle";
 
 /** Canvas pixels per metre of sign. */
@@ -17,6 +19,9 @@ const PIXELS_PER_METRE = 300;
 
 /** The board's thickness. */
 const DEPTH = 0.12;
+
+/** The stock board under the name sign: how tall, and the gap between the two. */
+export const STOCK_BOARD = { height: 0.85, gap: 0.12 } as const;
 
 const SIGN_STYLE = {
     woodTop: "#93592f",
@@ -91,17 +96,35 @@ function drawSign(canvas: HTMLCanvasElement, label: string, stars: number, gold:
     ctx.fillText(label, w / 2, h * 0.65);
 }
 
-/** The board behind the face, a cap of snow and, on the grandest hall, gold bolts. */
+/** How far below the name sign's middle the stock board's middle hangs. */
+export function stockBoardDrop(height: number): number {
+    return height / 2 + STOCK_BOARD.gap + STOCK_BOARD.height / 2;
+}
+
+/**
+ * The boards behind both faces: the name's, with a cap of snow, and the stock board hung under
+ * it on two iron links; gold bolts on both on the grandest hall.
+ */
 function createBoard(width: number, height: number, gold: boolean): BufferGeometry {
     const cap = new RoundedBoxGeometry(width + 0.12, 0.16, DEPTH + 0.16, 2, 0.06);
+    const drop = stockBoardDrop(height);
     const parts = [
         placePart(new BoxGeometry(width, height, DEPTH), HALL_COLORS.trim, 0, 0, 0),
         placePart(cap, HALL_COLORS.snow, 0, height / 2 + 0.05, 0),
+        placePart(new BoxGeometry(width, STOCK_BOARD.height, DEPTH), HALL_COLORS.trim, 0, -drop, 0),
     ];
-    if (gold) {
-        for (const side of [-1, 1]) {
-            const knob = new BoxGeometry(0.16, height + 0.1, DEPTH + 0.06);
-            parts.push(placePart(knob, HALL_COLORS.gold, side * (width / 2 + 0.04), 0, 0));
+    const boards = [
+        [0, height],
+        [-drop, STOCK_BOARD.height],
+    ] as const;
+    for (const side of [-1, 1]) {
+        const link = new BoxGeometry(0.09, STOCK_BOARD.gap + 0.08, 0.06);
+        const y = -height / 2 - STOCK_BOARD.gap / 2;
+        parts.push(placePart(link, HALL_COLORS.iron, side * width * 0.32, y, 0));
+        if (!gold) continue;
+        for (const [at, tall] of boards) {
+            const knob = new BoxGeometry(0.16, tall + 0.1, DEPTH + 0.06);
+            parts.push(placePart(knob, HALL_COLORS.gold, side * (width / 2 + 0.04), at, 0));
         }
     }
     return mergeParts(parts);
@@ -110,10 +133,15 @@ function createBoard(width: number, height: number, gold: boolean): BufferGeomet
 /** A sign's meshes (see-through, like the hall), and how to let them go. */
 export interface MarketSign {
     readonly parts: readonly SeeThroughPart[];
+    /** The stock board's painted face: what the shelves hold, red where one is empty. */
+    readonly stock: StockFace;
     dispose(): void;
 }
 
-/** The market's sign, `width` by `height`, about its centre, facing +z. */
+/**
+ * The market's sign, facing +z: the name board, `width` by `height` about its centre, and the
+ * stock board under it.
+ */
 export function createMarketSign(
     width: number,
     height: number,
@@ -136,17 +164,34 @@ export function createMarketSign(
         flatShading: true,
     });
     const paint = new MeshStandardMaterial({ map: texture, roughness: 0.7 });
+    const stockSize = [width - 0.1, STOCK_BOARD.height - 0.1] as const;
+    const stock = createStockFace(...stockSize, {
+        resources: RESOURCE_IDS,
+        warnWhen: "empty",
+        wood: SIGN_STYLE.woodBottom,
+    });
+    const stockFace = new PlaneGeometry(...stockSize).translate(
+        0,
+        -stockBoardDrop(height),
+        DEPTH / 2 + 0.005,
+    );
+    const stockPaint = new MeshStandardMaterial({ map: stock.texture, roughness: 0.8 });
     return {
         parts: [
             { geometry: board, material: wood },
             { geometry: face, material: paint },
+            { geometry: stockFace, material: stockPaint },
         ],
+        stock,
         dispose() {
             texture.dispose();
             face.dispose();
             board.dispose();
             wood.dispose();
             paint.dispose();
+            stock.dispose();
+            stockFace.dispose();
+            stockPaint.dispose();
         },
     };
 }

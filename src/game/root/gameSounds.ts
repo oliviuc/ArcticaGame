@@ -1,3 +1,4 @@
+import { isFishermanHire } from "@/game/content/purchases";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
@@ -59,6 +60,10 @@ const SOUNDS = {
     unlock: { src: "/audio/unlock.mp3", volume: 0.5, maxVoices: 1 },
     /** Under `unlock`: a payment-confirmed sound, very quiet. */
     purchase: { src: "/audio/purchase.mp3", volume: 0.05, maxVoices: 1 },
+    /** A fisherman is on the way down: a ping, a rising shimmer and a falling whistle. */
+    hireCall: { src: "/audio/hire-call.mp3", volume: 0.3, maxVoices: 1 },
+    /** They touch down: a deep thump, a crunch of snow, a marimba flourish and sparkles. */
+    hireLand: { src: "/audio/hire-land.mp3", volume: 0.8, maxVoices: 1 },
     full: { src: "/audio/full.mp3", volume: 0.4, maxVoices: 1 },
     /**
      * Each axe hit on a tree: a deep thunk with a crack of splinters. The hits on one tree climb
@@ -96,6 +101,8 @@ const TUNING = {
     /** Phone vibrations (ms) for the player's own chopping: each axe hit, and the tree's fall. */
     chopVibrateMs: 12,
     fallVibrateMs: [0, 30, 40, 50],
+    /** A new fisherman touching down. */
+    landVibrateMs: [0, 45, 50, 25],
     /** Playback rate per foot, so steps alternate a little in pitch. */
     footRate: { left: 0.94, right: 1.04 },
 } as const;
@@ -219,9 +226,15 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         // Money flowing into a plate is the same pop as every other handover; the run of
         // them climbs in pitch as the price fills.
         game.events.on("purchasePaid", () => player.play("pop")),
-        game.events.on("purchaseCompleted", () => {
+        game.events.on("purchaseCompleted", ({ purchase }) => {
             player.play("purchase");
-            player.play("unlock");
+            // A fisherman's arrival has its own fanfare (`hireCall`, `hireLand`).
+            if (!isFishermanHire(purchase)) player.play("unlock");
+        }),
+        game.events.on("workerArriving", () => player.play("hireCall")),
+        game.events.on("workerLanded", () => {
+            player.play("hireLand");
+            vibrate([...TUNING.landVibrateMs]);
         }),
         game.events.on("inventoryFull", () => player.play("full")),
         game.events.on("levelCompleted", () => player.play("levelComplete")),

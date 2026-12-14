@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
     Color,
+    GreaterDepth,
     Group,
     InstancedMesh,
     Matrix4,
@@ -24,6 +25,8 @@ import { createChevronGeometry, createMarkerGeometry, createPulseGeometry } from
 
 /** The scene is lit brightly, so the gold is deep to stay gold; the edges are darker to read as chunky. */
 const COLORS = { gold: "#f5a000", shine: "#fff0a0", glow: "#ff8a00", edge: "#c06a20" } as const;
+/** How strongly the trail shows where something (a counter, a wall) stands in front of it. */
+const GHOST_OPACITY = 0.45;
 /** Hide the guide once the player is this close to the target. */
 const ARRIVED_DISTANCE = 1.4;
 
@@ -139,6 +142,8 @@ function placeMarker(
 
 interface Guide {
     readonly trail: InstancedMesh;
+    /** The trail again, only where it is hidden, so it reads through the market's woodwork. */
+    readonly ghost: InstancedMesh;
     readonly marker: Group;
     readonly rings: readonly Mesh<never, MeshBasicMaterial>[];
     dispose(): void;
@@ -164,6 +169,22 @@ function createGuide(): Guide {
     // It moves with the player; its bounds would be measured at the origin.
     trail.frustumCulled = false;
     trail.setColorAt(0, scratch.gold);
+    const ghost = new InstancedMesh(
+        trail.geometry,
+        new MeshBasicMaterial({
+            color: COLORS.shine,
+            transparent: true,
+            opacity: GHOST_OPACITY,
+            depthFunc: GreaterDepth,
+            depthWrite: false,
+            toneMapped: false,
+        }),
+        TRAIL.count,
+    );
+    // The same chevrons: one set of places for both.
+    ghost.instanceMatrix = trail.instanceMatrix;
+    ghost.renderOrder = GROUND_MARKER.renderOrder.guide;
+    ghost.frustumCulled = false;
 
     const marker = new Group();
     const arrow = new Mesh(createMarkerGeometry(), [
@@ -180,6 +201,8 @@ function createGuide(): Guide {
             new MeshBasicMaterial({
                 color: COLORS.gold,
                 transparent: true,
+                // Flat on the ground where to go: shown over whatever stands there.
+                depthTest: false,
                 depthWrite: false,
                 toneMapped: false,
             }),
@@ -190,12 +213,15 @@ function createGuide(): Guide {
 
     return {
         trail,
+        ghost,
         marker,
         rings,
         dispose() {
             trail.geometry.dispose();
             for (const material of trail.material) material.dispose();
             trail.dispose();
+            ghost.material.dispose();
+            ghost.dispose();
             arrow.geometry.dispose();
             for (const material of arrow.material) material.dispose();
             pulse.dispose();
@@ -212,6 +238,7 @@ function updateGuide(guide: Guide, target: Point | null, px: number, pz: number,
     guide.marker.visible = show;
     for (const ring of guide.rings) ring.visible = show;
     guide.trail.visible = show && length > TRAIL.start + TRAIL.fade;
+    guide.ghost.visible = guide.trail.visible;
     if (!target || !show) return;
     placeMarker(guide.marker, guide.rings, target, time);
     if (guide.trail.visible) {
@@ -242,6 +269,7 @@ export function GuideArrow({ game, clock }: SceneProps) {
         <group>
             <primitive object={guide.marker} />
             <primitive object={guide.trail} />
+            <primitive object={guide.ghost} />
             {guide.rings.map((ring, i) => (
                 <primitive key={i} object={ring} />
             ))}

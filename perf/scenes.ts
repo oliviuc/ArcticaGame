@@ -7,12 +7,12 @@ import type { Page } from "@playwright/test";
 
 /** Where each purchase is paid, in buying order (see `content/purchases.ts`). */
 const LEVEL_1_PADS: readonly (readonly [number, number])[] = [
-    [-17.99, -1.63], // fisherman 1
+    [-21.8, -0.9], // fisherman 1
     [-8.9, 11.7], // salesperson 1
-    [-15.39, -0.13], // fisherman 2
+    [-21.8, -0.9], // fisherman 2
     [-2.4, 9.3], // the market's second level
     [-8.9, 11.7], // salesperson 2
-    [-12.79, 1.37], // fisherman 3
+    [-21.8, -0.9], // fisherman 3
 ];
 const HOUSE_UPGRADE_PAD = [-2.9, -2.5] as const;
 const LUMBER_YARD_PAD = [-18.2, -9.4] as const;

@@ -18,11 +18,11 @@ import {
 } from "./buildings";
 import { cashPilePosition, CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
-import { MAP } from "./map";
+import { MAP, ROUTES } from "./map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type Rect } from "./mapLevels";
 import { PURCHASE_IDS, purchasePosition, PURCHASES, type PurchaseId } from "./purchases";
 import { RESOURCE_IDS, RESOURCES } from "./resources";
-import { WORKER_IDS, WORKER_TYPES, WORKERS, type WorkerDef } from "./workers";
+import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
     it("costs $1,250 in total to complete, i.e. 250 fish", () => {
@@ -192,13 +192,31 @@ describe("level 1 content", () => {
             const { chair, position } = GATHER_SPOTS[id];
             expect(signedDistance(pond, chair.x, chair.z)).toBeGreaterThan(0.5);
             expect(Math.hypot(chair.x - position.x, chair.z - position.z)).toBeLessThan(2);
-            // A hire plate near it is its own fisherman's, gone once the chair shows.
             for (const purchase of PURCHASE_IDS) {
-                const { position: pad, radius, effect } = PURCHASES[purchase];
-                const hired: WorkerDef | null =
-                    effect.kind === "hire" ? WORKERS[effect.worker] : null;
-                if (hired?.type === "fisherman" && hired.spot === id) continue;
+                const { position: pad, radius } = PURCHASES[purchase];
                 expect(Math.hypot(chair.x - pad.x, chair.z - pad.z)).toBeGreaterThan(radius + 0.5);
+            }
+        }
+    });
+
+    it("walks each new fisherman from the hire stop to their dock without wading", () => {
+        const pond = createConvexPolygon(MAP.pond.shore);
+        for (const id of WORKER_IDS) {
+            const def = WORKERS[id];
+            if (def.type !== "fisherman") continue;
+            const route = [
+                MAP.fisherStop.pad,
+                ...ROUTES[def.arrivalRoute],
+                GATHER_SPOTS[def.spot].position,
+            ];
+            for (let i = 1; i < route.length; i++) {
+                const from = route[i - 1] as Point;
+                const to = route[i] as Point;
+                for (let t = 0; t <= 1; t += 0.05) {
+                    const x = from.x + (to.x - from.x) * t;
+                    const z = from.z + (to.z - from.z) * t;
+                    expect(signedDistance(pond, x, z)).toBeGreaterThan(0.3);
+                }
             }
         }
     });

@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { DoubleSide, type Group, type Mesh } from "three";
-import { GROUND_MARKER } from "./groundMarkers";
+import { DECK_MARKER, GROUND_MARKER } from "./groundMarkers";
 
 /** Segments in every progress ring; the fill is drawn one whole segment at a time. */
 export const RING_SEGMENTS = 48;
@@ -36,13 +36,23 @@ interface ProgressRingProps {
      * fills it clockwise from the top up to this 0..1 progress.
      */
     readonly progress: () => number | null;
+    /** It lies on a building's plank floor rather than the snow. */
+    readonly onDeck?: boolean;
 }
 
 /**
  * A loading ring on the ground around a spot (like the fishing hole's ice ring, but readable
  * on snow): faded when idle, filling clockwise as the work there progresses.
  */
-export function ProgressRing({ x, z, inner, outer, color, progress }: ProgressRingProps) {
+export function ProgressRing({
+    x,
+    z,
+    inner,
+    outer,
+    color,
+    progress,
+    onDeck = false,
+}: ProgressRingProps) {
     const group = useRef<Group>(null);
     const fill = useRef<Mesh>(null);
     useFrame(() => {
@@ -53,7 +63,7 @@ export function ProgressRing({ x, z, inner, outer, color, progress }: ProgressRi
         g.visible = value !== null;
         if (value !== null) setRingFill(f, value);
     });
-    const { height, renderOrder } = GROUND_MARKER;
+    const { height, renderOrder } = onDeck ? DECK_MARKER : GROUND_MARKER;
     return (
         <group ref={group} position={[x, height.ring, z]} visible={false}>
             <mesh rotation-x={-Math.PI / 2} renderOrder={renderOrder.ringBase}>

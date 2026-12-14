@@ -14,6 +14,7 @@ import { createGlowTexture, LANTERN_GLOW_STOPS } from "@/game/core/render/lighti
 import { leaveScale, popScale } from "@/game/core/render/motion/popIn";
 import { applySquash } from "@/game/core/render/motion/squash";
 import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
+import type { StockSource } from "@/game/core/render/signs/stockFace";
 import type { SeeThroughPart } from "@/game/core/render/seeThrough/seeThrough";
 import { createHallGeometry } from "./marketHallGeometry";
 import type { HallMeshes } from "./marketHallParts";
@@ -34,6 +35,9 @@ export const HALL_BUILD = {
     tower: { at: 0.95, seconds: 0.9, rise: 3.8 },
     lights: { at: 1.35, flicker: 0.4, off: 0.2 },
 } as const;
+
+/** The stock board's count zooms this much as goods land on the shelves, over `seconds`. */
+const STOCK_BUMP = { growth: 0.07, seconds: 0.22 } as const;
 
 /** How long the sign swings after it lands. */
 const SIGN_SWING_SECONDS = 2;
@@ -119,6 +123,8 @@ function Glow({
 interface MarketHallProps {
     readonly market: MarketLevel;
     readonly sellsLogs: boolean;
+    /** Polled every frame: what the shelves hold, shown on the sign's stock board. */
+    readonly stock: StockSource;
     /** The market's name, painted on the sign. */
     readonly label: string;
     /** Builds itself piece by piece (it was just upgraded to) instead of standing there already. */
@@ -137,6 +143,7 @@ interface MarketHallProps {
 export function MarketHall({
     market,
     sellsLogs,
+    stock,
     label,
     celebrate,
     leaving = false,
@@ -164,8 +171,15 @@ export function MarketHall({
     const age = useRef(celebrate ? 0 : Infinity);
     const leftFor = useRef(0);
     const gone = useRef(false);
+    const stockBump = useRef(0);
 
     useFrame((state, delta) => {
+        const board = hall.sign.stock;
+        if (board.update(stock) > 0) stockBump.current = 1;
+        if (stockBump.current > 0) {
+            stockBump.current = Math.max(0, stockBump.current - delta / STOCK_BUMP.seconds);
+            board.zoom(1 + STOCK_BUMP.growth * stockBump.current);
+        }
         age.current += delta;
         const t = age.current;
         if (leaving) {

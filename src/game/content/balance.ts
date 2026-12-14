@@ -27,6 +27,12 @@ export const BALANCE = {
         /** Joystick/keyboard input below this strength counts as standing still. */
         moveDeadzone: 0.05,
     },
+    /**
+     * A hired fisherman drops out of the sky at their hire stop: they touch down after
+     * `landSeconds` and set off after `arrivalSeconds`. Landing shoves a player standing there
+     * out to `push.distance` metres from the spot, over `push.seconds`.
+     */
+    hiring: { landSeconds: 0.7, arrivalSeconds: 1.7, push: { distance: 1.7, seconds: 0.2 } },
     /** Metres anyone walks between footsteps (one foot at a time). */
     strideLength: 1.3,
     /** One unit moves between inventories every `interval` seconds. */

@@ -47,6 +47,15 @@ export const MAP = {
     },
 
     /**
+     * The fishermen's hire stop, on the snow west of the far dock: one pay plate that hires all
+     * three in turn, under a stand with a lamp for each. A new fisherman drops in on the plate.
+     */
+    fisherStop: {
+        pad: { x: -21.8, z: -0.9 },
+        stand: { x: -21.8, z: -2.4 },
+    },
+
+    /**
      * The fish basket: a big woven basket on the pond's north-east shore, just past the docks
      * on the way to the market, so the catch goes straight in.
      */
@@ -207,12 +216,18 @@ export const MAP = {
     },
 } as const;
 
-/** Arrival routes for new employees: the waypoints after the house door (mapLevels.ts) on their way to their workplace. */
+/**
+ * Arrival routes for new employees: the waypoints on their way to their workplace from where
+ * they appear (fishermen at their hire stop, everyone else at the house door, mapLevels.ts).
+ */
 export const ROUTES = {
-    /** West past the house front, north of where the village square is (map level 2). */
-    doorToPond: [
-        { x: 2.45, z: 0.3 },
-        { x: -3.5, z: -1.5 },
+    /** The far dock is right beside the hire stop. */
+    stopToDock3: [],
+    /** East past the far dock's chair, north of whoever fishes there. */
+    stopToDock2: [{ x: -17.6, z: -0.9 }],
+    stopToDock1: [
+        { x: -17.6, z: -0.9 },
+        { x: -14.6, z: 0.7 },
     ],
     /** Out in front of the house; then round the back of the market hall into its lane. */
     doorToMarket: [{ x: 2.45, z: 1.8 }],

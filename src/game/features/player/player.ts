@@ -11,7 +11,15 @@ export const PLAYER_INVENTORY = "player" as const;
 
 export function createPlayerWorld(): PlayerWorld {
     const { x, z } = MAP.playerSpawn;
-    return { ...createMover(x, z, Math.PI), intentX: 0, intentZ: 0, activity: "idle" };
+    return {
+        ...createMover(x, z, Math.PI),
+        intentX: 0,
+        intentZ: 0,
+        activity: "idle",
+        pushX: 0,
+        pushZ: 0,
+        pushLeft: 0,
+    };
 }
 
 /** Input layer command. Values are clamped to a unit circle. */
@@ -22,16 +30,47 @@ export function setMoveIntent(game: Game, x: number, z: number): void {
     game.world.player.intentZ = z * scale;
 }
 
+/**
+ * Slides a player standing within `distance` metres of `from` out to that distance over
+ * `seconds` (something landed there), turning to watch unless they are walking. They can still
+ * steer meanwhile.
+ */
+export function pushPlayer(game: Game, from: Point, distance: number, seconds: number): void {
+    const player = game.world.player;
+    const dx = player.x - from.x;
+    const dz = player.z - from.z;
+    const away = Math.hypot(dx, dz);
+    if (away >= distance) return;
+    // Dead centre: off to the west, away from the docks.
+    const speed = (distance - away) / seconds;
+    player.pushX = away > 0.1 ? (dx / away) * speed : -speed;
+    player.pushZ = away > 0.1 ? (dz / away) * speed : 0;
+    player.pushLeft = seconds;
+    if (!isPlayerWalking(game)) faceTowards(player, from);
+}
+
+/** Moves the player along a shove in progress. Returns whether there was one. */
+function stepPush(player: PlayerWorld, dt: number): boolean {
+    if (player.pushLeft <= 0) return false;
+    const time = Math.min(dt, player.pushLeft);
+    player.x += player.pushX * time;
+    player.z += player.pushZ * time;
+    player.pushLeft -= time;
+    return true;
+}
+
 /** First system each step: moves the player and resets their activity. */
 export function playerMovementSystem(game: Game, dt: number): void {
     const player = game.world.player;
     beginStep(player);
+    const pushed = stepPush(player, dt);
     const { intentX, intentZ } = player;
     const magnitude = Math.hypot(intentX, intentZ);
     if (magnitude < BALANCE.player.moveDeadzone) {
         player.activity = "idle";
         // The first step after setting off lands a half stride in, so walking answers at once.
         player.strideDistance = BALANCE.strideLength / 2;
+        if (pushed) constrainToTerrain(game, player, BALANCE.player.radius);
         return;
     }
     const distance = BALANCE.player.walkSpeed * magnitude * dt;

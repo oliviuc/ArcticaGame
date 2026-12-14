@@ -24,6 +24,7 @@ import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
 import { createSquashMove } from "@/game/core/render/motion/squash";
+import { STEP_SECONDS } from "@/game/content/balance";
 import {
     getWorkerEntity,
     getWorkerStatus,
@@ -31,6 +32,7 @@ import {
     type WorkerStatus,
 } from "@/game/features/staff";
 import { moveWithMarket } from "@/game/features/terrain";
+import { poseArrival } from "./arrivalPose";
 import { SIT_LIFT } from "./FishermanChairs";
 import { CAMP_SEAT_LIFT } from "./lumberCampGeometry";
 import type { Game, SceneProps } from "@/game/state/game";
@@ -109,6 +111,11 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
             out.x += move.offsetX;
             out.z += move.offsetZ;
             out.size = move.size;
+        }
+        if (entity.phase === "arriving") {
+            // Timed like positions: between the last step and this one.
+            poseArrival(entity.timer - (1 - clock.alpha) * STEP_SECONDS, out);
+            return;
         }
         out.y = seatLift(entity);
         out.animation = animationFor(entity);

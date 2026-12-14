@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, SRGBColorSpace, type Mesh, type MeshBasicMaterial } from "three";
 import { formatNumber, i18n } from "@/game/core/i18n/i18n";
 import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
+import { popScale } from "@/game/core/render/motion/popIn";
 import { drawPayPlate, PLATE_PIXELS_PER_METRE, type PayPlateView } from "./payPlateCanvas";
 import type { PlateIcon } from "./plateIcons";
 
@@ -28,6 +29,9 @@ interface PayPlateProps {
 const PROGRESS_STEPS = 64;
 
 const quantize = (value: number) => Math.round(Math.min(Math.max(value, 0), 1) * PROGRESS_STEPS);
+
+/** Seconds a plate that appears during play takes to spring open. */
+const POP_SECONDS = 0.55;
 
 /**
  * The place to stand to pay for something: a see-through slab on the ground with white corner
@@ -83,13 +87,24 @@ export function PayPlate({ x, z, width, depth, icon, upgrade = false, read }: Pa
     }, [width, depth]);
     useEffect(() => () => texture.dispose(), [texture]);
 
-    useFrame(() => {
+    /** Seconds since the plate appeared; null until first polled (one there on load is just there). */
+    const shownFor = useRef<number | null>(null);
+
+    useFrame((_, delta) => {
         const m = mesh.current;
         if (!m) return;
         const v = view.current;
         read(v);
+        const loading = shownFor.current === null;
         m.visible = v.visible;
-        if (!v.visible) return;
+        if (!v.visible) {
+            shownFor.current = -1;
+            return;
+        }
+        const before = shownFor.current ?? -1;
+        const age = loading ? POP_SECONDS : before < 0 ? 0 : before + delta;
+        shownFor.current = age;
+        m.scale.setScalar(popScale(age / POP_SECONDS));
         const last = drawn.current;
         const hold = quantize(v.hold);
         const paid = quantize(v.paid);

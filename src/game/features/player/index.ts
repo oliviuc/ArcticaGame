@@ -9,5 +9,6 @@ export {
     markPlayerWorkingAt,
     PLAYER_INVENTORY,
     playerMovementSystem,
+    pushPlayer,
     setMoveIntent,
 } from "./player";

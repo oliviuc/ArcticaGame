@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
@@ -6,7 +7,13 @@ import { WORKER_TYPES, WORKERS } from "@/game/content/workers";
 import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints, upgradeMarket } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, fishIn, reachLevel2, reachLumberYard } from "@/game/root/simulate";
+import {
+    advanceSeconds,
+    fishIn,
+    placePlayer,
+    reachLevel2,
+    reachLumberYard,
+} from "@/game/root/simulate";
 import {
     getGathererCatchProgress,
     getWorkerEntity,
@@ -24,13 +31,72 @@ describe("fisherman", () => {
         expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(30);
     });
 
-    it("walks out of the door of the house the map has at that level", () => {
+    it("drops in at the hire stop, lands, then sets off for their dock", () => {
         const game = createGame();
+        const events: string[] = [];
+        game.events.on("workerArriving", () => events.push("arriving"));
+        game.events.on("workerLanded", () => events.push("landed"));
+        const { landSeconds, arrivalSeconds } = BALANCE.hiring;
+
         hireWorker(game, "fisherman_1");
-        expect(getWorkerEntity(game, "fisherman_1")).toMatchObject(MAP_LEVELS[1].house.door);
+        expect(events).toEqual(["arriving"]);
+        const worker = getWorkerEntity(game, "fisherman_1");
+        expect(worker).toMatchObject({ ...MAP.fisherStop.pad, phase: "arriving" });
+
+        advanceSeconds(game, landSeconds - 0.1);
+        expect(events).toEqual(["arriving"]);
+        advanceSeconds(game, 0.2);
+        expect(events).toEqual(["arriving", "landed"]);
+
+        advanceSeconds(game, arrivalSeconds - landSeconds - 0.2);
+        expect(worker).toMatchObject({ ...MAP.fisherStop.pad, phase: "arriving" });
+        advanceSeconds(game, 0.3);
+        expect(worker?.phase).toBe("walkingToSpot");
+        advanceSeconds(game, 6);
+        expect(worker).toMatchObject({ ...GATHER_SPOTS.dock_3.position, phase: "gathering" });
+        expect(events).toEqual(["arriving", "landed"]);
+    });
+
+    it("shoves a player standing on the hire stop clear as they land", () => {
+        const game = createGame();
+        const { pad } = MAP.fisherStop;
+        const away = () => Math.hypot(game.world.player.x - pad.x, game.world.player.z - pad.z);
+        placePlayer(game, pad);
+        hireWorker(game, "fisherman_1");
+        advanceSeconds(game, BALANCE.hiring.landSeconds - 0.1);
+        expect(away()).toBeCloseTo(0);
+        advanceSeconds(game, 0.1 + BALANCE.hiring.push.seconds + 0.1);
+        expect(away()).toBeCloseTo(BALANCE.hiring.push.distance);
+    });
+
+    it("leaves a player alone who has stepped away from the hire stop", () => {
+        const game = createGame();
+        const spot = { x: MAP.fisherStop.pad.x - 3, z: MAP.fisherStop.pad.z };
+        placePlayer(game, spot);
+        hireWorker(game, "fisherman_1");
+        advanceSeconds(game, BALANCE.hiring.arrivalSeconds);
+        expect(game.world.player).toMatchObject(spot);
+    });
+
+    it("walks each later fisherman from the stop to their own dock", () => {
+        const game = createGame();
+        for (const worker of ["fisherman_1", "fisherman_2", "fisherman_3"] as const) {
+            hireWorker(game, worker);
+        }
+        advanceSeconds(game, BALANCE.hiring.arrivalSeconds + 5);
+        for (const worker of ["fisherman_1", "fisherman_2", "fisherman_3"] as const) {
+            const { position } = GATHER_SPOTS[WORKERS[worker].spot];
+            expect(getWorkerEntity(game, worker)).toMatchObject(position);
+        }
+    });
+
+    it("salespeople walk out of the door of the house the map has at that level", () => {
+        const game = createGame();
+        hireWorker(game, "salesperson_1");
+        expect(getWorkerEntity(game, "salesperson_1")).toMatchObject(MAP_LEVELS[1].house.door);
         reachLevel2(game);
-        hireWorker(game, "fisherman_2");
-        expect(getWorkerEntity(game, "fisherman_2")).toMatchObject(MAP_LEVELS[2].house.door);
+        hireWorker(game, "salesperson_2");
+        expect(getWorkerEntity(game, "salesperson_2")).toMatchObject(MAP_LEVELS[2].house.door);
     });
 
     it("sits on their chair with their fish while storage is full, then resumes", () => {
