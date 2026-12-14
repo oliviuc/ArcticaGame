@@ -6,6 +6,7 @@
         "dev": "next dev",
         "build": "next build",
         "preview": "next start -p 3001",
+        "tunnel": "cloudflared tunnel --url http://localhost:3001",
         "start": "next start",
         "lint": "eslint",
         "format": "prettier --write .",
