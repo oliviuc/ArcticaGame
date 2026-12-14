@@ -216,6 +216,12 @@ export const MAP = {
         enterLaneZ: 15.9,
         exitLaneZ: 17.1,
         exit: { x: 0.7, z: 44 },
+        /**
+         * While every counter's queue is full, customers wait in one line: from under the
+         * counters' queues to the road, this far behind the exit lane (so those leaving pass
+         * it by), then round the corner and down the road's west half.
+         */
+        lineOffsetZ: 1.15,
     },
 } as const;
 

@@ -36,5 +36,6 @@ Test what the change touches, not the whole game: full runs are slow and expensi
 
 ## Git and approvals
 
-- Commit only when asked, with focused, descriptive commits. Branch first for substantial changes. Never commit secrets.
+- **Never switch, create or delete a branch unless asked.** Work and commit on the branch that is checked out, `main` included. If a change seems to deserve its own branch, say so and wait.
+- Commit only when asked, with focused, descriptive commits. Never commit secrets.
 - **Ask first** before major architectural migrations, replacing a stack technology, or switching to WebGPU.

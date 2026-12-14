@@ -36,7 +36,7 @@ import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState } from "@/game/state/gameState";
 import type { CustomerEntity, CustomersWorld } from "@/game/state/gameWorld";
-import { getLineCapacity, getLinePlaces } from "./waitingLine";
+import { getLinePlaces, getLineZ, type LinePlace } from "./waitingLine";
 
 const { entrance, exit, enterLaneZ, exitLaneZ } = MAP.customerRoad;
 
@@ -44,34 +44,30 @@ type BoothRoutes = Readonly<Record<BoothId, readonly Point[]>>;
 
 /**
  * Static paths per map level (the market moves with it) and booth, so moving customers never
- * allocate. Both go through the gate in the south fence (MAP.gate): in up the road and along
- * the enter lane, out along the exit lane.
+ * allocate. They go through the gate in the south fence (MAP.gate): in up the road, then
+ * along a stretch at `z` to under the counter.
  */
-const approachRoutesAt = (level: MapLevel): BoothRoutes => {
-    const laneZ = enterLaneZ + getMapLevelDef(level).marketShift.z;
-    return recordFrom(BOOTH_IDS, (booth) => [
+const inRoutesAt = (level: MapLevel, z: number): BoothRoutes =>
+    recordFrom(BOOTH_IDS, (booth) => [
         entrance,
-        { x: entrance.x, z: laneZ },
-        { x: getBoothPoints(level, booth).front.x, z: laneZ },
+        { x: entrance.x, z },
+        { x: getBoothPoints(level, booth).front.x, z },
     ]);
-};
+const approachRoutesAt = (level: MapLevel): BoothRoutes =>
+    inRoutesAt(level, enterLaneZ + getMapLevelDef(level).marketShift.z);
 const APPROACH_ROUTES: { readonly [L in MapLevel]: BoothRoutes } = {
     1: approachRoutesAt(1),
     2: approachRoutesAt(2),
 };
+/** The same way in from the waiting line, which has its own stretch (`getLineZ`). */
+const LINE_ROUTES: { readonly [L in MapLevel]: BoothRoutes } = {
+    1: inRoutesAt(1, getLineZ(1)),
+    2: inRoutesAt(2, getLineZ(2)),
+};
+/** The waypoint of a way in where the waiting line turns its corner. */
+const LINE_CORNER_INDEX = 1;
 /** From this waypoint of an approach route on, a customer is inside the fence, on the lane. */
 const APPROACH_LANE_INDEX = 2;
-
-/**
- * The approach-route waypoint someone in the waiting line, past all of its turns, walks to next
- * on leaving it. The line runs back along the way in, turning where it turns, so the waypoints
- * behind them are where they appeared (0) and each of the line's turns.
- */
-const lineLeaveIndexAt = (level: MapLevel): number => getMapLevelDef(level).customerLine.length;
-const LINE_LEAVE_INDEX: { readonly [L in MapLevel]: number } = {
-    1: lineLeaveIndexAt(1),
-    2: lineLeaveIndexAt(2),
-};
 
 const exitRoutesAt = (level: MapLevel): BoothRoutes => {
     const laneZ = exitLaneZ + getMapLevelDef(level).marketShift.z;
@@ -174,11 +170,20 @@ function findFreeSlot(world: CustomersWorld): CustomerEntity | null {
     return null;
 }
 
-/**
- * Sends a customer to the end of a booth's queue along its approach route, walking it from
- * waypoint `from` on (0 from where they appear, `LINE_LEAVE_INDEX` from the waiting line).
- */
-function joinQueue(game: Game, customer: CustomerEntity, booth: BoothId, from: number): void {
+/** The waiting line's places for the counters built now. */
+function linePlacesNow(state: GameState): readonly LinePlace[] {
+    const counters = BOOTH_IDS.filter((booth) => isBoothBuilt(state, booth)).length;
+    return getLinePlaces(getMapLevel(state), counters);
+}
+
+/** Sends a customer to the end of a booth's queue, along `route` from waypoint `from` on. */
+function joinQueue(
+    game: Game,
+    customer: CustomerEntity,
+    booth: BoothId,
+    route: readonly Point[],
+    from: number,
+): void {
     const level = getMapLevel(game.store.getState());
     const queue = game.world.customers.queues[booth];
     customer.phase = "approaching";
@@ -186,7 +191,7 @@ function joinQueue(game: Game, customer: CustomerEntity, booth: BoothId, from: n
     customer.queueIndex = queue.length;
     setRoute(
         customer,
-        APPROACH_ROUTES[level][booth],
+        route,
         getBoothPoints(level, booth).front.x,
         getQueueSlotZ(level, booth, customer.queueIndex),
     );
@@ -199,7 +204,7 @@ function joinQueue(game: Game, customer: CustomerEntity, booth: BoothId, from: n
  * their way there changes (joining it, stepping round a turn, the map growing).
  */
 function walkToLinePlace(game: Game, customer: CustomerEntity, index: number): void {
-    const place = getLinePlaces(getMapLevel(game.store.getState()))[index];
+    const place = linePlacesNow(game.store.getState())[index];
     if (!place) return;
     customer.queueIndex = index;
     if (customer.route === place.route) {
@@ -222,7 +227,7 @@ function trySpawn(game: Game): boolean {
     const resource = chooseOrder(game);
     const line = world.waitingLine;
     const booth = line.length === 0 ? chooseBooth(game, resource) : null;
-    const capacity = getLineCapacity(getMapLevel(game.store.getState()));
+    const capacity = linePlacesNow(game.store.getState()).length;
     if (!booth && line.length >= capacity) return false;
     customer.serial = world.nextSerial++;
     customer.resource = resource;
@@ -234,7 +239,8 @@ function trySpawn(game: Game): boolean {
     customer.z = customer.prevZ = entrance.z;
     customer.heading = customer.prevHeading = Math.PI; // walking north, up the road
     if (booth) {
-        joinQueue(game, customer, booth, 0);
+        const level = getMapLevel(game.store.getState());
+        joinQueue(game, customer, booth, APPROACH_ROUTES[level][booth], 0);
         return true;
     }
     customer.phase = "waiting";
@@ -258,9 +264,10 @@ function stepWaitingLine(game: Game): void {
         const booth = chooseBooth(game, first.resource);
         if (!booth) return;
         line.shift();
-        // On the way in from the waypoint after the last of the line's turns they have passed.
-        const turnsAhead = first.route.length - first.routeIndex;
-        joinQueue(game, first, booth, LINE_LEAVE_INDEX[level] - turnsAhead);
+        // Along the line's stretch to under the counter, round the corner first if still short.
+        const short = first.routeIndex < first.route.length;
+        const from = short ? LINE_CORNER_INDEX : APPROACH_LANE_INDEX;
+        joinQueue(game, first, booth, LINE_ROUTES[level][booth], from);
         for (let i = 0; i < line.length; i++) {
             const next = world.slots[line[i] ?? -1];
             if (next) walkToLinePlace(game, next, i);
@@ -358,7 +365,8 @@ export function moveCustomersWithMarket(game: Game, from: MapLevel): void {
             continue;
         }
         if (customer.phase === "approaching") {
-            customer.route = APPROACH_ROUTES[level][customer.booth];
+            const fromLine = customer.route === LINE_ROUTES[from][customer.booth];
+            customer.route = (fromLine ? LINE_ROUTES : APPROACH_ROUTES)[level][customer.booth];
         }
         customer.targetX = getBoothPoints(level, customer.booth).front.x;
         customer.targetZ = getQueueSlotZ(level, customer.booth, customer.queueIndex);

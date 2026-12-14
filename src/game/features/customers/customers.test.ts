@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, MARKET_LEVELS } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
-import { MAP_LEVEL_IDS, MAP_LEVELS } from "@/game/content/mapLevels";
-import type { Point } from "@/game/core/math/vec2";
+import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import { isAtTarget } from "@/game/core/movement/mover";
 import { getPileCash } from "@/game/features/economy";
 import { addResource, getCount } from "@/game/features/inventory";
@@ -38,18 +37,14 @@ function operatingGame() {
 describe("customers", () => {
     it("keep coming and going while nobody is at the market", () => {
         const game = createGame();
-        let peak = 0;
-        let left = 0;
-        let wasActive = 0;
+        const left = new Set<number>();
         for (let i = 0; i < 60; i++) {
             advanceSeconds(game, 1);
-            const active = countActiveCustomers(game);
-            peak = Math.max(peak, active);
-            if (active < wasActive) left += wasActive - active;
-            wasActive = active;
+            for (const customer of game.world.customers.slots) {
+                if (customer.phase === "leaving") left.add(customer.serial);
+            }
         }
-        expect(peak).toBeGreaterThan(0);
-        expect(left).toBeGreaterThan(3);
+        expect(left.size).toBeGreaterThan(3);
         expect(game.store.getState().economy.totalEarned).toBe(0); // nobody served them
         expect(game.world.customers.queues.booth_1.length).toBeLessThanOrEqual(
             BALANCE.customers.maxQueue,
@@ -86,16 +81,16 @@ describe("customers", () => {
         const game = operatingGame();
         advanceSeconds(game, 60); // no stock, so nobody gets served
         const { customers } = game.world;
-        const full = BALANCE.customers.maxQueue + getLineCapacity(1);
+        const full = BALANCE.customers.maxQueue + getLineCapacity(1, 1);
         expect(customers.queues.booth_1).toHaveLength(BALANCE.customers.maxQueue);
-        expect(customers.waitingLine).toHaveLength(getLineCapacity(1));
+        expect(customers.waitingLine).toHaveLength(getLineCapacity(1, 1));
         expect(countActiveCustomers(game)).toBe(full);
         advanceSeconds(game, 30);
         expect(countActiveCustomers(game)).toBe(full);
         // Everyone stands in their place, the line filling back from the first one on.
         customers.waitingLine.forEach((slot, index) => {
             const customer = customers.slots[slot];
-            const place = getLinePlaces(1)[index];
+            const place = getLinePlaces(1, 1)[index];
             expect(customer && isAtTarget(customer)).toBe(true);
             expect({ x: customer?.x, z: customer?.z }).toEqual({ x: place?.x, z: place?.z });
         });
@@ -186,47 +181,38 @@ describe("customers", () => {
         expect(leftThroughGate).toBeGreaterThan(0);
     });
 
-    it("wait back along the way in, inside the fence or on the road and clear of the queues", () => {
+    it("form one unbroken line from the counters round the corner and down the road", () => {
         const { entrance } = MAP.customerRoad;
         const { queueSpacing } = MAP.market;
         for (const level of MAP_LEVEL_IDS) {
-            const places = getLinePlaces(level);
-            const laneZ = MAP.customerRoad.enterLaneZ + MAP_LEVELS[level].marketShift.z;
-            const queued: Point[] = BOOTH_IDS.flatMap((booth) =>
-                Array.from({ length: BALANCE.customers.maxQueue }, (_, i) => ({
-                    x: getBoothPoints(level, booth).front.x,
-                    z: getQueueSlotZ(level, booth, i),
-                })),
-            );
-            for (const place of places) {
-                const inside = distanceFromSettlement(level, place.x, place.z) < 0;
-                const onRoad = Math.abs(place.x - MAP.gate.x) < MAP.gate.halfWidth - 0.5;
-                expect(inside || onRoad).toBe(true);
-                for (const spot of queued) {
-                    expect(Math.hypot(spot.x - place.x, spot.z - place.z)).toBeGreaterThan(
-                        queueSpacing,
-                    );
-                }
-            }
-            // The first place is on the way in to every counter: up the road, or along the
-            // lane before the nearest counter.
-            const first = places[0];
-            if (!first) throw new Error(`no waiting line at level ${level}`);
-            const onRoad = first.x === entrance.x && first.z > laneZ;
-            const onLane =
-                first.z === laneZ &&
-                BOOTH_IDS.every((booth) => {
-                    const { x } = getBoothPoints(level, booth).front;
-                    return (first.x - entrance.x) * (x - first.x) > 0;
+            BOOTH_IDS.forEach((_, i) => {
+                const counters = BOOTH_IDS.slice(0, i + 1);
+                const places = getLinePlaces(level, counters.length);
+                const xs = counters.map((booth) => getBoothPoints(level, booth).front.x);
+                const first = places[0];
+                if (!first) throw new Error(`no waiting line at level ${level}`);
+                // The head is under the counters' queues, a step behind their last places.
+                expect(first.x).toBeCloseTo(xs.reduce((a, b) => a + b) / xs.length);
+                const tail = getQueueSlotZ(level, "booth_1", BALANCE.customers.maxQueue - 1);
+                expect(first.z - tail).toBeGreaterThan(queueSpacing);
+                expect(first.z - tail).toBeLessThan(2 * queueSpacing);
+                places.forEach((place, index) => {
+                    const inside = distanceFromSettlement(level, place.x, place.z) < 0;
+                    const onRoad = Math.abs(place.x - MAP.gate.x) < MAP.gate.halfWidth - 0.5;
+                    expect(inside || onRoad).toBe(true);
+                    // No gap anywhere, the corner included.
+                    const ahead = places[index - 1];
+                    if (!ahead) return;
+                    const step = Math.hypot(place.x - ahead.x, place.z - ahead.z);
+                    expect(step).toBeLessThanOrEqual(queueSpacing + 1e-9);
+                    expect(step).toBeGreaterThan(queueSpacing / 2);
                 });
-            expect(onRoad || onLane).toBe(true);
-            // As many as fit: the last place is down the road, with room behind it for one
-            // more to appear, but not for another place.
-            const last = places[places.length - 1];
-            expect(last?.x).toBe(entrance.x);
-            const behind = entrance.z - (last?.z ?? 0);
-            expect(behind).toBeGreaterThanOrEqual(queueSpacing);
-            expect(behind).toBeLessThan(2 * queueSpacing);
+                // As many as fit, with room behind the last for one more to appear.
+                const last = places[places.length - 1];
+                expect(last?.x).toBe(entrance.x);
+                expect(entrance.z - (last?.z ?? 0)).toBeGreaterThanOrEqual(queueSpacing);
+                expect(entrance.z - (last?.z ?? 0)).toBeLessThan(2 * queueSpacing);
+            });
         }
     });
 
@@ -250,10 +236,10 @@ describe("customers", () => {
         // The line is longer at level 2: newcomers fill it up behind them.
         const { customers } = game.world;
         expect(customers.waitingLine.slice(0, waiting.length)).toEqual(waiting);
-        expect(customers.waitingLine).toHaveLength(getLineCapacity(2));
+        expect(customers.waitingLine).toHaveLength(getLineCapacity(2, 1));
         customers.waitingLine.forEach((slot, index) => {
             const customer = customers.slots[slot];
-            const place = getLinePlaces(2)[index];
+            const place = getLinePlaces(2, 1)[index];
             expect({ x: customer?.x, z: customer?.z }).toEqual({ x: place?.x, z: place?.z });
         });
     });
