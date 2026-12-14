@@ -10,11 +10,7 @@ import { recordFrom } from "@/game/core/records";
 import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
 import { carryLayout, shownUnits, stackBase } from "@/game/core/render/stacks/carriedLayout";
 import { getCarryOrder } from "@/game/core/render/stacks/carryOrder";
-import {
-    BACK_STACK,
-    backLayout,
-    RESOURCE_VISUALS,
-} from "@/game/core/render/stacks/resourceVisuals";
+import { BACK_STACK, RESOURCE_VISUALS } from "@/game/core/render/stacks/resourceVisuals";
 import {
     displayedUnits,
     stackPosition,
@@ -161,7 +157,7 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         const entity = worker && getWorkerEntity(game, worker);
         if (!entity || !worker) return false;
         const capacity = workerCapacity(worker);
-        onBack(entity, inventory, out, units, resource, capacity, backLayout(capacity));
+        onBack(entity, inventory, out, units, resource, capacity, BACK_STACK);
         return true;
     };
 }

@@ -18,7 +18,7 @@ import { interpolateMover } from "@/game/core/render/motion/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models/models";
 import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
 import { getCarryOrder } from "@/game/core/render/stacks/carryOrder";
-import { backLayout } from "@/game/core/render/stacks/resourceVisuals";
+import { BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
 import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
@@ -117,7 +117,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
         <AnimatedCharacter model={WORKER_MODELS[def.type]} pose={pose}>
             <CarriedStack
                 capacity={capacity}
-                layout={backLayout(capacity)}
+                layout={BACK_STACK}
                 count={carriedCount}
                 order={() => getCarryOrder(game, inventory)}
             />

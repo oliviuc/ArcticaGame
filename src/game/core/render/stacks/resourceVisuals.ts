@@ -44,7 +44,10 @@ export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
     },
 };
 
-/** On a character's back (characters face +z). */
+/**
+ * On a character's back (characters face +z): one stack, every unit lying across the back, its
+ * ends to the sides. The same for everyone who carries goods (the player, employees, customers).
+ */
 export const BACK_STACK: StackLayout = {
     columns: 1,
     rows: 1,
@@ -52,18 +55,3 @@ export const BACK_STACK: StackLayout = {
     spacingZ: 0,
     origin: [0, 0.95, -0.62],
 };
-
-/** Two columns for big loads (salespeople carry 20). */
-export const WIDE_BACK_STACK: StackLayout = {
-    columns: 2,
-    rows: 1,
-    spacingX: 0.64,
-    yaw: Math.PI / 2,
-    spacingZ: 0,
-    origin: [0, 0.95, -0.62],
-};
-
-/** The salesperson's larger bag has two columns. */
-export function backLayout(capacity: number): StackLayout {
-    return capacity > 10 ? WIDE_BACK_STACK : BACK_STACK;
-}
