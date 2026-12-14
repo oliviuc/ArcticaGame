@@ -13,7 +13,7 @@ import { FishingSpots } from "@/game/features/gathering/render/FishingSpots";
 import { OrbitingAxes } from "@/game/features/gathering/render/OrbitingAxes";
 import { TreeRings } from "@/game/features/gathering/render/TreeRings";
 import { TransferFx } from "@/game/features/inventory/render/TransferFx";
-import { Booths } from "@/game/features/marketplace/render/Booths";
+import { Market } from "@/game/features/marketplace/render/Market";
 import { PlayerCharacter } from "@/game/features/player/render/PlayerCharacter";
 import { PurchasePads } from "@/game/features/purchases/render/PurchasePads";
 import { FishermanChairs } from "@/game/features/staff/render/FishermanChairs";
@@ -69,7 +69,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
             <StorageYard game={game} clock={clock} />
             <LumberCamp game={game} clock={clock} />
             <FishermanChairs />
-            <Booths game={game} clock={clock} />
+            <Market game={game} clock={clock} />
             <CashPiles game={game} clock={clock} />
             <PurchasePads game={game} clock={clock} />
             <PlayerCharacter game={game} clock={clock} />

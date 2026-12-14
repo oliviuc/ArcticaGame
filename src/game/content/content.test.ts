@@ -3,7 +3,19 @@ import type { Point } from "@/game/core/math/vec2";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { BALANCE } from "./balance";
-import { BOOTH_IDS, BOOTH_TYPE, boothPosition, BOOTHS, STORAGE } from "./buildings";
+import {
+    BOOTH_IDS,
+    boothPosition,
+    BOOTHS,
+    MARKET_LEVEL_IDS,
+    MARKET_LEVELS,
+    marketExtension,
+    marketHallBox,
+    marketLaneEntrance,
+    marketWidth,
+    STORAGE,
+    type GroundBox,
+} from "./buildings";
 import { cashPilePosition, CASH_PILES } from "./cashPiles";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "./gatherSpots";
 import { MAP } from "./map";
@@ -17,9 +29,9 @@ describe("level 1 content", () => {
         // The house upgrade is not needed to complete it.
         const completesLevel = (id: PurchaseId) => {
             const { effect } = PURCHASES[id];
-            // Counters and staff of a later map level are extras, not part of level 1.
+            // Market levels and staff of a later map level are extras, not part of level 1.
             if (effect.kind === "hire") return WORKERS[effect.worker].level === 1;
-            return effect.kind === "build" && BOOTHS[effect.booth].level === 1;
+            return effect.kind === "upgradeMarket" && MARKET_LEVELS[effect.level].mapLevel === 1;
         };
         const total = PURCHASE_IDS.filter(completesLevel).reduce(
             (sum, id) => sum + PURCHASES[id].cost,
@@ -29,21 +41,97 @@ describe("level 1 content", () => {
         expect(total / RESOURCES.fish.sellPrice).toBe(250);
     });
 
-    it("has a purchase for every employee and every booth that isn't free", () => {
+    it("has a purchase for every employee and every market level after the first", () => {
         const effects = PURCHASE_IDS.map((id) => PURCHASES[id].effect);
         for (const worker of WORKER_IDS) {
             expect(effects.filter((e) => e.kind === "hire" && e.worker === worker)).toHaveLength(1);
         }
-        for (const booth of BOOTH_IDS) {
-            const bought = effects.filter((e) => e.kind === "build" && e.booth === booth);
-            expect(bought).toHaveLength(BOOTHS[booth].initiallyBuilt ? 0 : 1);
+        for (const level of MARKET_LEVEL_IDS) {
+            const bought = effects.filter((e) => e.kind === "upgradeMarket" && e.level === level);
+            expect(bought).toHaveLength(level === 1 ? 0 : 1);
         }
     });
 
-    it("has fishermen catch one fish at a time up to 10, lumberjacks carry 10 logs and counters hold 40 fish", () => {
+    it("has fishermen catch one fish at a time up to 10, lumberjacks carry 10 logs and the market keep 50 fish", () => {
         expect(WORKER_TYPES.fisherman).toMatchObject({ catchAmount: 1, capacity: 10 });
         expect(WORKER_TYPES.lumberjack.capacity).toBe(10);
-        expect(BOOTH_TYPE.capacity.fish).toBe(40);
+        expect(MARKET_LEVELS[1].stock.fish).toBe(50);
+    });
+
+    it("opens two market levels on each map level, each bigger and busier than the last", () => {
+        expect(MARKET_LEVEL_IDS.map((level) => MARKET_LEVELS[level].mapLevel)).toEqual([
+            1, 1, 2, 2,
+        ]);
+        for (const [i, level] of MARKET_LEVEL_IDS.entries()) {
+            const before = MARKET_LEVEL_IDS[i - 1];
+            if (!before) continue;
+            const [now, was] = [MARKET_LEVELS[level], MARKET_LEVELS[before]];
+            expect(now.bays).toBeGreaterThan(was.bays);
+            expect(now.stock.fish).toBeGreaterThan(was.stock.fish);
+            expect(now.stock.log).toBeGreaterThan(was.stock.log);
+            expect(now.spawnInterval).toBeLessThan(was.spawnInterval);
+            // Its purchase can only be paid once the one before is complete.
+            const id = PURCHASE_IDS.find((p) => {
+                const effect = PURCHASES[p].effect;
+                return effect.kind === "upgradeMarket" && effect.level === level;
+            });
+            if (!id) throw new Error(`no purchase for market level ${level}`);
+            const needs = PURCHASES[id].requires.flatMap((r) =>
+                "purchase" in r ? [r.purchase] : [],
+            );
+            if (before > 1) expect(needs.length).toBeGreaterThan(0);
+            for (const need of needs) {
+                const effect = PURCHASES[need].effect;
+                if (effect.kind === "upgradeMarket") expect(effect.level).toBe(before);
+            }
+        }
+        // Log racks fill bays at the east end, never all of them.
+        for (const level of MARKET_LEVEL_IDS) {
+            expect(MARKET_LEVELS[level].logBays).toBeLessThan(MARKET_LEVELS[level].bays);
+        }
+    });
+
+    it("fits every counter along the front of the hall that opens it, and its upgrade plate on the plot it grows onto", () => {
+        const { counterHalfWidth, westX } = MAP.market;
+        for (const level of MARKET_LEVEL_IDS) {
+            for (const booth of BOOTH_IDS) {
+                const { marketLevel, position } = BOOTHS[booth];
+                if (marketLevel > level) continue;
+                expect(position.x - counterHalfWidth).toBeGreaterThan(westX);
+                expect(position.x + counterHalfWidth).toBeLessThan(westX + marketWidth(level));
+            }
+        }
+        const inside = (box: GroundBox, p: Point) =>
+            p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ;
+        for (const id of PURCHASE_IDS) {
+            const { effect } = PURCHASES[id];
+            if (effect.kind !== "upgradeMarket") continue;
+            const level = MARKET_LEVELS[effect.level].mapLevel;
+            expect(inside(marketExtension(level, effect.level), purchasePosition(level, id))).toBe(
+                true,
+            );
+            // Not on the hall standing there before it.
+            const before = MARKET_LEVEL_IDS[MARKET_LEVEL_IDS.indexOf(effect.level) - 1] ?? 1;
+            expect(inside(marketHallBox(level, before), purchasePosition(level, id))).toBe(false);
+        }
+    });
+
+    it("keeps every other pad, the cash pile and the salespeople's way in off the hall at its biggest", () => {
+        for (const level of MAP_LEVEL_IDS) {
+            const biggest = MARKET_LEVEL_IDS.filter((m) => MARKET_LEVELS[m].mapLevel <= level);
+            const hall = marketHallBox(level, biggest[biggest.length - 1] ?? 1);
+            const clear = (p: Point, radius: number) =>
+                p.x + radius < hall.minX ||
+                p.x - radius > hall.maxX ||
+                p.z + radius < hall.minZ ||
+                p.z - radius > hall.maxZ;
+            for (const id of PURCHASE_IDS) {
+                if (PURCHASES[id].effect.kind === "upgradeMarket") continue;
+                expect(clear(purchasePosition(level, id), PURCHASES[id].radius)).toBe(true);
+            }
+            expect(clear(cashPilePosition(level, "market"), BALANCE.cash.collectRadius)).toBe(true);
+            expect(clear(marketLaneEntrance(level), BALANCE.player.radius)).toBe(true);
+        }
     });
 
     it("gives every fisherman its own dock and storage slot, one per dock", () => {

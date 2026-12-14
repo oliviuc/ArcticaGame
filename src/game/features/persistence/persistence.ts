@@ -1,4 +1,4 @@
-import { BOOTH_IDS, BOOTHS, CONSTRUCTION_IDS, type BoothId } from "@/game/content/buildings";
+import { CONSTRUCTION_IDS, isMarketLevel, type MarketLevel } from "@/game/content/buildings";
 import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
@@ -6,8 +6,8 @@ import { RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
 import { WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
-import { boothInventoryId, siteInventoryId } from "@/game/features/inventory";
-import { createBoothInventory } from "@/game/features/marketplace";
+import { siteInventoryId } from "@/game/features/inventory";
+import { createMarketInventory, MARKET_INVENTORY } from "@/game/features/marketplace";
 import { createStorageInventory, STORAGE_INVENTORY } from "@/game/features/storage";
 import type {
     CashPiles,
@@ -34,7 +34,7 @@ export function createSave(state: GameState): CurrentSave {
         },
         inventories,
         purchases: { paid: { ...state.purchases.paid } },
-        marketplace: { built: [...state.marketplace.built] },
+        marketplace: { level: state.marketplace.level },
         staff: { hired: [...state.staff.hired] },
         tutorial: { step: state.tutorial.step },
         progression: { levelComplete: state.progression.levelComplete },
@@ -130,8 +130,10 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         return (site?.items[materials.resource] ?? 0) >= materials.amount;
     };
 
-    const built = new Set<BoothId>(fresh.marketplace.built);
-    for (const booth of save.marketplace.built) if (isKeyOf(BOOTHS, booth)) built.add(booth);
+    // An unknown market level is ignored; the market purchases bought set it anyway.
+    let marketLevel: MarketLevel = isMarketLevel(save.marketplace.level)
+        ? save.marketplace.level
+        : fresh.marketplace.level;
     const hired = new Set<WorkerId>();
     for (const worker of save.staff.hired) if (isKeyOf(WORKERS, worker)) hired.add(worker);
     // An unknown map level is ignored; the house upgrades bought set the level anyway.
@@ -141,8 +143,8 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         if (!isComplete(purchase)) continue;
         const effect = PURCHASES[purchase].effect;
         switch (effect.kind) {
-            case "build":
-                built.add(effect.booth);
+            case "upgradeMarket":
+                if (effect.level > marketLevel) marketLevel = effect.level;
                 break;
             case "hire":
                 hired.add(effect.worker);
@@ -155,12 +157,12 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
                 break;
         }
     }
-    // The storage and the counters keep more goods on a bigger map (the storage logs only once
-    // the lumber yard is built), so they are sized before restoring what they hold.
+    // The storage and the market keep more goods on a bigger map (the storage logs only once
+    // the lumber yard is built; the market more at each of its levels), so they are sized
+    // before restoring what they hold.
     const sized = new Map<InventoryId, Inventory>();
     sized.set(STORAGE_INVENTORY, createStorageInventory(mapLevel, yardBuilt));
-    for (const booth of BOOTH_IDS)
-        sized.set(boothInventoryId(booth), createBoothInventory(mapLevel));
+    sized.set(MARKET_INVENTORY, createMarketInventory(mapLevel, marketLevel));
     const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) => {
         const site = sites.get(id);
         if (site) return site;
@@ -175,7 +177,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         },
         inventories,
         purchases: { paid },
-        marketplace: { built: [...built] },
+        marketplace: { level: marketLevel },
         staff: { hired: [...hired] },
         tutorial: {
             step: restoreTutorialStep(save.tutorial.step, fresh.tutorial.step),

@@ -41,21 +41,19 @@ describe("inventory", () => {
     it("transfers atomically and conserves the total", () => {
         const game = createGame();
         addResource(game, "player", "fish", 10);
-        addResource(game, "booth:booth_1", "fish", 35);
-        // Booth has 5 free; moving 6 must fail and change nothing.
-        expect(transferResource(game, "player", "booth:booth_1", "fish", 6)).toEqual({
+        addResource(game, "market", "fish", 45);
+        // The market has 5 free; moving 6 must fail and change nothing.
+        expect(transferResource(game, "player", "market", "fish", 6)).toEqual({
             ok: false,
             reason: "full",
         });
         const state = game.store.getState();
         expect(getCount(state, "player", "fish")).toBe(10);
-        expect(getCount(state, "booth:booth_1", "fish")).toBe(35);
+        expect(getCount(state, "market", "fish")).toBe(45);
 
-        expect(transferResource(game, "player", "booth:booth_1", "fish", 5).ok).toBe(true);
+        expect(transferResource(game, "player", "market", "fish", 5).ok).toBe(true);
         const after = game.store.getState();
-        expect(getCount(after, "player", "fish") + getCount(after, "booth:booth_1", "fish")).toBe(
-            45,
-        );
+        expect(getCount(after, "player", "fish") + getCount(after, "market", "fish")).toBe(55);
     });
 
     it("emits a transfer event per successful transfer", () => {

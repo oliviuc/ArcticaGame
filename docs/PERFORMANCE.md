@@ -174,3 +174,7 @@ The level 1 busy market used 113 draw calls, 282k triangles and 70 KB per frame.
 ### Sales flying onto customers' backs, uncapped fish towers (2026-12-14)
 
 Customers' goods are one instanced batch per good; every fish at a counter is now drawn (a full counter is 40 fish, not 20). The level 1 busy market used 114 draw calls, 297k triangles and 73 KB per frame. The level 2 busy market used 137 draw calls, 399k triangles and 85 KB per frame with 2.2 ms of script at 4× CPU slowdown. All six checks passed. The walking check recorded 385 frames with none late and 0.08% speed jitter.
+
+### One market hall with four levels (2026-12-14)
+
+The market is one procedural hall (one merged mesh per material: painted wood, gold, unlit glow, plus additive halos) instead of a stall section and a display per counter; at level 4 the hall is about 16k triangles (level 1: 3k), and its shelves show up to 192 fish and 48 logs. The level 1 busy market used 108 draw calls, 315k triangles and 69 KB per frame; the level 2 busy market (market level 4) 108 draw calls (was 137), 424k triangles (was 399k) and 57 KB per frame with 2.6 ms of script at 4× CPU slowdown. The level 2 lumber camp used 150 draw calls and 427k triangles. All six checks passed; the walking check recorded 383 frames with one late and 0.09% speed jitter. The level 2 scenes are now within about 25k triangles of the 450k budget.

@@ -13,8 +13,8 @@ import {
     getUncollectedCash,
 } from "@/game/features/economy";
 import { findFreeGatherSpot } from "@/game/features/gathering";
-import { boothInventoryId, getCount, getFreeSpaceFor } from "@/game/features/inventory";
-import { getBoothPoints } from "@/game/features/marketplace";
+import { getCount, getFreeSpaceFor } from "@/game/features/inventory";
+import { getBoothPoints, MARKET_INVENTORY } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import {
     getRemainingCost,
@@ -94,7 +94,7 @@ function fishingTarget(state: GameState): Point {
 function earningTarget(state: GameState): Point {
     const booth = getBoothPoints(getMapLevel(state), FIRST_BOOTH).operator;
     if (getCount(state, PLAYER_INVENTORY, "fish") > 0) return booth;
-    if (getCount(state, boothInventoryId(FIRST_BOOTH), "fish") > 0) return booth;
+    if (getCount(state, MARKET_INVENTORY, "fish") > 0) return booth;
     if (getCount(state, STORAGE_INVENTORY, "fish") > 0) return MAP.storage.takePads.fish;
     return fishingTarget(state);
 }

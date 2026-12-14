@@ -15,12 +15,20 @@ export interface GathererTypeDef {
     readonly walkSpeed: number;
 }
 
-/** Sellers keep one booth stocked from central storage and serve its customers. */
+/**
+ * Sellers (the market's cashiers) serve customers at their counter and keep the market's storage
+ * stocked from central storage.
+ */
 export interface SellerTypeDef {
     readonly kind: "seller";
     readonly capacity: number;
-    /** Leave to restock once the booth holds this many units or fewer. */
+    /** Leave to restock once the market's storage holds this many of a good or fewer. */
     readonly restockThreshold: number;
+    /**
+     * While another salesperson stays selling, one also leaves to top the market's storage up
+     * once it has room for a full bag of a good the central storage holds at least this many of.
+     */
+    readonly topUpMinimum: number;
     readonly walkSpeed: number;
 }
 
@@ -47,6 +55,7 @@ export const WORKER_TYPES = {
         kind: "seller",
         capacity: 20,
         restockThreshold: 3,
+        topUpMinimum: 10,
         walkSpeed: 3.4,
     },
     /** Same spinning axes as the player, carrying five trees’ logs. */

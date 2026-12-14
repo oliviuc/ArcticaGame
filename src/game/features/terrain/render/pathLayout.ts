@@ -1,4 +1,9 @@
-import { BOOTH_IDS, boothPosition, BOOTHS } from "@/game/content/buildings";
+import {
+    BOOTH_IDS,
+    boothPosition,
+    marketBackCorner,
+    marketLaneEntrance,
+} from "@/game/content/buildings";
 import { MAP_LEVELS, type MapLevel, type PlazaDef } from "@/game/content/mapLevels";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
@@ -11,8 +16,6 @@ export interface PathDef {
 }
 
 const { customerRoad, gate, lumberCamp, market, storage, woodYard } = MAP;
-/** Behind the market stall at level 1, clear of its operators' spots. */
-const MARKET_WALK_Z = 7.5;
 const WIDTH = 1.9;
 
 /**
@@ -160,41 +163,36 @@ function plazaPaths({ center, radius }: PlazaDef, walkZ: number, lanesZ: number)
 }
 
 /**
- * The walk from the fish basket's pads to behind the market stall, with the house door's path
- * joining it. With a village square in the way it goes round the square's north side, the way
- * the salespeople do.
+ * The walk from the fish basket's pads round the back of the market hall and in at the west end
+ * of its operators' lane, the way the salespeople go, with the house door's path joining it
+ * behind the hall. With a village square in the way it goes round the square's north side.
  */
-function marketWalk(level: MapLevel, lastX: number, walkZ: number): PathDef[] {
+function marketWalk(level: MapLevel): PathDef[] {
     const { house, plaza } = MAP_LEVELS[level];
     const { door } = house;
+    const back = marketBackCorner(level);
+    const lane = marketLaneEntrance(level);
+    const hall = [back, lane, { x: lane.x + 1.4, z: lane.z }];
     const pads = [
         { x: storage.dropPad.x, z: storage.dropPad.z },
         { x: storage.takePads.fish.x, z: storage.takePads.fish.z + 0.6 },
     ];
     if (!plaza) {
         return [
-            {
-                points: [
-                    ...pads,
-                    { x: -6.4, z: walkZ },
-                    { x: -3, z: walkZ + 0.2 },
-                    { x: Math.max(1.4, lastX + 0.8), z: walkZ },
-                ],
-                width: WIDTH,
-            },
+            { points: [...pads, ...hall], width: WIDTH },
             {
                 points: [
                     { x: door.x, z: door.z + 0.4 },
                     { x: door.x - 0.2, z: 1.8 },
-                    { x: 1.4, z: 3.8 },
-                    { x: 0.9, z: walkZ },
+                    { x: 0.4, z: back.z - 0.9 },
+                    { x: back.x + 4, z: back.z - 0.2 },
+                    { x: back.x + 0.6, z: back.z },
                 ],
                 width: WIDTH,
             },
         ];
     }
     const { center, radius, passBasket } = plaza;
-    const east = center.x + radius;
     return [
         {
             points: [
@@ -205,13 +203,7 @@ function marketWalk(level: MapLevel, lastX: number, walkZ: number): PathDef[] {
             width: WIDTH,
         },
         {
-            points: [
-                passBasket,
-                { x: east - 0.6, z: passBasket.z + 0.9 },
-                { x: east + 1.6, z: walkZ - 0.4 },
-                { x: east + 3.6, z: walkZ },
-                { x: lastX + 0.8, z: walkZ },
-            ],
+            points: [passBasket, { x: center.x + radius - 0.5, z: back.z + 0.2 }, ...hall],
             width: WIDTH,
         },
         {
@@ -227,23 +219,21 @@ function marketWalk(level: MapLevel, lastX: number, walkZ: number): PathDef[] {
 
 /**
  * Narrow paths to the places that matter and nowhere else: a walk from the fish basket by the
- * docks to behind the market stall, with the house door's path joining it, and the customers'
- * road in through the gate to their lanes, with a short stretch up to each counter where its queue
- * forms. Everything else stays snow. Visual only: nothing blocks or slows anyone on them. The
- * paths reach the counters of the map level, where the market stands at it (at level 2 it grows
- * and moves to the south-east corner, and the village square takes the middle).
+ * docks round the back of the market hall and into its operators' lane, with the house door's
+ * path joining it, and the customers' road in through the gate to their lanes, with a short
+ * stretch up to each counter where its queue forms. Everything else stays snow. Visual only:
+ * nothing blocks or slows anyone on them. The paths follow the market to where it stands at the
+ * map level (at level 2 it moves to the south-east corner, and the village square takes the
+ * middle).
  */
 export function pathsFor(level: MapLevel): readonly PathDef[] {
-    const booths = BOOTH_IDS.filter((booth) => BOOTHS[booth].level <= level).map((booth) =>
-        boothPosition(level, booth),
-    );
+    const booths = BOOTH_IDS.map((booth) => boothPosition(level, booth));
     const { plaza, marketShift } = MAP_LEVELS[level];
     const lanesZ = (customerRoad.enterLaneZ + customerRoad.exitLaneZ) / 2 + marketShift.z;
-    const walkZ = MARKET_WALK_Z + marketShift.z;
     const firstX = Math.min(...booths.map((booth) => booth.x));
     const lastX = Math.max(...booths.map((booth) => booth.x));
     return [
-        ...marketWalk(level, lastX, walkZ),
+        ...marketWalk(level),
         ...gatePaths(level),
         ...(plaza ? plazaPaths(plaza, plaza.passBasket.z, lanesZ) : []),
         // The customers' road in through the gate, and their lanes along the queues.

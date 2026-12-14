@@ -21,7 +21,7 @@ import type { Game } from "@/game/state/game";
 import type { StaffWorld, WorkerEntity } from "@/game/state/gameWorld";
 import { stepGatherer } from "./gathererWorker";
 import { lumberjackArrivalRoute, stepLumberjack } from "./lumberjackWorker";
-import { isSellerOutOfStock, sendToBooth, stepSeller } from "./sellerWorker";
+import { isSellerOutOfStock, sellerArrivalRoute, sendToBooth, stepSeller } from "./sellerWorker";
 import { isWorkerHired } from "./staffState";
 
 export function createStaffWorld(): StaffWorld {
@@ -76,11 +76,18 @@ function createWorkerEntity(worker: WorkerId, walker: RouteWalker): WorkerEntity
 function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const def = WORKERS[worker];
     const workplace = workplaceOf(game, worker);
-    const start = arriving ? MAP_LEVELS[game.store.getState().terrain.level].house.door : workplace;
+    const start = arriving ? MAP_LEVELS[getMapLevel(game.store.getState())].house.door : workplace;
     const entity = createWorkerEntity(worker, createRouteWalker(start.x, start.z, 0));
     const fromDoor = ROUTES[def.arrivalRoute];
-    // A lumberjack goes round the camp fire to their seat.
-    const route = def.type === "lumberjack" ? lumberjackArrivalRoute(def, fromDoor) : fromDoor;
+    // A lumberjack goes round the camp fire to their seat; a salesperson round the market hall
+    // and in at its lane.
+    const level = getMapLevel(game.store.getState());
+    const route =
+        def.type === "lumberjack"
+            ? lumberjackArrivalRoute(def, fromDoor)
+            : def.type === "salesperson"
+              ? sellerArrivalRoute(level, fromDoor)
+              : fromDoor;
     setRoute(entity, arriving ? route : NO_ROUTE, workplace.x, workplace.z);
     game.world.staff.workers.push(entity);
     if (def.type === "salesperson") setBoothStaffed(game, def.booth);
@@ -160,7 +167,7 @@ export function getWorkerStatus(game: Game, worker: WorkerId): WorkerStatus | nu
     if (entity.phase === "waitingAtStorage") return "noStock";
     const def = WORKERS[worker];
     if (entity.phase === "selling" && def.type === "salesperson") {
-        if (isSellerOutOfStock(game.store.getState(), def)) return "noStock";
+        if (isSellerOutOfStock(game.store.getState())) return "noStock";
     }
     return null;
 }

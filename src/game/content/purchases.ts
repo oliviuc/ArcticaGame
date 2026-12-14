@@ -1,7 +1,7 @@
 import type { Point } from "@/game/core/math/vec2";
 import { keysOf, recordFrom } from "@/game/core/records";
 import { MAP } from "./map";
-import type { BoothId, ConstructionId } from "./buildings";
+import type { ConstructionId, MarketLevel } from "./buildings";
 import { atMarket, type MapLevel } from "./mapLevels";
 import type { ResourceId } from "./resources";
 import type { WorkerId } from "./workers";
@@ -11,7 +11,8 @@ export type MilestoneId = "first_sale" | "level_1_complete";
 
 export type PurchaseEffect =
     | { readonly kind: "hire"; readonly worker: WorkerId }
-    | { readonly kind: "build"; readonly booth: BoothId }
+    /** Raises the market hall to `level`: bigger, grander, more storage, more customers. */
+    | { readonly kind: "upgradeMarket"; readonly level: MarketLevel }
     /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
     | { readonly kind: "expand"; readonly level: MapLevel }
     /** Puts up a building paid for with materials as well as money. */
@@ -49,7 +50,7 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "fisherman_1" },
     },
     /*
-     * Salespeople are hired on one pad, beside the stall's front west corner where the camera
+     * Salespeople are hired on one pad, beside the hall's front west corner where the camera
      * always sees it: the second takes it over once the first is hired and the market has its
      * second counter, for a little more.
      */
@@ -68,38 +69,41 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "fisherman_1" }],
         effect: { kind: "hire", worker: "fisherman_2" },
     },
-    /** Extends the market by a section with a second counter. */
-    booth_2: {
+    /**
+     * Raises the market hall a level. Each plate stands on the plot the hall grows onto, east of
+     * it (`marketExtension`): the second level (a second counter) at map level 1, the third and
+     * fourth once the map has grown.
+     */
+    market_2: {
         cost: 400,
-        position: { x: -2.6, z: 10.3 },
+        position: { x: -2.4, z: 9.3 },
         atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "fisherman_1" }],
-        effect: { kind: "build", booth: "booth_2" },
+        effect: { kind: "upgradeMarket", level: 2 },
     },
-    /** Extends the market by a third and a fourth section once the map has grown (level 2). */
-    booth_3: {
+    market_3: {
         cost: 800,
-        position: { x: 0.8, z: 10.3 },
+        position: { x: 1, z: 9.3 },
         atMarket: true,
         radius: 1.4,
-        requires: [{ purchase: "house_level_2" }, { purchase: "booth_2" }],
-        effect: { kind: "build", booth: "booth_3" },
+        requires: [{ purchase: "house_level_2" }, { purchase: "market_2" }],
+        effect: { kind: "upgradeMarket", level: 3 },
     },
-    booth_4: {
+    market_4: {
         cost: 1200,
-        position: { x: 4.2, z: 10.3 },
+        position: { x: 4.4, z: 9.3 },
         atMarket: true,
         radius: 1.4,
-        requires: [{ purchase: "booth_3" }],
-        effect: { kind: "build", booth: "booth_4" },
+        requires: [{ purchase: "market_3" }],
+        effect: { kind: "upgradeMarket", level: 4 },
     },
     salesperson_2: {
         cost: 200,
         position: { x: -8.9, z: 11.7 },
         atMarket: true,
         radius: 0.95,
-        requires: [{ purchase: "salesperson_1" }, { purchase: "booth_2" }],
+        requires: [{ purchase: "salesperson_1" }, { purchase: "market_2" }],
         effect: { kind: "hire", worker: "salesperson_2" },
     },
     fisherman_3: {
@@ -160,9 +164,10 @@ const PURCHASE_DATA = {
 export type PurchaseId = keyof typeof PURCHASE_DATA;
 
 /**
- * Everything the player can buy, with pads placed in the world. Hires and booths complete
- * level 1; the house upgrade (once the first fisherman is hired) opens map level 2, with its
- * extra counters and the lumber yard, built in logs and money, where lumberjacks are hired.
+ * Everything the player can buy, with pads placed in the world. Hires and the market's second
+ * level complete level 1; the house upgrade (once the first fisherman is hired) opens map
+ * level 2, with the market's last two levels and the lumber yard, built in logs and money, where
+ * lumberjacks are hired.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

@@ -89,28 +89,30 @@ describe("purchases", () => {
         expect(state.staff.hired).not.toContain("salesperson_1");
     });
 
-    it("building a booth makes it usable immediately", () => {
+    it("raising the market a level opens its second counter and storage immediately", () => {
         const game = gameAfterFirstSale(1000);
         payTowardsPurchase(game, "fisherman_1", 50);
-        expect(payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost).ok).toBe(true);
-        expect(game.store.getState().marketplace.built).toContain("booth_2");
+        expect(payTowardsPurchase(game, "market_2", PURCHASES.market_2.cost).ok).toBe(true);
+        const state = game.store.getState();
+        expect(state.marketplace.level).toBe(2);
+        expect(state.inventories.market.limits).toEqual({ fish: 100 });
     });
 
-    it("offers a third and a fourth market counter only once the map has grown, one after another", () => {
+    it("offers the market's third and fourth levels only once the map has grown, one after another", () => {
         const game = gameAfterFirstSale(1000);
         payTowardsPurchase(game, "fisherman_1", 50);
-        expect(isPurchaseAvailable(game.store.getState(), "booth_3")).toBe(false);
+        expect(isPurchaseAvailable(game.store.getState(), "market_3")).toBe(false);
         reachLevel2(game);
-        expect(isPurchaseAvailable(game.store.getState(), "booth_3")).toBe(false);
+        expect(isPurchaseAvailable(game.store.getState(), "market_3")).toBe(false);
         earnMoney(game, 2000);
-        payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost);
-        expect(isPurchaseAvailable(game.store.getState(), "booth_3")).toBe(true);
-        expect(payTowardsPurchase(game, "booth_3", PURCHASES.booth_3.cost).ok).toBe(true);
-        expect(game.store.getState().marketplace.built).toEqual(["booth_1", "booth_2", "booth_3"]);
-        expect(isPurchaseAvailable(game.store.getState(), "booth_4")).toBe(true);
+        payTowardsPurchase(game, "market_2", PURCHASES.market_2.cost);
+        expect(isPurchaseAvailable(game.store.getState(), "market_3")).toBe(true);
+        expect(payTowardsPurchase(game, "market_3", PURCHASES.market_3.cost).ok).toBe(true);
+        expect(game.store.getState().marketplace.level).toBe(3);
+        expect(isPurchaseAvailable(game.store.getState(), "market_4")).toBe(true);
         earnMoney(game, 2000);
-        expect(payTowardsPurchase(game, "booth_4", PURCHASES.booth_4.cost).ok).toBe(true);
-        expect(game.store.getState().marketplace.built).toHaveLength(4);
+        expect(payTowardsPurchase(game, "market_4", PURCHASES.market_4.cost).ok).toBe(true);
+        expect(game.store.getState().marketplace.level).toBe(4);
     });
 
     it("never pays while the player walks across a pad", () => {
@@ -135,7 +137,7 @@ describe("purchases", () => {
     it("offers the next hire on the same plate only once the player steps off", () => {
         const game = gameAfterFirstSale(1000);
         expect(payTowardsPurchase(game, "fisherman_1", 50).ok).toBe(true);
-        expect(payTowardsPurchase(game, "booth_2", 400).ok).toBe(true);
+        expect(payTowardsPurchase(game, "market_2", 400).ok).toBe(true);
         const plate = PURCHASES.salesperson_1.position;
         placePlayer(game, plate);
         advanceSeconds(game, 6);
@@ -154,7 +156,7 @@ describe("purchases", () => {
         expect(state.economy.money).toBe(
             1000 -
                 PURCHASES.fisherman_1.cost -
-                PURCHASES.booth_2.cost -
+                PURCHASES.market_2.cost -
                 PURCHASES.salesperson_1.cost -
                 PURCHASES.salesperson_2.cost,
         );
@@ -164,9 +166,9 @@ describe("purchases", () => {
         const game = gameAfterFirstSale(1000);
         placePlayer(game, PURCHASES.fisherman_1.position);
         advanceSeconds(game, 6);
-        placePlayer(game, PURCHASES.booth_2.position); // no step in between
+        placePlayer(game, PURCHASES.market_2.position); // no step in between
         advanceSeconds(game, 4);
-        expect(game.store.getState().marketplace.built).toContain("booth_2");
+        expect(game.store.getState().marketplace.level).toBe(2);
     });
 });
 

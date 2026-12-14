@@ -160,7 +160,24 @@ export const MAP = {
         exit: { x: -15.95, z: -10.64 },
     },
 
+    /**
+     * The market hall (level-1 places; it moves with `MapLevelDef.marketShift`): counters along
+     * its front facing the customers (+z), the operators' lane behind them, then the shelves its
+     * storage is kept on and the hall itself, all one solid block. It grows east from `westX`,
+     * one bay per shelf (`MARKET_LEVELS`). The lane is open at both ends; salespeople use its
+     * west end.
+     */
     market: {
+        westX: -8.1,
+        /** The counters' line (the z of every `BOOTHS` position). */
+        counterZ: 10.3,
+        bayWidth: 1.7,
+        sideWall: 0.3,
+        /** The shelves' front and the hall's back, from the counters' line. */
+        shelvesOffsetZ: -2,
+        backOffsetZ: -4.7,
+        /** How far outside the west wall salespeople turn into the lane or round the hall's back. */
+        entranceGap: 0.75,
         /** Counter collision box around each booth position. */
         counterHalfWidth: 1.3,
         counterHalfDepth: 0.55,
@@ -197,6 +214,7 @@ export const ROUTES = {
         { x: 2.45, z: 0.3 },
         { x: -3.5, z: -1.5 },
     ],
+    /** Out in front of the house; then round the back of the market hall into its lane. */
     doorToMarket: [{ x: 2.45, z: 1.8 }],
     /** West in front of the cabin, past the sled, then up into the lumber camp's yard. */
     doorToCamp: [

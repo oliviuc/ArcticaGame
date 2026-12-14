@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import { BOOTH_IDS, boothPosition, type BoothId } from "@/game/content/buildings";
+import { marketOrigin } from "@/game/content/buildings";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { BALANCE } from "@/game/content/balance";
@@ -16,18 +16,14 @@ import {
     stackPosition,
     type StackLayout,
 } from "@/game/core/render/stacks/stackLayout";
-import {
-    DISPLAY_LAYOUT,
-    FISH_SHOWN,
-    LOG_DISPLAY_LAYOUT,
-    LOGS_SHOWN,
-} from "@/game/features/marketplace/render/Booths";
+import { getMarketLevel, MARKET_INVENTORY } from "@/game/features/marketplace";
+import { getShelfDisplay } from "@/game/features/marketplace/render/marketShelves";
 import { PILE_LAYOUT, PILE_UNITS } from "@/game/features/storage/render/StorageYard";
 import { STACK as CRIB_STACK } from "@/game/features/storage/render/WoodYard";
 import {
+    acceptsResource,
     getLimit,
     getCount,
-    boothInventoryId,
     siteInventoryId,
     workerInventoryId,
 } from "@/game/features/inventory";
@@ -56,9 +52,6 @@ const YARD_SITE = siteInventoryId("lumber_yard");
 /** The log crib's pile, by the good lying there. */
 const YARD_PILES: Partial<Record<ResourceId, { x: number; z: number }>> = MAP.woodYard.piles;
 
-const BOOTH_BY_INVENTORY = new Map<InventoryId, BoothId>(
-    BOOTH_IDS.map((booth) => [boothInventoryId(booth), booth]),
-);
 const WORKER_BY_INVENTORY = new Map<InventoryId, WorkerId>(
     WORKER_IDS.map((worker) => [workerInventoryId(worker), worker]),
 );
@@ -145,12 +138,13 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
             out.set(SITE_PILE.x, PILE_HEIGHT, SITE_PILE.z);
             return true;
         }
-        const booth = BOOTH_BY_INVENTORY.get(inventory);
-        if (booth) {
-            const center = boothPosition(game.store.getState().terrain.level, booth);
-            if (resource === "fish")
-                onPile(inventory, resource, out, units, DISPLAY_LAYOUT, FISH_SHOWN, center);
-            else onPile(inventory, resource, out, units, LOG_DISPLAY_LAYOUT, LOGS_SHOWN, center);
+        if (inventory === MARKET_INVENTORY) {
+            // The market's storage: its goods on the shelves behind the counters.
+            const state = game.store.getState();
+            const sellsLogs = acceptsResource(state, inventory, "log");
+            const shelf = getShelfDisplay(getMarketLevel(state), sellsLogs, resource);
+            const origin = marketOrigin(state.terrain.level);
+            onPile(inventory, resource, out, units, shelf.layout, shelf.shown, origin);
             return true;
         }
         const worker = WORKER_BY_INVENTORY.get(inventory);

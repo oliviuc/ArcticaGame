@@ -1,5 +1,11 @@
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS, BOOTH_TYPE, BOOTHS, type BoothId } from "@/game/content/buildings";
+import {
+    BOOTH_IDS,
+    BOOTH_TYPE,
+    BOOTHS,
+    MARKET_LEVELS,
+    type BoothId,
+} from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { getMapLevelDef, type MapLevel } from "@/game/content/mapLevels";
 import { RESOURCE_IDS, RESOURCES, type ResourceId } from "@/game/content/resources";
@@ -15,14 +21,15 @@ import {
 } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
 import { depositCash } from "@/game/features/economy";
-import { boothInventoryId, getCount, removeResource } from "@/game/features/inventory";
+import { getCount, removeResource } from "@/game/features/inventory";
 import {
-    countBuiltBooths,
     getBoothPoints,
+    getMarketLevel,
     getQueueSlotZ,
     isBoothBuilt,
     isBoothOpen,
     isBoothOperated,
+    MARKET_INVENTORY,
 } from "@/game/features/marketplace";
 import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
@@ -94,10 +101,9 @@ export function createCustomersWorld(): CustomersWorld {
     };
 }
 
+/** A bigger market draws customers more often. */
 function spawnInterval(game: Game): number {
-    const built = countBuiltBooths(game.store.getState());
-    const table = BALANCE.customers.spawnIntervalByBooths;
-    return table[Math.min(Math.max(built, 1), table.length) - 1] ?? table[0];
+    return MARKET_LEVELS[getMarketLevel(game.store.getState())].spawnInterval;
 }
 
 /** Whether customers ask for `resource`: the counters sell it (the map level trades it). */
@@ -123,19 +129,20 @@ function chooseOrder(game: Game): ResourceId {
 }
 
 /**
- * Built booth with room in line; prefers short queues, booths someone operates and booths
- * that have what the customer wants. Customers come whether or not anyone is at the market.
+ * Built booth with room in line; prefers short queues and booths someone operates, and shuns
+ * them all while the market is out of what the customer wants. Customers come whether or not
+ * anyone is at the market.
  */
 function chooseBooth(game: Game, resource: ResourceId): BoothId | null {
     const { queues } = game.world.customers;
     const state = game.store.getState();
     let best: BoothId | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
+    const stock = getCount(state, MARKET_INVENTORY, resource);
     for (const booth of BOOTH_IDS) {
         if (!isBoothBuilt(state, booth)) continue;
         const length = queues[booth].length;
         if (length >= BALANCE.customers.maxQueue) continue;
-        const stock = getCount(state, boothInventoryId(booth), resource);
         const { emptyBoothPenalty, choiceJitter } = BALANCE.customers;
         const unavailable = !isBoothOpen(game, booth) || stock <= 0;
         const score =
@@ -300,8 +307,8 @@ function stepServing(game: Game, dt: number): void {
         }
         const operated = isBoothOperated(game, booth);
         if (operated) front.promised = true;
-        const inventory = boothInventoryId(booth);
-        const stock = getCount(state, inventory, front.resource);
+        // Every counter sells from the market's one storage, the shelves behind them.
+        const stock = getCount(game.store.getState(), MARKET_INVENTORY, front.resource);
         if (!operated || stock <= 0) {
             world.serveTimers[booth] = 0;
             if (!operated && !front.promised) {
@@ -314,13 +321,14 @@ function stepServing(game: Game, dt: number): void {
         if (world.serveTimers[booth] < BOOTH_TYPE.transactionSeconds) continue;
         world.serveTimers[booth] = 0;
         const quantity = Math.min(front.remaining, stock);
-        if (!removeResource(game, inventory, front.resource, quantity).ok) continue;
+        if (!removeResource(game, MARKET_INVENTORY, front.resource, quantity).ok) continue;
         const money = quantity * RESOURCES[front.resource].sellPrice;
         // The payment lands on the booth's cash pile; the player collects it from there.
         depositCash(game, BOOTHS[booth].cashPile, money);
         front.remaining -= quantity;
         game.events.emit("saleCompleted", {
             booth,
+            from: MARKET_INVENTORY,
             customerSlot: front.slot,
             resource: front.resource,
             quantity,

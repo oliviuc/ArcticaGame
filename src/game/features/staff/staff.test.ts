@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MAP } from "@/game/content/map";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
-import { WORKERS } from "@/game/content/workers";
+import { WORKER_TYPES, WORKERS } from "@/game/content/workers";
 import { addResource, getCount } from "@/game/features/inventory";
-import { getBoothPoints } from "@/game/features/marketplace";
+import { getBoothPoints, upgradeMarket } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, fishIn, reachLevel2, reachLumberYard } from "@/game/root/simulate";
 import {
@@ -140,24 +140,24 @@ describe("fisherman catch", () => {
 });
 
 describe("salesperson", () => {
-    it("restocks the booth from storage and sells without the player", () => {
+    it("restocks the market from storage and sells without the player", () => {
         const game = createGame({ seed: 3 });
         addResource(game, "storage", "fish", 60);
         hireWorker(game, "salesperson_1");
         advanceSeconds(game, 120);
         const state = game.store.getState();
         expect(state.economy.totalEarned).toBeGreaterThan(50);
-        // Fish are conserved: what left storage is in the booth, in hands, or sold.
+        // Fish are conserved: what left storage is in the market, in hands, or sold.
         const sold = state.economy.totalEarned / 5;
         expect(
             fishIn(game, "storage") +
-                fishIn(game, "booth:booth_1") +
+                fishIn(game, "market") +
                 fishIn(game, "worker:salesperson_1") +
                 sold,
         ).toBe(60);
     });
 
-    it("waits instead of shuttling when storage and booth are empty", () => {
+    it("waits instead of shuttling when storage and market are empty", () => {
         const game = createGame();
         hireWorker(game, "salesperson_1");
         advanceSeconds(game, 20);
@@ -173,7 +173,7 @@ describe("salesperson", () => {
     it("finishes the current customer before leaving to restock", () => {
         const game = createGame({ seed: 5 });
         hireWorker(game, "salesperson_1");
-        addResource(game, "booth:booth_1", "fish", 4);
+        addResource(game, "market", "fish", 4);
         advanceSeconds(game, 15);
         addResource(game, "storage", "fish", 30);
         let leftMidSale = false;
@@ -191,6 +191,36 @@ describe("salesperson", () => {
         }
         expect(leftMidSale).toBe(false);
         expect(game.store.getState().economy.totalEarned).toBeGreaterThan(0);
+    });
+
+    it("takes turns topping the market's storage up while a colleague keeps selling", () => {
+        const game = createGame({ seed: 4 });
+        upgradeMarket(game, 2);
+        addResource(game, "market", "fish", 60);
+        addResource(game, "storage", "fish", 80);
+        hireWorker(game, "salesperson_1");
+        hireWorker(game, "salesperson_2");
+        const { restockThreshold } = WORKER_TYPES.salesperson;
+        const away = new Set(["walkingToStorage", "collecting", "waitingAtStorage"]);
+        let bothAway = false;
+        let firstRunAt: number | null = null;
+        let lowest = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < 1200; i++) {
+            advanceSeconds(game, 0.05);
+            const phases = (["salesperson_1", "salesperson_2"] as const).map(
+                (id) => getWorkerEntity(game, id)?.phase ?? "",
+            );
+            if (phases.every((phase) => away.has(phase))) bothAway = true;
+            const stock = fishIn(game, "market");
+            if (firstRunAt === null && phases.includes("walkingToStorage")) firstRunAt = stock;
+            lowest = Math.min(lowest, stock);
+        }
+        // The first run starts while the market still has plenty (a top-up, not a restock), so
+        // its storage never runs dry while the central storage has fish.
+        expect(firstRunAt).toBeGreaterThan(restockThreshold);
+        expect(lowest).toBeGreaterThan(restockThreshold);
+        expect(bothAway).toBe(false);
+        expect(fishIn(game, "storage")).toBeLessThan(80);
     });
 
     it("restocks every good on sale at level 2, what the counter is shortest of first", () => {

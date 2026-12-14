@@ -2,10 +2,10 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import { getMapLevel, moveWithMap } from "@/game/features/terrain";
+import { getMapLevel, moveWithMap, moveWithMarket } from "@/game/features/terrain";
 import type { Group } from "three";
 import { useStore } from "zustand";
-import { BOOTHS, type BoothId } from "@/game/content/buildings";
+import { MARKET_LEVELS, marketExtension, type MarketLevel } from "@/game/content/buildings";
 import {
     PURCHASE_IDS,
     purchasePosition,
@@ -18,7 +18,7 @@ import type { PlateIcon } from "@/game/core/render/plates/plateIcons";
 import { Prop } from "@/game/core/render/models/Prop";
 import { getMoney } from "@/game/features/economy";
 import { getCount } from "@/game/features/inventory";
-import { isBoothBuilt } from "@/game/features/marketplace";
+import { getMarketLevel } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import {
     getPaid,
@@ -32,9 +32,9 @@ import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import { LumberYardSite } from "./LumberYardSite";
 import { PAD_PLACES } from "./purchasePlaces";
 import {
-    BOOTH_PLATE_ICON,
     BUILD_PLATE_ICON,
     HOUSE_PLATE_ICON,
+    MARKET_PLATE_ICON,
     MATERIALS_PLATE,
     PURCHASE_PLATE,
     WORKER_PLATE_ICONS,
@@ -43,12 +43,12 @@ import {
 /** Bare ground on a plot waiting to be built on. */
 const SITE_GROUND = "#cdb79a";
 
-/** The plate's icon: the worker it hires, the booth or building it puts up, or the house. */
+/** The plate's icon: the worker it hires, the market or house it upgrades, what it puts up. */
 function plateIconOf(purchase: PurchaseId): PlateIcon {
     const effect = PURCHASES[purchase].effect;
     switch (effect.kind) {
-        case "build":
-            return BOOTH_PLATE_ICON;
+        case "upgradeMarket":
+            return MARKET_PLATE_ICON;
         case "expand":
             return HOUSE_PLATE_ICON;
         case "construct":
@@ -92,7 +92,7 @@ function PurchasePlate({ game, clock, purchase }: SceneProps & { purchase: Purch
                 width={plate.width}
                 depth={plate.depth}
                 icon={plateIconOf(purchase)}
-                upgrade={def.effect.kind === "expand"}
+                upgrade={def.effect.kind === "expand" || def.effect.kind === "upgradeMarket"}
                 read={read}
             />
         </SquashGroup>
@@ -100,30 +100,43 @@ function PurchasePlate({ game, clock, purchase }: SceneProps & { purchase: Purch
 }
 
 /**
- * Lumber and a sign on empty booth plots, so future booths are visible before they unlock (those
- * of a later map level only once the map has grown).
+ * The plot the market hall grows onto with its next upgrade: bared ground with lumber and a
+ * sign, east of the hall, while that upgrade is the next one and the map is big enough for it.
  */
-function BoothSite({ game, clock, purchase, booth }: SiteProps) {
-    const position = purchasePosition(useStore(game.store, getMapLevel), purchase);
+function MarketSite({ game, clock, market }: SceneProps & { market: MarketLevel }) {
+    const plot = marketExtension(useStore(game.store, getMapLevel), market);
+    const x = (plot.minX + plot.maxX) / 2;
+    const z = (plot.minZ + plot.maxZ) / 2;
+    const width = plot.maxX - plot.minX;
+    const depth = plot.maxZ - plot.minZ;
     const group = useRef<Group>(null);
     useFrame(() => {
         if (!group.current) return;
         const state = game.store.getState();
         group.current.visible =
-            !isBoothBuilt(state, booth) && state.terrain.level >= BOOTHS[booth].level;
+            getMarketLevel(state) === market - 1 &&
+            getMapLevel(state) >= MARKET_LEVELS[market].mapLevel;
     });
     return (
-        <SquashGroup
-            x={position.x}
-            z={position.z}
-            move={(out) => moveWithMap(game, clock.alpha, PAD_PLACES[purchase], out)}
-        >
+        <SquashGroup x={x} z={z} move={(out) => moveWithMarket(game, clock.alpha, x, z, out)}>
             <group ref={group}>
-                <Prop id="resource-planks" position={[-1.6, 0, -0.6]} rotation-y={0.4} />
-                <Prop id="resource-wood" position={[1.7, 0, -0.5]} rotation-y={-0.3} />
-                <Prop id="signpost-single" position={[1.9, 0, 0.6]} rotation-y={-0.5} />
+                <Prop
+                    id="resource-planks"
+                    position={[-width / 2 + 1, 0, -depth / 2 + 0.9]}
+                    rotation-y={0.4}
+                />
+                <Prop
+                    id="resource-wood"
+                    position={[width / 2 - 0.9, 0, -depth / 2 + 1]}
+                    rotation-y={-0.3}
+                />
+                <Prop
+                    id="signpost-single"
+                    position={[width / 2 - 0.6, 0, depth / 2 - 0.5]}
+                    rotation-y={-0.5}
+                />
                 <mesh position={[0, 0.015, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-                    <planeGeometry args={[3.2, 2]} />
+                    <planeGeometry args={[width, depth]} />
                     <meshStandardMaterial color={SITE_GROUND} roughness={1} />
                 </mesh>
             </group>
@@ -131,17 +144,12 @@ function BoothSite({ game, clock, purchase, booth }: SiteProps) {
     );
 }
 
-interface SiteProps extends SceneProps {
-    readonly purchase: PurchaseId;
-    readonly booth: BoothId;
-}
-
 /** What stands on a purchase's plot before it is built, if anything. */
-function ConstructionSite({ game, clock, purchase }: Omit<SiteProps, "booth">) {
+function ConstructionSite({ game, clock, purchase }: SceneProps & { purchase: PurchaseId }) {
     const effect = PURCHASES[purchase].effect;
     switch (effect.kind) {
-        case "build":
-            return <BoothSite game={game} clock={clock} purchase={purchase} booth={effect.booth} />;
+        case "upgradeMarket":
+            return <MarketSite game={game} clock={clock} market={effect.level} />;
         case "construct":
             return <LumberYardSite game={game} clock={clock} purchase={purchase} />;
         default:

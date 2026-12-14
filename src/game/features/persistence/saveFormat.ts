@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 const Count = z.number();
 
@@ -96,7 +96,20 @@ export const SaveV8Schema = z.object({
 });
 
 export type SaveV8 = z.infer<typeof SaveV8Schema>;
-export type CurrentSave = SaveV8;
+
+/**
+ * V9: the market became one hall bought up through levels (`marketplace.level`), with one
+ * storage (`market`) that every counter sells from, instead of separately built counters
+ * (`marketplace.built`) each with its own stock (`booth:booth_N`).
+ */
+export const SaveV9Schema = z.object({
+    ...SaveV8Schema.shape,
+    version: z.literal(9),
+    marketplace: z.object({ level: Count }),
+});
+
+export type SaveV9 = z.infer<typeof SaveV9Schema>;
+export type CurrentSave = SaveV9;
 
 /** The fisherman upgrade purchases V5 saves could hold (`fisherman_2_level_3`). */
 const RETIRED_UPGRADE_PURCHASE = /^fisherman_\d+_level_\d+$/;
@@ -139,6 +152,48 @@ const LUMBER_YARD_V8 = {
 function usedLumberYard(save: SaveV7): boolean {
     const hasLumberjack = save.staff.hired.some((w) => LUMBER_YARD_V8.lumberjack.test(w));
     return hasLumberjack || (save.inventories.storage?.log ?? 0) > 0;
+}
+
+/**
+ * What V8 called the market's counters, and what V9 has instead: each counter bought was a level
+ * of the hall (`booth_N` → `market_N`), and every counter's stock moves onto its one storage.
+ */
+const RETIRED_BOOTHS = {
+    built: /^booth_[1-4]$/,
+    inventory: /^booth:booth_\d+$/,
+    purchase: /^booth_(\d+)$/,
+    marketInventory: "market",
+    levels: 4,
+} as const;
+
+/** The V8 → V9 market: its level, its counters' stock together and its purchases renamed. */
+function marketFromBooths(save: SaveV8): SaveV9 {
+    const built = new Set(save.marketplace.built.filter((id) => RETIRED_BOOTHS.built.test(id)));
+    const level = Math.min(Math.max(built.size, 1), RETIRED_BOOTHS.levels);
+    const inventories: Record<string, Record<string, number>> = {};
+    const stock: Record<string, number> = {};
+    for (const [id, items] of Object.entries(save.inventories)) {
+        if (!RETIRED_BOOTHS.inventory.test(id)) {
+            inventories[id] = items;
+            continue;
+        }
+        for (const [resource, count] of Object.entries(items)) {
+            stock[resource] = (stock[resource] ?? 0) + count;
+        }
+    }
+    inventories[RETIRED_BOOTHS.marketInventory] = stock;
+    const paid: Record<string, number> = {};
+    for (const [purchase, amount] of Object.entries(save.purchases.paid)) {
+        const booth = RETIRED_BOOTHS.purchase.exec(purchase);
+        paid[booth ? `market_${booth[1]}` : purchase] = amount;
+    }
+    return {
+        ...save,
+        version: 9,
+        inventories,
+        purchases: { paid },
+        marketplace: { level },
+    };
 }
 
 const VersionedSchema = z.object({ version: z.int() });
@@ -249,6 +304,15 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
             purchases: { paid: { ...old.data.purchases.paid, [yard.purchase]: yard.cost } },
         };
     },
+    /**
+     * V9 made the market one hall with levels and one storage: the counters built become its
+     * level, their stock goes onto its shelves and their purchases become its level purchases.
+     */
+    8: (save) => {
+        const old = SaveV8Schema.safeParse(save);
+        if (!old.success) return save;
+        return marketFromBooths(old.data);
+    },
 };
 
 export type ParseSaveFailure = "not_a_save" | "unsupported_version" | "invalid";
@@ -266,6 +330,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV8Schema.safeParse(data);
+    const parsed = SaveV9Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

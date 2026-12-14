@@ -15,7 +15,7 @@ export const en = {
         full: "FULL",
         storageFull: "Storage full",
         noStock: "Out of stock",
-        /** The sign over the market stall. */
+        /** The sign on the market hall's roof. */
         market: "Market",
         /** The sign on a plot where something is being built. */
         build: "Build",

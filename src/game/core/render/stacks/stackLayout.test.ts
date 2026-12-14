@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { displayedUnits, stackPosition, type StackLayout } from "./stackLayout";
+import { displayedUnits, stackPosition, stackSlots, type StackLayout } from "./stackLayout";
 
 describe("stock displays", () => {
     it.each([
@@ -38,5 +38,32 @@ describe("stock displays", () => {
         expect(out.toArray()).toEqual([-0.5, 1.25, -0.25]);
         stackPosition(out, layout, 0, 0.25);
         expect(out.toArray()).toEqual([-0.5, 1, -0.25]);
+    });
+
+    it("fills every tray's layer before stacking a second one, and empties from the top", () => {
+        const layout: StackLayout = {
+            columns: 2,
+            rows: 1,
+            spacingX: 1,
+            spacingZ: 0,
+            origin: [0, 0, 0],
+            trays: [
+                [0, 0.5, 0],
+                [3, 1, -1],
+            ],
+        };
+        expect(stackSlots(layout, 4)).toBe(16);
+        const out = new Vector3();
+        const at = (index: number) => {
+            stackPosition(out, layout, index, 0.25);
+            return out.toArray();
+        };
+        // The first tray's layer, then the second tray's, then the first tray's second layer.
+        expect(at(0)).toEqual([-0.5, 0.5, 0]);
+        expect(at(1)).toEqual([0.5, 0.5, 0]);
+        expect(at(2)).toEqual([2.5, 1, -1]);
+        expect(at(3)).toEqual([3.5, 1, -1]);
+        expect(at(4)).toEqual([-0.5, 0.75, 0]);
+        expect(at(7)).toEqual([3.5, 1.25, -1]);
     });
 });

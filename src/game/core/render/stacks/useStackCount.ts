@@ -7,10 +7,11 @@ export const LEAP_SECONDS = 0.74;
 export const TRANSFER_SECONDS = 0.3;
 
 /**
- * Goods a customer buys leave the counter's display together and land on their back one after
- * another: each later unit flies a little longer and higher, so they patter in like a catch.
+ * Goods a customer buys leave the market's shelves together, sail high over the counter and land
+ * on their back one after another: each later unit flies a little longer and higher, so they
+ * patter in like a catch.
  */
-export const SALE_FLIGHT = { seconds: 0.42, extraSeconds: 0.14, arc: 1.5, extraArc: 0.45 };
+export const SALE_FLIGHT = { seconds: 0.56, extraSeconds: 0.13, arc: 2.3, extraArc: 0.4 };
 
 /** Seconds the `index`-th unit of one sale is in the air. */
 export function saleFlightSeconds(index: number): number {

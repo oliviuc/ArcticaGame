@@ -29,7 +29,6 @@ import {
     type TransformScratch,
 } from "@/game/core/render/instancing/transformScratch";
 import { getCount } from "../inventory";
-import { boothInventoryId } from "../inventoryIds";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
@@ -228,11 +227,11 @@ function ResourceFlights({
             aimAtInventory(flight, PLAYER_INVENTORY);
             flight.from.set(x, 0.2, z);
         });
-        // What a customer buys lifts off the top of the counter's display, the top unit first,
-        // and lands on their back one after another.
+        // What a customer buys lifts off the top of the market's shelves, the top unit first,
+        // sails over the counter and lands on their back one after another.
         const offSale = game.events.on("saleCompleted", (sale) => {
             if (sale.resource !== resource) return;
-            const display = boothInventoryId(sale.booth);
+            const display = sale.from;
             const left = getCount(game.store.getState(), display, resource);
             for (let i = 0; i < sale.quantity; i++) {
                 const seconds = saleFlightSeconds(i);
@@ -282,8 +281,8 @@ function ResourceFlights({
 }
 
 /**
- * Units flying between holders: storage, booths, characters, fishing holes, felled trees,
- * and from a counter onto the customer who bought them. A fixed pool of flights per resource; purely visual.
+ * Units flying between holders: storage, the market, characters, fishing holes, felled trees,
+ * and from the market's shelves onto the customer who bought them. A fixed pool of flights per resource; purely visual.
  */
 export function TransferFx(props: TransferFxProps) {
     return (

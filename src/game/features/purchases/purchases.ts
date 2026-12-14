@@ -18,7 +18,7 @@ import {
     stepTransferStream,
 } from "@/game/features/inventory";
 import { moveCustomersWithMarket } from "@/game/features/customers";
-import { buildBooth, placeMarket, stockMarketGoods } from "@/game/features/marketplace";
+import { placeMarket, stockMarketGoods, upgradeMarket } from "@/game/features/marketplace";
 import {
     facePlayerTowards,
     isPlayerWalking,
@@ -117,8 +117,8 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
         case "hire":
             hireWorker(game, effect.worker);
             return;
-        case "build":
-            buildBooth(game, effect.booth);
+        case "upgradeMarket":
+            upgradeMarket(game, effect.level);
             return;
         case "expand":
             // The bigger settlement trades more: the storage keeps it and the market sells it.
@@ -136,7 +136,7 @@ function growMap(game: Game, level: MapLevel): void {
     const from = getMapLevel(game.store.getState());
     if (!expandMap(game, level).ok) return;
     upgradeStorage(game, level);
-    stockMarketGoods(game, level);
+    stockMarketGoods(game);
     placeMarket(game);
     moveCustomersWithMarket(game, from);
     moveSellersWithMarket(game, from);

@@ -1,4 +1,4 @@
-import type { BoothId, ConstructionId } from "@/game/content/buildings";
+import type { ConstructionId, MarketLevel } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
@@ -46,11 +46,11 @@ export interface Inventory {
 }
 
 /**
- * Every container: the player's bag, the storage, each market counter, each employee's bag and
- * the materials brought to each construction's plot.
+ * Every container: the player's bag, the storage, the market's storage (its counters sell from
+ * it), each employee's bag and the materials brought to each construction's plot.
  */
 export type InventoryId =
-    "player" | "storage" | `booth:${BoothId}` | `worker:${WorkerId}` | `site:${ConstructionId}`;
+    "player" | "storage" | "market" | `worker:${WorkerId}` | `site:${ConstructionId}`;
 
 export type InventoriesState = { readonly [K in InventoryId]: Inventory };
 
@@ -60,7 +60,8 @@ export interface PurchasesState {
 }
 
 export interface MarketplaceState {
-    readonly built: readonly BoothId[];
+    /** The market hall's level: how big it is, how much it keeps, how many counters it has. */
+    readonly level: MarketLevel;
 }
 
 export interface StaffState {

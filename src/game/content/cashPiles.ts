@@ -15,11 +15,11 @@ export interface CashPileDef {
 }
 
 /**
- * The market's one pile, for both counters: beside the stall's west end on the operator's side
- * (the side the player comes from), where the stall never grows.
+ * The market's one pile, for both counters: beside the hall's west end, by the operators' lane
+ * (the side the player comes from), where the hall never grows.
  */
 export const CASH_PILES = {
-    market: { position: { x: -9, z: 9.2 } },
+    market: { position: { x: -9.6, z: 8.7 } },
 } as const satisfies Record<string, CashPileDef>;
 
 export type CashPileId = keyof typeof CASH_PILES;

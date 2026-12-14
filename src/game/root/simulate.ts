@@ -12,7 +12,7 @@ import { stepGame } from "./createGame";
 
 /** Shortcuts for tests and tools only: gameplay walks, steps and reads through the systems. */
 
-/** A spot near the base that is clear of every pad, pile, dock and booth. */
+/** A spot near the base that is clear of every pad, pile, dock and counter. */
 export const AWAY: Point = { x: 0, z: 0 };
 
 /** Runs whole fixed steps covering `seconds` of simulation time. */

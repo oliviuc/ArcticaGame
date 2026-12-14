@@ -36,7 +36,7 @@ export interface Box {
 }
 
 export interface TerrainWorld {
-    /** Solid boxes the player can't walk into (the storage, built booth counters; the house is per map level). */
+    /** Solid boxes the player can't walk into (the storage, the market hall and its counters; the house is per map level). */
     obstacles: Box[];
     forest: ForestWorld;
     /** When the map last grew in this session, for its transition; null if it has not. Not saved. */
@@ -151,8 +151,8 @@ export interface BoothRuntime {
 
 export interface MarketplaceWorld {
     booths: Record<BoothId, BoothRuntime>;
-    /** Each built counter's solid box, where the market stands now. */
-    counters: Partial<Record<BoothId, Box>>;
+    /** The hall's and its open counters' solid boxes, where the market stands now. */
+    obstacles: Box[];
 }
 
 export type GathererPhase =

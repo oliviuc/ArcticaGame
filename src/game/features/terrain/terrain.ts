@@ -62,7 +62,7 @@ export function boxAround(x: number, z: number, halfWidth: number, halfDepth: nu
     return { minX: x - halfWidth, maxX: x + halfWidth, minZ: z - halfDepth, maxZ: z + halfDepth };
 }
 
-/** Buildings that exist from the start (the house is per level). Booths add their counters when built. */
+/** Buildings that exist from the start (the house is per level). The market adds its hall and counters. */
 export function createTerrainWorld(): TerrainWorld {
     const { storage } = MAP;
     return {

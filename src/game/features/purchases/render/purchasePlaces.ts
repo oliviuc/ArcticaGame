@@ -1,3 +1,4 @@
+import { MARKET_LEVELS } from "@/game/content/buildings";
 import type { MapLevel } from "@/game/content/mapLevels";
 import {
     PURCHASE_IDS,
@@ -10,14 +11,17 @@ import type { MapPlaces } from "@/game/features/terrain";
 
 /**
  * The map level a purchase's plate and plot first show at: the level of the house upgrade it
- * waits for (1 if it waits for none). Plates of a later level spring up with the map's growth.
+ * waits for, or that a market upgrade needs (1 if neither). Plates of a later level spring up
+ * with the map's growth.
  */
 function opensAtLevel(purchase: PurchaseId): MapLevel {
-    let level: MapLevel = 1;
-    for (const requirement of PURCHASES[purchase].requires) {
+    const { effect, requires } = PURCHASES[purchase];
+    let level: MapLevel =
+        effect.kind === "upgradeMarket" ? MARKET_LEVELS[effect.level].mapLevel : 1;
+    for (const requirement of requires) {
         if (!("purchase" in requirement)) continue;
-        const effect = PURCHASES[requirement.purchase].effect;
-        if (effect.kind === "expand" && effect.level > level) level = effect.level;
+        const needed = PURCHASES[requirement.purchase].effect;
+        if (needed.kind === "expand" && needed.level > level) level = needed.level;
     }
     return level;
 }

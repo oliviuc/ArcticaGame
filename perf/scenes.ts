@@ -10,7 +10,7 @@ const LEVEL_1_PADS: readonly (readonly [number, number])[] = [
     [-17.99, -1.63], // fisherman 1
     [-8.9, 11.7], // salesperson 1
     [-15.39, -0.13], // fisherman 2
-    [-2.6, 10.3], // the market's second counter
+    [-2.4, 9.3], // the market's second level
     [-8.9, 11.7], // salesperson 2
     [-12.79, 1.37], // fisherman 3
 ];
@@ -20,8 +20,8 @@ const LEVEL_2_PADS: readonly (readonly [number, number])[] = [
     [-15.9, -5.9], // lumberjack 1
     [-15.9, -5.9], // lumberjack 2
     [-15.9, -5.9], // lumberjack 3
-    [15.3, 6.3], // the market's third counter (the market stands south-east at level 2)
-    [18.7, 6.3], // the market's fourth counter
+    [15.5, 5.3], // the market's third level (the market stands south-east at level 2)
+    [18.9, 5.3], // the market's fourth level
 ];
 
 /** Opens a brand-new game and waits until its scene is drawn. */
@@ -52,7 +52,7 @@ async function payAt(page: Page, pads: readonly (readonly [number, number])[]): 
     }, pads);
 }
 
-/** Fills every store and counter most of the way, so stacks and labels are at their busiest. */
+/** Fills every store and the market most of the way, so stacks and labels are at their busiest. */
 async function stockUp(page: Page): Promise<void> {
     await page.evaluate(() => {
         const { store } = window.__arcticGame!.game;
@@ -69,7 +69,7 @@ async function stockUp(page: Page): Promise<void> {
     });
 }
 
-/** Level 1 with every hire and both counters, customers queueing, stock on the counters. */
+/** Level 1 with every hire and the market at level 2, customers queueing, its shelves stocked. */
 export async function busyMarket(page: Page): Promise<void> {
     await payAt(page, LEVEL_1_PADS);
     await stockUp(page);
@@ -82,7 +82,7 @@ export async function busyMarket(page: Page): Promise<void> {
     await stockUp(page);
 }
 
-/** Level 2 with the lumber yard built, three lumberjacks and four counters. */
+/** Level 2 with the lumber yard built, three lumberjacks and the market at its top level. */
 async function reachFullLevel2(page: Page): Promise<void> {
     await payAt(page, [...LEVEL_1_PADS, HOUSE_UPGRADE_PAD]);
     await page.evaluate(() => {
@@ -102,7 +102,7 @@ async function reachFullLevel2(page: Page): Promise<void> {
     if (paid < 13) throw new Error(`only ${paid} of 13 purchases went through`);
 }
 
-/** Level 2 at the log crib and the lumberjacks' camp, the crib and the counters stocked. */
+/** Level 2 at the log crib and the lumberjacks' camp, the crib and the market stocked. */
 export async function lumberCamp(page: Page): Promise<void> {
     await reachFullLevel2(page);
     await stockUp(page);
@@ -116,7 +116,7 @@ export async function lumberCamp(page: Page): Promise<void> {
     await page.waitForTimeout(9000); // the map reveal plays out
 }
 
-/** Level 2 in front of four busy counters. */
+/** Level 2 in front of the market at its top level, both counters busy. */
 export async function busyMarketLevel2(page: Page): Promise<void> {
     await reachFullLevel2(page);
     await stockUp(page);

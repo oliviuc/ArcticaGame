@@ -15,6 +15,12 @@ import {
 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 import { countActiveCustomers } from "@/game/features/customers";
+import {
+    MARKET_INVENTORY,
+    setBoothStaffed,
+    setSellerPresent,
+    upgradeMarket,
+} from "@/game/features/marketplace";
 
 function operatingGame() {
     const game = createGame({ seed: 7 });
@@ -63,7 +69,7 @@ describe("customers", () => {
     it("are served only when someone operates the booth and it has stock", () => {
         const game = operatingGame();
         advanceSeconds(game, 15); // let a queue form
-        addResource(game, "booth:booth_1", "fish", 20);
+        addResource(game, MARKET_INVENTORY, "fish", 20);
         placePlayer(game, AWAY); // walk away: no operator
         advanceSeconds(game, 5);
         expect(game.store.getState().economy.totalEarned).toBe(0);
@@ -71,7 +77,7 @@ describe("customers", () => {
         placeAtBooth(game, "booth_1");
         advanceSeconds(game, 10);
         const state = game.store.getState();
-        const sold = 20 - fishIn(game, "booth:booth_1");
+        const sold = 20 - fishIn(game, MARKET_INVENTORY);
         expect(sold).toBeGreaterThan(0);
         // Payments wait on the booth's cash pile; the wallet only grows when collected.
         expect(getPileCash(state, "market")).toBe(sold * 5);
@@ -80,7 +86,7 @@ describe("customers", () => {
 
     it("leave after buying their full order and despawn off the map", () => {
         const game = operatingGame();
-        addResource(game, "booth:booth_1", "fish", 20);
+        addResource(game, MARKET_INVENTORY, "fish", 20);
         let sales = 0;
         const sold = new Set<string>();
         game.events.on("saleCompleted", ({ resource }) => {
@@ -102,7 +108,7 @@ describe("customers", () => {
 
     it("come in and go out only through the gate in the south fence", () => {
         const game = operatingGame();
-        addResource(game, "booth:booth_1", "fish", 20);
+        addResource(game, MARKET_INVENTORY, "fish", 20);
         const { gate } = MAP;
         let outsideOffRoad = 0;
         let leftThroughGate = 0;
@@ -120,6 +126,39 @@ describe("customers", () => {
         expect(leftThroughGate).toBeGreaterThan(0);
     });
 
+    it("are served at both counters from the market's one storage", () => {
+        const game = operatingGame();
+        expect(upgradeMarket(game, 2).ok).toBe(true);
+        // A cashier behind the second counter, the player behind the first.
+        setBoothStaffed(game, "booth_2");
+        setSellerPresent(game, "booth_2", true);
+        addResource(game, MARKET_INVENTORY, "fish", 60);
+        const sold = { booth_1: 0, booth_2: 0 };
+        const from = new Set<string>();
+        game.events.on("saleCompleted", (sale) => {
+            sold[sale.booth] += sale.quantity;
+            from.add(sale.from);
+        });
+        advanceSeconds(game, 40);
+        expect(sold.booth_1).toBeGreaterThan(0);
+        expect(sold.booth_2).toBeGreaterThan(0);
+        expect([...from]).toEqual([MARKET_INVENTORY]);
+        expect(fishIn(game, MARKET_INVENTORY)).toBe(60 - sold.booth_1 - sold.booth_2);
+    });
+
+    it("come more often the bigger the market", () => {
+        const arrivals = (upgrade: boolean) => {
+            const game = createGame({ seed: 3 });
+            placeAtBooth(game, "booth_1");
+            if (upgrade) upgradeMarket(game, 2);
+            advanceSeconds(game, 0.1);
+            const first = game.world.customers.nextSerial;
+            advanceSeconds(game, 6);
+            return game.world.customers.nextSerial - first;
+        };
+        expect(arrivals(true)).toBeGreaterThan(arrivals(false));
+    });
+
     it("buy what is left when stock runs short, then wait for the rest", () => {
         const game = operatingGame();
         advanceSeconds(game, 15);
@@ -127,7 +166,7 @@ describe("customers", () => {
         expect(front).toBeDefined();
         if (!front) return;
         front.order = front.remaining = 3;
-        addResource(game, "booth:booth_1", "fish", 1);
+        addResource(game, MARKET_INVENTORY, "fish", 1);
         advanceSeconds(game, 1.2);
         expect(front.remaining).toBe(2);
         expect(front.phase).toBe("queued");
@@ -158,7 +197,7 @@ describe("customers", () => {
         const game = createGame({ seed: 7 });
         reachLevel2(game);
         placeAtBooth(game, "booth_1");
-        addResource(game, "booth:booth_1", "fish", 20);
+        addResource(game, MARKET_INVENTORY, "fish", 20);
         advanceSeconds(game, 0.1);
         const front = game.world.customers.slots[game.world.customers.queues.booth_1[0] ?? -1];
         if (!front) throw new Error("no customer");
@@ -166,7 +205,7 @@ describe("customers", () => {
         front.order = front.remaining = 2;
         advanceSeconds(game, 25); // they reach the counter: the player sees them
         expect(front.phase).toBe("queued");
-        expect(fishIn(game, "booth:booth_1")).toBe(20); // fish isn't what they want
+        expect(fishIn(game, MARKET_INVENTORY)).toBe(20); // fish isn't what they want
 
         placePlayer(game, AWAY); // off to fetch logs
         advanceSeconds(game, 4 * BALANCE.customers.patienceSeconds);
@@ -175,7 +214,7 @@ describe("customers", () => {
         addResource(game, "player", "log", 2);
         placeAtBooth(game, "booth_1");
         advanceSeconds(game, 2);
-        expect(getCount(game.store.getState(), "booth:booth_1", "log")).toBe(0);
+        expect(getCount(game.store.getState(), MARKET_INVENTORY, "log")).toBe(0);
         expect(front.phase).toBe("leaving");
         expect(game.store.getState().economy.cash.market).toBe(2 * 3);
     });

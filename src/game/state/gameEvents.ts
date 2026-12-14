@@ -1,4 +1,4 @@
-import type { BoothId } from "@/game/content/buildings";
+import type { BoothId, MarketLevel } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { MapLevel } from "@/game/content/mapLevels";
@@ -30,9 +30,13 @@ export interface GameEvents {
     personStepped: { foot: Foot; x: number; z: number };
     /** The player is at their spot but can't carry more. Fires once per stay. */
     inventoryFull: { inventory: InventoryId };
-    /** A customer bought `quantity` of `resource` at a counter (they fly from its display to the customer). */
+    /**
+     * A customer bought `quantity` of `resource` at a counter, taken from `from` (the market's
+     * storage): the goods fly from its shelves to the customer.
+     */
     saleCompleted: {
         booth: BoothId;
+        from: InventoryId;
         customerSlot: number;
         resource: ResourceId;
         quantity: number;
@@ -45,6 +49,8 @@ export interface GameEvents {
     purchasePaid: { purchase: PurchaseId; amount: number };
     purchaseCompleted: { purchase: PurchaseId };
     levelCompleted: { level: number };
+    /** The market hall went up a level (a purchase): it rebuilds itself bigger, with a celebration. */
+    marketUpgraded: { from: MarketLevel; level: MarketLevel };
     /** The map grew (the house upgrade): the reveal, the camera's pull-back and the banner. */
     mapExpanded: { from: MapLevel; level: MapLevel };
     /** An axe hit while chopping a tree (index at the current map level). Feedback only. */

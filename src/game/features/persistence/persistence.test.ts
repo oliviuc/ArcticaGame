@@ -23,15 +23,20 @@ function restoreStateOf(save: unknown) {
     return restoreState(parsed.save, createNewGameState());
 }
 
+/** A new game's save as a version before 9 wrote it, when the market was its counters. */
+function oldSave(version: number) {
+    return { ...createSave(createNewGameState()), version, marketplace: { built: ["booth_1"] } };
+}
+
 describe("persistence", () => {
     it("restores the economic state of a game", () => {
         const game = createGame();
         earnMoney(game, 1000);
         addResource(game, "player", "fish", 7);
         addResource(game, "storage", "fish", 42);
-        addResource(game, "booth:booth_1", "fish", 9);
+        addResource(game, "market", "fish", 9);
         payTowardsPurchase(game, "fisherman_1", 50);
-        payTowardsPurchase(game, "booth_2", PURCHASES.booth_2.cost);
+        payTowardsPurchase(game, "market_2", PURCHASES.market_2.cost);
         payTowardsPurchase(game, "fisherman_2", 60); // partial
         depositCash(game, "market", 35); // uncollected
         advanceSeconds(game, 1);
@@ -42,7 +47,9 @@ describe("persistence", () => {
         expect(state.economy.cash).toEqual({ market: 35 });
         expect(state.inventories.player.items.fish).toBe(7);
         expect(state.inventories.storage.items.fish).toBeGreaterThanOrEqual(42);
-        expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
+        expect(state.marketplace.level).toBe(2);
+        expect(state.inventories.market).toEqual(game.store.getState().inventories.market);
+        expect(state.inventories.market.limits).toEqual({ fish: 100 });
         expect(state.staff.hired).toEqual(["fisherman_1"]);
         expect(state.purchases.paid.fisherman_2).toBe(60);
         expect(state.tutorial.step).toBe(game.store.getState().tutorial.step);
@@ -69,10 +76,9 @@ describe("persistence", () => {
     });
 
     it("migrates version 5 saves: drops worker levels and refunds fisherman upgrades", () => {
-        const save = createSave(createNewGameState());
+        const save = oldSave(5);
         const v5 = {
             ...save,
-            version: 5,
             economy: { ...save.economy, money: 10 },
             inventories: { ...save.inventories, "worker:fisherman_1": { fish: 24 } },
             purchases: {
@@ -116,17 +122,17 @@ describe("persistence", () => {
         expect(restoreState(unpaid.save, createNewGameState()).terrain.level).toBe(1);
     });
 
-    it("keeps level 2's logs, in the crib and on the counters", () => {
+    it("keeps level 2's logs, in the crib and in the market", () => {
         const game = createGame();
         reachLumberYard(game);
         addResource(game, "storage", "log", 450);
-        addResource(game, "booth:booth_1", "log", 12);
+        addResource(game, "market", "log", 12);
 
         const restored = roundTrip(createSave(game.store.getState()));
         const state = restored.store.getState();
         expect(state.inventories.storage.items).toMatchObject({ log: 450 });
         expect(state.inventories.storage.limits).toEqual({ fish: 100, log: 500 });
-        expect(state.inventories["booth:booth_1"].items.log).toBe(12);
+        expect(state.inventories.market.items.log).toBe(12);
         // The crib is solid again.
         expect(restored.world.terrain.obstacles.length).toBe(game.world.terrain.obstacles.length);
     });
@@ -196,8 +202,7 @@ describe("persistence", () => {
 
     it("migrates version 7 saves: a lumber yard already in use is built, else its tutorial resumes", () => {
         const level2 = {
-            ...createSave(createNewGameState()),
-            version: 7,
+            ...oldSave(7),
             purchases: { paid: { fisherman_1: 50, house_level_2: 2000 } },
             staff: { hired: ["fisherman_1"] },
             tutorial: { step: "finished" },
@@ -269,7 +274,7 @@ describe("persistence", () => {
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.inventories.storage.items).toEqual({ fish: 3, log: 50 });
         expect(state.inventories["site:lumber_yard"].items).toEqual({ log: 20 });
-        expect(state.inventories["booth:booth_1"].items).toEqual({ fish: 2 });
+        expect(state.inventories.market.items).toEqual({ fish: 2 });
         expect(state.inventories.player.items).toEqual({});
         expect(Object.keys(state.inventories).some((id) => id.includes("sawmill"))).toBe(false);
         expect(state.inventories.storage.limits?.log).toBe(500);
@@ -278,8 +283,7 @@ describe("persistence", () => {
 
     it("migrates version 4 saves, from before the sawmill", () => {
         const v4 = {
-            ...createSave(createNewGameState()),
-            version: 4,
+            ...oldSave(4),
             staff: { hired: [], levels: {} },
         };
         const parsed = parseSave(JSON.parse(JSON.stringify(v4)));
@@ -290,8 +294,7 @@ describe("persistence", () => {
 
     it("migrates version 3 saves to map level 1", () => {
         const v3 = {
-            ...createSave(createNewGameState()),
-            version: 3,
+            ...oldSave(3),
             staff: { hired: [], levels: {} },
             terrain: undefined,
         };
@@ -390,6 +393,7 @@ describe("persistence", () => {
         const save = createSave(createNewGameState());
         const parsed = parseSave({
             ...save,
+            version: 8,
             economy: { ...save.economy, cash: { booth_1: 30, booth_2: 12, booth_3: 5 } },
             marketplace: { built: ["booth_1", "booth_2", "booth_5"] },
         });
@@ -398,6 +402,74 @@ describe("persistence", () => {
         const state = restoreState(parsed.save, createNewGameState());
         expect(state.economy.cash).toEqual({ market: 47 });
         // A booth that doesn't exist (any more) is dropped.
-        expect(state.marketplace.built).toEqual(["booth_1", "booth_2"]);
+        expect(state.marketplace.level).toBe(2);
+    });
+
+    it("migrates version 8 saves: the counters built become the market's level, their stock its storage", () => {
+        const v8 = {
+            ...createSave(createNewGameState()),
+            version: 8,
+            economy: { money: 100, totalEarned: 3000, cash: { market: 12 } },
+            inventories: {
+                storage: { fish: 30, log: 80 },
+                "booth:booth_1": { fish: 40, log: 2 },
+                "booth:booth_2": { fish: 35, log: 5 },
+            },
+            purchases: {
+                paid: {
+                    fisherman_1: 50,
+                    booth_2: 400,
+                    house_level_2: 2000,
+                    lumber_yard: 250,
+                    booth_3: 300, // partial
+                },
+            },
+            marketplace: { built: ["booth_1", "booth_2"] },
+            staff: { hired: ["fisherman_1"] },
+            tutorial: { step: "finished" },
+            terrain: { level: 2 },
+        };
+        const parsed = parseSave(JSON.parse(JSON.stringify(v8)));
+        if (!parsed.ok) throw new Error(parsed.reason);
+        expect(parsed.save.version).toBe(SAVE_VERSION);
+        expect(parsed.save.marketplace).toEqual({ level: 2 });
+        expect(parsed.save.purchases.paid).toEqual({
+            fisherman_1: 50,
+            market_2: 400,
+            house_level_2: 2000,
+            lumber_yard: 250,
+            market_3: 300,
+        });
+        expect(parsed.save.inventories.market).toEqual({ fish: 75, log: 7 });
+        expect(Object.keys(parsed.save.inventories).some((id) => id.startsWith("booth"))).toBe(
+            false,
+        );
+
+        const state = restoreState(parsed.save, createNewGameState());
+        expect(state.marketplace.level).toBe(2);
+        expect(state.inventories.market.limits).toEqual({ fish: 100, log: 50 });
+        expect(state.inventories.market.items).toEqual({ fish: 75, log: 7 });
+        expect(state.purchases.paid.market_3).toBe(300);
+    });
+
+    it("keeps the market's level, which its purchases always restore", () => {
+        const game = createGame();
+        reachLevel2(game);
+        for (const id of ["market_2", "market_3"] as const) {
+            earnMoney(game, PURCHASES[id].cost);
+            expect(payTowardsPurchase(game, id, PURCHASES[id].cost)).toEqual({ ok: true });
+        }
+        const save = createSave(game.store.getState());
+        expect(save.marketplace).toEqual({ level: 3 });
+        const restored = roundTrip(save).store.getState();
+        expect(restored.marketplace.level).toBe(3);
+        expect(restored.inventories.market.limits).toEqual({ fish: 150, log: 75 });
+
+        // Paid for but saved lower (or at an unknown level): the purchases win.
+        for (const level of [1, 9]) {
+            const parsed = parseSave({ ...save, marketplace: { level } });
+            if (!parsed.ok) throw new Error(parsed.reason);
+            expect(restoreState(parsed.save, createNewGameState()).marketplace.level).toBe(3);
+        }
     });
 });

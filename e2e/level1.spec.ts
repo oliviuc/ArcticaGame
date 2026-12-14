@@ -94,11 +94,11 @@ test("keyboard arrows walk the player", async ({ page }) => {
     expect(errors).toEqual([]);
 });
 
-/** Booth 1: behind the counter, and the market's cash pile beside the stall. */
+/** Booth 1: behind the counter, and the market's cash pile by the hall's west end. */
 const BOOTH_1_OPERATOR = [-6, 8.85] as const;
 /** The dock nearest the market: free until the third fisherman is hired. */
 const DOCK_1 = [-14.09, 3.62] as const;
-const MARKET_CASH = [-9, 9.2] as const;
+const MARKET_CASH = [-9.6, 8.7] as const;
 
 function economy(page: Page) {
     return page.evaluate(() => window.__arcticGame!.game.store.getState().economy);
@@ -194,7 +194,7 @@ test("hire, and keep progress and uncollected cash after a reload", async ({ pag
     expect(errors).toEqual([]);
 });
 
-/** Makes the first sale, then buys every hire and the market's extension. */
+/** Makes the first sale, then buys every hire and the market's second level. */
 async function buyEverything(page: Page) {
     await standAt(page, ...DOCK_1, 3);
     await standAt(page, -6, 8.85, 12); // first sale unlocks hiring
@@ -203,7 +203,7 @@ async function buyEverything(page: Page) {
         [-17.99, -1.63],
         [-8.9, 11.7],
         [-15.39, -0.13],
-        [-2.6, 10.3], // the market's second counter
+        [-2.4, 9.3], // the market's second level
         [-8.9, 11.7], // the second salesperson, on the first one's pad
         [-12.79, 1.37],
     ];

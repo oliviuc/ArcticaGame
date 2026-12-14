@@ -13,13 +13,17 @@ import {
     TRANSFER_SECONDS,
 } from "@/game/core/render/stacks/useStackCount";
 import { PLAYER_INVENTORY } from "@/game/features/player";
+import { getCount } from "../inventory";
 import type { SceneProps } from "@/game/state/game";
 import type { AnchorResolver, CustomerResolver } from "./TransferFx";
 
 const BURSTS = 24;
 const RAYS = 7;
 
-/** One batch for the glints on catches, loose logs, stock landing in a pile and goods sold. */
+/**
+ * One batch for the glints on catches, loose logs, stock landing in a pile, and goods sold as
+ * they leave the shelf and as they land.
+ */
 export function RewardSparks({
     game,
     clock,
@@ -59,16 +63,23 @@ export function RewardSparks({
             const burst = claim(TRANSFER_SECONDS, resource === "log" ? 0.8 : 0.62);
             if (burst && !resolveAnchor(to, resource, burst.position)) burst.at = -Infinity;
         });
-        // Every unit a customer buys sparkles as it lands on their back.
-        const sold = game.events.on("saleCompleted", ({ customerSlot, resource, quantity }) => {
-            for (let i = 0; i < quantity; i++) {
-                const seconds = saleFlightSeconds(i);
-                const burst = claim(seconds, i === quantity - 1 ? 0.8 : 0.6);
-                const landsAt = game.world.time + seconds;
-                if (burst && !resolveCustomer(customerSlot, resource, landsAt, burst.position))
-                    burst.at = -Infinity;
-            }
-        });
+        // A sale sparkles where it lifts off the shelf, and every unit as it lands on the back.
+        const sold = game.events.on(
+            "saleCompleted",
+            ({ from, customerSlot, resource, quantity }) => {
+                const liftOff = claim(0, 0.55);
+                const shelf = getCount(game.store.getState(), from, resource) + quantity;
+                if (liftOff && !resolveAnchor(from, resource, liftOff.position, shelf))
+                    liftOff.at = -Infinity;
+                for (let i = 0; i < quantity; i++) {
+                    const seconds = saleFlightSeconds(i);
+                    const burst = claim(seconds, i === quantity - 1 ? 0.8 : 0.6);
+                    const landsAt = game.world.time + seconds;
+                    if (burst && !resolveCustomer(customerSlot, resource, landsAt, burst.position))
+                        burst.at = -Infinity;
+                }
+            },
+        );
         return () => {
             pickup();
             caught();

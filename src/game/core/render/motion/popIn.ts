@@ -1,7 +1,7 @@
 /**
- * The springy pop things appear with (booths, the map growing): shoots past full size, sways
- * back under it and settles. A damped cosine, so it starts fast and lands exactly on 1. Things
- * go away with `leaveScale`, its quick mirror image.
+ * The springy pop things appear with (a market level, the map growing): shoots past full size,
+ * sways back under it and settles. A damped cosine, so it starts fast and lands exactly on 1.
+ * Things go away with `leaveScale`, its quick mirror image.
  */
 export const POP_CURVE = {
     /** How quickly the wobble dies away. */

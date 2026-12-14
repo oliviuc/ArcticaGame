@@ -43,8 +43,6 @@ export const BALANCE = {
         fillSeconds: 1.6,
     },
     customers: {
-        /** Seconds between spawns, indexed by the number of built booths minus one. */
-        spawnIntervalByBooths: [1.5, 1.1],
         orderMin: 1,
         orderMax: 3,
         maxQueue: 5,
@@ -52,9 +50,9 @@ export const BALANCE = {
         patienceSeconds: 5,
         maxActive: 40,
         walkSpeed: 3,
-        /** Choosing a booth: queue length, plus this for a booth with no stock... */
+        /** Choosing a counter: queue length, plus this for one closed or out of their good... */
         emptyBoothPenalty: 1.5,
-        /** ...plus up to this much randomness, so equal booths share customers. */
+        /** ...plus up to this much randomness, so equal counters share customers. */
         choiceJitter: 0.1,
         /** How often each good is asked for, relative to the others on sale. */
         orderShares: { fish: 2, log: 1 },

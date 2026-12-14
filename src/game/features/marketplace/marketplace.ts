@@ -1,11 +1,13 @@
 import { BALANCE } from "@/game/content/balance";
 import {
     BOOTH_IDS,
-    BOOTH_TYPE,
-    boothLimits,
-    boothPosition,
     BOOTHS,
+    boothPosition,
+    marketHallBox,
+    MARKET_LEVELS,
+    marketStockLimits,
     type BoothId,
+    type MarketLevel,
 } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import type { MapLevel } from "@/game/content/mapLevels";
@@ -13,7 +15,6 @@ import type { Point } from "@/game/core/math/vec2";
 import { recordFrom } from "@/game/core/records";
 import { fail, OK, type Result } from "@/game/core/result";
 import {
-    boothInventoryId,
     createLimitedInventory,
     setLimits,
     stepTransferAnyStream,
@@ -22,29 +23,32 @@ import {
 import { isPlayerWithin, markPlayerBusy, PLAYER_INVENTORY } from "@/game/features/player";
 import { addObstacle, boxAround, getMapLevel, removeObstacle } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
-import type { GameState, Inventory, MarketplaceState } from "@/game/state/gameState";
+import type { GameState, Inventory, InventoryId, MarketplaceState } from "@/game/state/gameState";
 import type { BoothRuntime, MarketplaceWorld } from "@/game/state/gameWorld";
 
-/** Most of each good on sale one counter holds. */
-export const BOOTH_CAPACITY = BOOTH_TYPE.capacity;
+/**
+ * The market's storage: the shelves behind its counters. Every counter sells from it, and the
+ * player and salespeople restock it from behind the counters.
+ */
+export const MARKET_INVENTORY: InventoryId = "market";
 
-/** An empty counter for a new game at `level`. */
-export function createBoothInventory(level: MapLevel): Inventory {
-    return createLimitedInventory(boothLimits(level));
+/** An empty market storage for a game at `level` with the market at `market`. */
+export function createMarketInventory(level: MapLevel, market: MarketLevel): Inventory {
+    return createLimitedInventory(marketStockLimits(level, market));
 }
 
-/** The map grew: every counter (built or not) also sells the new level's goods. */
-export function stockMarketGoods(game: Game, level: MapLevel): Result<CapacityFailure> {
-    const limits = boothLimits(level);
-    for (const booth of BOOTH_IDS) {
-        const result = setLimits(game, boothInventoryId(booth), limits);
-        if (!result.ok) return result;
-    }
-    return OK;
+/**
+ * Sizes the market's storage for the current map level and market level: called when the map
+ * grows (it also keeps the new level's goods) and when the market goes up a level.
+ */
+export function stockMarketGoods(game: Game): Result<CapacityFailure> {
+    const state = game.store.getState();
+    const limits = marketStockLimits(getMapLevel(state), getMarketLevel(state));
+    return setLimits(game, MARKET_INVENTORY, limits);
 }
 
 export function createMarketplaceState(): MarketplaceState {
-    return { built: BOOTH_IDS.filter((id) => BOOTHS[id].initiallyBuilt) };
+    return { level: 1 };
 }
 
 function createBoothRuntime(): BoothRuntime {
@@ -52,7 +56,7 @@ function createBoothRuntime(): BoothRuntime {
 }
 
 export function createMarketplaceWorld(): MarketplaceWorld {
-    return { booths: recordFrom(BOOTH_IDS, createBoothRuntime), counters: {} };
+    return { booths: recordFrom(BOOTH_IDS, createBoothRuntime), obstacles: [] };
 }
 
 /** Positions around a booth at a map level, derived from its counter position there. */
@@ -92,38 +96,55 @@ export function getQueueSlotZ(level: MapLevel, booth: BoothId, index: number): n
     return BOOTH_POINTS[level][booth].front.z + index * MAP.market.queueSpacing;
 }
 
+export function getMarketLevel(state: GameState): MarketLevel {
+    return state.marketplace.level;
+}
+
+/** A counter is there once the market has reached the level that opens it. */
 export function isBoothBuilt(state: GameState, booth: BoothId): boolean {
-    return state.marketplace.built.includes(booth);
-}
-
-export function countBuiltBooths(state: GameState): number {
-    return state.marketplace.built.length;
-}
-
-/** Makes a built booth's counter solid where the market stands now. */
-function placeCounter(game: Game, booth: BoothId): void {
-    const { counters } = game.world.marketplace;
-    const old = counters[booth];
-    if (old) removeObstacle(game, old);
-    const { x, z } = boothPosition(getMapLevel(game.store.getState()), booth);
-    const box = boxAround(x, z, MAP.market.counterHalfWidth, MAP.market.counterHalfDepth);
-    counters[booth] = box;
-    addObstacle(game, box);
+    return getMarketLevel(state) >= BOOTHS[booth].marketLevel;
 }
 
 /**
- * Makes every built booth's counter solid where the market stands at the current map level:
- * once at game creation, and again when the map grows and the market moves.
+ * Makes the market solid where it stands at the current map level and market level: the hall
+ * (shelves and all) and its open counters. Once at game creation, and again whenever the map
+ * grows (the market moves) or the market goes up a level (it grows).
  */
 export function placeMarket(game: Game): void {
-    for (const booth of game.store.getState().marketplace.built) placeCounter(game, booth);
+    const { obstacles } = game.world.marketplace;
+    for (const box of obstacles) removeObstacle(game, box);
+    obstacles.length = 0;
+    const state = game.store.getState();
+    const level = getMapLevel(state);
+    obstacles.push({ ...marketHallBox(level, getMarketLevel(state)) });
+    for (const booth of BOOTH_IDS) {
+        if (!isBoothBuilt(state, booth)) continue;
+        const { x, z } = boothPosition(level, booth);
+        obstacles.push(boxAround(x, z, MAP.market.counterHalfWidth, MAP.market.counterHalfDepth));
+    }
+    for (const box of obstacles) addObstacle(game, box);
 }
 
-export function buildBooth(game: Game, booth: BoothId): Result<"already_built"> {
+/**
+ * Raises the market hall to `level`: it grows (and turns solid where it now stands), its storage
+ * keeps more and the counters it opens start serving.
+ */
+export function upgradeMarket(
+    game: Game,
+    level: MarketLevel,
+): Result<"not_higher" | "wrong_map_level" | CapacityFailure> {
     const state = game.store.getState();
-    if (isBoothBuilt(state, booth)) return fail("already_built");
-    game.store.setState({ marketplace: { built: [...state.marketplace.built, booth] } });
-    placeCounter(game, booth);
+    const from = getMarketLevel(state);
+    if (level <= from) return fail("not_higher");
+    if (MARKET_LEVELS[level].mapLevel > getMapLevel(state)) return fail("wrong_map_level");
+    game.store.setState({ marketplace: { level } });
+    const sized = stockMarketGoods(game);
+    if (!sized.ok) {
+        game.store.setState({ marketplace: { level: from } });
+        return sized;
+    }
+    placeMarket(game);
+    game.events.emit("marketUpgraded", { from, level });
     return OK;
 }
 
@@ -156,8 +177,8 @@ export function isBoothOpen(game: Game, booth: BoothId): boolean {
 }
 
 /**
- * Player operating booths: restock the counter with everything they carry that it sells while
- * standing behind it.
+ * Player operating booths: while standing behind a counter, everything they carry that the
+ * market sells goes onto its shelves.
  */
 export function marketplaceSystem(game: Game, dt: number): void {
     const state = game.store.getState();
@@ -180,7 +201,7 @@ export function marketplaceSystem(game: Game, dt: number): void {
             dt,
             BALANCE.transfers.interval,
             PLAYER_INVENTORY,
-            boothInventoryId(booth),
+            MARKET_INVENTORY,
         );
         runtime.restockTimer = result.timer;
     }

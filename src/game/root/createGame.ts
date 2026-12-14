@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
-import { BOOTH_IDS, CONSTRUCTION_IDS } from "@/game/content/buildings";
+import { CONSTRUCTION_IDS } from "@/game/content/buildings";
 import { RESOURCE_IDS } from "@/game/content/resources";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
@@ -18,16 +18,16 @@ import {
     playerGatheringSystem,
 } from "@/game/features/gathering";
 import {
-    boothInventoryId,
     createInventory,
     createLimitedInventory,
     siteInventoryId,
     workerInventoryId,
 } from "@/game/features/inventory";
 import {
-    createBoothInventory,
+    createMarketInventory,
     createMarketplaceState,
     createMarketplaceWorld,
+    MARKET_INVENTORY,
     marketplaceSystem,
     placeMarket,
 } from "@/game/features/marketplace";
@@ -94,9 +94,8 @@ function createInventories(): InventoriesState {
             createLimitedInventory(recordFrom(RESOURCE_IDS, () => BALANCE.player.carryPerGood)),
         ],
         [STORAGE_INVENTORY, createStorageInventory(level)],
+        [MARKET_INVENTORY, createMarketInventory(level, createMarketplaceState().level)],
     ]);
-    for (const booth of BOOTH_IDS)
-        inventories.set(boothInventoryId(booth), createBoothInventory(level));
     for (const worker of WORKER_IDS) {
         inventories.set(workerInventoryId(worker), createInventory(workerCapacity(worker)));
     }
@@ -106,7 +105,7 @@ function createInventories(): InventoriesState {
     return recordFrom([...inventories.keys()], (id) => inventories.get(id) ?? createInventory(0));
 }
 
-/** State for a brand-new game: no money, one free booth, nobody hired. */
+/** State for a brand-new game: no money, the market at its first level, nobody hired. */
 export function createNewGameState(): GameState {
     return {
         economy: createEconomyState(),

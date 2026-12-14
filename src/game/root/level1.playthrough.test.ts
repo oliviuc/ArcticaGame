@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
-import { BOOTH_IDS, type BoothId } from "@/game/content/buildings";
+import {
+    BOOTH_IDS,
+    marketHallBox,
+    marketLaneEntrance,
+    type BoothId,
+} from "@/game/content/buildings";
 import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
@@ -8,13 +13,14 @@ import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchas
 import type { Point } from "@/game/core/math/vec2";
 import { getFullestPile, getMoney, getPileCash, getUncollectedCash } from "@/game/features/economy";
 import { findFreeGatherSpot } from "@/game/features/gathering";
+import { getCount, getFreeSpace, getFreeSpaceFor } from "@/game/features/inventory";
 import {
-    boothInventoryId,
-    getCount,
-    getFreeSpace,
-    getFreeSpaceFor,
-} from "@/game/features/inventory";
-import { getBoothPoints, getBoothRuntime, isBoothBuilt } from "@/game/features/marketplace";
+    getBoothPoints,
+    getBoothRuntime,
+    getMarketLevel,
+    isBoothBuilt,
+    MARKET_INVENTORY,
+} from "@/game/features/marketplace";
 import { PLAYER_INVENTORY, setMoveIntent } from "@/game/features/player";
 import { getRemainingCost, isPurchaseAvailable } from "@/game/features/purchases";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
@@ -82,8 +88,44 @@ function segmentHitsBox(a: Point, b: Point, box: Rect): boolean {
     return true;
 }
 
-/** Steers around buildings like a person would: head for the best free corner first. */
+/**
+ * The operators' lane, between the market hall and its counters: open at both ends, so the bot
+ * walks in and out at an end and straight along it inside.
+ */
+function laneOf(game: Game) {
+    const state = game.store.getState();
+    const hall = marketHallBox(1, getMarketLevel(state));
+    const z = marketLaneEntrance(1).z;
+    const margin = BALANCE.player.radius + 0.25;
+    const ends: Point[] = [
+        { x: hall.minX - margin - 0.3, z },
+        { x: hall.maxX + margin + 0.3, z },
+    ];
+    const contains = (p: Point) =>
+        Math.abs(p.z - z) < 0.4 && p.x > hall.minX - margin && p.x < hall.maxX + margin;
+    return { ends, contains };
+}
+
+/**
+ * The next point to walk to on the way to `target`: through the operators' lane's ends when
+ * going into or out of it, otherwise round buildings via the best free corner, like a person.
+ */
 function nextWaypoint(game: Game, target: Point): Point {
+    const player = game.world.player;
+    const lane = laneOf(game);
+    const inside = lane.contains(player);
+    if (inside === lane.contains(target)) return inside ? target : aroundBuildings(game, target);
+    const via = (end: Point) =>
+        Math.hypot(end.x - player.x, end.z - player.z) +
+        Math.hypot(target.x - end.x, target.z - end.z);
+    const [end] = [...lane.ends].sort((a, b) => via(a) - via(b));
+    if (!end || inside) return end ?? target;
+    const atEnd = Math.hypot(end.x - player.x, end.z - player.z) < 0.3;
+    return atEnd ? target : aroundBuildings(game, end);
+}
+
+/** Steers around buildings like a person would: head for the best free corner first. */
+function aroundBuildings(game: Game, target: Point): Point {
     const player = game.world.player;
     for (const obstacle of game.world.terrain.obstacles) {
         const solid = grow(obstacle, BALANCE.player.radius + 0.1);
@@ -111,13 +153,14 @@ function nextWaypoint(game: Game, target: Point): Point {
 /**
  * A simple player: buys what it can afford, collects cash when that makes something
  * affordable, otherwise fishes and sells by hand (collecting on the way to the pond).
- * It only hires and builds (upgrades are optional), so this measures the level's own route.
+ * It only hires and raises the market (other upgrades are optional), so this measures the
+ * level's own route.
  */
 function decide(game: Game): Plan {
     const state = game.store.getState();
     const completesLevel = (id: PurchaseId) => {
         const { kind } = PURCHASES[id].effect;
-        return kind === "hire" || kind === "build";
+        return kind === "hire" || kind === "upgradeMarket";
     };
     const available = PURCHASE_IDS.filter(
         (id) => completesLevel(id) && isPurchaseAvailable(state, id),
@@ -136,7 +179,7 @@ function decide(game: Game): Plan {
         (b) => isBoothBuilt(state, b) && !getBoothRuntime(game, b).staffed,
     );
     if (carried > 0) return unstaffed ? { kind: "sell", booth: unstaffed } : { kind: "drop" };
-    if (unstaffed && getCount(state, boothInventoryId(unstaffed), "fish") > 0) {
+    if (unstaffed && getCount(state, MARKET_INVENTORY, "fish") > 0) {
         return { kind: "sell", booth: unstaffed };
     }
     return pile ? { kind: "collect", pile } : { kind: "fish" };
@@ -150,7 +193,7 @@ function isPlanDone(game: Game, plan: Plan): boolean {
         case "sell":
             return (
                 getCount(state, PLAYER_INVENTORY, "fish") === 0 &&
-                getCount(state, boothInventoryId(plan.booth), "fish") === 0
+                getCount(state, MARKET_INVENTORY, "fish") === 0
             );
         case "drop":
             return (
@@ -204,7 +247,7 @@ describe("level 1 playthrough", () => {
             final.economy.totalEarned,
         );
 
-        // Then it runs on its own: money keeps piling up at the booths with the player idle.
+        // Then it runs on its own: money keeps piling up at the market with the player idle.
         setMoveIntent(game, 0, 0);
         const before = game.store.getState().economy;
         advanceSeconds(game, 120);
