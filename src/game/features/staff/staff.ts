@@ -64,6 +64,7 @@ function createWorkerEntity(worker: WorkerId, walker: RouteWalker): WorkerEntity
                 phase: "walkingToRest",
                 timer: 0,
                 tree: -1,
+                axesDeployed: false,
             };
     }
 }

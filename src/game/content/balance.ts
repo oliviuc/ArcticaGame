@@ -1,4 +1,4 @@
-/** Seconds to catch a fish; chopping a tree takes as long. */
+/** Seconds to catch a fish. */
 const CATCH_SECONDS = 1.5;
 
 /**
@@ -57,15 +57,20 @@ export const BALANCE = {
     },
     /** Chopping the forest's trees (map level 2). */
     forest: {
-        /** Standing at a tree chops it down in this long. */
-        chopSeconds: CATCH_SECONDS,
+        /** One complete pass of the player's orbiting axes. */
+        chopSeconds: 0.6,
+        /** Overflow can be walked over until it fades from the snow. */
+        dropLifetime: 30,
+        pickupRadius: 1.45,
+        dropDistance: 1.05,
+        dropSpread: 0.44,
         logsPerTree: 2,
-        /** Axe hits per tree: feedback only (sound, effects). */
+        /** One orbiting axe per hit, for the player and lumberjacks alike. */
         chopHits: 3,
         /** A felled tree leaves a stump that grows back into a tree after this long. */
         regrowSeconds: 180,
-        /** The player chops a tree when this close to its trunk's solid edge and not walking past. */
-        chopReach: 0.6,
+        /** Gap from the player's edge to a trunk that the blades can bridge. */
+        chopReach: 2.1,
     },
     cash: {
         /** The player picks up a cash pile's money within this distance of its centre. */

@@ -5,6 +5,7 @@ import { MAP } from "@/game/content/map";
 import { MAP_LEVEL_IDS, MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { earnMoney } from "@/game/features/economy";
+import { addResource } from "@/game/features/inventory";
 import { setMoveIntent } from "@/game/features/player";
 import { isPurchaseAvailable, payTowardsPurchase } from "@/game/features/purchases";
 import { createGame } from "@/game/root/createGame";
@@ -14,6 +15,7 @@ import {
     distanceFromSettlement,
     expandMap,
     getMapLevel,
+    isTreeStanding,
 } from "@/game/features/terrain";
 import { growForest } from "./forest";
 import { MAP_SHAPES, type GateFrame } from "./mapShapes";
@@ -196,12 +198,25 @@ describe("forest", () => {
         }
     });
 
-    it("has solid trees", () => {
-        const tree = trees[Math.floor(trees.length / 2)];
+    it("blocks movement until the tree falls, even when the bag is full", () => {
+        const index = Math.floor(trees.length / 2);
+        const tree = trees[index];
         if (!tree) throw new Error("no trees");
         const reach = tree.radius + RADIUS;
-        const end = walk(2, { x: tree.x + reach + 0.5, z: tree.z }, -1, 0, 1);
-        expect(Math.hypot(end.x - tree.x, end.z - tree.z)).toBeGreaterThanOrEqual(reach - 1e-6);
+        for (const full of [false, true]) {
+            const game = gameAt(2);
+            if (full) addResource(game, "player", "fish", BALANCE.player.carryCapacity);
+            placePlayer(game, { x: tree.x + reach + 0.5, z: tree.z });
+            setMoveIntent(game, -1, 0);
+            const player = game.world.player;
+            const distance = () => Math.hypot(player.x - tree.x, player.z - tree.z);
+            advanceSeconds(game, 0.5);
+            expect(isTreeStanding(game, index)).toBe(true);
+            expect(distance()).toBeGreaterThanOrEqual(reach - 1e-6);
+            advanceSeconds(game, 0.5);
+            expect(isTreeStanding(game, index)).toBe(false);
+            expect(distance()).toBeLessThan(reach);
+        }
     });
 });
 

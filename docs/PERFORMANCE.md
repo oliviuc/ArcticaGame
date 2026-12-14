@@ -162,3 +162,7 @@ Same setup. The square is two draw calls of scenery plus the shared campfire; th
 | Level 2 lumber camp | 156        | 413k      | 3.0         | 2.3             |
 | Level 2 busy market | 129        | 362k      | 2.8         | 2.0             |
 | Level 2 forest      | 81         | 210k      | 2.4         | 2.1             |
+
+### Spinning axes and loose logs (2026-12-14)
+
+Forest effects mount at level 2. The level 1 start used 62 draw calls and 40 KB per frame. The level 2 forest benchmark used 74 draw calls, 218k triangles, 2.7 ms of script at 4× CPU slowdown and 43 KB per frame. All six checks passed at the existing budgets.

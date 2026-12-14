@@ -21,7 +21,7 @@ export const AXE_MODEL = {
     edge: { depth: 0.12, color: "#f4f7f9" },
 } as const;
 
-function createAxeGeometry(): BufferGeometry {
+export function createAxeGeometry(style: "camp" | "orbit"): BufferGeometry {
     const { handle, grip, head, edge } = AXE_MODEL;
     const length = handle.to - handle.from;
     const parts = [
@@ -40,18 +40,39 @@ function createAxeGeometry(): BufferGeometry {
             0,
         ),
     ];
-    // The head: a steel block through the handle's top, and the bright edge at its front.
+    // The spinning axes need more contrast against the snow. Flare the steel out to the
+    // bright cutting edge and mark the pivot and grip with gold.
+    const spinning = style === "orbit";
     const steel = head.front - edge.depth - head.back;
+    const blade = new BoxGeometry(head.thickness, head.height, steel);
+    if (spinning) {
+        const positions = blade.getAttribute("position");
+        for (let i = 0; i < positions.count; i++) {
+            positions.setY(i, positions.getY(i) * (positions.getZ(i) > 0 ? 1.55 : 0.8));
+        }
+        parts.push(
+            placePart(
+                new CylinderGeometry(0.105, 0.105, 0.24, 8),
+                "#ffbc37",
+                0,
+                head.y,
+                0,
+                0,
+                0,
+                Math.PI / 2,
+            ),
+            placePart(new CylinderGeometry(0.105, 0.105, 0.12, 8), "#ffb433", 0, grip.to, 0),
+            placePart(new CylinderGeometry(0.105, 0.105, 0.15, 8), "#e34b27", 0, 0.84, 0),
+        );
+    }
     parts.push(
+        placePart(blade, spinning ? "#395776" : head.color, 0, head.y, head.back + steel / 2),
         placePart(
-            new BoxGeometry(head.thickness, head.height, steel),
-            head.color,
-            0,
-            head.y,
-            head.back + steel / 2,
-        ),
-        placePart(
-            new BoxGeometry(head.thickness * 0.7, head.height * 1.25, edge.depth),
+            new BoxGeometry(
+                head.thickness * 0.7,
+                head.height * (spinning ? 1.7 : 1.25),
+                edge.depth,
+            ),
             edge.color,
             0,
             head.y,
@@ -63,10 +84,10 @@ function createAxeGeometry(): BufferGeometry {
 
 let axe: { geometry: BufferGeometry; material: Material } | null = null;
 
-/** Geometry and material of the axe, built once and shared by every hand that holds one. */
+/** The plain camp axe and the shared flat material for both styles. */
 export function getAxeMesh(): { geometry: BufferGeometry; material: Material } {
     axe ??= {
-        geometry: createAxeGeometry(),
+        geometry: createAxeGeometry("camp"),
         material: new MeshStandardMaterial({
             vertexColors: true,
             roughness: 0.6,

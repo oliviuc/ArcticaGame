@@ -1,11 +1,10 @@
 "use client";
 
-import { createPortal, useFrame } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
     AnimationClip,
     AnimationMixer,
-    Vector3,
     type AnimationAction,
     type Group,
     type Object3D,
@@ -30,8 +29,6 @@ export interface CharacterPose {
     heading: number;
     visible: boolean;
     animation: CharacterAnimation;
-    /** Shows what the character holds in its right hand (`rightHand`). */
-    holding: boolean;
     /**
      * 1 as built; below it the character squashes into the ground about its feet, gone at 0
      * (`applySquash`: the map growing moves the market's people this way). Reset to 1 before
@@ -48,36 +45,9 @@ interface AnimatedCharacterProps {
     children?: ReactNode;
     /** Real shadow-map shadows (2 extra draw calls). Crowds use a blob shadow instead. */
     castShadow?: boolean;
-    /** Seconds one loop of an animation takes, where it must keep time with the simulation. */
-    loopSeconds?: Readonly<Partial<Record<CharacterAnimation, number>>>;
-    /**
-     * Where in an animation (0..1) it starts, so a beat inside it (the axe striking) lands when
-     * the simulation's loop comes round rather than at its start.
-     */
-    loopStart?: Readonly<Partial<Record<CharacterAnimation, number>>>;
-    /** Held in the right fist (in metres, grip at the origin) while the pose says `holding`. */
-    rightHand?: ReactNode;
 }
 
 const FADE_SECONDS = 0.18;
-
-/** Fades `action` in from `start` (0..1 of its clip) at `timeScale`. */
-function fadeInFrom(action: AnimationAction, timeScale: number, start: number): void {
-    action.reset().setEffectiveTimeScale(timeScale).fadeIn(FADE_SECONDS).play();
-    action.time = start * action.getClip().duration;
-}
-
-/** The rig's right arm bone, and where its fist is along it (bone units, before the model's scale). */
-const RIGHT_ARM = { bone: "arm-right", fist: [-0.25, 0, 0.02] } as const;
-
-/** The right arm bone of a character copy, with the scale that undoes the model's own. */
-function findRightArm(root: Object3D): { bone: Object3D; unscale: number } | null {
-    const bone = root.getObjectByName(RIGHT_ARM.bone);
-    if (!bone) return null;
-    root.updateMatrixWorld(true);
-    const scale = bone.getWorldScale(new Vector3()).x;
-    return { bone, unscale: scale > 0 ? 1 / scale : 1 };
-}
 
 /** How fast a character's height follows its pose (1/s): a quick hop onto a seat. */
 const LIFT_RATE = 14;
@@ -106,9 +76,6 @@ export function AnimatedCharacter({
     pose,
     children,
     castShadow = true,
-    loopSeconds,
-    loopStart,
-    rightHand,
 }: AnimatedCharacterProps) {
     const gltf = useCharacterGltf(model);
     const scene = useMemo(() => {
@@ -116,8 +83,6 @@ export function AnimatedCharacter({
         setCastShadow(copy, castShadow);
         return copy;
     }, [gltf.scene, castShadow]);
-    const rightArm = useMemo(() => (rightHand ? findRightArm(scene) : null), [scene, rightHand]);
-    const hand = useRef<Group>(null);
     const group = useRef<Group>(null);
     const mixer = useMemo(() => new AnimationMixer(scene), [scene]);
     useEffect(
@@ -136,7 +101,6 @@ export function AnimatedCharacter({
         heading: 0,
         visible: true,
         animation: "idle",
-        holding: false,
         size: 1,
     });
 
@@ -145,8 +109,7 @@ export function AnimatedCharacter({
         const clip = AnimationClip.findByName(gltf.animations, name);
         if (!clip) return false;
         const next = mixer.clipAction(clip);
-        const seconds = loopSeconds?.[name];
-        fadeInFrom(next, seconds ? clip.duration / seconds : 1, loopStart?.[name] ?? 0);
+        next.reset().fadeIn(FADE_SECONDS).play();
         current.current?.fadeOut(FADE_SECONDS);
         current.current = next;
         currentName.current = name;
@@ -173,7 +136,6 @@ export function AnimatedCharacter({
         g.position.set(p.x, easeTowards(g.position.y, p.y, delta), p.z);
         g.rotation.y = p.heading;
         squashScale(g, p.size);
-        if (hand.current) hand.current.visible = p.holding;
         if (p.animation !== currentName.current) play(p.animation);
         mixer.update(delta);
     });
@@ -186,18 +148,6 @@ export function AnimatedCharacter({
     return (
         <group ref={bind}>
             <primitive object={scene} />
-            {rightArm &&
-                createPortal(
-                    <group
-                        ref={hand}
-                        position={RIGHT_ARM.fist}
-                        scale={rightArm.unscale}
-                        visible={false}
-                    >
-                        {rightHand}
-                    </group>,
-                    rightArm.bone,
-                )}
             {children}
         </group>
     );

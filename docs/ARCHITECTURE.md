@@ -35,7 +35,7 @@ src/
                             collision), superellipses (the rounded settlement outline),
                             amount validation and per-step drain amounts
       render/               Shared R3F pieces, one folder per job:
-        characters/         AnimatedCharacter, the held axe, hidden-subtree skipping
+        characters/         AnimatedCharacter, camp and spinning axe models, hidden-subtree skipping
         models/             Model loading, Prop, MergedProps, props grouped by square for
                             culling (propChunks), flat vertex colours and procedural
                             building parts (paintGeometry), the log and cash models

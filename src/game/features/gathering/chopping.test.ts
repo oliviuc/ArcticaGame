@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
-import { addResource, getCount } from "@/game/features/inventory";
+import { addResource, getCount, removeResource } from "@/game/features/inventory";
 import { getPlayerActivity, setMoveIntent } from "@/game/features/player";
 import {
     findNearestStandingTree,
     getForestTrees,
     getForestVersion,
+    getGateFrames,
     getTreeRegrowProgress,
     isTreeStanding,
     type Tree,
@@ -13,18 +14,13 @@ import {
 import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
-import {
-    getPlayerChoppingTree,
-    getTreeChops,
-    isPlayerBlockedFull,
-    isTreeChopActive,
-} from "@/game/features/gathering";
+import { getPlayerChoppingTree, getTreeChops, isTreeChopActive } from "@/game/features/gathering";
 
 const { chopSeconds, logsPerTree, regrowSeconds } = BALANCE.forest;
 const RADIUS = BALANCE.player.radius;
 
 /** A level 2 game with the player just east of a tree's trunk (its nearest tree). */
-function besideTree(): { game: Game; tree: number; at: Tree } {
+function besideTree(nearby = 1): { game: Game; tree: number; at: Tree } {
     const game = createGame();
     reachLevel2(game);
     const trees = getForestTrees(game);
@@ -33,6 +29,12 @@ function besideTree(): { game: Game; tree: number; at: Tree } {
         if (!at) continue;
         const spot = { x: at.x + at.radius + RADIUS + 0.05, z: at.z };
         if (findNearestStandingTree(game, spot.x, spot.z) !== index) continue;
+        const count = trees.filter(
+            (t) =>
+                Math.hypot(t.x - spot.x, t.z - spot.z) <=
+                t.radius + RADIUS + BALANCE.forest.chopReach,
+        ).length;
+        if (count !== nearby) continue;
         placePlayer(game, spot);
         return { game, tree: index, at };
     }
@@ -42,6 +44,71 @@ function besideTree(): { game: Game; tree: number; at: Tree } {
 const logs = (game: Game) => getCount(game.store.getState(), "player", "log");
 
 describe("chopping", () => {
+    it("deploys only beyond a level 2 gate and stows the axes on the way back", () => {
+        const game = createGame();
+        advanceSeconds(game, 0.1);
+        expect(game.world.gathering.axesDeployed).toBe(false);
+        reachLevel2(game);
+        for (const gate of getGateFrames(2)) {
+            if (gate.side === "south") continue;
+            placePlayer(game, { x: gate.x - gate.outX, z: gate.z - gate.outZ });
+            advanceSeconds(game, 0.05);
+            expect(game.world.gathering.axesDeployed).toBe(false);
+            setMoveIntent(game, gate.outX, gate.outZ);
+            advanceSeconds(game, 0.4);
+            expect(game.world.gathering.axesDeployed).toBe(true);
+            expect(getPlayerChoppingTree(game)).toBe(-1);
+            setMoveIntent(game, -gate.outX, -gate.outZ);
+            advanceSeconds(game, 0.4);
+            expect(game.world.gathering.axesDeployed).toBe(false);
+            setMoveIntent(game, 0, 0);
+        }
+    });
+
+    it("advances three independent rings and collects all three trees in one sweep", () => {
+        const { game } = besideTree(3);
+        const felled: number[] = [];
+        game.events.on("treeFelled", (e) => felled.push(e.tree));
+        advanceSeconds(game, chopSeconds / 3);
+        const cutting = getTreeChops(game).filter((c) => isTreeChopActive(game, c));
+        expect(cutting).toHaveLength(3);
+        const trees = cutting.map((c) => c.tree);
+        for (const cut of cutting) expect(cut.progress).toBeCloseTo(1 / 3);
+        advanceSeconds(game, (chopSeconds * 2) / 3);
+        expect(new Set(felled)).toEqual(new Set(trees));
+        expect(logs(game)).toBe(3 * logsPerTree);
+        expect(getTreeChops(game).some((c) => isTreeChopActive(game, c))).toBe(false);
+    });
+
+    it("bags the nearest logs and drops every extra log from a multi-tree sweep", () => {
+        const { game, tree } = besideTree(3);
+        addResource(game, "player", "fish", BALANCE.player.carryCapacity - 3);
+        const felled: number[] = [];
+        game.events.on("treeFelled", (e) => felled.push(e.tree));
+        advanceSeconds(game, chopSeconds * 2);
+        expect(felled).toHaveLength(3);
+        expect(felled[0]).toBe(tree);
+        expect(logs(game)).toBe(3);
+        expect(game.world.gathering.droppedLogs).toHaveLength(3);
+        expect(game.world.gathering.droppedLogs.every((log) => log.tree !== tree)).toBe(true);
+    });
+
+    it("keeps cutting while walking past the trees east of the north gate", () => {
+        const game = createGame();
+        reachLevel2(game);
+        placePlayer(game, { x: -1.5, z: -26.55 });
+        setMoveIntent(game, 0, -0.6);
+        advanceSeconds(game, chopSeconds);
+        expect(getPlayerActivity(game)).toBe("walking");
+        expect(game.world.player.z).toBeCloseTo(
+            -26.55 - BALANCE.player.walkSpeed * 0.6 * chopSeconds,
+        );
+        expect(logs(game)).toBe(logsPerTree);
+        const next = getTreeChops(game).find((c) => isTreeChopActive(game, c));
+        expect(next?.progress).toBeGreaterThan(0);
+        expect(next?.progress).toBeLessThan(1);
+    });
+
     it("fells the tree the player stands by into two logs, with axe hits on the way", () => {
         const { game, tree } = besideTree();
         const hits: number[] = [];
@@ -87,7 +154,7 @@ describe("chopping", () => {
         expect(getTreeChops(other.game).some((chop) => chop.tree === other.tree)).toBe(false);
     });
 
-    it("chops while the player walks into the tree, but not while walking past", () => {
+    it("chops while pushing into the tree and cancels when walking out of reach", () => {
         const { game, tree } = besideTree();
         setMoveIntent(game, -1, 0); // into the trunk: held in place
         advanceSeconds(game, chopSeconds + 0.1);
@@ -129,20 +196,56 @@ describe("chopping", () => {
         expect(getTreeRegrowProgress(game, tree)).toBe(-1);
     });
 
-    it("takes only the logs that fit, and stops with a full bag", () => {
+    it("drops the remaining log when a mixed bag has just one slot", () => {
         const { game, tree } = besideTree();
         addResource(game, "player", "fish", BALANCE.player.carryCapacity - 1);
-        advanceSeconds(game, chopSeconds + 0.1);
+        advanceSeconds(game, chopSeconds);
         expect(logs(game)).toBe(1);
         expect(isTreeStanding(game, tree)).toBe(false);
+        expect(game.world.gathering.droppedLogs).toHaveLength(1);
+    });
 
-        const full = besideTree();
-        const heard: unknown[] = [];
-        full.game.events.on("inventoryFull", (event) => heard.push(event));
-        addResource(full.game, "player", "fish", BALANCE.player.carryCapacity);
-        advanceSeconds(full.game, chopSeconds * 2);
-        expect(isTreeStanding(full.game, full.tree)).toBe(true);
-        expect(isPlayerBlockedFull(full.game)).toBe(true);
-        expect(heard).toEqual([{ inventory: "player" }]);
+    it("cuts through a full bag and lets the player walk back for one log at a time", () => {
+        const { game, tree, at } = besideTree();
+        const capacity = BALANCE.player.carryCapacity;
+        const picked: unknown[] = [];
+        game.events.on("logPickedUp", (e) => picked.push(e));
+        addResource(game, "player", "log", capacity);
+        advanceSeconds(game, chopSeconds);
+        expect(isTreeStanding(game, tree)).toBe(false);
+        const dropped = game.world.gathering.droppedLogs;
+        expect(dropped).toHaveLength(2);
+        placePlayer(game, at);
+        advanceSeconds(game, 0.1);
+        expect(picked).toHaveLength(0);
+        expect(logs(game)).toBe(capacity);
+        placePlayer(game, AWAY);
+        removeResource(game, "player", "log", 1);
+        advanceSeconds(game, 1);
+        expect(dropped).toHaveLength(2);
+        placePlayer(game, at);
+        advanceSeconds(game, 0.1);
+        expect(logs(game)).toBe(capacity);
+        expect(picked).toHaveLength(1);
+        expect(dropped).toHaveLength(1);
+        removeResource(game, "player", "log", 2);
+        advanceSeconds(game, 0.15);
+        expect(logs(game)).toBe(capacity - 1);
+        expect(picked).toHaveLength(2);
+        expect(dropped).toHaveLength(0);
+    });
+
+    it("expires unclaimed logs at exactly 30 game seconds, before pickup", () => {
+        const { game, at } = besideTree();
+        addResource(game, "player", "log", BALANCE.player.carryCapacity);
+        advanceSeconds(game, chopSeconds);
+        placePlayer(game, AWAY);
+        advanceSeconds(game, 29.95);
+        expect(game.world.gathering.droppedLogs).toHaveLength(2);
+        removeResource(game, "player", "log", 2);
+        placePlayer(game, at);
+        advanceSeconds(game, 0.05);
+        expect(game.world.gathering.droppedLogs).toHaveLength(0);
+        expect(logs(game)).toBe(BALANCE.player.carryCapacity - 2);
     });
 });

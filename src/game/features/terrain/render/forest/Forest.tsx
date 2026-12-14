@@ -172,7 +172,7 @@ function Stumps({ game }: { game: Game }) {
 
 const FALL_TOTAL = FALL.seconds + FALL.bounceSeconds + FALL.restSeconds + FALL.sinkSeconds;
 /** Trees falling at once; a new fall takes over the oldest. */
-const FALL_SLOTS = 3;
+const FALL_SLOTS = 12;
 
 interface Fall {
     tree: number;
@@ -227,8 +227,8 @@ function FallingTree({
         const sinking = Math.max(age - sinkFrom, 0) / FALL.sinkSeconds;
         y.position.set(piece.x, -FALL.sinkDepth * sinking * sinking, piece.z);
         y.rotation.y = fall.heading;
-        // Slow to start, creaking, then crashing down: the angle grows with the cube of time.
-        t.rotation.x = FALL.angle * falling * falling * falling - bounce;
+        // Carry the last hit's lean into the fall and accelerate out of the character's way.
+        t.rotation.x = 0.12 + (FALL.angle - 0.12) * falling ** 1.65 - bounce;
     });
     return (
         <group ref={yaw} visible={false}>

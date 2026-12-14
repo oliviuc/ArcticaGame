@@ -5,6 +5,7 @@ import type { MapLevel } from "@/game/content/mapLevels";
 import type { PurchaseId } from "@/game/content/purchases";
 import type { ResourceId } from "@/game/content/resources";
 import type { WorkerId } from "@/game/content/workers";
+import type { InventoryId } from "./gameState";
 import type { Mover, RouteWalker } from "@/game/core/movement/mover";
 
 /**
@@ -85,6 +86,7 @@ export interface EconomyWorld {
 
 /** A tree someone is chopping (player or lumberjack), kept for its progress ring. */
 export interface TreeChop {
+    inventory: InventoryId;
     /** Tree index at the current map level, or -1 for a free slot. */
     tree: number;
     /** 0..1 towards felling it, as of the last step it was chopped. */
@@ -95,18 +97,28 @@ export interface TreeChop {
     at: number;
 }
 
+/** One unclaimed log. Its final location is fixed as soon as its tree falls. */
+export interface DroppedLog {
+    readonly tree: number;
+    readonly x: number;
+    readonly z: number;
+    readonly at: number;
+    readonly heading: number;
+}
+
 export interface GatheringWorld {
+    droppedLogs: DroppedLog[];
     /** The free spot the player is standing at, if any. */
     playerSpot: GatherSpotId | null;
     /** Seconds towards the player's next catch. */
     playerProgress: number;
-    /** True while the player stands at a free spot (or a tree) with a full inventory. */
+    /** True while the player stands at a free fishing spot with a full inventory. */
     playerBlockedFull: boolean;
+    /** The player has crossed the level 2 fence into the forest. */
+    axesDeployed: boolean;
     /** The tree (index at the current map level) the player is chopping, or -1. */
     choppingTree: number;
-    /** Seconds into chopping it. */
-    chopProgress: number;
-    /** Trees being chopped right now, by anyone: a few fixed slots, reused. */
+    /** Independent progress for each tree, indexed like the forest. */
     chops: TreeChop[];
 }
 
@@ -183,6 +195,7 @@ export interface SellerEntity extends WorkerEntityBase {
 export interface ChopperEntity extends WorkerEntityBase {
     readonly kind: "chopper";
     phase: ChopperPhase;
+    axesDeployed: boolean;
     /** The tree they are walking to or chopping (a forest index), or -1. */
     tree: number;
 }

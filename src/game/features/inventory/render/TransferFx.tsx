@@ -20,6 +20,7 @@ import {
     createTransformScratch,
     type TransformScratch,
 } from "@/game/core/render/instancing/transformScratch";
+import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
@@ -72,6 +73,11 @@ function drawFlights(
         }
         const { t } = flight;
         arcPosition(flight, scratch.position);
+        if (resource === "log") {
+            // A little hang time and a decisive snap into the stack.
+            const scale = 1 + 0.22 * Math.sin(Math.PI * t) - 0.44 * t ** 5;
+            scratch.scale.setScalar(unit.scale * scale);
+        }
         scratch.euler.set(
             unit.flat[0],
             unit.flat[1] + flight.spin + t * TRANSFER_FX.spin.yaw,
@@ -110,13 +116,19 @@ function ResourceFlights({
 
     useEffect(() => {
         /** A burst of `amount` units from `from` (filled by `place`) to `holder`. */
-        const burst = (amount: number, holder: InventoryId, place: (out: Vector3) => void) => {
+        const burst = (
+            amount: number,
+            holder: InventoryId,
+            place: (out: Vector3) => void,
+            delay = 0,
+        ) => {
             const { seconds, arc, extraSeconds, extraArc } = TRANSFER_FX.catch;
             for (let i = 0; i < amount; i++) {
                 const flight = launchFlight(
                     flights,
                     seconds + i * extraSeconds,
                     arc + i * extraArc,
+                    delay,
                 );
                 if (!flight) return;
                 flight.data.holder = holder;
@@ -126,7 +138,7 @@ function ResourceFlights({
         const offTransfer = game.events.on("resourceTransferred", ({ from, to, resource: r }) => {
             if (r !== resource) return;
             const { seconds, arc } = TRANSFER_FX.transfer;
-            const flight = launchFlight(flights, seconds, arc);
+            const flight = launchFlight(flights, seconds, resource === "log" ? arc * 1.45 : arc);
             if (!flight) return;
             flight.data.holder = to;
             if (!resolveAnchor(from, resource, flight.from)) flight.active = false;
@@ -135,12 +147,34 @@ function ResourceFlights({
             if (event.resource !== resource) return;
             burst(event.amount, event.inventory, (out) => resolveSource(event.spot, out));
         });
+        // Cascade clusters into the bag instead of all the logs arriving on top of each other.
+        let lastFall = -1;
+        let wave = 0;
         const offFelled = game.events.on("treeFelled", ({ tree, inventory, amount }) => {
             const at = getForestTrees(game)[tree];
-            if (resource !== "log" || !at) return;
-            burst(amount, inventory, (out) => out.set(at.x, TRUNK_HEIGHT, at.z));
+            if (resource !== "log" || !at || !amount) return;
+            wave = lastFall === game.world.time ? wave + 1 : 0;
+            lastFall = game.world.time;
+            burst(
+                amount,
+                inventory,
+                (out) => out.set(at.x, TRUNK_HEIGHT, at.z),
+                Math.min(wave, 4) * 0.075,
+            );
+        });
+        let lastPickup = -1;
+        let pickup = 0;
+        const offPickup = game.events.on("logPickedUp", ({ x, z }) => {
+            if (resource !== "log") return;
+            pickup = lastPickup === game.world.time ? pickup + 1 : 0;
+            lastPickup = game.world.time;
+            const flight = launchFlight(flights, 0.32 + pickup * 0.045, 1.65 + pickup * 0.18);
+            if (!flight) return;
+            flight.data.holder = PLAYER_INVENTORY;
+            flight.from.set(x, 0.2, z);
         });
         return () => {
+            offPickup();
             offTransfer();
             offGather();
             offFelled();

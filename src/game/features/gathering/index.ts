@@ -15,5 +15,6 @@ export {
     getTreeChops,
     isTreeChopActive,
     playerChoppingSystem,
-    stepChopping,
+    areAxesDeployed,
+    stepAxeSweep,
 } from "./chopping";

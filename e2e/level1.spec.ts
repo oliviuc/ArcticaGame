@@ -240,6 +240,53 @@ test("upgrading the house grows the map, which stays grown after a reload", asyn
     expect(errors).toEqual([]);
 });
 
+test("level 2 deploys axes outside the gate and sweeps a cluster into one log reward", async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => window.__arcticGame!.grantMoney(3000));
+    await standAt(page, -17.99, -1.63, 4);
+    await standAt(page, -2.9, -2.5, 4);
+    expect(await mapLevel(page)).toBe(2);
+    const visibleAxes = () =>
+        page.evaluate(() => window.__arcticScene?.scene.getObjectByName("Orbiting axes")?.visible);
+    await expect.poll(visibleAxes).toBe(false);
+    await standAt(page, -4.875, -23, 0.25);
+    await expect.poll(visibleAxes).toBe(true);
+    // Four pines immediately east of the north path.
+    await standAt(page, 1.25, -29.05, 0.6);
+    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "8");
+    await expect(page.locator(".log-tally")).toContainText("+8");
+    // Cross to the west cluster. One tree fills the bag and the rest leave loose logs.
+    await standAt(page, -11.6, -30, 0.6);
+    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "10");
+    const loose = () =>
+        page.evaluate(() => window.__arcticGame!.game.world.gathering.droppedLogs.length);
+    const dropped = await loose();
+    expect(dropped).toBeGreaterThan(0);
+    await expect
+        .poll(() =>
+            page.evaluate(() => window.__arcticScene?.scene.getObjectByName("Loose logs")?.visible),
+        )
+        .toBe(true);
+    await standAt(page, -18.2, -9.4, 3);
+    await expect.poll(visibleAxes).toBe(false);
+    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "0");
+    await page.evaluate(() => {
+        const handle = window.__arcticGame!;
+        const log = handle.game.world.gathering.droppedLogs[0];
+        if (!log) throw new Error("expected a loose log");
+        handle.placePlayer(log.x, log.z);
+        handle.advance(0.05);
+    });
+    expect(await loose()).toBeLessThan(dropped);
+    await expect(page.getByTestId("carry-log")).toBeVisible();
+    await standAt(page, 0, 0, 30);
+    expect(await loose()).toBe(0);
+    expect(errors).toEqual([]);
+});
+
 const simTime = (page: Page) => page.evaluate(() => window.__arcticGame!.game.world.time);
 
 /** Waits for the menu's open/close transitions, so measurements see its final layout. */

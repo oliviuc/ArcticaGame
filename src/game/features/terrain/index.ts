@@ -20,6 +20,7 @@ export {
     getTreeRegrowProgress,
     getForestVersion,
     isTreeStanding,
+    MAX_TREES,
     type FellFailure,
 } from "./forestState";
 export type { Tree } from "./forest";

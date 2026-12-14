@@ -41,9 +41,9 @@ export interface GameEvents {
     /** The map grew (the house upgrade): the reveal, the camera's pull-back and the banner. */
     mapExpanded: { from: MapLevel; level: MapLevel };
     /** An axe hit while chopping a tree (index at the current map level). Feedback only. */
-    treeChopHit: { tree: number; fromX: number; fromZ: number };
+    treeChopHit: { tree: number; inventory: InventoryId; fromX: number; fromZ: number };
     /**
-     * A tree came down; its logs went into `inventory`. Whoever felled it stood at
+     * A tree came down. Only `amount` fit in `inventory`, the rest fell onto the snow. The chopper stood at
      * (`fromX`, `fromZ`): it falls away from them.
      */
     treeFelled: {
@@ -53,6 +53,8 @@ export interface GameEvents {
         fromX: number;
         fromZ: number;
     };
+    /** The player took a loose log from this point on the snow. */
+    logPickedUp: { x: number; z: number };
     /** A stump grew back into a tree. */
     treeRegrown: { tree: number };
 }

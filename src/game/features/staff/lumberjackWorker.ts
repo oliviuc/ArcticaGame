@@ -4,7 +4,12 @@ import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { WORKER_TYPES, type ChopperWorkerDef } from "@/game/content/workers";
 import type { Point } from "@/game/core/math/vec2";
 import { faceTowards, followRoute, NO_ROUTE, setRoute } from "@/game/core/movement/mover";
-import { getPlayerChoppingTree, stepChopping } from "@/game/features/gathering";
+import {
+    areAxesDeployed,
+    getTreeChops,
+    isTreeChopActive,
+    stepAxeSweep,
+} from "@/game/features/gathering";
 import {
     getCount,
     getFreeSpace,
@@ -13,18 +18,13 @@ import {
     workerInventoryId,
 } from "@/game/features/inventory";
 import { getStorageSlot, STORAGE_INVENTORY } from "@/game/features/storage";
-import {
-    distanceFromSettlement,
-    getForestTrees,
-    getGateFrames,
-    isTreeStanding,
-} from "@/game/features/terrain";
+import { getForestTrees, getGateFrames, isTreeStanding } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { ChopperEntity } from "@/game/state/gameWorld";
 import { startAtStorage, startPhase } from "./workerRoutines";
 
 /** How far from a trunk's solid edge a lumberjack stands to chop it. */
-const CHOP_STAND_OFF = 0.45;
+const CHOP_STAND_OFF = BALANCE.player.radius;
 /** Through the gate: this far inside it, and this far out past it into the forest. */
 const GATE_INSIDE = 2.5;
 const GATE_OUTSIDE = 3;
@@ -99,9 +99,16 @@ export function lumberjackArrivalRoute(
     return [...fromDoor, ...campRoutes(def).arriving];
 }
 
-/** Is `tree` someone else's: another lumberjack's target, or the tree the player is chopping? */
+/** Already under somebody else's axes or reserved as another lumberjack's destination. */
 function isTaken(game: Game, self: ChopperEntity, tree: number): boolean {
-    if (getPlayerChoppingTree(game) === tree) return true;
+    for (const chop of getTreeChops(game)) {
+        if (
+            chop.tree === tree &&
+            isTreeChopActive(game, chop) &&
+            chop.inventory !== workerInventoryId(self.id)
+        )
+            return true;
+    }
     for (const other of game.world.staff.workers) {
         if (other !== self && other.kind === "chopper" && other.tree === tree) return true;
     }
@@ -115,9 +122,9 @@ function findTree(game: Game, self: ChopperEntity, from: Point): number {
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let i = 0; i < trees.length; i++) {
         const tree = trees[i];
-        if (!tree || !isTreeStanding(game, i) || isTaken(game, self, i)) continue;
+        if (!tree || !isTreeStanding(game, i)) continue;
         const distance = Math.hypot(tree.x - from.x, tree.z - from.z) - tree.radius;
-        if (distance < bestDistance) {
+        if (distance < bestDistance && !isTaken(game, self, i)) {
             bestDistance = distance;
             best = i;
         }
@@ -193,6 +200,20 @@ export function stepLumberjack(
     // Trees grow only from map level 2; before that there is nothing to do but rest.
     const forest = MAP_LEVELS[state.terrain.level].forest !== null;
 
+    // The destination steers the route. Every reachable tree can be cut on the way there.
+    entity.axesDeployed = areAxesDeployed(game, entity);
+    if (entity.axesDeployed && (entity.phase === "walkingToTree" || entity.phase === "chopping")) {
+        if (!yardHasRoom) {
+            sendToRest(entity, def, campRoutes(def).fromForest);
+            return;
+        }
+        stepAxeSweep(game, inventory, entity, dt);
+        if (getFreeSpace(game.store.getState(), inventory) < BALANCE.forest.logsPerTree) {
+            sendToYard(entity, def, FOREST_TO_YARD);
+            return;
+        }
+    }
+
     switch (entity.phase) {
         case "walkingToRest": {
             if (!followRoute(entity, type.walkSpeed, dt)) return;
@@ -210,7 +231,7 @@ export function stepLumberjack(
             if (!isTreeStanding(game, entity.tree)) {
                 // Someone else felled it on the way: the next one, from here (still inside the
                 // fence, out through the gate first).
-                const inside = distanceFromSettlement(2, entity.x, entity.z) < 0;
+                const inside = !entity.axesDeployed;
                 const from = inside ? FOREST_EDGE : entity;
                 if (!sendToTree(game, entity, from, inside ? YARD_TO_FOREST : NO_ROUTE)) {
                     sendToRest(entity, def, inside ? NO_ROUTE : campRoutes(def).fromForest);
@@ -224,30 +245,8 @@ export function stepLumberjack(
             return;
         }
         case "chopping": {
-            if (!isTreeStanding(game, entity.tree)) {
-                if (!sendToTree(game, entity, entity, NO_ROUTE)) {
-                    sendToRest(entity, def, campRoutes(def).fromForest);
-                }
-                return;
-            }
-            const progress = stepChopping(
-                game,
-                entity.tree,
-                inventory,
-                entity.timer,
-                dt,
-                type.chopSeconds,
-                entity,
-            );
-            if (progress >= 0) {
-                entity.timer = progress;
-                return;
-            }
-            // Felled. Another tree while the bag has room for one's logs and the crib for any.
-            const room = getFreeSpace(game.store.getState(), inventory);
-            const roomForTree = room >= BALANCE.forest.logsPerTree;
-            if (!yardHasRoom) sendToRest(entity, def, campRoutes(def).fromForest);
-            else if (!roomForTree || !sendToTree(game, entity, entity, NO_ROUTE)) {
+            if (isTreeStanding(game, entity.tree)) return;
+            if (!sendToTree(game, entity, entity, NO_ROUTE)) {
                 sendToYard(entity, def, FOREST_TO_YARD);
             }
             return;

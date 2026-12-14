@@ -1,12 +1,17 @@
 import { useMemo } from "react";
+import { useStore } from "zustand";
+import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { Customers } from "@/game/features/customers/render/Customers";
 import { ServeRings } from "@/game/features/customers/render/ServeRings";
 import { CashFx } from "@/game/features/economy/render/CashFx";
 import { CashPiles } from "@/game/features/economy/render/CashPiles";
 import { MoneyPopups } from "@/game/features/economy/render/MoneyPopups";
+import { AxeImpacts } from "@/game/features/gathering/render/AxeImpacts";
+import { DroppedLogs } from "@/game/features/gathering/render/DroppedLogs";
 import { FishingSpots } from "@/game/features/gathering/render/FishingSpots";
+import { OrbitingAxes } from "@/game/features/gathering/render/OrbitingAxes";
 import { TreeRings } from "@/game/features/gathering/render/TreeRings";
-import { TransferFx } from "@/game/features/inventory/render/TransferFx";
+import { TransferFx, type AnchorResolver } from "@/game/features/inventory/render/TransferFx";
 import { Booths } from "@/game/features/marketplace/render/Booths";
 import { PlayerCharacter } from "@/game/features/player/render/PlayerCharacter";
 import { PurchasePads } from "@/game/features/purchases/render/PurchasePads";
@@ -15,6 +20,7 @@ import { LumberCamp } from "@/game/features/staff/render/LumberCamp";
 import { Workers } from "@/game/features/staff/render/Workers";
 import { StorageYard } from "@/game/features/storage/render/StorageYard";
 import { Terrain } from "@/game/features/terrain/render/Terrain";
+import { getMapLevel } from "@/game/features/terrain";
 import { GuideArrow } from "@/game/features/tutorial/render/GuideArrow";
 import type { Game, RenderClock } from "@/game/state/game";
 import { createAnchorResolver, resolveSpotSource } from "./inventoryAnchors";
@@ -22,6 +28,24 @@ import { createAnchorResolver, resolveSpotSource } from "./inventoryAnchors";
 interface GameSceneProps {
     readonly game: Game;
     readonly clock: RenderClock;
+}
+
+/** Keep the forest's instance buffers, labels and frame hooks out of the starting village. */
+function ForestGathering({
+    game,
+    clock,
+    resolveAnchor,
+}: GameSceneProps & { resolveAnchor: AnchorResolver }) {
+    const level = useStore(game.store, getMapLevel);
+    if (!MAP_LEVELS[level].forest) return null;
+    return (
+        <>
+            <TreeRings game={game} clock={clock} />
+            <OrbitingAxes game={game} clock={clock} />
+            <AxeImpacts game={game} clock={clock} />
+            <DroppedLogs game={game} clock={clock} resolveAnchor={resolveAnchor} />
+        </>
+    );
 }
 
 /**
@@ -35,7 +59,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
         <>
             <Terrain game={game} clock={clock} />
             <FishingSpots game={game} clock={clock} />
-            <TreeRings game={game} clock={clock} />
+            <ForestGathering game={game} clock={clock} resolveAnchor={resolveAnchor} />
             <StorageYard game={game} clock={clock} />
             <LumberCamp game={game} clock={clock} />
             <FishermanChairs />

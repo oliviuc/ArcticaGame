@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { BALANCE } from "@/game/content/balance";
 import {
     WORKER_IDS,
     WORKER_TYPES,
@@ -18,7 +17,6 @@ import {
 import { interpolateMover } from "@/game/core/render/motion/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models/models";
 import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
-import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/characters/HeldAxe";
 import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
 import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
@@ -41,11 +39,6 @@ const STATUS_Y = 2.5;
 /** Most units on a single-column back stack; bigger loads use two columns. */
 const NARROW_STACK_MAX = 10;
 
-/** Lumberjacks swing once per axe hit the simulation counts. */
-const CHOPPER_LOOP_SECONDS = {
-    "attack-melee-right": WORKER_TYPES.lumberjack.chopSeconds / BALANCE.forest.chopHits,
-} as const;
-
 const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId>> = {
     fisherman: "fisher",
     salesperson: "clerk",
@@ -58,7 +51,7 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
         case "gathering":
             return "holding-right";
         case "chopping":
-            return "attack-melee-right";
+            return "interact-right";
         case "resting":
             return "sit"; // on their seat log by the camp fire
         case "sitting":
@@ -116,17 +109,9 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
         }
         out.y = seatLift(entity);
         out.animation = animationFor(entity);
-        out.holding = entity.kind === "chopper" && entity.phase === "chopping";
     };
-    const chopper = def.type === "lumberjack";
     return (
-        <AnimatedCharacter
-            model={WORKER_MODELS[def.type]}
-            pose={pose}
-            loopSeconds={chopper ? CHOPPER_LOOP_SECONDS : undefined}
-            loopStart={chopper ? CHOP_SWING_START : undefined}
-            rightHand={chopper ? <HeldAxe /> : undefined}
-        >
+        <AnimatedCharacter model={WORKER_MODELS[def.type]} pose={pose}>
             <CarriedStack
                 capacity={capacity}
                 layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}

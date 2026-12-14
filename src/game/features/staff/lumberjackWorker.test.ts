@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { STEP_SECONDS } from "@/game/content/balance";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
+import { getTreeChops, isTreeChopActive } from "@/game/features/gathering";
+import { findNearestStandingTree } from "@/game/features/terrain";
 import { addResource, getCount, getFreeSpaceFor } from "@/game/features/inventory";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import { createGame, stepGame } from "@/game/root/createGame";
-import { advanceSeconds, reachLumberYard } from "@/game/root/simulate";
+import { advanceSeconds, placePlayer, reachLumberYard } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 import { getWorkerEntity, getWorkerStatus, hireWorker } from "@/game/features/staff";
 
@@ -30,6 +32,51 @@ function fillYard(game: Game): void {
 }
 
 describe("lumberjack", () => {
+    it("sweeps four trees together, then stows the axes back inside the gate", () => {
+        const game = levelTwo();
+        hireWorker(game, "lumberjack_1");
+        const worker = getWorkerEntity(game, "lumberjack_1");
+        if (worker?.kind !== "chopper") throw new Error("not a chopper");
+        expect(worker.axesDeployed).toBe(false);
+        // A gap in a cluster of four pines east of the north gate.
+        worker.x = 1.25;
+        worker.z = -29.05;
+        worker.phase = "chopping";
+        worker.tree = findNearestStandingTree(game, worker.x, worker.z);
+        advanceSeconds(game, STEP_SECONDS);
+        expect(worker.axesDeployed).toBe(true);
+        const cuts = getTreeChops(game).filter((c) => isTreeChopActive(game, c));
+        expect(cuts).toHaveLength(4);
+        expect(cuts.every((c) => c.inventory === "worker:lumberjack_1")).toBe(true);
+        advanceSeconds(game, BALANCE.forest.chopSeconds - STEP_SECONDS);
+        expect(logsIn(game, "worker:lumberjack_1")).toBe(8);
+        for (let i = 0; i < 800 && worker.axesDeployed; i++) stepGame(game, STEP_SECONDS);
+        expect(worker.axesDeployed).toBe(false);
+        expect(worker.phase).toBe("walkingToStorage");
+    });
+
+    it("never counts the same trunk twice when a lumberjack and player overlap", () => {
+        const game = levelTwo();
+        hireWorker(game, "lumberjack_1");
+        const worker = getWorkerEntity(game, "lumberjack_1");
+        if (worker?.kind !== "chopper") throw new Error("not a chopper");
+        worker.x = 1.25;
+        worker.z = -29.05;
+        worker.phase = "chopping";
+        worker.tree = findNearestStandingTree(game, worker.x, worker.z);
+        placePlayer(game, worker);
+        const felled: number[] = [];
+        game.events.on("treeFelled", (e) => felled.push(e.tree));
+        advanceSeconds(game, BALANCE.forest.chopSeconds - STEP_SECONDS);
+        expect(felled).toHaveLength(0);
+        advanceSeconds(game, STEP_SECONDS);
+        expect(felled).toHaveLength(4);
+        expect(new Set(felled).size).toBe(4);
+        expect(
+            getCount(game.store.getState(), "player", "log") + logsIn(game, "worker:lumberjack_1"),
+        ).toBe(8);
+    });
+
     it("chops trees out in the forest and brings the logs to the log crib", () => {
         const game = levelTwo();
         hireWorker(game, "lumberjack_1");

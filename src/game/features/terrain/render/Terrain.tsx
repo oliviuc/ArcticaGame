@@ -224,7 +224,7 @@ export function Terrain({ game, clock: render }: SceneProps) {
                 </>
             ) : (
                 <>
-                    <Forest game={game} level={level} />
+                    {MAP_LEVELS[level].forest && <Forest game={game} level={level} />}
                     {BOUNDARY_WALLS[level].map((pieces, i) => (
                         <MergedProps key={`${level}-${i}`} pieces={pieces} />
                     ))}

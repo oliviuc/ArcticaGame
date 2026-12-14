@@ -7,7 +7,7 @@ import type { Tree } from "./forest";
 import { MAP_SHAPES } from "./mapShapes";
 
 /** The most trees any map level has: the forest's flags are sized once for all of them. */
-const MAX_TREES = Math.max(...MAP_LEVEL_IDS.map((level) => MAP_SHAPES[level].trees.length));
+export const MAX_TREES = Math.max(...MAP_LEVEL_IDS.map((level) => MAP_SHAPES[level].trees.length));
 
 export type FellFailure = "unknown_tree" | "already_felled";
 

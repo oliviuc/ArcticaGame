@@ -11,7 +11,7 @@ import type { InventoryId } from "@/game/state/gameState";
 const SOUNDS = {
     /**
      * The one pop for every resource and cash handover: fishing, moving fish between bag,
-     * storage and booths, collecting cash. A quick run of them climbs in pitch.
+     * storage and booths, picking up and unloading logs, collecting cash. A quick run of them climbs in pitch.
      */
     pop: {
         src: "/audio/deposit-pop.mp3",
@@ -156,13 +156,24 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         return at ? closenessToPlayer(game, at.x, at.z, TUNING.treeRange) : 0;
     };
 
+    let lastTap = -Infinity;
+    let lastFall = -Infinity;
+    let combo = 0;
+    let lastPickup = -Infinity;
     const subscriptions = [
         game.events.on("resourceGathered", ({ inventory }) =>
             player.play(popFor(isPlayer(inventory))),
         ),
-        game.events.on("resourceTransferred", ({ from, to }) =>
-            player.play(popFor(isPlayer(from) || isPlayer(to))),
-        ),
+        game.events.on("resourceTransferred", ({ from, to, resource }) => {
+            player.play(popFor(isPlayer(from) || isPlayer(to)));
+            if (resource === "log" && isPlayer(from)) vibrate(7);
+        }),
+        game.events.on("logPickedUp", () => {
+            if (game.world.time === lastPickup) return;
+            lastPickup = game.world.time;
+            player.play("pop");
+            vibrate(15);
+        }),
         game.events.on("playerStepped", ({ foot }) =>
             player.play("footstep", { rate: TUNING.footRate[foot] }),
         ),
@@ -172,19 +183,29 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             if (closeness <= 0) return;
             player.play("personFootstep", { rate: TUNING.footRate[foot], volume: closeness });
         }),
-        game.events.on("treeChopHit", ({ tree, fromX, fromZ }) => {
+        game.events.on("treeChopHit", ({ tree, inventory }) => {
             const volume = treeCloseness(tree);
             if (volume > 0) player.play("chop", { volume });
-            const { x, z } = game.world.player;
-            if (fromX === x && fromZ === z) vibrate(TUNING.chopVibrateMs);
+            if (isPlayer(inventory) && game.world.time - lastTap > 0.1) {
+                lastTap = game.world.time;
+                vibrate(TUNING.chopVibrateMs);
+            }
         }),
-        // The fall, and the pop of its logs landing in the bag.
-        game.events.on("treeFelled", ({ tree, inventory }) => {
+        // A single thump per cluster. The second tree adds a bright rising reward chime.
+        game.events.on("treeFelled", ({ tree, inventory, amount }) => {
             const volume = treeCloseness(tree);
             if (volume <= 0) return;
+            if (isPlayer(inventory)) {
+                const gap = game.world.time - lastFall;
+                combo = gap < 1.1 ? combo + 1 : 1;
+                lastFall = game.world.time;
+                if (combo === 2) player.play("treeGrow", { volume: 0.9, rate: 1.22 });
+                if (gap === 0) return;
+                player.play("chop", { volume, rate: 1.08 });
+                vibrate([...TUNING.fallVibrateMs]);
+            }
             player.play("treeFall", { volume });
-            player.play(popFor(isPlayer(inventory)), { volume });
-            if (isPlayer(inventory)) vibrate([...TUNING.fallVibrateMs]);
+            if (amount > 0) player.play(popFor(isPlayer(inventory)), { volume });
         }),
         game.events.on("treeRegrown", ({ tree }) => {
             const at = getForestTrees(game)[tree];

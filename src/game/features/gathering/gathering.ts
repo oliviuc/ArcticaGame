@@ -24,11 +24,12 @@ for (const worker of WORKER_IDS) {
 
 export function createGatheringWorld(): GatheringWorld {
     return {
+        droppedLogs: [],
         playerSpot: null,
         playerProgress: 0,
         playerBlockedFull: false,
+        axesDeployed: false,
         choppingTree: -1,
-        chopProgress: 0,
         chops: createTreeChops(),
     };
 }
@@ -149,7 +150,7 @@ export function getPlayerFishingSpot(game: Game): GatherSpotId | null {
     return getPlayerActivity(game) === "fishing" ? game.world.gathering.playerSpot : null;
 }
 
-/** The player stands at a spot but can't catch anything: their bag is full. */
+/** The player stands at a fishing spot but can't catch anything: their bag is full. */
 export function isPlayerBlockedFull(game: Game): boolean {
     return game.world.gathering.playerBlockedFull;
 }

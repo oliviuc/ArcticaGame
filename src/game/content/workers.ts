@@ -32,8 +32,6 @@ export interface ChopperTypeDef {
     readonly kind: "chopper";
     /** Most logs carried before walking to the log crib. */
     readonly capacity: number;
-    /** Seconds to fell one tree. */
-    readonly chopSeconds: number;
     readonly walkSpeed: number;
 }
 
@@ -51,11 +49,10 @@ export const WORKER_TYPES = {
         restockThreshold: 3,
         walkSpeed: 3.4,
     },
-    /** A little slower at a tree than the player, carrying five trees' logs. */
+    /** Same spinning axes as the player, carrying five trees’ logs. */
     lumberjack: {
         kind: "chopper",
         capacity: 10,
-        chopSeconds: 2.5,
         walkSpeed: 3.2,
     },
 } as const satisfies Record<string, GathererTypeDef | SellerTypeDef | ChopperTypeDef>;

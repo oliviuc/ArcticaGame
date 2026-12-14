@@ -9,7 +9,6 @@ import {
 import { interpolateMover } from "@/game/core/render/motion/interpolate";
 import type { CharacterAnimation } from "@/game/core/render/models/models";
 import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
-import { CHOP_SWING_START, HeldAxe } from "@/game/core/render/characters/HeldAxe";
 import { BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { isPlayerBlockedFull } from "@/game/features/gathering";
@@ -25,17 +24,12 @@ const ANIMATIONS: Readonly<Record<PlayerActivity, CharacterAnimation>> = {
     idle: "idle",
     walking: "walk",
     fishing: "holding-right",
-    chopping: "attack-melee-right",
+    chopping: "interact-right",
     working: "interact-right",
 };
 
-/** One axe swing per hit the simulation counts (BALANCE.forest.chopHits). */
-const LOOP_SECONDS = {
-    "attack-melee-right": BALANCE.forest.chopSeconds / BALANCE.forest.chopHits,
-} as const;
-
 /**
- * A "FULL" tag while the player stands at a dock or a tree with a full bag. Catch progress is
+ * A "FULL" tag while the player stands at a dock with a full bag. Catch progress is
  * shown on the dock's ice ring (gathering's FishingSpots), chopping progress at the tree.
  */
 function PlayerStatus({ game }: { game: Game }) {
@@ -57,16 +51,9 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
         out.visible = true;
         const activity = getPlayerActivity(game);
         out.animation = ANIMATIONS[activity];
-        out.holding = activity === "chopping";
     };
     return (
-        <AnimatedCharacter
-            model="soldier"
-            pose={pose}
-            loopSeconds={LOOP_SECONDS}
-            loopStart={CHOP_SWING_START}
-            rightHand={<HeldAxe />}
-        >
+        <AnimatedCharacter model="soldier" pose={pose}>
             <CarriedStack
                 capacity={BALANCE.player.carryCapacity}
                 layout={BACK_STACK}

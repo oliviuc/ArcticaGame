@@ -4,8 +4,8 @@
  * sapling. Render-side only; the forest squares leave out every tree held here.
  */
 
-/** Trees loose at once: the player's and both lumberjacks' trees, and a few growing back. */
-export const LOOSE_SLOTS = 6;
+/** Trees loose at once: several trees under each sweep, plus saplings growing back. */
+export const LOOSE_SLOTS = 12;
 
 export interface LooseTree {
     /** Tree index, or -1 for a free slot. */

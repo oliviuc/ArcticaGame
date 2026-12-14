@@ -27,7 +27,7 @@ const STUMP_RING_SCALE = 0.5;
 /** Each axe hit kicks a chopped tree's ring out by this much, springing back. */
 const HIT_PULSE = { grow: 0.14, damping: 9 } as const;
 /** Recent hits remembered for the pulse (one per tree being chopped). */
-const HIT_SLOTS = 6;
+const HIT_SLOTS = 20;
 
 interface RecentHit {
     tree: number;

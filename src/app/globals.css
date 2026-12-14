@@ -1094,3 +1094,19 @@ body {
 .money-popup.is-done .cash-icon {
     display: none;
 }
+
+.log-tally {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    pointer-events: none;
+    font-size: 19px;
+    font-weight: 900;
+    color: #ffe569;
+    text-shadow:
+        0 2px 0 #6a3419,
+        0 3px 1px #6a3419;
+    -webkit-text-stroke: 3px #673215;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 1px 1px #fff);
+}

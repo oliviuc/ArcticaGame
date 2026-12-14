@@ -1,7 +1,7 @@
 import type { Vector3 } from "three";
 
 /**
- * A short camera shake for impacts (an axe hit, a tree crashing down). Whoever wants one calls
+ * A short camera shake for nearby impacts. Whoever wants one calls
  * `shakeCamera`; the camera rig adds `stepCameraShake`'s offset every frame. Presentation only.
  */
 const SHAKE = {
@@ -15,9 +15,9 @@ const SHAKE = {
 
 const state = { trauma: 0, time: 0 };
 
-/** Adds `amount` (0..1) of shake; overlapping impacts add up to a full shake. */
+/** Keep the strongest impact (0..1) so a whole grove lands as gently as one tree. */
 export function shakeCamera(amount: number): void {
-    state.trauma = Math.min(1, state.trauma + Math.max(amount, 0));
+    state.trauma = Math.max(state.trauma, Math.min(1, amount));
 }
 
 /** Advances the shake and writes this frame's camera offset into `out` (zero when still). */

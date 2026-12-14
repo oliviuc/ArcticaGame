@@ -81,15 +81,15 @@ const FX = {
     },
 } as const satisfies Record<string, Burst>;
 
-/** The axe meets the trunk this far in front of the chopper, at this height. */
-const STRIKE = { reach: 0.8, height: 0.9 } as const;
+/** Emit at the trunk's near face even when the player is walking past at full reach. */
+const STRIKE = { radius: 0.45, height: 0.95 } as const;
 /** Only trees this close to the player throw anything (off screen otherwise). */
 const FX_RANGE = 28;
-/** Camera shake (0..1) for the player's own hits and for a tree crashing down beside them. */
-const SHAKE = { ownHit: 0.45, nearbyHit: 0.15, landing: 0.75, range: 14 } as const;
+/** A tiny bump on nearby landings only. The tree itself reacts to the axe hits. */
+const SHAKE = { landing: 0.19, range: 7 } as const;
 const POOL = 360;
 /** Falls waiting for their tree to land. */
-const LANDING_SLOTS = 4;
+const LANDING_SLOTS = 12;
 
 interface Particles {
     readonly position: Float32Array;
@@ -167,9 +167,8 @@ function emitHit(p: Particles, tx: number, tz: number, size: number, fromX: numb
     const length = Math.hypot(dx, dz) || 1;
     const ux = dx / length;
     const uz = dz / length;
-    const reach = Math.min(STRIKE.reach, length);
-    const sx = fromX + ux * reach;
-    const sz = fromZ + uz * reach;
+    const sx = tx - ux * STRIKE.radius * size;
+    const sz = tz - uz * STRIKE.radius * size;
     for (let n = 0; n < FX.chips.count; n++) {
         const side = (Math.random() - 0.5) * 2 * between([1, 3]);
         const back = between([0.6, 2.2]);
@@ -292,7 +291,7 @@ function emitGrow(p: Particles, tx: number, tz: number, size: number): void {
 
 /**
  * The forest's particles and impacts, one instanced draw call: chips and shaken snow with every
- * axe hit (the player's own hits jolt the camera), a snow cloud and a thump as a tree crashes
+ * axe hit, a snow cloud and a thump as a tree crashes
  * down, sparkles as one grows back.
  */
 export function ForestFx({ game, level }: { game: Game; level: MapLevel }) {
@@ -326,14 +325,12 @@ export function ForestFx({ game, level }: { game: Game; level: MapLevel }) {
             const t = getForestTrees(game)[tree];
             if (!t || closeness(t.x, t.z, FX_RANGE) <= 0) return;
             emitHit(particles.current, t.x, t.z, t.size, fromX, fromZ);
-            const { player } = game.world;
-            const own = fromX === player.x && fromZ === player.z;
-            shakeCamera(own ? SHAKE.ownHit : SHAKE.nearbyHit * closeness(t.x, t.z, SHAKE.range));
         });
         const offFelled = game.events.on("treeFelled", ({ tree, fromX, fromZ }) => {
             const piece = FOREST_TREES[level][tree];
             const t = getForestTrees(game)[tree];
             if (!piece || !t || closeness(t.x, t.z, FX_RANGE) <= 0) return;
+            emitHit(particles.current, t.x, t.z, t.size, fromX, fromZ);
             bookLanding(landings.current, t.x, t.z, t.size, Math.atan2(t.x - fromX, t.z - fromZ));
         });
         const offRegrown = game.events.on("treeRegrown", ({ tree }) => {
@@ -357,7 +354,7 @@ export function ForestFx({ game, level }: { game: Game; level: MapLevel }) {
             emitLanding(p, landing);
             const { x, z } = game.world.player;
             const near = Math.max(0, 1 - Math.hypot(landing.x - x, landing.z - z) / SHAKE.range);
-            shakeCamera(SHAKE.landing * near);
+            if (near > 0) shakeCamera(SHAKE.landing * near);
             landing = takeDueLanding(landings.current, now);
         }
         const dt = Math.min(delta, 0.05);
