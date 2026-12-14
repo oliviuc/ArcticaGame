@@ -30,7 +30,14 @@ export interface GameEvents {
     personStepped: { foot: Foot; x: number; z: number };
     /** The player is at their spot but can't carry more. Fires once per stay. */
     inventoryFull: { inventory: InventoryId };
-    saleCompleted: { booth: BoothId; customerSlot: number; quantity: number; money: number };
+    /** A customer bought `quantity` of `resource` at a counter (they fly from its display to the customer). */
+    saleCompleted: {
+        booth: BoothId;
+        customerSlot: number;
+        resource: ResourceId;
+        quantity: number;
+        money: number;
+    };
     /** Earned money landed on a cash pile. */
     cashDeposited: { pile: CashPileId; amount: number };
     /** Money moved from a cash pile into the wallet; `remaining` is what's left on the pile. */

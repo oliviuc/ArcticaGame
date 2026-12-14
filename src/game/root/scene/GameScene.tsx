@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useStore } from "zustand";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { Customers } from "@/game/features/customers/render/Customers";
+import { useCustomerHauls } from "@/game/features/customers/render/customerHauls";
 import { ServeRings } from "@/game/features/customers/render/ServeRings";
 import { CashFx } from "@/game/features/economy/render/CashFx";
 import { CashPiles } from "@/game/features/economy/render/CashPiles";
@@ -23,7 +24,11 @@ import { Terrain } from "@/game/features/terrain/render/Terrain";
 import { getMapLevel } from "@/game/features/terrain";
 import { GuideArrow } from "@/game/features/tutorial/render/GuideArrow";
 import type { Game, RenderClock } from "@/game/state/game";
-import { createAnchorResolver, resolveSpotSource } from "./inventoryAnchors";
+import {
+    createAnchorResolver,
+    createCustomerResolver,
+    resolveSpotSource,
+} from "./inventoryAnchors";
 
 interface GameSceneProps {
     readonly game: Game;
@@ -50,6 +55,11 @@ function ForestGathering({ game, clock }: GameSceneProps) {
  */
 export function GameScene({ game, clock }: GameSceneProps) {
     const resolveAnchor = useMemo(() => createAnchorResolver(game, clock), [game, clock]);
+    const hauls = useCustomerHauls(game);
+    const resolveCustomer = useMemo(
+        () => createCustomerResolver(game, clock, hauls),
+        [game, clock, hauls],
+    );
 
     return (
         <>
@@ -65,12 +75,13 @@ export function GameScene({ game, clock }: GameSceneProps) {
             <PlayerCharacter game={game} clock={clock} />
             <Workers game={game} clock={clock} />
             <ServeRings game={game} clock={clock} />
-            <Customers game={game} clock={clock} />
+            <Customers game={game} clock={clock} hauls={hauls} />
             <TransferFx
                 game={game}
                 clock={clock}
                 resolveAnchor={resolveAnchor}
                 resolveSource={resolveSpotSource}
+                resolveCustomer={resolveCustomer}
             />
             <CashFx game={game} clock={clock} />
             <MoneyPopups game={game} clock={clock} />

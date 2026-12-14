@@ -31,6 +31,15 @@ import {
     siteInventoryId,
     workerInventoryId,
 } from "@/game/features/inventory";
+import {
+    backSlot,
+    createBody,
+    createBodyScratch,
+    placeCustomerBody,
+    slotLandingAt,
+    type CustomerHauls,
+} from "@/game/features/customers/render/customerHauls";
+import type { CustomerResolver } from "@/game/features/inventory/render/TransferFx";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getWorkerEntity } from "@/game/features/staff";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
@@ -129,6 +138,27 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         const entity = worker && getWorkerEntity(game, worker);
         if (!entity || !worker) return false;
         onBack(entity, out, units, resource, backLayout(workerCapacity(worker)));
+        return true;
+    };
+}
+
+/**
+ * Where a bought unit lands on its customer's back: the slot above every unit landing before
+ * it, following the customer as they buckle, jump and walk off. Allocation-free per call.
+ */
+export function createCustomerResolver(
+    game: Game,
+    clock: RenderClock,
+    hauls: CustomerHauls,
+): CustomerResolver {
+    const body = createBody();
+    const scratch = createBodyScratch();
+    return (slot, resource, landsAt, out) => {
+        const customer = game.world.customers.slots[slot];
+        const haul = hauls[slot];
+        if (!customer || !haul || customer.phase === "inactive") return false;
+        placeCustomerBody(game, customer, haul, clock.alpha, body, scratch);
+        backSlot(body, resource, slotLandingAt(customer, haul, landsAt), out);
         return true;
     };
 }

@@ -3,7 +3,12 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { InstancedMesh, Matrix4, Vector3 } from "three";
-import { LEAP_SECONDS, TRANSFER_SECONDS } from "@/game/core/render/stacks/useStackCount";
+import {
+    LEAP_SECONDS,
+    SALE_FLIGHT,
+    saleFlightSeconds,
+    TRANSFER_SECONDS,
+} from "@/game/core/render/stacks/useStackCount";
 import { RewardSparks } from "./RewardSparks";
 import { poseFish } from "./fishFlight";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
@@ -24,6 +29,7 @@ import {
     type TransformScratch,
 } from "@/game/core/render/instancing/transformScratch";
 import { getCount } from "../inventory";
+import { boothInventoryId } from "../inventoryIds";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
@@ -37,14 +43,42 @@ export type AnchorResolver = (
     units?: number,
 ) => boolean;
 type SourceResolver = (spot: GatherSpotId, out: Vector3) => void;
+/**
+ * Writes where the unit of `resource` landing at world time `landsAt` sits on the back of the
+ * customer in pool slot `slot`; false when that customer is gone.
+ */
+export type CustomerResolver = (
+    slot: number,
+    resource: ResourceId,
+    landsAt: number,
+    out: Vector3,
+) => boolean;
 
 interface TransferFxProps extends SceneProps {
     readonly resolveAnchor: AnchorResolver;
     readonly resolveSource: SourceResolver;
+    readonly resolveCustomer: CustomerResolver;
 }
 
-/** Flights land on an inventory's holder, who may be moving: `to` is refreshed every frame. */
-type UnitFlight = ArcFlight<{ holder: InventoryId; leap: boolean; units: number | undefined }>;
+/**
+ * Flights land on an inventory's holder, or on a customer (`customer` ≥ 0) who bought them, who
+ * may be moving: `to` is refreshed every frame.
+ */
+type UnitFlight = ArcFlight<{
+    holder: InventoryId;
+    leap: boolean;
+    units: number | undefined;
+    customer: number;
+    landsAt: number;
+}>;
+
+/** Clears a flight's target before it is aimed at an inventory. */
+function aimAtInventory(flight: UnitFlight, holder: InventoryId, units?: number): void {
+    flight.data.holder = holder;
+    flight.data.units = units;
+    flight.data.customer = -1;
+    flight.data.leap = false;
+}
 
 /** Flying units: pool size, seconds in the air, arc heights (m) and tumbling (rad/flight). */
 const TRANSFER_FX = {
@@ -67,12 +101,18 @@ function drawFlights(
     scratch: TransformScratch,
     delta: number,
     resolveAnchor: AnchorResolver,
+    resolveCustomer: CustomerResolver,
     propMatrix: Matrix4,
 ): void {
     let count = 0;
     for (const flight of flights) {
         if (!flight.active || !advanceFlight(flight, delta)) continue;
-        if (!resolveAnchor(flight.data.holder, resource, flight.to, flight.data.units)) {
+        const { holder, units, customer, landsAt } = flight.data;
+        const aimed =
+            customer >= 0
+                ? resolveCustomer(customer, resource, landsAt, flight.to)
+                : resolveAnchor(holder, resource, flight.to, units);
+        if (!aimed) {
             flight.active = false;
             continue;
         }
@@ -103,6 +143,7 @@ function ResourceFlights({
     resource,
     resolveAnchor,
     resolveSource,
+    resolveCustomer,
 }: TransferFxProps & { resource: ResourceId }) {
     const unit = RESOURCE_VISUALS[resource];
     const { nodes } = useProps();
@@ -114,6 +155,8 @@ function ResourceFlights({
                 holder: "player",
                 leap: false,
                 units: undefined,
+                customer: -1,
+                landsAt: 0,
             })),
         [],
     );
@@ -140,8 +183,7 @@ function ResourceFlights({
                     delay,
                 );
                 if (!flight) return;
-                flight.data.holder = holder;
-                flight.data.units = undefined;
+                aimAtInventory(flight, holder);
                 flight.data.leap = resource === "fish";
                 place(flight.from);
             }
@@ -151,10 +193,8 @@ function ResourceFlights({
             const { seconds, arc } = TRANSFER_FX.transfer;
             const flight = launchFlight(flights, seconds, resource === "log" ? arc * 1.45 : arc);
             if (!flight) return;
-            flight.data.holder = to;
-            flight.data.leap = false;
             const state = game.store.getState();
-            flight.data.units = getCount(state, to, resource);
+            aimAtInventory(flight, to, getCount(state, to, resource));
             if (!resolveAnchor(from, resource, flight.from, getCount(state, from, resource) + 1))
                 flight.active = false;
         });
@@ -185,21 +225,50 @@ function ResourceFlights({
             lastPickup = game.world.time;
             const flight = launchFlight(flights, 0.32 + pickup * 0.045, 1.65 + pickup * 0.18);
             if (!flight) return;
-            flight.data.holder = PLAYER_INVENTORY;
-            flight.data.units = undefined;
+            aimAtInventory(flight, PLAYER_INVENTORY);
             flight.from.set(x, 0.2, z);
         });
+        // What a customer buys lifts off the top of the counter's display, the top unit first,
+        // and lands on their back one after another.
+        const offSale = game.events.on("saleCompleted", (sale) => {
+            if (sale.resource !== resource) return;
+            const display = boothInventoryId(sale.booth);
+            const left = getCount(game.store.getState(), display, resource);
+            for (let i = 0; i < sale.quantity; i++) {
+                const seconds = saleFlightSeconds(i);
+                const arc = SALE_FLIGHT.arc + i * SALE_FLIGHT.extraArc;
+                const flight = launchFlight(flights, seconds, arc);
+                if (!flight) return;
+                aimAtInventory(flight, display);
+                flight.data.customer = sale.customerSlot;
+                flight.data.landsAt = game.world.time + seconds;
+                if (!resolveAnchor(display, resource, flight.from, left + sale.quantity - i))
+                    flight.active = false;
+            }
+        });
         return () => {
+            offSale();
             offPickup();
             offTransfer();
             offGather();
             offFelled();
         };
-    }, [game, resource, flights, resolveAnchor, resolveSource]);
+    }, [game, resource, flights, resolveAnchor, resolveSource, resolveCustomer]);
 
     useFrame((_, delta) => {
         const mesh = ref.current;
-        if (mesh) drawFlights(mesh, flights, unit, resource, scratch, delta, resolveAnchor, matrix);
+        if (mesh)
+            drawFlights(
+                mesh,
+                flights,
+                unit,
+                resource,
+                scratch,
+                delta,
+                resolveAnchor,
+                resolveCustomer,
+                matrix,
+            );
     });
 
     return (
@@ -213,8 +282,8 @@ function ResourceFlights({
 }
 
 /**
- * Units flying between holders: storage, booths, characters, fishing holes and
- * felled trees. A fixed pool of flights per resource; purely visual.
+ * Units flying between holders: storage, booths, characters, fishing holes, felled trees,
+ * and from a counter onto the customer who bought them. A fixed pool of flights per resource; purely visual.
  */
 export function TransferFx(props: TransferFxProps) {
     return (

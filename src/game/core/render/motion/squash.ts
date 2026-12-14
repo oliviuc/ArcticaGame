@@ -36,10 +36,15 @@ export function createSquashMove(): SquashMove {
  * the last of it shrinks to a point.
  */
 export function squashScale(object: Object3D, size: number): void {
+    const wide = squashWidth(size);
+    object.scale.set(wide, Math.max(size, SQUASH.minSize), wide);
+}
+
+/** How wide (x and z) something squashed to `size` is; its height is `size`. */
+export function squashWidth(size: number): number {
     const up = Math.max(size, SQUASH.minSize);
     const t = Math.min(up / SQUASH.footprint, 1);
-    const wide = Math.max((1 + (1 - up) * SQUASH.spread) * t * (2 - t), SQUASH.minSize);
-    object.scale.set(wide, up, wide);
+    return Math.max((1 + (1 - up) * SQUASH.spread) * t * (2 - t), SQUASH.minSize);
 }
 
 /**

@@ -9,6 +9,7 @@ import { MAP } from "@/game/content/map";
 import { RESOURCE_IDS } from "@/game/content/resources";
 import { GroundPad } from "@/game/core/render/ground/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
+import { FISH_THICKNESS } from "@/game/core/render/models/fishModel";
 import { Prop } from "@/game/core/render/models/Prop";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
@@ -29,17 +30,17 @@ import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWh
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 
 /**
- * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), four per layer;
- * they are drawn larger (see RESOURCE_VISUALS). A full counter shows `FISH_SHOWN` of them; the
- * pile grows in proportion (the label gives the exact count).
+ * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), two side by side
+ * per layer, head and tail swapping each layer, so they stack up as a tidy tower. Every fish the
+ * counter holds is shown: a full counter is a tower of `FISH_SHOWN`.
  */
-export const FISH_SHOWN = 20;
+export const FISH_SHOWN = BOOTH_CAPACITY.fish;
 export const DISPLAY_LAYOUT = {
     columns: 2,
-    rows: 2,
-    spacingX: 0.95,
-    spacingZ: 0.44,
-    size: 0.72,
+    rows: 1,
+    spacingX: 1,
+    spacingZ: 0,
+    size: 0.9,
     alternate: true,
     origin: [0, STALL.basket.bedTop + 0.01, STALL.basket.z],
     yawJitter: 0.04,
@@ -61,8 +62,13 @@ export const LOG_DISPLAY_LAYOUT = {
     yawJitter: 0.04,
 } satisfies StackLayout;
 
-/** The stock label floats above the stall, over its counter. */
-const STOCK_LABEL = { y: 5, z: STALL.backZ } as const;
+/** Top of a full counter's fish tower. */
+const FISH_TOWER_TOP =
+    DISPLAY_LAYOUT.origin[1] +
+    Math.ceil(FISH_SHOWN / DISPLAY_LAYOUT.columns) * FISH_THICKNESS * DISPLAY_LAYOUT.size;
+
+/** The stock label floats above the stall, over its counter, clear of a full fish tower. */
+const STOCK_LABEL = { y: Math.max(5, FISH_TOWER_TOP + 0.8), z: STALL.backZ } as const;
 
 /** What stands on and beside one counter: the goods for sale, a crate, and a barrel where no logs are sold. */
 function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId }) {
@@ -95,7 +101,6 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
             <ResourceStack
                 resource="fish"
                 capacity={FISH_SHOWN}
-                fullAt={BOOTH_CAPACITY.fish}
                 layout={DISPLAY_LAYOUT}
                 count={() => stack("fish")}
             />

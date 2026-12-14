@@ -82,9 +82,15 @@ describe("customers", () => {
         const game = operatingGame();
         addResource(game, "booth:booth_1", "fish", 20);
         let sales = 0;
-        game.events.on("saleCompleted", () => sales++);
+        const sold = new Set<string>();
+        game.events.on("saleCompleted", ({ resource }) => {
+            sales++;
+            sold.add(resource);
+        });
         advanceSeconds(game, 18); // the first customer walks in up the road from the gate
         expect(sales).toBeGreaterThan(0);
+        // Each sale says what was bought, so it can be seen flying to the customer.
+        expect([...sold]).toEqual(["fish"]);
         placePlayer(game, AWAY);
         const earned = game.store.getState().economy.totalEarned;
         const visited = game.world.customers.nextSerial;

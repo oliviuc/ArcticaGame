@@ -6,6 +6,17 @@ import type { InventoryId } from "@/game/state/gameState";
 export const LEAP_SECONDS = 0.74;
 export const TRANSFER_SECONDS = 0.3;
 
+/**
+ * Goods a customer buys leave the counter's display together and land on their back one after
+ * another: each later unit flies a little longer and higher, so they patter in like a catch.
+ */
+export const SALE_FLIGHT = { seconds: 0.42, extraSeconds: 0.14, arc: 1.5, extraArc: 0.45 };
+
+/** Seconds the `index`-th unit of one sale is in the air. */
+export function saleFlightSeconds(index: number): number {
+    return SALE_FLIGHT.seconds + index * SALE_FLIGHT.extraSeconds;
+}
+
 /** A catch or delivery belongs to its inventory immediately. Only its model waits to land. */
 export function useStackCount(
     game: Game,

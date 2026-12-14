@@ -9,18 +9,24 @@ import {
     type CharacterPose,
 } from "@/game/core/render/characters/AnimatedCharacter";
 import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
-import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
 import type { CharacterModelId } from "@/game/core/render/models/models";
 import { RESOURCE_IDS } from "@/game/content/resources";
 import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { showInstances } from "@/game/core/render/instancing/instances";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
-import { createSquashMove, type SquashMove } from "@/game/core/render/motion/squash";
-import { isCustomerAtMarket } from "@/game/features/customers";
-import { moveInPlace, moveWithMarket } from "@/game/features/terrain";
 import type { Game, SceneProps } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
+import { CustomerGoods } from "./CustomerGoods";
+import {
+    createBody,
+    createBodyScratch,
+    placeCustomerBody,
+    type BodyScratch,
+    type CustomerBody,
+    type CustomerHaul,
+    type CustomerHauls,
+} from "./customerHauls";
 
 /** Customer looks, picked by pool slot so variety needs no extra models in memory. */
 const CUSTOMER_MODELS: readonly CharacterModelId[] = [
@@ -69,35 +75,22 @@ function OrderBubble({ customer }: { customer: CustomerEntity }) {
     );
 }
 
-/**
- * Where a customer shows: where they walk. While the map grows and the market moves, the crowd
- * squashes away with the old market and springs up with the new one; those at it (who moved
- * with it) show at its old place until then, the others where they walk.
- */
-function placeCustomer(
-    game: Game,
-    customer: CustomerEntity,
-    alpha: number,
-    pose: GroundPose,
-    move: SquashMove,
-): void {
-    interpolateMover(customer, alpha, pose);
-    if (!isCustomerAtMarket(customer)) {
-        moveInPlace(game, alpha, pose.x, pose.z, move);
-        return;
-    }
-    moveWithMarket(game, alpha, pose.x, pose.z, move);
-    pose.x += move.offsetX;
-    pose.z += move.offsetZ;
+interface CustomerProps {
+    readonly customer: CustomerEntity;
+    readonly haul: CustomerHaul | undefined;
 }
 
-function Customer({ game, clock, customer }: SceneProps & { customer: CustomerEntity }) {
-    const move = useMemo(() => createSquashMove(), []);
+function Customer({ game, clock, customer, haul }: SceneProps & CustomerProps) {
+    const body = useMemo(() => createBody(), []);
+    const scratch = useMemo(() => createBodyScratch(), []);
     const pose = (out: CharacterPose) => {
         out.visible = customer.phase !== "inactive";
         if (!out.visible) return;
-        placeCustomer(game, customer, clock.alpha, out, move);
-        out.size = move.size;
+        placeCustomerBody(game, customer, haul, clock.alpha, body, scratch);
+        out.x = body.x;
+        out.z = body.z;
+        out.heading = body.heading;
+        out.size = body.size;
         out.animation = isMoving(customer) ? "walk" : "idle";
     };
     return (
@@ -114,8 +107,9 @@ function Customer({ game, clock, customer }: SceneProps & { customer: CustomerEn
 const SHADOW_RADIUS = 0.42;
 
 interface ShadowScratch {
-    readonly pose: GroundPose;
-    readonly move: SquashMove;
+    readonly body: CustomerBody;
+    readonly bodyScratch: BodyScratch;
+    readonly hauls: CustomerHauls;
     readonly matrix: Matrix4;
     readonly flat: Matrix4;
     readonly scale: Matrix4;
@@ -125,11 +119,11 @@ function drawShadows(game: Game, mesh: InstancedMesh, alpha: number, s: ShadowSc
     let count = 0;
     for (const customer of game.world.customers.slots) {
         if (customer.phase === "inactive") continue;
-        placeCustomer(game, customer, alpha, s.pose, s.move);
-        if (s.move.size <= 0.01) continue;
+        placeCustomerBody(game, customer, s.hauls[customer.slot], alpha, s.body, s.bodyScratch);
+        if (s.body.size <= 0.01) continue;
         const y = GROUND_MARKER.height.pad;
-        const size = Math.min(s.move.size, 1);
-        s.matrix.makeTranslation(s.pose.x, y, s.pose.z).multiply(s.flat);
+        const size = Math.min(s.body.size, 1);
+        s.matrix.makeTranslation(s.body.x, y, s.body.z).multiply(s.flat);
         mesh.setMatrixAt(count++, s.matrix.multiply(s.scale.makeScale(size, size, 1)));
     }
     showInstances(mesh, count);
@@ -139,18 +133,19 @@ function drawShadows(game: Game, mesh: InstancedMesh, alpha: number, s: ShadowSc
  * Soft round shadows for the whole crowd in one draw call. Measured: real shadow-map shadows
  * cost 2 draw calls per customer and pushed a busy market over the 150 budget.
  */
-function CustomerShadows({ game, clock }: SceneProps) {
+function CustomerShadows({ game, clock, hauls }: CustomersProps) {
     const ref = useRef<InstancedMesh>(null);
     const slots = game.world.customers.slots;
     const scratch = useMemo(
         (): ShadowScratch => ({
-            pose: { x: 0, z: 0, heading: 0 },
-            move: createSquashMove(),
+            body: createBody(),
+            bodyScratch: createBodyScratch(),
+            hauls,
             matrix: new Matrix4(),
             flat: new Matrix4().makeRotationX(-Math.PI / 2),
             scale: new Matrix4(),
         }),
-        [],
+        [hauls],
     );
     useFrame(() => {
         const mesh = ref.current;
@@ -164,13 +159,28 @@ function CustomerShadows({ game, clock }: SceneProps) {
     );
 }
 
-/** The fixed pool of customer characters; hidden while their slot is free. */
-export function Customers({ game, clock }: SceneProps) {
+interface CustomersProps extends SceneProps {
+    /** What each customer has been handed so far (`useCustomerHauls`). */
+    readonly hauls: CustomerHauls;
+}
+
+/**
+ * The fixed pool of customer characters (hidden while their slot is free) and what they carry
+ * away. Each unit landing on a back makes them buckle and spring back.
+ */
+export function Customers({ game, clock, hauls }: CustomersProps) {
     return (
         <group>
-            <CustomerShadows game={game} clock={clock} />
+            <CustomerShadows game={game} clock={clock} hauls={hauls} />
+            <CustomerGoods game={game} clock={clock} hauls={hauls} />
             {game.world.customers.slots.map((customer) => (
-                <Customer key={customer.slot} game={game} clock={clock} customer={customer} />
+                <Customer
+                    key={customer.slot}
+                    game={game}
+                    clock={clock}
+                    customer={customer}
+                    haul={hauls[customer.slot]}
+                />
             ))}
         </group>
     );

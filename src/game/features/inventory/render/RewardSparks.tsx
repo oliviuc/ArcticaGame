@@ -7,20 +7,25 @@ import { STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { showInstances } from "@/game/core/render/instancing/instances";
 import { createGlint } from "@/game/core/render/models/glint";
-import { LEAP_SECONDS, TRANSFER_SECONDS } from "@/game/core/render/stacks/useStackCount";
+import {
+    LEAP_SECONDS,
+    saleFlightSeconds,
+    TRANSFER_SECONDS,
+} from "@/game/core/render/stacks/useStackCount";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import type { SceneProps } from "@/game/state/game";
-import type { AnchorResolver } from "./TransferFx";
+import type { AnchorResolver, CustomerResolver } from "./TransferFx";
 
 const BURSTS = 24;
 const RAYS = 7;
 
-/** One batch for the glints on catches, loose logs and stock landing in a pile. */
+/** One batch for the glints on catches, loose logs, stock landing in a pile and goods sold. */
 export function RewardSparks({
     game,
     clock,
     resolveAnchor,
-}: SceneProps & { resolveAnchor: AnchorResolver }) {
+    resolveCustomer,
+}: SceneProps & { resolveAnchor: AnchorResolver; resolveCustomer: CustomerResolver }) {
     const glints = useRef<InstancedMesh>(null);
     const glint = useMemo(() => createGlint(), []);
     const pose = useMemo(() => new Object3D(), []);
@@ -54,12 +59,23 @@ export function RewardSparks({
             const burst = claim(TRANSFER_SECONDS, resource === "log" ? 0.8 : 0.62);
             if (burst && !resolveAnchor(to, resource, burst.position)) burst.at = -Infinity;
         });
+        // Every unit a customer buys sparkles as it lands on their back.
+        const sold = game.events.on("saleCompleted", ({ customerSlot, resource, quantity }) => {
+            for (let i = 0; i < quantity; i++) {
+                const seconds = saleFlightSeconds(i);
+                const burst = claim(seconds, i === quantity - 1 ? 0.8 : 0.6);
+                const landsAt = game.world.time + seconds;
+                if (burst && !resolveCustomer(customerSlot, resource, landsAt, burst.position))
+                    burst.at = -Infinity;
+            }
+        });
         return () => {
             pickup();
             caught();
             unload();
+            sold();
         };
-    }, [game, resolveAnchor]);
+    }, [game, resolveAnchor, resolveCustomer]);
     useFrame(({ camera }) => {
         const stars = glints.current;
         if (!stars) return;

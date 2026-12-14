@@ -319,7 +319,13 @@ function stepServing(game: Game, dt: number): void {
         // The payment lands on the booth's cash pile; the player collects it from there.
         depositCash(game, BOOTHS[booth].cashPile, money);
         front.remaining -= quantity;
-        game.events.emit("saleCompleted", { booth, customerSlot: front.slot, quantity, money });
+        game.events.emit("saleCompleted", {
+            booth,
+            customerSlot: front.slot,
+            resource: front.resource,
+            quantity,
+            money,
+        });
         if (front.remaining === 0) leaveQueue(game, booth);
     }
 }
