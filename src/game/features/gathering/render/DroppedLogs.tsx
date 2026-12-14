@@ -2,42 +2,32 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Object3D, Vector3, type InstancedMesh } from "three";
+import { Object3D, type InstancedMesh } from "three";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { distanceSq } from "@/game/core/math/vec2";
 import { instancedMaterial, showInstances } from "@/game/core/render/instancing/instances";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import { getLogMesh } from "@/game/core/render/models/logModel";
 import { lerp } from "@/game/core/render/motion/interpolate";
-import { PLAYER_INVENTORY } from "@/game/features/player";
+import { createGlint } from "@/game/core/render/models/glint";
 import { getForestTrees, MAX_TREES } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
-import type { InventoryId } from "@/game/state/gameState";
-import { createLogGlint, createLogHalo } from "./logEffects";
+import { createLogHalo } from "./logEffects";
 
 const { logsPerTree, dropLifetime } = BALANCE.forest;
 // A tree cannot grow back until well after its loose logs have expired.
 const MAX_LOGS = MAX_TREES * logsPerTree;
 const FLIGHT = 0.48;
-const BURSTS = 16;
-const RAYS = 7;
-
-interface Props extends SceneProps {
-    resolveAnchor: (inventory: InventoryId, resource: "log", out: Vector3) => boolean;
-}
 
 /** Loose logs spring off stumps, bounce twice, then twinkle until collected. */
-export function DroppedLogs({ game, clock, resolveAnchor }: Props) {
+export function DroppedLogs({ game, clock }: SceneProps) {
     const timber = useRef<InstancedMesh>(null);
     const halos = useRef<InstancedMesh>(null);
     const glints = useRef<InstancedMesh>(null);
     const { geometry, material } = getLogMesh();
     const halo = useMemo(() => createLogHalo(), []);
-    const glint = useMemo(() => createLogGlint(), []);
+    const glint = useMemo(() => createGlint(), []);
     const pose = useMemo(() => new Object3D(), []);
-    const bursts = useRef(
-        Array.from({ length: BURSTS }, () => ({ at: -Infinity, position: new Vector3() })),
-    );
     useEffect(
         () => () => {
             halo.dispose();
@@ -45,28 +35,6 @@ export function DroppedLogs({ game, clock, resolveAnchor }: Props) {
         },
         [halo, glint],
     );
-
-    useEffect(() => {
-        let next = 0;
-        const claim = (delay: number) => {
-            const burst = bursts.current[next];
-            next = (next + 1) % BURSTS;
-            if (burst) burst.at = game.world.time + delay;
-            return burst;
-        };
-        const pickup = game.events.on("logPickedUp", ({ x, z }) => {
-            claim(0)?.position.set(x, 0.3, z);
-        });
-        const unload = game.events.on("resourceTransferred", ({ from, to, resource }) => {
-            if (resource !== "log" || from !== PLAYER_INVENTORY) return;
-            const burst = claim(0.3);
-            if (burst && !resolveAnchor(to, "log", burst.position)) burst.at = -Infinity;
-        });
-        return () => {
-            pickup();
-            unload();
-        };
-    }, [game, resolveAnchor]);
 
     useFrame(({ camera }) => {
         const wood = timber.current;
@@ -126,25 +94,6 @@ export function DroppedLogs({ game, clock, resolveAnchor }: Props) {
                 stars.setMatrixAt(sparkle++, pose.matrix);
             }
         }
-        // A crown of sparks stays where the log was picked up or landed in the crib.
-        for (const burst of bursts.current) {
-            const t = (now - burst.at) / 0.38;
-            if (t < 0 || t >= 1) continue;
-            for (let i = 0; i < RAYS; i++) {
-                const angle = (i * Math.PI * 2) / RAYS + burst.at;
-                const radius = Math.sqrt(t) * (1 + (i % 2) * 0.4);
-                pose.position.set(
-                    burst.position.x + Math.sin(angle) * radius,
-                    burst.position.y + 0.35 + Math.sin(t * 2.5) * (0.7 + (i % 3) * 0.38),
-                    burst.position.z + Math.cos(angle) * radius,
-                );
-                pose.quaternion.copy(camera.quaternion);
-                pose.rotateZ(t * 1.4);
-                pose.scale.setScalar(0.34 * (1 - t * t));
-                pose.updateMatrix();
-                stars.setMatrixAt(sparkle++, pose.matrix);
-            }
-        }
         showInstances(wood, count);
         showInstances(lights, count);
         showInstances(stars, sparkle);
@@ -168,11 +117,7 @@ export function DroppedLogs({ game, clock, resolveAnchor }: Props) {
             >
                 <meshBasicMaterial vertexColors transparent depthWrite={false} toneMapped={false} />
             </instancedMesh>
-            <instancedMesh
-                ref={glints}
-                args={[glint, undefined, MAX_LOGS + BURSTS * RAYS]}
-                frustumCulled={false}
-            >
+            <instancedMesh ref={glints} args={[glint, undefined, MAX_LOGS]} frustumCulled={false}>
                 <meshBasicMaterial vertexColors toneMapped={false} />
             </instancedMesh>
         </>

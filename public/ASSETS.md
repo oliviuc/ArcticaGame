@@ -30,9 +30,10 @@
 
 - **Market stall** (`src/game/features/marketplace/render/marketStallGeometry.ts`, `MarketStall.tsx`): the wooden counter, deck, posts, striped awning with its scalloped edge, bulbs and the sign board are simple generated shapes in Kenney palette colours with flat shading, one merged mesh per section; the sign's face is painted on a canvas with the localised name. None of the packs in use has a market stall.
 
+- **Golden fish** (`src/game/core/render/models/fishModel.ts`). The leaping catch, carried stacks, storage and market displays share an original model with a curved gold body, forked red tail, fins, speckles and bright eyes. The model, splash droplets, bobber stripe and four-pointed glints (`core/render/models/glint.ts`) are generated in code without third-party assets.
 - **Fish basket** (`src/game/features/storage/render/fishBasketGeometry.ts`): the storage where fish are kept, a big round woven basket (straw bands, rods, stakes, a rolled rim and rope handles) built in code in palette browns with flat shading, one mesh. No pack in use has a basket. It replaces the Survival Kit `structure-roof` shelter, which is no longer shipped.
 
-- **Logs** (`src/game/core/render/models/logModel.ts`): every log (the log crib, the lumber camp's seats and firewood, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. Loose logs use the same model with generated rings and glints in `features/gathering/render/logEffects.ts`.
+- **Logs** (`src/game/core/render/models/logModel.ts`): every log (the log crib, the lumber camp's seats and firewood, carried towers, flights, the market) is a round generated log in warm palette browns with light sawn ends showing a growth ring and the heart, so piles read as timber from the camera. Loose logs use the same model with generated rings in `features/gathering/render/logEffects.ts` and the shared glints.
 
 - **Axes** (`src/game/core/render/characters/axeModel.ts`). The lumber camp's chopping block holds a plain axe. The player and lumberjacks share a flared blue steel variant with a bright edge and gold fittings. All meshes, including trails and impact flashes in `features/gathering/render/axeEffects.ts`, are generated in code with no third-party assets.
 

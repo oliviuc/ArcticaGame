@@ -161,9 +161,10 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
     let combo = 0;
     let lastPickup = -Infinity;
     const subscriptions = [
-        game.events.on("resourceGathered", ({ inventory }) =>
-            player.play(popFor(isPlayer(inventory))),
-        ),
+        game.events.on("resourceGathered", ({ inventory }) => {
+            player.play(popFor(isPlayer(inventory)));
+            if (isPlayer(inventory)) vibrate(12);
+        }),
         game.events.on("resourceTransferred", ({ from, to, resource }) => {
             player.play(popFor(isPlayer(from) || isPlayer(to)));
             if (resource === "log" && isPlayer(from)) vibrate(7);

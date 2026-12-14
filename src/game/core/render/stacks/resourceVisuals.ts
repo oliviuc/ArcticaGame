@@ -1,4 +1,5 @@
 import type { ResourceId } from "@/game/content/resources";
+import { FISH_THICKNESS } from "@/game/core/render/models/fishModel";
 import type { BuiltModelId } from "./resourceMesh";
 import type { StackLayout } from "./UnitStack";
 
@@ -24,10 +25,10 @@ export interface ResourceVisual {
 export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
     fish: {
         icon: "🐟",
-        model: { prop: "fish" },
-        flat: [Math.PI / 2, 0, 0],
-        thickness: 0.22,
-        scale: 4 / 3,
+        model: { built: "fish" },
+        flat: [0, 0, 0],
+        thickness: FISH_THICKNESS,
+        scale: 1,
     },
     /**
      * The built log (`logModel.ts`): 1.35 m long, 0.38 m thick, lying across. Laid a little lower
@@ -56,7 +57,13 @@ export const BACK_STACK: StackLayout = {
 export const WIDE_BACK_STACK: StackLayout = {
     columns: 2,
     rows: 1,
-    spacingX: 0.5,
+    spacingX: 0.64,
+    yaw: Math.PI / 2,
     spacingZ: 0,
     origin: [0, 0.95, -0.62],
 };
+
+/** The salesperson's larger bag has two columns. */
+export function backLayout(capacity: number): StackLayout {
+    return capacity > 10 ? WIDE_BACK_STACK : BACK_STACK;
+}

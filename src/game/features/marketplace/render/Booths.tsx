@@ -6,10 +6,11 @@ import type { Group } from "three";
 import { useStore } from "zustand";
 import { BOOTH_IDS, boothPosition, type BoothId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
-import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
+import { RESOURCE_IDS } from "@/game/content/resources";
 import { GroundPad } from "@/game/core/render/ground/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { Prop } from "@/game/core/render/models/Prop";
+import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import { StockLabel } from "@/game/core/render/labels/StockLabel";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
@@ -28,18 +29,20 @@ import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWh
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 
 /**
- * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), 2 x 2 per layer;
+ * Fish for sale lie in the counter's basket, on its ice (see `STALL.basket`), four per layer;
  * they are drawn larger (see RESOURCE_VISUALS). A full counter shows `FISH_SHOWN` of them; the
  * pile grows in proportion (the label gives the exact count).
  */
-const FISH_SHOWN = 20;
-const DISPLAY_LAYOUT = {
+export const FISH_SHOWN = 20;
+export const DISPLAY_LAYOUT = {
     columns: 2,
     rows: 2,
-    spacingX: 0.85,
-    spacingZ: 0.4,
+    spacingX: 0.95,
+    spacingZ: 0.44,
+    size: 0.72,
+    alternate: true,
     origin: [0, STALL.basket.bedTop + 0.01, STALL.basket.z],
-    yawJitter: 0.12,
+    yawJitter: 0.04,
 } satisfies StackLayout;
 
 /**
@@ -47,8 +50,8 @@ const DISPLAY_LAYOUT = {
  * running back towards it, in place of the barrel. A full counter shows `LOGS_SHOWN`; the stack
  * grows in proportion (the label gives the exact count).
  */
-const LOGS_SHOWN = 8;
-const LOG_DISPLAY_LAYOUT = {
+export const LOGS_SHOWN = 8;
+export const LOG_DISPLAY_LAYOUT = {
     columns: 2,
     rows: 1,
     spacingX: 0.4,
@@ -72,8 +75,9 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
         const built = isBoothBuilt(game.store.getState(), booth);
         animatePop(group.current, built, pop.current, delta, game.world.time < 1);
     });
-    const count = (resource: ResourceId) => () =>
-        getCount(game.store.getState(), inventory, resource);
+    const stack = useStackCount(game, inventory, (resource) =>
+        getCount(game.store.getState(), inventory, resource),
+    );
     return (
         <group ref={group}>
             {sellsLogs ? (
@@ -82,7 +86,7 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
                     capacity={LOGS_SHOWN}
                     fullAt={BOOTH_CAPACITY.log}
                     layout={LOG_DISPLAY_LAYOUT}
-                    count={count("log")}
+                    count={() => stack("log")}
                 />
             ) : (
                 <Prop id="barrel-open" position={[-1.45, 0, 0.75]} />
@@ -93,7 +97,7 @@ function BoothModel({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothId
                 capacity={FISH_SHOWN}
                 fullAt={BOOTH_CAPACITY.fish}
                 layout={DISPLAY_LAYOUT}
-                count={count("fish")}
+                count={() => stack("fish")}
             />
         </group>
     );

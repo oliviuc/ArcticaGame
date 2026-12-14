@@ -4,7 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
     DoubleSide,
-    Quaternion,
+    Color,
+    Object3D,
+    type InstancedMesh,
     Vector3,
     type Group,
     type Mesh,
@@ -15,6 +17,7 @@ import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { WORKER_TYPES } from "@/game/content/workers";
+import { showInstances } from "@/game/core/render/instancing/instances";
 import { GroundPad } from "@/game/core/render/ground/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { progressBetweenSteps } from "@/game/core/render/motion/interpolate";
@@ -55,29 +58,9 @@ function getSpotCatchProgress(game: Game, spot: GatherSpotId, alpha: number): nu
     return progressBetweenSteps(progress, WORKER_TYPES.fisherman.gatherInterval, alpha);
 }
 
-/** The rod resting on the dock, as a thin cylinder from its butt to its tip. */
-function Rod({ spot }: { spot: GatherSpotId }) {
-    const { position, quaternion, length } = useMemo(() => {
-        const { rodButt, rodTip } = dockPose(spot);
-        const butt = new Vector3(rodButt.x, rodButt.y, rodButt.z);
-        const tip = new Vector3(rodTip.x, rodTip.y, rodTip.z);
-        const direction = tip.clone().sub(butt);
-        return {
-            position: butt.clone().add(tip).multiplyScalar(0.5),
-            quaternion: new Quaternion().setFromUnitVectors(
-                new Vector3(0, 1, 0),
-                direction.clone().normalize(),
-            ),
-            length: direction.length(),
-        };
-    }, [spot]);
-    return (
-        <mesh position={position} quaternion={quaternion} castShadow>
-            <cylinderGeometry args={[0.035, 0.06, length, 6]} />
-            <meshStandardMaterial color={ROD_COLOR} roughness={0.8} />
-        </mesh>
-    );
-}
+const READY = new Color("#66ffff");
+const BITE = new Color("#ffcc24");
+const UP = new Vector3(0, 1, 0);
 
 /**
  * The white ice ring floating around the hole. While the player or the spot's fisherman fishes
@@ -88,12 +71,17 @@ function IceRing({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) {
     const { source } = GATHER_SPOTS[spot];
     const base = useRef<MeshStandardMaterial>(null);
     const fill = useRef<Mesh>(null);
+    const rim = useRef<MeshBasicMaterial>(null);
     useFrame(() => {
         const f = fill.current;
         if (!f || !base.current) return;
         const progress = getSpotCatchProgress(game, spot, clock.alpha);
         base.current.opacity = progress === null ? 1 : ICE_RING.fadedOpacity;
-        setRingFill(f, progress ?? 0);
+        const t = progress ?? 0;
+        const bite = Math.max(0, Math.min(1, (t - 0.68) * 5));
+        if (rim.current) rim.current.color.lerpColors(READY, BITE, bite);
+        f.scale.setScalar(1 + bite * 0.11 * (1 + Math.sin(t * 39)));
+        setRingFill(f, t);
     });
     return (
         <group position={[source.x, 0, source.z]}>
@@ -115,23 +103,33 @@ function IceRing({ game, clock, spot }: SceneProps & { spot: GatherSpotId }) {
                 receiveShadow
             >
                 <RingFillGeometry inner={ICE_RING.inner} outer={ICE_RING.outer} />
-                <meshStandardMaterial color={ICE_RING.color} roughness={0.8} side={DoubleSide} />
+                <meshBasicMaterial ref={rim} toneMapped={false} side={DoubleSide} />
             </mesh>
         </group>
     );
 }
 
-function SpotVisual({ game, spot }: Pick<SceneProps, "game"> & { spot: GatherSpotId }) {
+function SpotVisual({ game, spot, clock }: SceneProps & { spot: GatherSpotId }) {
     const { source } = GATHER_SPOTS[spot];
-    const tip = useMemo(() => {
-        const { rodTip } = dockPose(spot);
-        return new Vector3(rodTip.x, rodTip.y, rodTip.z);
+    const rod = useRef<Mesh>(null);
+    const { butt, axis, span, tip } = useMemo(() => {
+        const { rodButt, rodTip } = dockPose(spot);
+        const butt = new Vector3(rodButt.x, rodButt.y, rodButt.z);
+        const span = new Vector3(rodTip.x, rodTip.y, rodTip.z).sub(butt);
+        return {
+            butt,
+            span,
+            axis: new Vector3(span.z, 0, -span.x).normalize(),
+            tip: new Vector3(),
+        };
     }, [spot]);
     const bobber = useRef<Group>(null);
     const line = useRef<Mesh>(null);
     const ripple = useRef<Mesh>(null);
     const rippleMaterial = useRef<MeshBasicMaterial>(null);
     const rippleAge = useRef(RIPPLE_SECONDS);
+    const spray = useRef<InstancedMesh>(null);
+    const drop = useMemo(() => new Object3D(), []);
     const end = useMemo(() => new Vector3(), []);
 
     useEffect(
@@ -142,32 +140,78 @@ function SpotVisual({ game, spot }: Pick<SceneProps, "game"> & { spot: GatherSpo
         [game, spot],
     );
 
-    useFrame(({ clock: time }, delta) => {
+    useFrame((_, delta) => {
         const b = bobber.current;
         const l = line.current;
-        if (!b || !l) return;
-        // The line always hangs into the hole; the bobber floats while someone fishes.
-        const fishing = getSpotCatchProgress(game, spot, 0) !== null;
-        const bob = fishing ? Math.sin(time.elapsedTime * 5) * 0.04 : 0;
-        b.visible = fishing;
-        b.position.set(source.x, MAP.pond.waterY + 0.05 + bob, source.z);
-        end.set(source.x, MAP.pond.waterY + 0.08 + bob, source.z);
+        const r = rod.current;
+        if (!b || !l || !r) return;
+        const progress = getSpotCatchProgress(game, spot, clock.alpha);
+        const p = progress ?? 0;
+        const bite = Math.max(0, (p - 0.7) / 0.3);
+        const tug = bite * (0.65 + 0.35 * Math.sin(p * 49));
+        rippleAge.current = Math.min(rippleAge.current + delta, RIPPLE_SECONDS);
+        const t = rippleAge.current / RIPPLE_SECONDS;
+        const snap = Math.cos(t * 10) * (1 - t) ** 3;
+        // The rod dips twice and springs up sharply as the fish clears the water.
+        tip.copy(span).applyAxisAngle(axis, tug * 0.32 - 0.52 * snap);
+        r.position.copy(butt).addScaledVector(tip, 0.5);
+        r.quaternion.setFromUnitVectors(UP, end.copy(tip).normalize());
+        tip.add(butt);
+        const bob = Math.sin(p * 14) * 0.065 - 0.32 * tug + 0.56 * Math.max(0, snap);
+        b.visible = progress !== null;
+        b.position.set(source.x + tug * 0.18, MAP.pond.waterY + 0.13 + bob, source.z);
+        b.scale.setScalar(1 + bite * 0.34);
+        end.copy(b.position);
         l.position.copy(tip).add(end).multiplyScalar(0.5);
         l.lookAt(end);
         l.scale.set(1, 1, tip.distanceTo(end));
-        const r = ripple.current;
-        if (r && rippleMaterial.current) {
-            rippleAge.current = Math.min(rippleAge.current + delta, RIPPLE_SECONDS);
-            const t = rippleAge.current / RIPPLE_SECONDS;
-            r.visible = t < 1;
-            r.scale.setScalar(0.4 + t * 1.4);
-            rippleMaterial.current.opacity = 0.8 * (1 - t);
+        if (ripple.current && rippleMaterial.current) {
+            ripple.current.visible = t < 1;
+            ripple.current.scale.setScalar(0.8 + (1 - (1 - t) ** 2) * 3.8);
+            rippleMaterial.current.opacity = (1 - t) ** 1.4;
         }
+        const drops = spray.current;
+        if (!drops) return;
+        let count = 0;
+        if (t < 1) {
+            for (let i = 0; i < 22; i++) {
+                const angle = i * 2.4;
+                const age = t * (1 + (i % 4) * 0.15);
+                if (age >= 1) continue;
+                const radius = 0.28 + age * (0.73 + (i % 5) * 0.25);
+                const height = age * (1 - age) * (4.2 + (i % 7) * 0.82);
+                const size = (0.07 + (i % 3) * 0.022) * (1 - age * age);
+                drop.position.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius);
+                drop.rotation.set(0, angle, (age - 0.5) * 2.4, "YXZ");
+                drop.scale.set(size, size * (1.4 + Math.abs(0.5 - age) * 3), size);
+                drop.updateMatrix();
+                drops.setMatrixAt(count++, drop.matrix);
+            }
+        }
+        showInstances(drops, count);
     });
 
     return (
         <group>
-            <Rod spot={spot} />
+            <mesh ref={rod} castShadow>
+                <cylinderGeometry args={[0.04, 0.066, span.length(), 6]} />
+                <meshStandardMaterial color={ROD_COLOR} roughness={0.8} />
+            </mesh>
+            <instancedMesh
+                ref={spray}
+                name={"Catch splash " + spot}
+                frustumCulled={false}
+                args={[undefined, undefined, 22]}
+                position={[source.x, MAP.pond.waterY, source.z]}
+            >
+                <octahedronGeometry args={[1, 0]} />
+                <meshStandardMaterial
+                    color="#bcfbff"
+                    emissive="#4ecfff"
+                    emissiveIntensity={0.55}
+                    roughness={0.25}
+                />
+            </instancedMesh>
             {/* Darker water inside the ice ring */}
             <mesh position={[source.x, MAP.pond.waterY + 0.02, source.z]} rotation-x={-Math.PI / 2}>
                 <circleGeometry args={[ICE_RING.inner, 24]} />
@@ -187,9 +231,13 @@ function SpotVisual({ game, spot }: Pick<SceneProps, "game"> & { spot: GatherSpo
                 />
             </mesh>
             <group ref={bobber}>
-                <mesh position={[0, 0.06, 0]}>
-                    <sphereGeometry args={[0.1, 10, 8]} />
-                    <meshStandardMaterial color="#ff4d4d" />
+                <mesh>
+                    <sphereGeometry args={[0.18, 10, 8]} />
+                    <meshStandardMaterial color="#ff3926" />
+                </mesh>
+                <mesh position-y={0.022}>
+                    <cylinderGeometry args={[0.181, 0.181, 0.068, 10]} />
+                    <meshBasicMaterial color="#fffde4" />
                 </mesh>
             </group>
             <mesh ref={line}>
@@ -211,7 +259,7 @@ export function FishingSpots({ game, clock }: SceneProps) {
             <MergedProps pieces={DOCK_PIECES} />
             {GATHER_SPOT_IDS.map((id) => (
                 <group key={id}>
-                    <SpotVisual game={game} spot={id} />
+                    <SpotVisual game={game} clock={clock} spot={id} />
                     <IceRing game={game} clock={clock} spot={id} />
                     <GroundPad
                         x={GATHER_SPOTS[id].position.x}

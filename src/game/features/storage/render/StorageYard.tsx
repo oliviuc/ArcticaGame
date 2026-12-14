@@ -6,6 +6,7 @@ import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
 import type { ResourceId } from "@/game/content/resources";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
+import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { TransferPlate } from "@/game/core/render/plates/TransferPlate";
@@ -24,19 +25,21 @@ const { center, dropPad, takePads, padRadius } = MAP.storage;
 const PLATE_SIZE = padRadius * 2;
 
 /**
- * The catch heaped in the basket: 2 x 3 per layer on its floor, five layers at most, so a full
+ * The catch heaped in the basket: six per layer on its floor, five layers at most, so a full
  * store rises well above the rim. Each fish shown then stands for a few (the sign gives the
  * count).
  */
-const PILE_LAYOUT = {
+export const PILE_LAYOUT = {
     columns: 2,
     rows: 3,
     spacingX: 0.92,
-    spacingZ: 0.5,
+    spacingZ: 0.49,
+    size: 0.74,
+    alternate: true,
     origin: [0, FISH_BASKET_SHAPE.floorY, 0],
-    yawJitter: 0.18,
+    yawJitter: 0.045,
 } satisfies StackLayout;
-const PILE_UNITS = 30;
+export const PILE_UNITS = 30;
 
 /** The basket (one mesh, built once). */
 function useFishBasket() {
@@ -68,6 +71,9 @@ function useFishBasket() {
 export function StorageYard({ game }: SceneProps) {
     const playerOn = (pad: "drop" | ResourceId) => () => game.world.storage.activePad === pad;
     const storedFish = () => getCount(game.store.getState(), STORAGE_INVENTORY, "fish");
+    const stack = useStackCount(game, STORAGE_INVENTORY, (resource) =>
+        getCount(game.store.getState(), STORAGE_INVENTORY, resource),
+    );
     const fishLimit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, "fish"));
     const wood = useStore(game.store, hasWoodYard);
     const basket = useFishBasket();
@@ -85,7 +91,7 @@ export function StorageYard({ game }: SceneProps) {
                     capacity={Math.min(PILE_UNITS, fishLimit)}
                     fullAt={fishLimit}
                     layout={PILE_LAYOUT}
-                    count={storedFish}
+                    count={() => stack("fish")}
                 />
                 <group
                     position={[0, FISH_BASKET_SIGN.y, FISH_BASKET_SIGN.z]}

@@ -113,6 +113,17 @@ test("the carry indicator appears with the first fish and hides when it's all dr
     await expect(fish).toBeHidden();
 
     await standAt(page, ...DOCK_1, 1.6); // the first catch
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const scene = window.__arcticScene?.scene;
+                return (
+                    scene?.getObjectByName("fish flights")?.visible &&
+                    scene.getObjectByName("Catch splash dock_1")?.visible
+                );
+            }),
+        )
+        .toBe(true);
     await expect(fish).toBeVisible();
     await expect(fish).toHaveText(/^🐟\s*[1-9]\/10$/);
 

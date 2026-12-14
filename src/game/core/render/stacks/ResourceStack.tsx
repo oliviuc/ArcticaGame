@@ -39,6 +39,7 @@ export function ResourceStack({
     insideSeeThrough = false,
 }: ResourceStackProps) {
     const visual = RESOURCE_VISUALS[resource];
+    const size = visual.scale * (layout.size ?? 1);
     const { nodes } = useProps();
     const { geometry, material, matrix } = getResourceMesh(nodes, resource);
     const unit = useMemo<StackUnit>(
@@ -49,20 +50,18 @@ export function ResourceStack({
                 : instancedMaterial(material),
             matrix,
             flat: visual.flat,
-            thickness: visual.thickness * visual.scale,
-            scale: visual.scale,
+            centered: resource === "fish",
+            thickness: visual.thickness * size,
+            scale: size,
         }),
-        [geometry, material, matrix, visual, insideSeeThrough],
+        [geometry, material, matrix, resource, visual, size, insideSeeThrough],
     );
-    const shown =
-        fullAt && fullAt > capacity
-            ? () => Math.ceil((Math.max(count(), 0) * capacity) / fullAt)
-            : count;
     return (
         <UnitStack
             unit={unit}
             capacity={capacity}
-            count={shown}
+            count={count}
+            fullAt={fullAt}
             layout={layout}
             renderOrder={insideSeeThrough ? SEE_THROUGH_RENDER_ORDER.contents : 0}
         />

@@ -17,9 +17,10 @@ import {
 import { interpolateMover } from "@/game/core/render/motion/interpolate";
 import type { CharacterAnimation, CharacterModelId } from "@/game/core/render/models/models";
 import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
-import { BACK_STACK, WIDE_BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
+import { backLayout } from "@/game/core/render/stacks/resourceVisuals";
 import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
+import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { getCount, workerInventoryId } from "@/game/features/inventory";
 import { createSquashMove } from "@/game/core/render/motion/squash";
 import {
@@ -36,8 +37,6 @@ import type { WorkerEntity } from "@/game/state/gameWorld";
 
 /** Above a worker's head, clear of their fish stack. */
 const STATUS_Y = 2.5;
-/** Most units on a single-column back stack; bigger loads use two columns. */
-const NARROW_STACK_MAX = 10;
 
 const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId>> = {
     fisherman: "fisher",
@@ -95,6 +94,9 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     const capacity = workerCapacity(worker);
     const inventory = workerInventoryId(worker);
     const move = useMemo(() => createSquashMove(), []);
+    const carriedCount = useStackCount(game, inventory, (resource) =>
+        getCount(game.store.getState(), inventory, resource),
+    );
     const pose = (out: CharacterPose) => {
         const entity = getWorkerEntity(game, worker);
         out.visible = entity !== undefined;
@@ -112,11 +114,7 @@ function Worker({ game, clock, worker }: SceneProps & { worker: WorkerId }) {
     };
     return (
         <AnimatedCharacter model={WORKER_MODELS[def.type]} pose={pose}>
-            <CarriedStack
-                capacity={capacity}
-                layout={capacity > NARROW_STACK_MAX ? WIDE_BACK_STACK : BACK_STACK}
-                count={(resource) => getCount(game.store.getState(), inventory, resource)}
-            />
+            <CarriedStack capacity={capacity} layout={backLayout(capacity)} count={carriedCount} />
             <StatusLabel game={game} worker={worker} />
         </AnimatedCharacter>
     );

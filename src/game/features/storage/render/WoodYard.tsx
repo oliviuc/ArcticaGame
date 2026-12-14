@@ -7,6 +7,7 @@ import { useStore } from "zustand";
 import { MAP } from "@/game/content/map";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { animatePop, createPop, type Pop } from "@/game/core/render/motion/popWhenBuilt";
+import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import { createGlowTexture, LANTERN_GLOW_STOPS } from "@/game/core/render/lighting/glowTexture";
 import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
@@ -36,7 +37,7 @@ const LANTERN_GLOW = { size: 1.7, opacity: 0.6 } as const;
  * layers (156 logs, up to its beams) and the stack grows in proportion; the sign gives the
  * count.
  */
-const STACK = {
+export const STACK = {
     layout: {
         columns: 13,
         rows: 2,
@@ -100,6 +101,9 @@ export function WoodYard({ game }: { game: Game }) {
             animatePop(group.current, true, pop.current, delta, game.world.time < 1);
         }
     });
+    const stack = useStackCount(game, STORAGE_INVENTORY, (resource) =>
+        getCount(game.store.getState(), STORAGE_INVENTORY, resource),
+    );
     const limit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, "log"));
     const stored = () => getCount(game.store.getState(), STORAGE_INVENTORY, "log");
     const playerOn = (pad: "yardDrop" | "log") => () => game.world.storage.activePad === pad;
@@ -115,7 +119,7 @@ export function WoodYard({ game }: { game: Game }) {
                         capacity={STACK.shown}
                         fullAt={limit}
                         layout={STACK.layout}
-                        count={stored}
+                        count={() => stack("log")}
                         insideSeeThrough
                     />
                     <group position={[0, CRIB_SIGN.y, CRIB_SIGN.z]} rotation-x={-CRIB_SIGN.tilt}>

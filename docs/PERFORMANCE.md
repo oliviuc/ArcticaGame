@@ -166,3 +166,7 @@ Same setup. The square is two draw calls of scenery plus the shared campfire; th
 ### Spinning axes and loose logs (2026-12-14)
 
 Forest effects mount at level 2. The level 1 start used 62 draw calls and 40 KB per frame. The level 2 forest benchmark used 74 draw calls, 218k triangles, 2.7 ms of script at 4× CPU slowdown and 43 KB per frame. All six checks passed at the existing budgets.
+
+### Golden catches and stock displays (2026-12-14)
+
+The level 1 busy market used 113 draw calls, 282k triangles and 70 KB per frame. The level 2 busy market used 136 draw calls, 381k triangles and 74 KB per frame with 2.2 ms of script at 4× CPU slowdown. All six checks passed. The walking check recorded 385 frames with none late and 0.08% speed jitter.

@@ -12,6 +12,7 @@ import { CarriedStack } from "@/game/core/render/stacks/CarriedStack";
 import { BACK_STACK } from "@/game/core/render/stacks/resourceVisuals";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { isPlayerBlockedFull } from "@/game/features/gathering";
+import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { getCount, getFreeSpace } from "@/game/features/inventory";
 import { getPlayerActivity, PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game, SceneProps } from "@/game/state/game";
@@ -46,6 +47,9 @@ function PlayerStatus({ game }: { game: Game }) {
 }
 
 export function PlayerCharacter({ game, clock }: SceneProps) {
+    const carriedCount = useStackCount(game, PLAYER_INVENTORY, (resource) =>
+        getCount(game.store.getState(), PLAYER_INVENTORY, resource),
+    );
     const pose = (out: CharacterPose) => {
         interpolateMover(game.world.player, clock.alpha, out);
         out.visible = true;
@@ -57,7 +61,7 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
             <CarriedStack
                 capacity={BALANCE.player.carryCapacity}
                 layout={BACK_STACK}
-                count={(resource) => getCount(game.store.getState(), PLAYER_INVENTORY, resource)}
+                count={carriedCount}
             />
             <PlayerStatus game={game} />
         </AnimatedCharacter>
