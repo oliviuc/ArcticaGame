@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BALANCE } from "@/game/content/balance";
 import { CASH_PILES } from "@/game/content/cashPiles";
 import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
@@ -128,6 +129,19 @@ describe("persistence", () => {
         expect(state.inventories["booth:booth_1"].items.log).toBe(12);
         // The crib is solid again.
         expect(restored.world.terrain.obstacles.length).toBe(game.world.terrain.obstacles.length);
+    });
+
+    it("keeps a bag full of fish and full of logs, each good in its own room", () => {
+        const game = createGame();
+        reachLevel2(game);
+        const each = BALANCE.player.carryPerGood;
+        addResource(game, "player", "fish", each);
+        addResource(game, "player", "log", each);
+
+        const restored = roundTrip(createSave(game.store.getState()));
+        const bag = restored.store.getState().inventories.player;
+        expect(bag.items).toEqual({ fish: each, log: each });
+        expect(bag.limits).toEqual({ fish: each, log: each });
     });
 
     it("brings hired lumberjacks back at their seats in the camp, with the logs they carried", () => {

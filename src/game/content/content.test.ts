@@ -399,7 +399,7 @@ describe("level 2 content", () => {
         // Whole trees' logs, brought in whole bags.
         const amount = yard.materials?.amount ?? 0;
         expect(amount % BALANCE.forest.logsPerTree).toBe(0);
-        expect(amount % BALANCE.player.carryCapacity).toBe(0);
+        expect(amount % BALANCE.player.carryPerGood).toBe(0);
     });
 
     it("keeps the crib, its plates and slots and the camp inside the level 2 settlement, clear of the house", () => {

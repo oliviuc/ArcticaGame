@@ -38,16 +38,16 @@ describe("storage", () => {
         expect(hasWoodYard(game.store.getState())).toBe(false);
         // Building the yard (logs and money on its plate) opens the log crib.
         const yardMaterials = PURCHASES.lumber_yard.materials?.amount ?? 0;
-        addResource(game, "player", "log", BALANCE.player.carryCapacity);
+        addResource(game, "player", "log", BALANCE.player.carryPerGood);
         earnMoney(game, PURCHASES.lumber_yard.cost);
-        for (let brought = 0; brought < yardMaterials; brought += BALANCE.player.carryCapacity) {
+        for (let brought = 0; brought < yardMaterials; brought += BALANCE.player.carryPerGood) {
             addResource(
                 game,
                 "player",
                 "log",
-                BALANCE.player.carryCapacity - count(game, "player", "log"),
+                BALANCE.player.carryPerGood - count(game, "player", "log"),
             );
-            standOn(game, PURCHASES.lumber_yard.position, BALANCE.player.carryCapacity + 10);
+            standOn(game, PURCHASES.lumber_yard.position, BALANCE.player.carryPerGood + 10);
         }
         const state = game.store.getState();
         expect(hasWoodYard(state)).toBe(true);

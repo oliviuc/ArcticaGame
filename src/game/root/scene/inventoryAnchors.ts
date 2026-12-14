@@ -2,10 +2,14 @@ import type { Vector3 } from "three";
 import { BOOTH_IDS, boothPosition, type BoothId } from "@/game/content/buildings";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
-import type { ResourceId } from "@/game/content/resources";
+import { BALANCE } from "@/game/content/balance";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { WORKER_IDS, workerCapacity, type WorkerId } from "@/game/content/workers";
 import type { Mover } from "@/game/core/movement/mover";
+import { recordFrom } from "@/game/core/records";
 import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
+import { carryLayout, shownUnits, stackBase } from "@/game/core/render/stacks/carriedLayout";
+import { getCarryOrder } from "@/game/core/render/stacks/carryOrder";
 import {
     BACK_STACK,
     backLayout,
@@ -46,8 +50,7 @@ import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game, RenderClock } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 
-/** Heights where flying units land: a character's back, the storage, the counter, a pile. */
-const BACK_HEIGHT = 1.6;
+/** Where flying units land on the lumber yard's plot. */
 const PILE_HEIGHT = 0.5;
 
 /** Where the logs brought to the lumber yard's plot pile up. */
@@ -70,22 +73,41 @@ const WORKER_BY_INVENTORY = new Map<InventoryId, WorkerId>(
  */
 export function createAnchorResolver(game: Game, clock: RenderClock) {
     const pose: GroundPose = { x: 0, z: 0, heading: 0 };
+    // How each good rides in each back layout, built once (`carryLayout` makes a new object).
+    const carried = new Map<StackLayout, Record<ResourceId, StackLayout>>();
+    const rideIn = (layout: StackLayout, resource: ResourceId) => {
+        let byGood = carried.get(layout);
+        if (!byGood) {
+            byGood = recordFrom(RESOURCE_IDS, (good) => carryLayout(good, layout));
+            carried.set(layout, byGood);
+        }
+        return byGood[resource];
+    };
+    let held: InventoryId = PLAYER_INVENTORY;
+    const countHeld = (resource: ResourceId) => getCount(game.store.getState(), held, resource);
+    /** A unit's slot on a back: above the goods picked up before it (`CarriedStack`). */
     const onBack = (
         mover: Mover,
+        inventory: InventoryId,
         out: Vector3,
         units: number,
         resource: ResourceId,
-        layout = BACK_STACK,
+        capacity: number,
+        layout: StackLayout,
     ) => {
         interpolateMover(mover, clock.alpha, pose);
-        if (resource === "fish") {
-            const thickness = RESOURCE_VISUALS.fish.thickness;
-            stackPosition(out, layout, Math.max(0, units - 1), thickness);
-            const { x, z } = out;
-            const sin = Math.sin(pose.heading);
-            const cos = Math.cos(pose.heading);
-            out.set(pose.x + x * cos + z * sin, out.y + thickness / 2, pose.z + z * cos - x * sin);
-        } else out.set(pose.x, BACK_HEIGHT, pose.z);
+        const visual = RESOURCE_VISUALS[resource];
+        const thickness = visual.thickness * visual.scale;
+        const index = Math.max(0, shownUnits(resource, units, capacity) - 1);
+        stackPosition(out, rideIn(layout, resource), index, thickness);
+        held = inventory;
+        const order = getCarryOrder(game, inventory);
+        out.y += stackBase(order, resource, countHeld, capacity, layout);
+        if (resource === "fish") out.y += thickness / 2;
+        const { x, z } = out;
+        const sin = Math.sin(pose.heading);
+        const cos = Math.cos(pose.heading);
+        out.set(pose.x + x * cos + z * sin, out.y, pose.z + z * cos - x * sin);
     };
     const onPile = (
         inventory: InventoryId,
@@ -111,7 +133,8 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         units = getCount(game.store.getState(), inventory, resource),
     ): boolean => {
         if (inventory === PLAYER_INVENTORY) {
-            onBack(game.world.player, out, units, resource);
+            const capacity = BALANCE.player.carryPerGood;
+            onBack(game.world.player, inventory, out, units, resource, capacity, BACK_STACK);
             return true;
         }
         if (inventory === STORAGE_INVENTORY) {
@@ -137,7 +160,8 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         const worker = WORKER_BY_INVENTORY.get(inventory);
         const entity = worker && getWorkerEntity(game, worker);
         if (!entity || !worker) return false;
-        onBack(entity, out, units, resource, backLayout(workerCapacity(worker)));
+        const capacity = workerCapacity(worker);
+        onBack(entity, inventory, out, units, resource, capacity, backLayout(capacity));
         return true;
     };
 }

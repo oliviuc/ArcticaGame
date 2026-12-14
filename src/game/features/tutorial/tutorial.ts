@@ -13,7 +13,7 @@ import {
     getUncollectedCash,
 } from "@/game/features/economy";
 import { findFreeGatherSpot } from "@/game/features/gathering";
-import { boothInventoryId, getCount, getFreeSpace } from "@/game/features/inventory";
+import { boothInventoryId, getCount, getFreeSpaceFor } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import {
@@ -36,11 +36,9 @@ function yardLogsMissing(state: GameState): number {
     return getRemainingMaterials(state, YARD);
 }
 
-/** The player's bag is full with some logs in it: chopping more is impossible, so go deliver. */
+/** The player carries all the logs they can: chopping more is impossible, so go deliver. */
 function isBagFullOfLogs(state: GameState): boolean {
-    return (
-        getFreeSpace(state, PLAYER_INVENTORY) === 0 && getCount(state, PLAYER_INVENTORY, "log") > 0
-    );
+    return getFreeSpaceFor(state, PLAYER_INVENTORY, "log") === 0;
 }
 
 export function createTutorialState(): TutorialState {
@@ -137,11 +135,11 @@ function unloadTarget(state: GameState): Point {
 
 /**
  * The standing tree nearest the player, or rather the side of its trunk facing them (where they
- * chop it). A drop pad while their bag is too full to take a log.
+ * chop it). A drop pad while their bag holds all the logs it can.
  */
 function choppingTarget(game: Game): Point {
     const state = game.store.getState();
-    if (getFreeSpace(state, PLAYER_INVENTORY) === 0) return unloadTarget(state);
+    if (isBagFullOfLogs(state)) return unloadTarget(state);
     const { x, z } = game.world.player;
     const tree = getForestTrees(game)[findNearestStandingTree(game, x, z)];
     if (!tree) return MAP.storage.dropPad;

@@ -205,7 +205,7 @@ describe("forest", () => {
         const reach = tree.radius + RADIUS;
         for (const full of [false, true]) {
             const game = gameAt(2);
-            if (full) addResource(game, "player", "fish", BALANCE.player.carryCapacity);
+            if (full) addResource(game, "player", "fish", BALANCE.player.carryPerGood);
             placePlayer(game, { x: tree.x + reach + 0.5, z: tree.z });
             setMoveIntent(game, -1, 0);
             const player = game.world.player;

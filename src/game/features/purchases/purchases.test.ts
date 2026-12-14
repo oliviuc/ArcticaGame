@@ -217,7 +217,7 @@ describe("lumber yard construction", () => {
 
         const completed: unknown[] = [];
         game.events.on("purchaseCompleted", (event) => completed.push(event));
-        const bag = BALANCE.player.carryCapacity;
+        const bag = BALANCE.player.carryPerGood;
         for (let brought = 0; brought < LOGS_NEEDED; brought += bag) {
             placePlayer(game, AWAY);
             advanceSeconds(game, 0.05);

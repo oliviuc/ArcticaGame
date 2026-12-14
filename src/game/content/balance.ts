@@ -14,7 +14,11 @@ export const BALANCE = {
     },
     player: {
         walkSpeed: 5,
-        carryCapacity: 10,
+        /**
+         * The player's bag holds up to this many of each good, each apart from the others: 10
+         * fish and 10 logs at once. (Employees' bags are shared by every good.)
+         */
+        carryPerGood: 10,
         fishingInterval: CATCH_SECONDS,
         /** Fish caught every `fishingInterval`. */
         catchAmount: 1,

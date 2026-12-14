@@ -1,6 +1,6 @@
 import { BALANCE } from "@/game/content/balance";
 import { isWithin, type Point } from "@/game/core/math/vec2";
-import { addResource, getFreeSpace } from "@/game/features/inventory";
+import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
@@ -29,7 +29,7 @@ export function stepDroppedLogs(game: Game): void {
     const { gathering, player, time } = game.world;
     const logs = gathering.droppedLogs;
     if (!logs.length) return;
-    let free = getFreeSpace(game.store.getState(), PLAYER_INVENTORY);
+    let free = getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "log");
     let kept = 0;
     for (const log of logs) {
         if (time - log.at >= dropLifetime - 1e-9) continue;

@@ -2,7 +2,7 @@ import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { dropLogs, stepDroppedLogs } from "./droppedLogs";
 import { distanceSq, type Point } from "@/game/core/math/vec2";
-import { addResource, getFreeSpace } from "@/game/features/inventory";
+import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import { markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
 import {
     distanceFromSettlement,
@@ -72,7 +72,7 @@ function advanceCut(
         return;
     }
     slot.tree = -1;
-    const amount = Math.min(logsPerTree, getFreeSpace(game.store.getState(), inventory));
+    const amount = Math.min(logsPerTree, getFreeSpaceFor(game.store.getState(), inventory, "log"));
     if (amount > 0 && !addResource(game, inventory, "log", amount).ok) return;
     fellTree(game, tree);
     if (amount < logsPerTree) dropLogs(game, tree, from, logsPerTree - amount);

@@ -82,13 +82,13 @@ describe("chopping", () => {
 
     it("bags the nearest logs and drops every extra log from a multi-tree sweep", () => {
         const { game, tree } = besideTree(3);
-        addResource(game, "player", "fish", BALANCE.player.carryCapacity - 3);
+        addResource(game, "player", "log", BALANCE.player.carryPerGood - 3);
         const felled: number[] = [];
         game.events.on("treeFelled", (e) => felled.push(e.tree));
         advanceSeconds(game, chopSeconds * 2);
         expect(felled).toHaveLength(3);
         expect(felled[0]).toBe(tree);
-        expect(logs(game)).toBe(3);
+        expect(logs(game)).toBe(BALANCE.player.carryPerGood);
         expect(game.world.gathering.droppedLogs).toHaveLength(3);
         expect(game.world.gathering.droppedLogs.every((log) => log.tree !== tree)).toBe(true);
     });
@@ -196,18 +196,28 @@ describe("chopping", () => {
         expect(getTreeRegrowProgress(game, tree)).toBe(-1);
     });
 
-    it("drops the remaining log when a mixed bag has just one slot", () => {
+    it("drops the remaining log when the bag has room for just one more log", () => {
         const { game, tree } = besideTree();
-        addResource(game, "player", "fish", BALANCE.player.carryCapacity - 1);
+        addResource(game, "player", "log", BALANCE.player.carryPerGood - 1);
         advanceSeconds(game, chopSeconds);
-        expect(logs(game)).toBe(1);
+        expect(logs(game)).toBe(BALANCE.player.carryPerGood);
         expect(isTreeStanding(game, tree)).toBe(false);
         expect(game.world.gathering.droppedLogs).toHaveLength(1);
     });
 
+    it("keeps room for logs however many fish the player carries", () => {
+        const { game, tree } = besideTree();
+        addResource(game, "player", "fish", BALANCE.player.carryPerGood);
+        advanceSeconds(game, chopSeconds);
+        expect(isTreeStanding(game, tree)).toBe(false);
+        expect(logs(game)).toBe(logsPerTree);
+        expect(game.world.gathering.droppedLogs).toHaveLength(0);
+        expect(getCount(game.store.getState(), "player", "fish")).toBe(BALANCE.player.carryPerGood);
+    });
+
     it("cuts through a full bag and lets the player walk back for one log at a time", () => {
         const { game, tree, at } = besideTree();
-        const capacity = BALANCE.player.carryCapacity;
+        const capacity = BALANCE.player.carryPerGood;
         const picked: unknown[] = [];
         game.events.on("logPickedUp", (e) => picked.push(e));
         addResource(game, "player", "log", capacity);
@@ -237,7 +247,7 @@ describe("chopping", () => {
 
     it("expires unclaimed logs at exactly 30 game seconds, before pickup", () => {
         const { game, at } = besideTree();
-        addResource(game, "player", "log", BALANCE.player.carryCapacity);
+        addResource(game, "player", "log", BALANCE.player.carryPerGood);
         advanceSeconds(game, chopSeconds);
         placePlayer(game, AWAY);
         advanceSeconds(game, 29.95);
@@ -246,6 +256,6 @@ describe("chopping", () => {
         placePlayer(game, at);
         advanceSeconds(game, 0.05);
         expect(game.world.gathering.droppedLogs).toHaveLength(0);
-        expect(logs(game)).toBe(BALANCE.player.carryCapacity - 2);
+        expect(logs(game)).toBe(BALANCE.player.carryPerGood - 2);
     });
 });

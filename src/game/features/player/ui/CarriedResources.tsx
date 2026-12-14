@@ -5,25 +5,24 @@ import { useStore } from "zustand";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
-import { getCount, getInventory, getTotal } from "@/game/features/inventory";
+import { getCount, getLimit } from "@/game/features/inventory";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import type { Game } from "@/game/state/game";
 
 /**
- * One resource the player carries: icon and count/capacity, red with "MAX" when the bag (shared
- * by every resource) is full. Collapses away at zero (CSS transition) and keeps showing its last
- * count while it does.
+ * One resource the player carries: icon and count/limit, red with "MAX" when they carry all of it
+ * they can (each good has its own room in the bag). Collapses away at zero (CSS transition) and
+ * keeps showing its last count while it does.
  */
 function CarriedResource({ game, resource }: { game: Game; resource: ResourceId }) {
     const { t } = useTranslation();
     const count = useStore(game.store, (s) => getCount(s, PLAYER_INVENTORY, resource));
-    const capacity = useStore(game.store, (s) => getInventory(s, PLAYER_INVENTORY).capacity);
-    const total = useStore(game.store, (s) => getTotal(s, PLAYER_INVENTORY));
+    const capacity = useStore(game.store, (s) => getLimit(s, PLAYER_INVENTORY, resource));
     const [lastCarried, setLastCarried] = useState(count);
     if (count > 0 && count !== lastCarried) setLastCarried(count);
     const carried = count > 0;
     const shown = carried ? count : lastCarried;
-    const full = carried && total >= capacity;
+    const full = carried && count >= capacity;
     return (
         <div
             className={`hud-carry-slot${carried ? "" : " is-hidden"}`}

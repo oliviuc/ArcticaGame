@@ -8,7 +8,12 @@ import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchas
 import type { Point } from "@/game/core/math/vec2";
 import { getFullestPile, getMoney, getPileCash, getUncollectedCash } from "@/game/features/economy";
 import { findFreeGatherSpot } from "@/game/features/gathering";
-import { boothInventoryId, getCount, getFreeSpace } from "@/game/features/inventory";
+import {
+    boothInventoryId,
+    getCount,
+    getFreeSpace,
+    getFreeSpaceFor,
+} from "@/game/features/inventory";
 import { getBoothPoints, getBoothRuntime, isBoothBuilt } from "@/game/features/marketplace";
 import { PLAYER_INVENTORY, setMoveIntent } from "@/game/features/player";
 import { getRemainingCost, isPurchaseAvailable } from "@/game/features/purchases";
@@ -141,7 +146,7 @@ function isPlanDone(game: Game, plan: Plan): boolean {
     const state = game.store.getState();
     switch (plan.kind) {
         case "fish":
-            return getFreeSpace(state, PLAYER_INVENTORY) === 0;
+            return getFreeSpaceFor(state, PLAYER_INVENTORY, "fish") === 0;
         case "sell":
             return (
                 getCount(state, PLAYER_INVENTORY, "fish") === 0 &&

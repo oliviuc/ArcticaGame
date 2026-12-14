@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
 import { BOOTH_IDS, CONSTRUCTION_IDS } from "@/game/content/buildings";
+import { RESOURCE_IDS } from "@/game/content/resources";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
@@ -19,6 +20,7 @@ import {
 import {
     boothInventoryId,
     createInventory,
+    createLimitedInventory,
     siteInventoryId,
     workerInventoryId,
 } from "@/game/features/inventory";
@@ -87,7 +89,10 @@ export function stepGame(game: Game, dt: number): void {
 function createInventories(): InventoriesState {
     const level = 1;
     const inventories = new Map<InventoryId, Inventory>([
-        [PLAYER_INVENTORY, createInventory(BALANCE.player.carryCapacity)],
+        [
+            PLAYER_INVENTORY,
+            createLimitedInventory(recordFrom(RESOURCE_IDS, () => BALANCE.player.carryPerGood)),
+        ],
         [STORAGE_INVENTORY, createStorageInventory(level)],
     ]);
     for (const booth of BOOTH_IDS)

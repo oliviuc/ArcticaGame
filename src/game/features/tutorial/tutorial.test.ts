@@ -4,7 +4,7 @@ import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import { BALANCE } from "@/game/content/balance";
 import { depositCash, earnMoney } from "@/game/features/economy";
-import { addResource, getCount, removeResource } from "@/game/features/inventory";
+import { addResource, getCount } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { getForestTrees } from "@/game/features/terrain";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
@@ -86,7 +86,7 @@ describe("tutorial", () => {
 
         const plate = PURCHASES.lumber_yard;
         const needed = plate.materials?.amount ?? 0;
-        const bag = BALANCE.player.carryCapacity;
+        const bag = BALANCE.player.carryPerGood;
         const step = () => game.store.getState().tutorial.step;
         // A full bag of logs: off to the plate with them, then back to the trees for the rest.
         addResource(game, "player", "log", bag);
@@ -123,17 +123,18 @@ describe("tutorial", () => {
         expect(getTutorialTarget(game)).toBeNull();
     });
 
-    it("sends the player to unload when their bag is too full to chop", () => {
+    it("sends the player to unload only once they can't carry another log", () => {
         const game = createGame();
         placePlayer(game, AWAY);
         game.store.setState({ tutorial: { step: "done" } });
         reachLevel2(game);
         advanceSeconds(game, 0.05);
-        addResource(game, "player", "fish", 10);
-        expect(getTutorialTarget(game)).toEqual(MAP.storage.dropPad);
-        // Logs in the bag go to the lumber yard's plate instead.
-        removeResource(game, "player", "fish", 1);
-        addResource(game, "player", "log", 1);
+        // A bag full of fish still has room for logs: keep chopping.
+        addResource(game, "player", "fish", BALANCE.player.carryPerGood);
+        expect(getTutorialTarget(game)).not.toEqual(MAP.storage.dropPad);
+        expect(getTutorialTarget(game)).not.toEqual(PURCHASES.lumber_yard.position);
+        // All the logs they can carry go to the lumber yard's plate.
+        addResource(game, "player", "log", BALANCE.player.carryPerGood);
         expect(getTutorialTarget(game)).toEqual(PURCHASES.lumber_yard.position);
     });
 });
