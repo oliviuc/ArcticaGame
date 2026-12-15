@@ -17,13 +17,13 @@ import { syncRevealUniforms } from "./revealMaterial";
 
 /**
  * The camera's pull-back over the new map, in seconds (see CameraShot): out while the old map
- * goes, held while the new one springs up, then back to the player between 3 and 4 s. It
+ * goes, held while the new one springs up, then back to the player between 1.5 and 2 s. It
  * plays to the end whatever the player does.
  */
 const SHOT = {
-    easeIn: 1,
-    hold: MAP_TRANSITION_SECONDS - 1,
-    easeOut: 1,
+    easeIn: 0.5,
+    hold: MAP_TRANSITION_SECONDS - 0.5,
+    easeOut: 0.5,
     skippable: false,
 } as const;
 /**

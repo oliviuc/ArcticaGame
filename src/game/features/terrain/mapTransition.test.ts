@@ -75,10 +75,10 @@ describe("map transition timing", () => {
         expect(bare).toBeLessThan(0.11);
     });
 
-    it("goes in a second, springs up over the next two", () => {
-        expect(goneAt(1, 1)).toBeCloseTo(1);
-        expect(MAP_TRANSITION.placeStart).toBeCloseTo(1);
-        expect(MAP_TRANSITION_SECONDS).toBeCloseTo(3);
+    it("goes in half a second, springs up over the next one", () => {
+        expect(goneAt(1, 1)).toBeCloseTo(0.5);
+        expect(MAP_TRANSITION.placeStart).toBeCloseTo(0.5);
+        expect(MAP_TRANSITION_SECONDS).toBeCloseTo(1.5);
         expect(MAP_TRANSITION.placeStart + MAP_TRANSITION.house).toBeLessThanOrEqual(
             MAP_TRANSITION_SECONDS,
         );

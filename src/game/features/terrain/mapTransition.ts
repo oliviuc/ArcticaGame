@@ -25,28 +25,28 @@ import { getMapLevel } from "./terrain";
  * - The ground is never empty for long: the centre is bare for about a tenth of a second, the
  *   rest even less, so going away is quick and short, and springing up follows straight on.
  *
- * Times are seconds since the map grew: going away takes the first second, springing up the
- * next two (`MAP_TRANSITION_SECONDS`, 3 s), and the camera, pulled back over the whole map
- * meanwhile, comes back to the player over the second after that (useMapReveal.ts).
+ * Times are seconds since the map grew: going away takes the first 0.5 s, springing up the
+ * next second (`MAP_TRANSITION_SECONDS`, 1.5 s), and the camera, pulled back over the whole map
+ * meanwhile, comes back to the player over the half second after that (useMapReveal.ts).
  */
 export const MAP_TRANSITION = {
     /** The first piece goes, as the camera sets off outwards. */
-    clearStart: 0.1,
+    clearStart: 0.05,
     /** From the nearest piece going to the furthest. */
-    clearSpread: 0.1,
-    /** One piece going: a small hop, then down to nothing. Everything has gone by 1 s. */
-    leave: 0.8,
+    clearSpread: 0.05,
+    /** One piece going: a small hop, then down to nothing. Everything has gone by 0.5 s. */
+    leave: 0.4,
     /**
      * The first new piece (the cabin) springs up, once everything old has gone. Further out the
      * new ripple runs slower than the old one, so it never catches it.
      */
-    placeStart: 1,
+    placeStart: 0.5,
     /** From the nearest new piece springing up to the furthest tree. */
-    placeSpread: 0.7,
-    /** One piece springing up. Everything has settled by 3 s. */
-    pop: 1.3,
+    placeSpread: 0.35,
+    /** One piece springing up. Everything has settled by 1.5 s. */
+    pop: 0.65,
     /** The cabin springing up, squashed wide at first. */
-    house: 1.8,
+    house: 0.9,
     /** How far the cliffs stand beyond the world's edge, in metres. */
     cliffs: 30,
 } as const;

@@ -882,7 +882,7 @@ body {
     text-align: center;
     pointer-events: none;
     transform: translateX(-50%);
-    animation: area-banner 4.4s 1s both;
+    animation: area-banner 2.2s 0.5s both;
 }
 
 .area-banner__title {
@@ -910,7 +910,7 @@ body {
     width: 45%;
     background: linear-gradient(100deg, transparent, rgb(255 255 255 / 75%), transparent);
     transform: skewX(-20deg);
-    animation: area-banner-shine 0.9s 1.6s ease-out both;
+    animation: area-banner-shine 0.45s 0.8s ease-out both;
 }
 
 .area-banner__sub {
