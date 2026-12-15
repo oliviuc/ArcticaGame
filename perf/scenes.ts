@@ -8,10 +8,10 @@ import type { Page } from "@playwright/test";
 /** Where each purchase is paid, in buying order (see `content/purchases.ts`). */
 const LEVEL_1_PADS: readonly (readonly [number, number])[] = [
     [-21.8, -0.9], // fisherman 1
-    [-8.9, 11.7], // salesperson 1
+    [-5.9, 11.7], // salesperson 1
     [-21.8, -0.9], // fisherman 2
-    [-2.4, 9.3], // the market's second level
-    [-8.9, 11.7], // salesperson 2
+    [0.6, 9.3], // the market's second level
+    [-5.9, 11.7], // salesperson 2
     [-21.8, -0.9], // fisherman 3
 ];
 const HOUSE_UPGRADE_PAD = [-2.9, -2.5] as const;
@@ -20,8 +20,8 @@ const LEVEL_2_PADS: readonly (readonly [number, number])[] = [
     [-15.9, -5.9], // lumberjack 1
     [-15.9, -5.9], // lumberjack 2
     [-15.9, -5.9], // lumberjack 3
-    [15.5, 5.3], // the market's third level (the market stands south-east at level 2)
-    [18.9, 5.3], // the market's fourth level
+    [18.5, 5.3], // the market's third level (the market stands south-east at level 2)
+    [21.9, 5.3], // the market's fourth level
 ];
 
 /** Opens a brand-new game and waits until its scene is drawn. */
@@ -75,9 +75,9 @@ export async function busyMarket(page: Page): Promise<void> {
     await stockUp(page);
     await page.evaluate(() => {
         const game = window.__arcticGame!;
-        game.placePlayer(-6, 8.85);
+        game.placePlayer(-3, 8.85);
         game.advance(60);
-        game.placePlayer(-4, 12.5);
+        game.placePlayer(-1, 12.5);
     });
     await stockUp(page);
 }
@@ -108,7 +108,7 @@ export async function lumberCamp(page: Page): Promise<void> {
     await stockUp(page);
     await page.evaluate(() => {
         const game = window.__arcticGame!;
-        game.placePlayer(8.5, 4.85);
+        game.placePlayer(11.5, 4.85);
         game.advance(60);
         game.placePlayer(-15.5, -9);
     });
@@ -122,9 +122,9 @@ export async function busyMarketLevel2(page: Page): Promise<void> {
     await stockUp(page);
     await page.evaluate(() => {
         const game = window.__arcticGame!;
-        game.placePlayer(8.5, 4.85);
+        game.placePlayer(11.5, 4.85);
         game.advance(90);
-        game.placePlayer(13.5, 8.5);
+        game.placePlayer(16.5, 8.5);
     });
     await stockUp(page);
     await page.waitForTimeout(9000);

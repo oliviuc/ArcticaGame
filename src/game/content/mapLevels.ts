@@ -10,7 +10,7 @@ export interface Rect {
     readonly maxZ: number;
 }
 
-/** Where a gate sits: the middle of that side of the settlement (the south one at MAP.gate.x). */
+/** Where a gate sits: the middle of its side (south and north: at MAP.gate.x and northX). */
 export type GateSide = "south" | "west" | "north" | "east";
 
 /** Trees filling the world outside the fence. */
@@ -141,12 +141,13 @@ export const MAP_LEVELS = {
     },
     2: {
         settlement: {
-            center: { x: -4.875, z: -0.5 },
-            halfWidth: 28.125,
+            center: { x: -3.375, z: -0.5 },
+            halfWidth: 29.625,
             halfDepth: 19,
-            exponent: 4,
+            // Squarer than level 1, so the wider outline still holds its corners.
+            exponent: 5,
         },
-        world: { minX: -56, maxX: 42, minZ: -44, maxZ: 18.5 },
+        world: { minX: -56, maxX: 44, minZ: -44, maxZ: 18.5 },
         gates: ["south", "west", "north", "east"],
         // Two tiles deep: the 5 x 5 m log cabin, set back north of the hut's front by 1.6 m,
         // with a deck and a few steps to its door.

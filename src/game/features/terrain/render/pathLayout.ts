@@ -83,7 +83,7 @@ function gatePaths(level: MapLevel): PathDef[] {
             paths.push({
                 points: [
                     at(0.6),
-                    { x: 16, z: -0.2 },
+                    { x: 19, z: -0.2 },
                     { x: 9.2, z: 0.4 },
                     { x: 4.2, z: 0.3 },
                     { x: 2.3, z: 0.6 },

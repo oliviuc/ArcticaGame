@@ -57,7 +57,7 @@ const PURCHASE_DATA = {
      */
     salesperson_1: {
         cost: 100,
-        position: { x: -8.9, z: 11.7 },
+        position: { x: -5.9, z: 11.7 },
         atMarket: true,
         radius: 0.95,
         requires: [{ purchase: "fisherman_1" }],
@@ -77,7 +77,7 @@ const PURCHASE_DATA = {
      */
     market_2: {
         cost: 200,
-        position: { x: -2.4, z: 9.3 },
+        position: { x: 0.6, z: 9.3 },
         atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "fisherman_1" }],
@@ -85,7 +85,7 @@ const PURCHASE_DATA = {
     },
     market_3: {
         cost: 800,
-        position: { x: 1, z: 9.3 },
+        position: { x: 4, z: 9.3 },
         atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "house_level_2" }, { purchase: "market_2" }],
@@ -93,7 +93,7 @@ const PURCHASE_DATA = {
     },
     market_4: {
         cost: 1200,
-        position: { x: 4.4, z: 9.3 },
+        position: { x: 7.4, z: 9.3 },
         atMarket: true,
         radius: 1.4,
         requires: [{ purchase: "market_3" }],
@@ -101,7 +101,7 @@ const PURCHASE_DATA = {
     },
     salesperson_2: {
         cost: 100,
-        position: { x: -8.9, z: 11.7 },
+        position: { x: -5.9, z: 11.7 },
         atMarket: true,
         radius: 0.95,
         requires: [{ purchase: "salesperson_1" }, { purchase: "market_2" }],

@@ -55,7 +55,7 @@ export const BALANCE = {
         /** At the front of a counter nobody operates, a customer gives up and leaves after this long. */
         patienceSeconds: 5,
         /**
-         * The pool of customers. Never what stops them coming: measured, at most 64 are about at
+         * The pool of customers. Never what stops them coming: measured, at most 67 are about at
          * once (map level 2, top market, both counters serving through a full waiting line while
          * those served walk out).
          */

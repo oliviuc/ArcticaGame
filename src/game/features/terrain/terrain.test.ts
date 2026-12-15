@@ -202,7 +202,12 @@ describe("forest", () => {
     });
 
     it("blocks movement until the tree falls, even when the bag is full", () => {
-        const index = Math.floor(trees.length / 2);
+        // One with no other tree in the way of walking up to it from the east.
+        const index = trees.findIndex((at) =>
+            trees.every(
+                (other) => other === at || Math.hypot(other.x - at.x - 2, other.z - at.z) > 4,
+            ),
+        );
         const tree = trees[index];
         if (!tree) throw new Error("no trees");
         const reach = tree.radius + RADIUS;

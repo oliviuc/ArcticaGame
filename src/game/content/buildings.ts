@@ -104,13 +104,13 @@ export const CONSTRUCTION_IDS: readonly ConstructionId[] = ["lumber_yard"];
 export const BOOTHS = {
     booth_1: {
         marketLevel: 1,
-        position: { x: -6, z: 10.3 },
+        position: { x: -3, z: 10.3 },
         cashPile: "market",
     },
     /** One counter further east, opened by the market's second level. */
     booth_2: {
         marketLevel: 2,
-        position: { x: -2.6, z: 10.3 },
+        position: { x: 0.4, z: 10.3 },
         cashPile: "market",
     },
 } as const satisfies Record<string, BoothDef>;

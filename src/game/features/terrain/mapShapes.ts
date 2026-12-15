@@ -39,21 +39,26 @@ function frame(side: GateSide, x: number, z: number, alongX: number, alongZ: num
     return { side, x, z, alongX, alongZ, outX: -alongZ, outZ: alongX };
 }
 
-/** Side gates sit in the middle of their side, where the outline is flattest. */
+/** The west and east gates sit in the middle of their side; south and north at their own x. */
 function gateFrame(def: MapLevelDef, side: GateSide): GateFrame {
     const { center, halfWidth: a, halfDepth: b, exponent } = def.settlement;
     const offset = MAP.fence.offset;
+    /** How far north or south of the centre the outline runs at `x`. */
+    const depthAt = (x: number) =>
+        b * (1 - Math.abs((x - center.x) / a) ** exponent) ** (1 / exponent);
     switch (side) {
-        case "south": {
-            // The south gate is off-centre (under the market): find the outline's depth there.
-            const across = Math.abs((MAP.gate.x - center.x) / a) ** exponent;
-            const z = center.z + b * (1 - across) ** (1 / exponent) + offset;
-            return frame(side, MAP.gate.x, z, 1, 0);
-        }
+        case "south":
+            return frame(side, MAP.gate.x, center.z + depthAt(MAP.gate.x) + offset, 1, 0);
         case "west":
             return frame(side, center.x - a - offset, center.z, 0, 1);
         case "north":
-            return frame(side, center.x, center.z - b - offset, -1, 0);
+            return frame(
+                side,
+                MAP.gate.northX,
+                center.z - depthAt(MAP.gate.northX) - offset,
+                -1,
+                0,
+            );
         case "east":
             return frame(side, center.x + a + offset, center.z, 0, -1);
     }

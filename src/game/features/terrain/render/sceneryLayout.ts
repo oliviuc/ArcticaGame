@@ -236,7 +236,7 @@ export const BOUNDARY_WALLS: { readonly [L in MapLevel]: readonly (readonly Prop
  */
 export const DECOR: readonly PropPiece[] = [
     { id: "rocks-small", x: -7.2, z: -9.8, rotation: 2.8 },
-    { id: "snow-pile", x: 13.5, z: 1.8, rotation: 1.9 },
+    { id: "snow-pile", x: 7.6, z: 3.4, rotation: 1.9 },
     { id: "snow-pile", x: 8.2, z: -6.6, rotation: 0.9 },
     { id: "snowman", x: 6.4, z: -2.9, rotation: -0.5 },
     { id: "lantern", x: -10.6, z: 11.6 },
@@ -294,15 +294,15 @@ const DECOR_LEVEL_2: readonly PropPiece[] = [
     { id: "chest", x: 11.8, z: -10.8, rotation: 0.3 },
     { id: "lantern", x: 9.8, z: -9.8 },
     // East gate and the east side.
-    { id: "lantern", x: 21.6, z: -2.8 },
-    { id: "lantern", x: 21.6, z: 1.8 },
-    { id: "signpost", x: 19.4, z: 2.4, rotation: 2.6, scale: 1.6 },
-    { id: "lantern", x: 15.6, z: 1.6 },
-    { id: "rocks-medium", x: 20.4, z: -8.2, rotation: 0.5, scale: 0.6 },
+    { id: "lantern", x: 24.6, z: -2.8 },
+    { id: "lantern", x: 24.6, z: 1.8 },
+    { id: "signpost", x: 22.4, z: -3.2, rotation: 2.6, scale: 1.6 },
+    { id: "lantern", x: 15.6, z: -2 },
+    { id: "rocks-medium", x: 22.6, z: -8.2, rotation: 0.5, scale: 0.6 },
     { id: "snow-bunker", x: 18.4, z: -6.4, rotation: 1.3 },
-    { id: "sled-long", x: 20.6, z: 2.8, rotation: -0.4 },
-    { id: "box", x: 12.4, z: 1.2, rotation: 0.3 },
-    { id: "barrel", x: 11.6, z: 1.6 },
+    { id: "sled-long", x: 19.8, z: -3.6, rotation: -0.4 },
+    { id: "box", x: 12.4, z: -1.6, rotation: 0.3 },
+    { id: "barrel", x: 10.2, z: -1.6 },
     { id: "snow-pile", x: 6.4, z: 14.8, rotation: 0.7 },
     // Where the first market stood, west of the customers' road.
     { id: "snowman", x: -5.4, z: 11.4, rotation: 0.4 },

@@ -9,8 +9,11 @@ import type { Point } from "@/game/core/math/vec2";
  * middle of the bottom side.
  */
 export const MAP = {
-    /** The fence's south gate, used only by customers. Every gate is this wide. */
-    gate: { x: 0, halfWidth: 1.8 },
+    /**
+     * `x` is the south gate, used only by customers; `northX` the north one, on the way to the
+     * log crib. Every gate is this wide.
+     */
+    gate: { x: 0, northX: -4.875, halfWidth: 1.8 },
     fence: {
         /**
          * The fence line runs this far outside the settlement's outline. Whoever walks beside it
@@ -177,7 +180,7 @@ export const MAP = {
      * west end.
      */
     market: {
-        westX: -8.1,
+        westX: -5.1,
         /** The counters' line (the z of every `BOOTHS` position). */
         counterZ: 10.3,
         bayWidth: 1.7,
