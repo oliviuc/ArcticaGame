@@ -137,7 +137,7 @@ describe("purchases", () => {
     it("offers the next hire on the same plate only once the player steps off", () => {
         const game = gameAfterFirstSale(1000);
         expect(payTowardsPurchase(game, "fisherman_1", 50).ok).toBe(true);
-        expect(payTowardsPurchase(game, "market_2", 400).ok).toBe(true);
+        expect(payTowardsPurchase(game, "market_2", PURCHASES.market_2.cost).ok).toBe(true);
         const plate = PURCHASES.salesperson_1.position;
         placePlayer(game, plate);
         advanceSeconds(game, 6);

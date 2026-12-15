@@ -6,7 +6,7 @@ Balance numbers live in `src/game/content/` (`balance.ts`, `buildings.ts`, `work
 
 ## Level 1: Fishing Business
 
-The player starts with no money, catches fish, sells them and reinvests in employees and a bigger market until the business runs itself. Target: 8–12 minutes for a first-time player (a greedy bot finishes in ~8 minutes; see `level1.playthrough.test.ts`).
+The player starts with no money, catches fish, sells them and reinvests in employees and a bigger market until the business runs itself. A greedy bot finishes level 1 in ~5 minutes and people take a bit longer (see `level1.playthrough.test.ts`).
 
 ### World
 
@@ -27,15 +27,15 @@ The pond is open water sunk below the snow inside a jagged ice shore, with drift
 | Fisherman 1    | $50  | First sale (counted when the customer pays, before collection) |
 | Salesperson 1  | $100 | Fisherman 1                                                    |
 | Fisherman 2    | $150 | Fisherman 1                                                    |
-| Fisherman 3    | $350 | Fisherman 2                                                    |
-| Market level 2 | $400 | Fisherman 1                                                    |
-| Salesperson 2  | $200 | Salesperson 1 and Market level 2                               |
+| Fisherman 3    | $500 | Fisherman 2                                                    |
+| Market level 2 | $200 | Fisherman 1                                                    |
+| Salesperson 2  | $100 | Salesperson 1 and Market level 2                               |
 
-Total $1,250 (250 fish). All three fishermen are hired on one plate, at the hire stop west of the docks (the far end from the market), under a timber stand with a fish sign and a lamp for each fisherman hired. Both salespeople are hired on one plate in front of the hall's west end, in plain view: the second takes it over once the first is hired and the market has its second counter. The market's next level's plate sits on a construction plot east of the hall, where it will grow (bare ground, lumber and a sign); buying it rebuilds the hall bigger. (At level 2 the market also sells logs; see below.)
+Total $1,100 (220 fish). All three fishermen are hired on one plate, at the hire stop west of the docks (the far end from the market), under a timber stand with a fish sign and a lamp for each fisherman hired. Both salespeople are hired on one plate in front of the hall's west end, in plain view: the second takes it over once the first is hired and the market has its second counter. The market's next level's plate sits on a construction plot east of the hall, where it will grow (bare ground, lumber and a sign); buying it rebuilds the hall bigger. (At level 2 the market also sells logs; see below.)
 
 ### House upgrade: the map grows
 
-As soon as the tutorial ends (the first fisherman is hired), a plate beside the hut (house icon, $2,000) upgrades the house to level 2: the hut becomes the 5 x 5 m log cabin (windows, chimney, porch), and the whole map grows.
+As soon as the tutorial ends (the first fisherman is hired), a plate beside the hut (house icon, $500) upgrades the house to level 2: the hut becomes the 5 x 5 m log cabin (windows, chimney, porch), and the whole map grows.
 
 - The fenced settlement gets bigger, to the sides and to the north (about 60 x 38 m instead of 45 x 30), so there is room for more. The south edge and the customers' road stay where they are. The market moves into the south-east corner, counters, cash pile, plates, queues and all (whoever is at it moves with it, and trade carries on), so it has room to grow to its biggest. Customers still come in through the south gate and turn east along their lanes.
 - A village square takes the middle, right in front of the south gate: a round of cobbles with a fire burning in a stone pit, two benches turned to face it, planters of snowy berry bushes round the rim, a notice board and two lamp posts with snowflake banners. Nothing on the square is solid, everyone can walk through it; salespeople walk round the square's north side on their way between the storage and the market, as the paved walk does.
@@ -101,7 +101,7 @@ The market is one building, bought up through four levels. Every level makes it 
 | Level | Comes with  | Price  | Shelf bays | Keeps              | A customer every | New look                                                                                                                                                             |
 | ----- | ----------- | ------ | ---------- | ------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | Map level 1 | free   | 2          | 50 fish, 25 logs   | 1.5 s            | A small timber shop: one counter with a register and bell, a red and white striped canvas, the sign with one star                                                    |
-| 2     | Map level 1 | $400   | 4          | 100 fish, 50 logs  | 1.1 s            | Twice as wide, a second counter, festoon lights under the canvas, a lamp post with a glowing lantern at each end and snowy pine planters                             |
+| 2     | Map level 1 | $200   | 4          | 100 fish, 50 logs  | 1.1 s            | Twice as wide, a second counter, festoon lights under the canvas, a lamp post with a glowing lantern at each end and snowy pine planters                             |
 | 3     | Map level 2 | $800   | 6          | 150 fish, 75 logs  | 0.9 s            | An upstairs with lit, shuttered windows behind a blue striped canvas, bunting along its eave, pennants on its gables, a porch of barrels and crates                  |
 | 4     | Map level 2 | $1,200 | 8          | 200 fish, 100 logs | 0.75 s           | A clock tower with a spinning golden fish weather vane, gold trim everywhere, banners between the windows, a red and gold canvas, an ice sculpture of a leaping fish |
 

@@ -53,7 +53,7 @@ const PURCHASE_DATA = {
     /*
      * Salespeople are hired on one pad, beside the hall's front west corner where the camera
      * always sees it: the second takes it over once the first is hired and the market has its
-     * second counter, for a little more.
+     * second counter, for the same price.
      */
     salesperson_1: {
         cost: 100,
@@ -76,7 +76,7 @@ const PURCHASE_DATA = {
      * fourth once the map has grown.
      */
     market_2: {
-        cost: 400,
+        cost: 200,
         position: { x: -2.4, z: 9.3 },
         atMarket: true,
         radius: 1.4,
@@ -100,7 +100,7 @@ const PURCHASE_DATA = {
         effect: { kind: "upgradeMarket", level: 4 },
     },
     salesperson_2: {
-        cost: 200,
+        cost: 100,
         position: { x: -8.9, z: 11.7 },
         atMarket: true,
         radius: 0.95,
@@ -108,7 +108,7 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "salesperson_2" },
     },
     fisherman_3: {
-        cost: 350,
+        cost: 500,
         position: MAP.fisherStop.pad,
         radius: 1,
         requires: [{ purchase: "fisherman_2" }],
@@ -154,7 +154,7 @@ const PURCHASE_DATA = {
     },
     /** Beside the hut's west wall. Offered as soon as the tutorial ends (first fisherman hired). */
     house_level_2: {
-        cost: 2000,
+        cost: 500,
         position: { x: -2.9, z: -2.5 },
         radius: 1,
         requires: [{ purchase: "fisherman_1" }],

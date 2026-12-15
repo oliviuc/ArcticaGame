@@ -1,3 +1,4 @@
+import { PURCHASES } from "@/game/content/purchases";
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS } from "@/game/content/gatherSpots";
@@ -80,7 +81,9 @@ describe("map level", () => {
         expect(isPurchaseAvailable(game.store.getState(), "house_level_2")).toBe(false);
         game.store.setState({ purchases: { paid: { fisherman_1: 50 } } });
         expect(isPurchaseAvailable(game.store.getState(), "house_level_2")).toBe(true);
-        expect(payTowardsPurchase(game, "house_level_2", 2000)).toEqual({ ok: true });
+        expect(payTowardsPurchase(game, "house_level_2", PURCHASES.house_level_2.cost)).toEqual({
+            ok: true,
+        });
         expect(getMapLevel(game.store.getState())).toBe(2);
     });
 

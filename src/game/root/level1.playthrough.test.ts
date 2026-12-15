@@ -236,9 +236,9 @@ describe("level 1 playthrough", () => {
 
         const report = `completed at ${Math.round(completedAt)}s: ${milestones.join(", ")}`;
         expect(completedAt, report).toBeGreaterThan(0);
-        // A tireless bot finishes in ~8 minutes; people take a bit longer (target 8-12).
-        expect(completedAt, report).toBeGreaterThan(6 * 60);
-        expect(completedAt, report).toBeLessThan(11 * 60);
+        // A tireless bot finishes in ~5 minutes; people take a bit longer.
+        expect(completedAt, report).toBeGreaterThan(4 * 60);
+        expect(completedAt, report).toBeLessThan(8 * 60);
 
         // Every dollar earned is in the wallet, on a pile, or was spent on a purchase.
         const final = game.store.getState();

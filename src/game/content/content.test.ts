@@ -25,7 +25,7 @@ import { RESOURCE_IDS, RESOURCES } from "./resources";
 import { WORKER_IDS, WORKER_TYPES, WORKERS } from "./workers";
 
 describe("level 1 content", () => {
-    it("costs $1,250 in total to complete, i.e. 250 fish", () => {
+    it("costs $1,100 in total to complete, i.e. 220 fish", () => {
         // The house upgrade is not needed to complete it.
         const completesLevel = (id: PurchaseId) => {
             const { effect } = PURCHASES[id];
@@ -37,8 +37,8 @@ describe("level 1 content", () => {
             (sum, id) => sum + PURCHASES[id].cost,
             0,
         );
-        expect(total).toBe(1250);
-        expect(total / RESOURCES.fish.sellPrice).toBe(250);
+        expect(total).toBe(1100);
+        expect(total / RESOURCES.fish.sellPrice).toBe(220);
     });
 
     it("has a purchase for every employee and every market level after the first", () => {

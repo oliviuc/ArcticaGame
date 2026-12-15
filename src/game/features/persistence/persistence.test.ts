@@ -106,7 +106,9 @@ describe("persistence", () => {
         const game = createGame();
         game.store.setState({ purchases: { paid: { fisherman_1: 50 } } });
         earnMoney(game, 2000);
-        expect(payTowardsPurchase(game, "house_level_2", 2000)).toEqual({ ok: true });
+        expect(payTowardsPurchase(game, "house_level_2", PURCHASES.house_level_2.cost)).toEqual({
+            ok: true,
+        });
         const save = createSave(game.store.getState());
         expect(save.terrain).toEqual({ level: 2 });
         expect(roundTrip(save).store.getState().terrain).toEqual({ level: 2 });
