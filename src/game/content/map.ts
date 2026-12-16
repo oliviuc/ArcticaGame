@@ -300,10 +300,7 @@ export const MAP = {
     },
 } as const;
 
-/**
- * Arrival routes for new employees: the waypoints on their way to their workplace from where
- * they appear (fishermen at their hire stop, everyone else at the house door, mapLevels.ts).
- */
+/** Waypoints from the fishermen’s hire stop to each dock. */
 export const ROUTES = {
     /** The far dock is right beside the hire stop. */
     stopToDock3: [],
@@ -312,40 +309,6 @@ export const ROUTES = {
     stopToDock1: [
         { x: -17.6, z: -0.9 },
         { x: -14.6, z: 0.7 },
-    ],
-    /** Out in front of the house; then round the back of the market hall into its lane. */
-    doorToMarket: [{ x: 2.45, z: 1.8 }],
-    /** West in front of the cabin, past the sled, then up into the lumber camp's yard. */
-    doorToCamp: [
-        { x: 2.45, z: -1.6 },
-        { x: -2.2, z: -1.6 },
-        { x: -8.2, z: -3.6 },
-        { x: -12.6, z: -5.2 },
-        { x: -13.6, z: -8.6 },
-        MAP.lumberCamp.exit,
-    ],
-    /** East past the snowman and the barrel, then round behind the grill. */
-    doorToGrill: [
-        { x: 2.45, z: -1.6 },
-        { x: 5.2, z: -1.2 },
-        { x: 5.6, z: -5.4 },
-        { x: 7.4, z: -8.4 },
-        { x: 9.4, z: -13.6 },
-    ],
-    /** West along the path to the cannery's north side, then past its hopper. */
-    doorToCanneryNorth: [
-        { x: 2.45, z: -1.6 },
-        { x: -2.2, z: -1.6 },
-        { x: -7.4, z: -3.4 },
-        { x: -11.6, z: -3.9 },
-        { x: -15.3, z: -3.4 },
-    ],
-    /** West to the fish basket's path, then along the cannery's south side. */
-    doorToCannerySouth: [
-        { x: 2.45, z: -1.6 },
-        { x: -2.2, z: -1.6 },
-        { x: -6.9, z: -3 },
-        { x: -7.4, z: -0.1 },
     ],
 } as const satisfies Record<string, readonly Point[]>;
 

@@ -108,13 +108,13 @@ interface WorkerBase {
      * the supplier slots of the building they supply (MAP.grill / MAP.cannery).
      */
     readonly storageSlot: number;
-    /** Path to the workplace from where they appear when first hired. */
-    readonly arrivalRoute: RouteId;
 }
 
 export interface GathererWorkerDef extends WorkerBase {
     readonly type: "fisherman";
     readonly spot: GatherSpotId;
+    /** Path from the hire stop to this dock. */
+    readonly arrivalRoute: RouteId;
 }
 
 export interface SellerWorkerDef extends WorkerBase {
@@ -172,14 +172,12 @@ export const WORKERS = {
         type: "salesperson",
         booth: "booth_1",
         storageSlot: 0,
-        arrivalRoute: "doorToMarket",
     },
     salesperson_2: {
         level: 1,
         type: "salesperson",
         booth: "booth_2",
         storageSlot: 1,
-        arrivalRoute: "doorToMarket",
     },
     /** Map level 2: three lumberjacks, hired at their camp once the map has grown. */
     lumberjack_1: {
@@ -187,21 +185,18 @@ export const WORKERS = {
         type: "lumberjack",
         restSpot: 0,
         storageSlot: 0,
-        arrivalRoute: "doorToCamp",
     },
     lumberjack_2: {
         level: 2,
         type: "lumberjack",
         restSpot: 1,
         storageSlot: 1,
-        arrivalRoute: "doorToCamp",
     },
     lumberjack_3: {
         level: 2,
         type: "lumberjack",
         restSpot: 2,
         storageSlot: 2,
-        arrivalRoute: "doorToCamp",
     },
     /** Map level 2, once the grill stands: three hunters (one per gate). */
     hunter_1: {
@@ -209,26 +204,23 @@ export const WORKERS = {
         type: "hunter",
         route: "east",
         storageSlot: 0,
-        arrivalRoute: "doorToGrill",
     },
     hunter_2: {
         level: 2,
         type: "hunter",
         route: "north",
         storageSlot: 1,
-        arrivalRoute: "doorToGrill",
     },
     hunter_3: {
         level: 2,
         type: "hunter",
         route: "west",
         storageSlot: 2,
-        arrivalRoute: "doorToGrill",
     },
     /** Once the cannery stands: three miners for the quarry. */
-    miner_1: { level: 2, type: "miner", storageSlot: 0, arrivalRoute: "doorToCanneryNorth" },
-    miner_2: { level: 2, type: "miner", storageSlot: 1, arrivalRoute: "doorToCanneryNorth" },
-    miner_3: { level: 2, type: "miner", storageSlot: 2, arrivalRoute: "doorToCanneryNorth" },
+    miner_1: { level: 2, type: "miner", storageSlot: 0 },
+    miner_2: { level: 2, type: "miner", storageSlot: 1 },
+    miner_3: { level: 2, type: "miner", storageSlot: 2 },
 } as const satisfies Record<string, WorkerDef>;
 
 export type WorkerId = keyof typeof WORKERS;

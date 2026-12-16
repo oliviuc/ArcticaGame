@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
+import { purchasePosition } from "@/game/content/purchases";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { WORKER_TYPES, WORKERS } from "@/game/content/workers";
 import { addResource, getCount } from "@/game/features/inventory";
@@ -19,7 +20,42 @@ import {
     getWorkerEntity,
     getWorkerStatus,
     hireWorker,
+    isHirePadOccupied,
 } from "@/game/features/staff";
+
+describe("worker arrivals", () => {
+    it.each([
+        ["salesperson_1", 1],
+        ["salesperson_2", 2],
+        ["lumberjack_1", 2],
+        ["hunter_1", 2],
+        ["miner_1", 2],
+    ] as const)("%s lands once at their hire pad and then goes to work", (worker, level) => {
+        const game = createGame();
+        if (level === 2) reachLevel2(game);
+        const pad = purchasePosition(level, worker);
+        const events: string[] = [];
+        game.events.on("workerArriving", (event) => {
+            expect(event).toEqual({ worker, ...pad });
+            events.push("arriving");
+        });
+        game.events.on("workerLanded", (event) => {
+            expect(event).toEqual({ worker, ...pad });
+            events.push("landed");
+        });
+        hireWorker(game, worker);
+        expect(events).toEqual(["arriving"]);
+        expect(getWorkerEntity(game, worker)).toMatchObject({ ...pad, phase: "arriving" });
+        expect(isHirePadOccupied(game, pad)).toBe(true);
+        advanceSeconds(game, BALANCE.hiring.landSeconds + 0.1);
+        expect(events).toEqual(["arriving", "landed"]);
+        expect(getWorkerEntity(game, worker)).toMatchObject({ ...pad, phase: "arriving" });
+        advanceSeconds(game, BALANCE.hiring.arrivalSeconds);
+        expect(events).toEqual(["arriving", "landed"]);
+        expect(isHirePadOccupied(game, pad)).toBe(false);
+        expect(getWorkerEntity(game, worker)?.phase).not.toBe("arriving");
+    });
+});
 
 describe("fisherman", () => {
     it("walks out, fishes until full, and delivers to storage", () => {
@@ -88,15 +124,6 @@ describe("fisherman", () => {
             const { position } = GATHER_SPOTS[WORKERS[worker].spot];
             expect(getWorkerEntity(game, worker)).toMatchObject(position);
         }
-    });
-
-    it("salespeople walk out of the door of the house the map has at that level", () => {
-        const game = createGame();
-        hireWorker(game, "salesperson_1");
-        expect(getWorkerEntity(game, "salesperson_1")).toMatchObject(MAP_LEVELS[1].house.door);
-        reachLevel2(game);
-        hireWorker(game, "salesperson_2");
-        expect(getWorkerEntity(game, "salesperson_2")).toMatchObject(MAP_LEVELS[2].house.door);
     });
 
     it("sits on their chair with their fish while storage is full, then resumes", () => {

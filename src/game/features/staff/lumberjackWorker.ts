@@ -64,7 +64,7 @@ interface CampRoutes {
     readonly fromForest: readonly Point[];
     readonly toYard: readonly Point[];
     readonly fromYard: readonly Point[];
-    /** The last waypoints of a newly hired lumberjack, after the way from the house door. */
+    /** Waypoints from the hire pad to the seat. */
     readonly arriving: readonly Point[];
 }
 
@@ -86,12 +86,9 @@ function campRoutes(def: ChopperWorkerDef): CampRoutes {
     return CAMP_ROUTES[def.restSpot] ?? EXIT_ROUTES;
 }
 
-/** The arrival route of a newly hired lumberjack: from the house door to behind their seat. */
-export function lumberjackArrivalRoute(
-    def: ChopperWorkerDef,
-    fromDoor: readonly Point[],
-): readonly Point[] {
-    return [...fromDoor, ...campRoutes(def).arriving];
+/** A new lumberjack goes around the fire to their seat. */
+export function lumberjackArrivalRoute(def: ChopperWorkerDef): readonly Point[] {
+    return campRoutes(def).arriving;
 }
 
 /** Already under somebody else's axes or reserved as another lumberjack's destination. */

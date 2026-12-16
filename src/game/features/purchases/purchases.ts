@@ -27,7 +27,7 @@ import {
     PLAYER_INVENTORY,
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
-import { hireWorker, moveSellersWithMarket } from "@/game/features/staff";
+import { hireWorker, isHirePadOccupied, moveSellersWithMarket } from "@/game/features/staff";
 import { buildProduction } from "@/game/features/production";
 import { buildWoodYard } from "@/game/features/storage";
 import { expandMap, getMapLevel } from "@/game/features/terrain";
@@ -217,7 +217,8 @@ function padUnderPlayer(game: Game, state: GameState): PurchaseId | null {
         const position = purchasePosition(level, purchase);
         if (
             isPlayerWithin(game, position, PURCHASES[purchase].radius) &&
-            isPurchaseAvailable(state, purchase)
+            isPurchaseAvailable(state, purchase) &&
+            (PURCHASES[purchase].effect.kind !== "hire" || !isHirePadOccupied(game, position))
         ) {
             return purchase;
         }

@@ -1,5 +1,5 @@
 import { MAP } from "@/game/content/map";
-import { isFishermanHire } from "@/game/content/purchases";
+import { PURCHASES } from "@/game/content/purchases";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getProductionRuntime } from "@/game/features/production";
@@ -375,8 +375,8 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         game.events.on("purchasePaid", () => player.play("pop")),
         game.events.on("purchaseCompleted", ({ purchase }) => {
             player.play("purchase");
-            // A fisherman's arrival has its own fanfare (`hireCall`, `hireLand`).
-            if (!isFishermanHire(purchase)) player.play("unlock");
+            // Every hire has its own fanfare (`hireCall`, `hireLand`).
+            if (PURCHASES[purchase].effect.kind !== "hire") player.play("unlock");
         }),
         game.events.on("workerArriving", () => player.play("hireCall")),
         game.events.on("workerLanded", () => {

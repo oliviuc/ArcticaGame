@@ -15,7 +15,7 @@ import type { Game } from "@/game/state/game";
 const stops = [
     ["fisherman_1", "boat", "fish"],
     ["house_level_2", "cabin", "log"],
-    ["lumber_yard", "yard", "meat"],
+    ["lumber_yard", "yard", "log"],
     ["grill", "fire", "metal"],
     ["cannery", "factory", "can"],
 ] as const;

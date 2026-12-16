@@ -1,8 +1,11 @@
+import { marketLaneEntrance } from "@/game/content/buildings";
+import { purchasePosition } from "@/game/content/purchases";
+import { pushPlayer } from "@/game/features/player";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { BALANCE } from "@/game/content/balance";
 import { MAP, ROUTES } from "@/game/content/map";
 import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
-import { WORKERS, WORKER_TYPES, type WorkerId } from "@/game/content/workers";
+import { WORKERS, WORKER_TYPES, type WorkerDef, type WorkerId } from "@/game/content/workers";
 import {
     beginStep,
     createRouteWalker,
@@ -23,7 +26,7 @@ import { stepGatherer } from "./gathererWorker";
 import { hunterHome, stepHunter } from "./hunterWorker";
 import { lumberjackArrivalRoute, stepLumberjack } from "./lumberjackWorker";
 import { minerHome, stepMiner } from "./minerWorker";
-import { isSellerOutOfStock, sellerArrivalRoute, sendToBooth, stepSeller } from "./sellerWorker";
+import { isSellerOutOfStock, sendToBooth, stepSeller } from "./sellerWorker";
 import { isWorkerHired } from "./staffState";
 
 export function createStaffWorld(): StaffWorld {
@@ -99,37 +102,75 @@ function createWorkerEntity(worker: WorkerId, walker: RouteWalker): WorkerEntity
     }
 }
 
-/** Where a newly hired worker appears: fishermen at their hire stop, the others at the door. */
-function arrivalPoint(game: Game, worker: WorkerId): Point {
-    if (WORKERS[worker].type === "fisherman") return MAP.fisherStop.pad;
-    return MAP_LEVELS[getMapLevel(game.store.getState())].house.door;
+/** Waypoints from the hire pad to the first workplace. */
+function hireRoute(def: WorkerDef, level: MapLevel, workplace: Point): readonly Point[] {
+    switch (def.type) {
+        case "fisherman":
+            return ROUTES[def.arrivalRoute];
+        case "salesperson":
+            return [marketLaneEntrance(level)];
+        case "lumberjack":
+            return lumberjackArrivalRoute(def);
+        case "hunter":
+            return [{ x: workplace.x, z: MAP.grill.dropPad.z }];
+        case "miner":
+            return [{ x: workplace.x, z: MAP.cannery.dropPad.z }];
+    }
 }
 
-/**
- * Adds the worker's entity. Arriving workers head to their workplace from where they appear (a
- * fisherman first drops in, `BALANCE.hiring`); restored ones (loading a save) start there.
- */
+/** New hires drop onto their pad. Workers recreated from a save start at their workplace. */
 function spawnWorker(game: Game, worker: WorkerId, arriving: boolean): void {
     const def = WORKERS[worker];
-    const workplace = workplaceOf(game, worker);
-    const start = arriving ? arrivalPoint(game, worker) : workplace;
-    const entity = createWorkerEntity(worker, createRouteWalker(start.x, start.z, 0));
-    const fromDoor = ROUTES[def.arrivalRoute];
-    // A lumberjack goes round the camp fire to their seat; a salesperson round the market hall
-    // and in at its lane.
     const level = getMapLevel(game.store.getState());
-    const route =
-        def.type === "lumberjack"
-            ? lumberjackArrivalRoute(def, fromDoor)
-            : def.type === "salesperson"
-              ? sellerArrivalRoute(level, fromDoor)
-              : fromDoor;
-    setRoute(entity, arriving ? route : NO_ROUTE, workplace.x, workplace.z);
+    const workplace = workplaceOf(game, worker);
+    const start = arriving ? purchasePosition(level, worker) : workplace;
+    const entity = createWorkerEntity(worker, createRouteWalker(start.x, start.z, 0));
+    setRoute(
+        entity,
+        arriving ? hireRoute(def, level, workplace) : NO_ROUTE,
+        workplace.x,
+        workplace.z,
+    );
     game.world.staff.workers.push(entity);
     if (def.type === "salesperson") setBoothStaffed(game, def.booth);
-    if (arriving && entity.kind === "gatherer") {
+    if (arriving) {
         entity.phase = "arriving";
         game.events.emit("workerArriving", { worker, x: start.x, z: start.z });
+    }
+}
+
+/** Later hires at the same pad wait until the newcomer sets off. */
+export function isHirePadOccupied(game: Game, position: Point): boolean {
+    return game.world.staff.workers.some(
+        (entity) =>
+            entity.phase === "arriving" && entity.x === position.x && entity.z === position.z,
+    );
+}
+
+function stepArrival(game: Game, entity: WorkerEntity, dt: number): void {
+    const { landSeconds, arrivalSeconds, push } = BALANCE.hiring;
+    const before = entity.timer;
+    entity.timer += dt;
+    if (before < landSeconds && entity.timer >= landSeconds) {
+        game.events.emit("workerLanded", { worker: entity.id, x: entity.x, z: entity.z });
+        pushPlayer(game, entity, push.distance, push.seconds);
+    }
+    if (entity.timer < arrivalSeconds) return;
+    entity.timer = 0;
+    switch (entity.kind) {
+        case "gatherer":
+            entity.phase = "walkingToSpot";
+            break;
+        case "seller":
+            entity.phase = "walkingToBooth";
+            break;
+        case "chopper":
+            entity.phase = "walkingToRest";
+            break;
+        case "hunter":
+        case "miner":
+            entity.phase = "walkingToHopper";
+            break;
     }
 }
 
@@ -164,6 +205,9 @@ export function moveSellersWithMarket(game: Game, from: MapLevel): void {
             entity.prevX += to.x - was.x;
             entity.z += to.z - was.z;
             entity.prevZ += to.z - was.z;
+        } else if (entity.phase === "arriving") {
+            const booth = getBoothPoints(level, def.booth).operator;
+            setRoute(entity, [marketLaneEntrance(level)], booth.x, booth.z);
         } else if (entity.phase === "walkingToBooth") {
             sendToBooth(game, entity, def);
         }
@@ -178,6 +222,10 @@ export function restoreWorkers(game: Game): void {
 export function staffSystem(game: Game, dt: number): void {
     for (const entity of game.world.staff.workers) {
         beginStep(entity);
+        if (entity.phase === "arriving") {
+            stepArrival(game, entity, dt);
+            continue;
+        }
         const def = WORKERS[entity.id];
         if (entity.kind === "gatherer" && def.type === "fisherman")
             stepGatherer(game, entity, def, dt);

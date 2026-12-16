@@ -5,8 +5,8 @@ import type { Game } from "@/game/state/game";
 
 const announcements = {
     cabin: ["areaUnlocked.title", "areaUnlocked.subtitle"],
-    lumber_yard: ["hud.wildTitle", "hud.wildText"],
-    grill: ["hud.oreTitle", "hud.oreText"],
+    lumber_yard: ["hud.yardTitle", "hud.yardText"],
+    grill: ["hud.wildTitle", "hud.wildText"],
     cannery: ["hud.trailsTitle", "hud.trailsText"],
 } as const;
 

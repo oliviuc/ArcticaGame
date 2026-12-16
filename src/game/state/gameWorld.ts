@@ -185,8 +185,6 @@ export interface MarketplaceWorld {
 }
 
 export type GathererPhase =
-    /** Just hired: dropping in at the hire stop (`BALANCE.hiring`). */
-    | "arriving"
     | "walkingToSpot"
     | "gathering"
     | "walkingToStorage"
@@ -232,19 +230,19 @@ interface WorkerEntityBase extends RouteWalker {
 
 export interface GathererEntity extends WorkerEntityBase {
     readonly kind: "gatherer";
-    phase: GathererPhase;
+    phase: GathererPhase | "arriving";
 }
 
 export interface SellerEntity extends WorkerEntityBase {
     readonly kind: "seller";
-    phase: SellerPhase;
+    phase: SellerPhase | "arriving";
     /** The part of the storage they are heading to or loading at. */
     section: StorageSection;
 }
 
 export interface ChopperEntity extends WorkerEntityBase {
     readonly kind: "chopper";
-    phase: ChopperPhase;
+    phase: ChopperPhase | "arriving";
     inForest: boolean;
     /** The tree they are walking to or chopping (a forest index), or -1. */
     tree: number;
@@ -252,7 +250,7 @@ export interface ChopperEntity extends WorkerEntityBase {
 
 export interface HunterEntity extends WorkerEntityBase {
     readonly kind: "hunter";
-    phase: HunterPhase;
+    phase: HunterPhase | "arriving";
     /** The bear they are after (an index at the current map level), or -1. */
     bear: number;
     /** Seconds into their current swing at it. */
@@ -261,7 +259,7 @@ export interface HunterEntity extends WorkerEntityBase {
 
 export interface MinerEntity extends WorkerEntityBase {
     readonly kind: "miner";
-    phase: MinerPhase;
+    phase: MinerPhase | "arriving";
     /** The rock they are walking to or mining (an index at the current map level), or -1. */
     rock: number;
     /** Seconds into their current swing at it. */

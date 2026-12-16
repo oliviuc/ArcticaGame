@@ -10,8 +10,11 @@ import {
     markPlayerWorkingAt,
     PLAYER_INVENTORY,
 } from "@/game/features/player";
-import { hasWoodYard } from "@/game/features/storage";
-import { constrainWildlife, distanceFromSettlement, getMapLevel } from "@/game/features/terrain";
+import {
+    constrainWildlife,
+    distanceFromSettlement,
+    forestWildsUnlocked,
+} from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 import type { HuntingWorld } from "@/game/state/gameWorld";
@@ -65,8 +68,7 @@ export function createHuntingWorld(): HuntingWorld {
 
 /** The current map level's bears, by index (about or not). */
 export function getBears(game: Game): readonly BearDef[] {
-    const state = game.store.getState();
-    return BEARS[hasWoodYard(state) ? getMapLevel(state) : 1];
+    return BEARS[forestWildsUnlocked(game.store.getState()) ? 2 : 1];
 }
 
 /** The bear is in the woods (not knocked out). */

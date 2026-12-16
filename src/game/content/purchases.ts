@@ -4,7 +4,7 @@ import { MAP } from "./map";
 import type { ConstructionId, MarketLevel } from "./buildings";
 import { atMarket, type MapLevel } from "./mapLevels";
 import type { ResourceId } from "./resources";
-import { WORKERS, type WorkerId } from "./workers";
+import type { WorkerId } from "./workers";
 
 /** Named moments in progression that can gate purchases. */
 export type MilestoneId = "first_sale" | "level_1_complete";
@@ -252,12 +252,6 @@ const PAD_POSITIONS: { readonly [L in MapLevel]: Readonly<Record<PurchaseId, Poi
     1: padPositionsAt(1),
     2: padPositionsAt(2),
 };
-
-/** Paid at the fishermen's hire stop: the newcomer drops in there with their own fanfare. */
-export function isFishermanHire(purchase: PurchaseId): boolean {
-    const { effect } = PURCHASES[purchase];
-    return effect.kind === "hire" && WORKERS[effect.worker].type === "fisherman";
-}
 
 /** Centre of a purchase's pad at a map level. */
 export function purchasePosition(level: MapLevel, purchase: PurchaseId): Point {

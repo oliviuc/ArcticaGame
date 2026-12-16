@@ -12,7 +12,6 @@ import {
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import type { Game } from "@/game/state/game";
 import type { GathererEntity } from "@/game/state/gameWorld";
-import { pushPlayer } from "@/game/features/player";
 import { sendToStorage, startAtStorage, startPhase } from "./workerRoutines";
 
 function sendToSpot(entity: GathererEntity, def: GathererWorkerDef): void {
@@ -24,18 +23,6 @@ function sendToSpot(entity: GathererEntity, def: GathererWorkerDef): void {
 function sendToChair(entity: GathererEntity, def: GathererWorkerDef): void {
     startPhase(entity, "walkingToChair");
     walkTo(entity, GATHER_SPOTS[def.spot].chair);
-}
-
-/** Dropping in at the hire stop: the touchdown shoves the player clear, then off to the dock. */
-function stepArrival(game: Game, entity: GathererEntity, dt: number): void {
-    const { landSeconds, arrivalSeconds, push } = BALANCE.hiring;
-    const before = entity.timer;
-    entity.timer += dt;
-    if (before < landSeconds && entity.timer >= landSeconds) {
-        game.events.emit("workerLanded", { worker: entity.id, x: entity.x, z: entity.z });
-        pushPlayer(game, entity, push.distance, push.seconds);
-    }
-    if (entity.timer >= arrivalSeconds) startPhase(entity, "walkingToSpot");
 }
 
 /**
@@ -54,10 +41,6 @@ export function stepGatherer(
     const resource = GATHER_SPOTS[def.spot].resource;
 
     switch (entity.phase) {
-        case "arriving": {
-            stepArrival(game, entity, dt);
-            return;
-        }
         case "walkingToSpot": {
             if (!followRoute(entity, type.walkSpeed, dt)) return;
             startPhase(entity, "gathering");

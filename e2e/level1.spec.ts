@@ -501,11 +501,12 @@ test("the forest opens in stages and the village map pauses a trail", async ({ p
     await deliver("log", 10, -18.2, -9.4);
     expect(await wilds()).toEqual([false, false]);
     await deliver("log", 10, -18.2, -9.4);
-    await expect.poll(wilds).toEqual([true, false]);
+    expect(await wilds()).toEqual([false, false]);
     await deliver("log", 10, 13.6, -9.6);
-    expect(await wilds()).toEqual([true, false]);
+    expect(await wilds()).toEqual([false, false]);
     await deliver("log", 2, 13.6, -9.6);
     await expect.poll(wilds).toEqual([true, true]);
+    await expect(page.getByTestId("area-banner")).toContainText("Wildlife and ore unlocked!");
     await deliver("metal", 10, -11, -4.6);
     await expect(page.locator(".quest")).toContainText("Trail 1");
     await page.setViewportSize({ width: 320, height: 640 });
@@ -520,5 +521,48 @@ test("the forest opens in stages and the village map pauses a trail", async ({ p
     await expect(map).toHaveCount(0);
     await expect.poll(() => simTime(page)).toBeGreaterThan(t);
     expect(await mapLevel(page)).toBe(2);
+    expect(errors).toEqual([]);
+});
+
+test("each worker drops onto the pad where they were hired", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => {
+        const h = window.__arcticGame!;
+        h.reach("cannery");
+        h.grantMoney(3000);
+        h.advance(5);
+    });
+
+    const hires = [
+        ["fisherman_2", -21.8, -0.9],
+        ["salesperson_1", 8.6, 7.7],
+        ["lumberjack_1", -15.9, -5.9],
+        ["hunter_1", 15.2, -7.4],
+        ["miner_1", -8.2, -6.6],
+    ] as const;
+    for (const hire of hires) {
+        const arrival = await page.evaluate(([worker, x, z]) => {
+            const h = window.__arcticGame!;
+            h.placePlayer(x, z);
+            for (let i = 0; i < 85; i++) {
+                h.advance(0.05);
+                const entity = h.game.world.staff.workers.find((person) => person.id === worker);
+                if (entity) return { x: entity.x, z: entity.z, phase: entity.phase };
+            }
+            return null;
+        }, hire);
+        expect(arrival?.phase).toBe("arriving");
+        expect(arrival?.x).toBeCloseTo(hire[1]);
+        expect(arrival?.z).toBeCloseTo(hire[2]);
+        const hasCelebration = () =>
+            page.evaluate(
+                (worker) => !!window.__arcticScene?.scene.getObjectByName(`Hire goods: ${worker}`),
+                hire[0],
+            );
+        await expect.poll(hasCelebration).toBe(true);
+        await page.evaluate(() => window.__arcticGame!.advance(5));
+        await expect.poll(hasCelebration).toBe(false);
+    }
     expect(errors).toEqual([]);
 });

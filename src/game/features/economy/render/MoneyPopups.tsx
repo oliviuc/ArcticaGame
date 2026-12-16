@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { Group } from "three";
 import { boothPosition } from "@/game/content/buildings";
-import { purchasePosition, isFishermanHire } from "@/game/content/purchases";
+import { purchasePosition, PURCHASES } from "@/game/content/purchases";
 import { formatNumber } from "@/game/core/i18n/i18n";
 import type { LabelZRange } from "@/game/core/render/labels/labelRegistry";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
@@ -108,8 +108,8 @@ export function MoneyPopups({ game }: SceneProps) {
             collected = 0;
         });
         const offBuy = game.events.on("purchaseCompleted", ({ purchase }) => {
-            // A new fisherman dropping in there says it better.
-            if (isFishermanHire(purchase)) return;
+            // Hires show the arrival celebration on their pad.
+            if (PURCHASES[purchase].effect.kind === "hire") return;
             const { x, z } = purchasePosition(getMapLevel(game.store.getState()), purchase);
             show(x, z, "done", "✓");
         });

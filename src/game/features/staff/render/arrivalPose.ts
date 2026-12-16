@@ -2,7 +2,7 @@ import { BALANCE } from "@/game/content/balance";
 import type { CharacterPose } from "@/game/core/render/characters/AnimatedCharacter";
 
 /**
- * How a new fisherman drops in at the hire stop, by the seconds since they were hired: out of
+ * How a new worker drops in at the hire pad, by the seconds since they were hired: out of
  * the beam high up, spinning and stretched as they fall, flattened as they hit the snow
  * (`BALANCE.hiring.landSeconds`), then a hop and a cheer towards the camera.
  */

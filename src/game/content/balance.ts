@@ -56,7 +56,7 @@ export const BALANCE = {
         health: { max: 10, regenDelay: 2.5, regenPerSecond: 3, faintSeconds: 1.6 },
     },
     /**
-     * A hired fisherman drops out of the sky at their hire stop: they touch down after
+     * A new worker drops from the sky onto their hire pad: they touch down after
      * `landSeconds` and set off after `arrivalSeconds`. Landing shoves a player standing there
      * out to `push.distance` metres from the spot, over `push.seconds`.
      */
@@ -114,7 +114,7 @@ export const BALANCE = {
         chopReach: 1.1,
     },
     /**
-     * Fighting the polar bears after log storage opens with a big floating club: the
+     * Fighting the polar bears after the grill opens with a big floating club: the
      * player and hunters swing at the nearest bear in reach whenever their bag has room for its
      * meat, each swing a hit of 1. A bear goes for the player once they come near it in the woods
      * and gives up at the fence. It is slower than the player, so walking off

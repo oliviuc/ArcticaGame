@@ -44,7 +44,7 @@ describe("persistence", () => {
     it("derives forest unlocks and the private pier from completed buildings on reload", () => {
         for (const [reach, bears, ore, pier] of [
             [reachLevel2, false, false, false],
-            [reachLumberYard, true, false, false],
+            [reachLumberYard, false, false, false],
             [reachGrill, true, true, false],
             [reachCannery, true, true, true],
         ] as const) {

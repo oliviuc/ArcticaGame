@@ -3,7 +3,7 @@ export {
     boxAround,
     constrainToTerrain,
     constrainWildlife,
-    oreUnlocked,
+    forestWildsUnlocked,
     createTerrainState,
     createTerrainWorld,
     distanceFromPond,

@@ -20,6 +20,7 @@ import {
     placePlayer,
     reachLevel2,
     reachLumberYard,
+    reachGrill,
 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 
@@ -27,9 +28,9 @@ const { bearHealth, hitSeconds, meatPerBear, respawnSeconds, roam, dazeSeconds, 
     BALANCE.hunting;
 const HEALTH = BALANCE.player.health;
 
-function withYard(): Game {
+function withGrill(): Game {
     const game = createGame();
-    reachLumberYard(game);
+    reachGrill(game);
     return game;
 }
 
@@ -42,17 +43,20 @@ function besideBear(game: Game, bear = 0): void {
 const meat = (game: Game) => getCount(game.store.getState(), "player", "meat");
 
 describe("hunting", () => {
-    it("opens the forest to wildlife only after log storage is built", () => {
+    it("opens the forest to wildlife only after the grill is built", () => {
         const game = createGame();
         expect(getBears(game)).toHaveLength(0);
         reachLevel2(game);
         expect(getBears(game)).toHaveLength(0);
-        expect(getBears(withYard())).toEqual(BEARS[2]);
+        const yard = createGame();
+        reachLumberYard(yard);
+        expect(getBears(yard)).toHaveLength(0);
+        expect(getBears(withGrill())).toEqual(BEARS[2]);
         expect(BEARS[2].length).toBeGreaterThanOrEqual(8);
     });
 
     it("moves through the woods on all three sides without entering the village", () => {
-        const game = withYard();
+        const game = withGrill();
         placePlayer(game, AWAY);
         advanceSeconds(game, 0.1);
         const starts = getBears(game).map((_, i) => getBearPosition(game, i, { x: 0, z: 0 }));
@@ -93,7 +97,7 @@ describe("hunting", () => {
     });
 
     it("clubs the bear beside the player: its health in hits knocks it out for its meat", () => {
-        const game = withYard();
+        const game = withGrill();
         const hitEvents: number[] = [];
         const knockouts: number[] = [];
         game.events.on("bearHit", (e) => hitEvents.push(e.bear));
@@ -112,7 +116,7 @@ describe("hunting", () => {
     });
 
     it("stops a hit bear in its tracks for a moment", () => {
-        const game = withYard();
+        const game = withGrill();
         const before = { x: 0, z: 0 };
         let hit = false;
         game.events.on("bearHit", () => {
@@ -133,7 +137,7 @@ describe("hunting", () => {
     });
 
     it("brings a knocked-out bear back to its trail after a while", () => {
-        const game = withYard();
+        const game = withGrill();
         const returned: number[] = [];
         game.events.on("bearReturned", (e) => returned.push(e.bear));
         for (let i = 0; i < 100 && isBearAbout(game, 0); i++) {
@@ -150,7 +154,7 @@ describe("hunting", () => {
     });
 
     it("doesn't swing with a bag full of meat, and says so once", () => {
-        const game = withYard();
+        const game = withGrill();
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         let full = 0;
         let hit = 0;
@@ -167,7 +171,7 @@ describe("hunting", () => {
     });
 
     it("goes for a player who comes near in the woods, and bites them till they faint", () => {
-        const game = withYard();
+        const game = withGrill();
         // A full bag: the club stays down, so nothing stops the bites.
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         const bites: number[] = [];
@@ -192,7 +196,7 @@ describe("hunting", () => {
     });
 
     it("wakes a fainted player at home with full health, keeping what they carry", () => {
-        const game = withYard();
+        const game = withGrill();
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         const woke: unknown[] = [];
         game.events.on("playerRespawned", (e) => woke.push(e));
@@ -215,7 +219,7 @@ describe("hunting", () => {
     });
 
     it("heals the player a while after the last bite", () => {
-        const game = withYard();
+        const game = withGrill();
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         let bitten = false;
         game.events.on("bearBit", () => {
@@ -234,7 +238,7 @@ describe("hunting", () => {
     });
 
     it("gives up the chase at the village and stays outside the fence", () => {
-        const game = withYard();
+        const game = withGrill();
 
         for (let i = 0; i < 10; i++) {
             besideBear(game);

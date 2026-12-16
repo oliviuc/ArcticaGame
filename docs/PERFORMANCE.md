@@ -196,3 +196,7 @@ The six checks: level 1 start 61 draw calls, 196k triangles; level 1 busy market
 ### 2026-12-16 · Dock arrival, winter scenery and full-screen camera
 
 The six checks passed in Chromium at 390 × 844 with the unchanged budgets. The opening view now includes the pond and all three fishing docks. Its cost rose from 61 to 106 calls and 196k to 255k triangles. The first map's busy market used 125 calls and 333k triangles. On the expanded map the lumber camp used 185 calls and 443k triangles, the busy market 135 calls and 446k triangles, and the forest 113 calls and 283k triangles. The two busy scenes leave little room under the 450k triangle budget. Script time at 4× slowdown peaked at 2.8 ms. Walking produced 385 frames, zero late, with 0.04% speed jitter.
+
+### Grill unlock and worker arrivals (2026-12-16)
+
+All six checks passed. The lumber camp went from 184 draw calls and 435k triangles to 177 calls and 417k triangles. The camera no longer draws bears before the grill is built. Worker arrival effects exist only while their animation plays and reuse the goods models already in the game.

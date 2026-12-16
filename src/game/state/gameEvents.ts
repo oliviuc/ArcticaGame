@@ -53,7 +53,7 @@ export interface GameEvents {
     purchasePaid: { purchase: PurchaseId; amount: number };
     purchaseCompleted: { purchase: PurchaseId };
     levelCompleted: { level: number };
-    /** A hired fisherman starts dropping in at (`x`, `z`), their hire stop. Feedback only. */
+    /** A new worker starts dropping in at (`x`, `z`), their hire pad. Feedback only. */
     workerArriving: { worker: WorkerId; x: number; z: number };
     /** They touched down there. Feedback only. */
     workerLanded: { worker: WorkerId; x: number; z: number };

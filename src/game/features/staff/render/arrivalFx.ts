@@ -12,7 +12,12 @@ import {
     RingGeometry,
     type BufferGeometry,
     type Camera,
+    type Material,
 } from "three";
+import { WORKERS, type WorkerTypeId, type WorkerId } from "@/game/content/workers";
+import { getCashBundle } from "@/game/core/render/models/cashVisuals";
+import { getLogMesh } from "@/game/core/render/models/logModel";
+import { getMeatMesh, getIngotMesh } from "@/game/core/render/models/goodsModels";
 import { BALANCE } from "@/game/content/balance";
 import type { Point } from "@/game/core/math/vec2";
 import { hashNoise } from "@/game/core/random/hashNoise";
@@ -28,14 +33,24 @@ import { createGlint } from "@/game/core/render/models/glint";
 import { DROP } from "./arrivalPose";
 
 /**
- * Everything around a new fisherman's drop (`arrivalPose.ts`): a golden ring closing on the
+ * Everything around a new worker's drop (`arrivalPose.ts`): a golden ring closing on the
  * spot and a beam from the sky; on the touchdown a flash, two shockwaves, snow, confetti and a
- * fountain of fish; then a trail of sparkles as they walk off. Every piece's place is worked
+ * fountain of goods; then a trail of sparkles as they walk off. Every piece's place is worked
  * out from the seconds since the hire, so it plays the same however the frames fall.
  */
 const GOLD = "#ffb81f";
-const BEAM = { height: 9, color: "#ffd24a", opacity: 0.7 } as const;
-const FISH = { count: 10, scale: 0.75, gravity: 20, from: 0.6, rest: 0.12 } as const;
+const BEAM = { height: 9, opacity: 0.7 } as const;
+const HIRE_EFFECTS = {
+    fisherman: { model: getFishMesh, color: "#ffd24a" },
+    salesperson: { model: getCashBundle, color: "#a4f568" },
+    lumberjack: { model: getLogMesh, color: "#ffba60" },
+    hunter: { model: getMeatMesh, color: "#ff8c73" },
+    miner: { model: getIngotMesh, color: "#72efff" },
+} satisfies Record<
+    WorkerTypeId,
+    { model: () => { geometry: BufferGeometry; material: Material }; color: string }
+>;
+const FOUNTAIN = { count: 10, scale: 0.75, gravity: 20, from: 0.6, rest: 0.12 } as const;
 /** Glints climbing the beam, bursting out at the touchdown and trailing the walker. */
 const RISING = { count: 18, life: 0.4, spread: 0.45, size: 0.3 } as const;
 const BURST = { count: 30, life: 0.85, size: 0.55 } as const;
@@ -52,7 +67,7 @@ export const ARRIVAL_FX_SECONDS = Math.max(
 export interface ArrivalFx {
     readonly group: Group;
     /**
-     * Places every piece `t` seconds after the hire. `walker` is the fisherman once they have
+     * Places every piece `t` seconds after the hire. `walker` is the worker once they have
      * set off (they leave sparkles behind), else null.
      */
     update(t: number, camera: Camera, walker: Point | null): void;
@@ -81,12 +96,12 @@ function setGround(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, size: number, 
 }
 
 /** The light from the sky: an open tube, solid at the snow and gone at the top. */
-function createBeam() {
+function createBeam(tint: string) {
     const geometry = new CylinderGeometry(0.95, 0.65, BEAM.height, 24, 8, true);
     geometry.translate(0, BEAM.height / 2, 0);
     const position = geometry.getAttribute("position");
     const colors = new Float32Array(position.count * 4);
-    const color = new Color(BEAM.color);
+    const color = new Color(tint);
     for (let i = 0; i < position.count; i++) {
         const fade = (1 - position.getY(i) / BEAM.height) ** 1.4;
         colors.set([color.r, color.g, color.b, fade], i * 4);
@@ -106,26 +121,26 @@ function createBeam() {
     return mesh;
 }
 
-/** The fish thrown up at the touchdown, `since` seconds after it: up, out, a flop, gone. */
-function placeFish(mesh: InstancedMesh, since: number, pose: Object3D): void {
+/** Goods thrown up on touchdown tumble, bounce and settle into the snow. */
+function placeGoods(mesh: InstancedMesh, since: number, pose: Object3D): void {
     let shown = 0;
-    for (let i = 0; i < FISH.count; i++) {
+    for (let i = 0; i < FOUNTAIN.count; i++) {
         const age = since - i * 0.02;
         if (age < 0) continue;
-        const angle = ((i + hashNoise(i, 12.9898, 4.1) * 0.6) / FISH.count) * Math.PI * 2;
+        const angle = ((i + hashNoise(i, 12.9898, 4.1) * 0.6) / FOUNTAIN.count) * Math.PI * 2;
         const up = 6 + hashNoise(i, 78.233, 1.3) * 3;
         const out = 1.5 + hashNoise(i, 39.425, 7.7) * 1.3;
-        const rise = Math.sqrt(up * up + 2 * FISH.gravity * (FISH.from - FISH.rest));
-        const flight = (up + rise) / FISH.gravity;
+        const rise = Math.sqrt(up * up + 2 * FOUNTAIN.gravity * (FOUNTAIN.from - FOUNTAIN.rest));
+        const flight = (up + rise) / FOUNTAIN.gravity;
         const landed = age - flight;
-        const size = FISH.scale * Math.min(1, age / 0.08) * clamp(1 - (landed - 0.4) / 0.2);
+        const size = FOUNTAIN.scale * Math.min(1, age / 0.08) * clamp(1 - (landed - 0.4) / 0.2);
         if (size <= 0) continue;
         const along = Math.min(age / flight, 1) * out;
         const height =
             landed < 0
-                ? FISH.from + up * age - (FISH.gravity * age * age) / 2
+                ? FOUNTAIN.from + up * age - (FOUNTAIN.gravity * age * age) / 2
                 : // Flopping on the snow.
-                  FISH.rest +
+                  FOUNTAIN.rest +
                   0.25 * Math.abs(Math.sin(landed * 14)) * Math.max(0, 1 - landed * 2.5);
         pose.position.set(Math.cos(angle) * along, height, Math.sin(angle) * along);
         const tumble = landed < 0 ? (flight - age) * (9 + i) : 0;
@@ -137,7 +152,8 @@ function placeFish(mesh: InstancedMesh, since: number, pose: Object3D): void {
     showInstances(mesh, shown);
 }
 
-export function createArrivalFx(x: number, z: number): ArrivalFx {
+export function createArrivalFx(worker: WorkerId, x: number, z: number): ArrivalFx {
+    const { model, color } = HIRE_EFFECTS[WORKERS[worker].type];
     const land = BALANCE.hiring.landSeconds;
     const telegraph = groundShape(new RingGeometry(0.8, 1, 64), GOLD, 0.09);
     const spot = groundShape(new CircleGeometry(1, 40), "#ffe27a", 0.07);
@@ -145,7 +161,7 @@ export function createArrivalFx(x: number, z: number): ArrivalFx {
     const flash = groundShape(new CircleGeometry(1, 40), "#fff6cf", 0.1);
     const wave = groundShape(new RingGeometry(0.82, 1, 64), GOLD, 0.11);
     const echo = groundShape(new RingGeometry(0.9, 1, 64), "#ffffff", 0.12);
-    const beam = createBeam();
+    const beam = createBeam(color);
     const glintGeometry = createGlint();
     const glints = new InstancedMesh(
         glintGeometry,
@@ -153,9 +169,9 @@ export function createArrivalFx(x: number, z: number): ArrivalFx {
         RISING.count + BURST.count + TRAIL.count,
     );
     glints.name = "Hire glints";
-    const model = getFishMesh();
-    const fish = new InstancedMesh(model.geometry, instancedMaterial(model.material), FISH.count);
-    fish.name = "Hire fish";
+    const { geometry, material } = model();
+    const goods = new InstancedMesh(geometry, instancedMaterial(material), FOUNTAIN.count);
+    goods.name = `Hire goods: ${worker}`;
     const bursts = createBurstEffects([
         {
             time: land,
@@ -169,12 +185,12 @@ export function createArrivalFx(x: number, z: number): ArrivalFx {
             power: 0.7,
         },
     ]);
-    for (const mesh of [glints, fish]) mesh.frustumCulled = false;
+    for (const mesh of [glints, goods]) mesh.frustumCulled = false;
 
     const group = new Group();
     group.position.set(x, 0, z);
     const ground = [telegraph, spot, shadow, flash, wave, echo];
-    group.add(...ground, beam, glints, fish, bursts.confettiMesh, bursts.puffMesh);
+    group.add(...ground, beam, glints, goods, bursts.confettiMesh, bursts.puffMesh);
 
     /** Sparkles left behind the walker: where (local x, z) and when each was dropped. */
     const trail = new Float32Array(TRAIL.count * 3).fill(-1e3);
@@ -245,7 +261,7 @@ export function createArrivalFx(x: number, z: number): ArrivalFx {
         }
         showInstances(glints, shown);
 
-        placeFish(fish, since, pose);
+        placeGoods(goods, since, pose);
         placeBurstEffects(bursts, t);
     };
 
@@ -257,8 +273,8 @@ export function createArrivalFx(x: number, z: number): ArrivalFx {
         glintGeometry.dispose();
         glints.material.dispose();
         glints.dispose();
-        // The fish's geometry and material are the game's shared ones.
-        fish.dispose();
+        // The goods use the game's shared geometry and materials.
+        goods.dispose();
         disposeBurstEffects(bursts);
     };
 

@@ -210,8 +210,8 @@ function keepInsideWorld(mover: { x: number; z: number }, radius: number, level:
     mover.z = Math.min(Math.max(mover.z, world.minZ + radius), world.maxZ - radius);
 }
 
-/** The grill opens its meat basket on completion, including on rehydration. */
-export function oreUnlocked(state: GameState): boolean {
+/** Finishing the grill reveals both bears and ore. Its open basket also records this on reload. */
+export function forestWildsUnlocked(state: GameState): boolean {
     return getMapLevel(state) === 2 && acceptsResource(state, hopperInventoryId("grill"), "meat");
 }
 
@@ -223,7 +223,7 @@ export function constrainWildlife(
 ): void {
     const { settlement, trees, rocks } = MAP_SHAPES[2];
     pushOutOfTrees(point, radius, trees, game.world.terrain.forest.felled);
-    if (oreUnlocked(game.store.getState())) pushOutOfCircles(point, radius, rocks);
+    if (forestWildsUnlocked(game.store.getState())) pushOutOfCircles(point, radius, rocks);
     pushCircleOut(settlement, point, 2 * FENCE_OFFSET + radius);
     keepInsideWorld(point, radius, 2);
 }
@@ -239,7 +239,7 @@ export function constrainToTerrain(game: Game, mover: Mover, radius: number): vo
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
     pushOutOfTrees(mover, radius, trees, game.world.terrain.forest.felled);
-    if (oreUnlocked(game.store.getState())) pushOutOfCircles(mover, radius, rocks);
+    if (forestWildsUnlocked(game.store.getState())) pushOutOfCircles(mover, radius, rocks);
     keepOffFence(mover, radius, level);
     keepInsideWorld(mover, radius, level);
 }

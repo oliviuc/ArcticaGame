@@ -95,14 +95,6 @@ function switchRoutes(level: MapLevel): Readonly<Record<StorageSection, SectionR
 }
 const BETWEEN_SECTIONS = { 1: switchRoutes(1), 2: switchRoutes(2) } as const;
 
-/**
- * A new salesperson's way from the house door: `fromDoor` (out in front of the house), then
- * round the back of the market hall and in at its lane.
- */
-export function sellerArrivalRoute(level: MapLevel, fromDoor: readonly Point[]): Point[] {
-    return [...fromDoor, marketBackCorner(level), marketLaneEntrance(level)];
-}
-
 /** Phases out on a run to the storage and back, when the counter is left to the others. */
 const AWAY_PHASES: readonly SellerPhase[] = [
     "walkingToStorage",
@@ -201,7 +193,8 @@ function colleagues(game: Game, self: SellerEntity): { away: boolean; selling: b
     const { workers } = game.world.staff;
     for (let i = 0; i < workers.length; i++) {
         const other: WorkerEntity | undefined = workers[i];
-        if (!other || other === self || other.kind !== "seller") continue;
+        if (!other || other === self || other.kind !== "seller" || other.phase === "arriving")
+            continue;
         if (AWAY_PHASES.includes(other.phase)) away = true;
         else selling = true;
     }
