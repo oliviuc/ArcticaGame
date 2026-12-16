@@ -17,6 +17,10 @@ import {
 import type { Point } from "@/game/core/math/vec2";
 import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
 import { interpolateMover, type GroundPose } from "@/game/core/render/motion/interpolate";
+import { marketLaneEntrance } from "@/game/content/buildings";
+import { getBoothPoints } from "@/game/features/marketplace";
+import { getMapLevel } from "@/game/features/terrain";
+import { getPlayerFishingSpot } from "@/game/features/gathering";
 import { getTutorialTarget } from "@/game/features/tutorial";
 import { isMapTransitionPlaying } from "@/game/features/terrain";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
@@ -28,7 +32,8 @@ const COLORS = { gold: "#f5a000", shine: "#fff0a0", glow: "#ff8a00", edge: "#c06
 /** How strongly the trail shows where something (a counter, a wall) stands in front of it. */
 const GHOST_OPACITY = 0.45;
 /** Hide the guide once the player is this close to the target. */
-const ARRIVED_DISTANCE = 1.4;
+const ARRIVED_DISTANCE = 0.85;
+const ENTRANCES = { 1: marketLaneEntrance(1), 2: marketLaneEntrance(2) };
 
 /**
  * The trail of chevrons on the snow from the player towards the target, flowing forward with a
@@ -37,8 +42,8 @@ const ARRIVED_DISTANCE = 1.4;
  */
 const TRAIL = {
     count: 7,
-    start: 1,
-    spacing: 1,
+    start: 1.15,
+    spacing: 0.92,
     maxLength: 7,
     /** Stops this far before the target, where the bouncing arrow takes over. */
     stopShort: 1.2,
@@ -46,7 +51,7 @@ const TRAIL = {
     speed: 2.2,
     /** Each chevron grows in over this distance at the start and shrinks away at the end. */
     fade: 0.8,
-    size: 1,
+    size: 0.77,
     /** The shine: how tightly it is packed along the trail, how fast it runs, how much it lifts and swells a chevron. */
     shine: { density: 1.6, speed: 7, hop: 0.1, swell: 0.22 },
 } as const;
@@ -56,7 +61,7 @@ const MARKER = {
     height: 2.4,
     bounce: 0.55,
     bounceSpeed: 3.2,
-    turnSpeed: 1.6,
+    turnSpeed: 2.4,
     squash: 0.2,
     rings: 2,
     ringRadius: [0.5, 1.8] as const,
@@ -129,7 +134,7 @@ function placeMarker(
     // Squashed flat for a moment each time it lands, stretched a little as it springs up.
     const squash = MARKER.squash * Math.exp(-bounce * 10);
     marker.position.set(target.x, MARKER.height + bounce * MARKER.bounce, target.z);
-    marker.rotation.y = time * MARKER.turnSpeed;
+    marker.rotation.y = Math.sin(time * MARKER.turnSpeed) * 0.55;
     marker.scale.set(1 + squash, 1 - squash, 1 + squash);
     const [from, to] = MARKER.ringRadius;
     rings.forEach((ring, k) => {
@@ -248,8 +253,8 @@ function updateGuide(guide: Guide, target: Point | null, px: number, pz: number,
 }
 
 /**
- * The tutorial's only guidance, no words: a trail of chunky chevrons flowing from the player's
- * feet towards where to go next, with a shine running along it, and a bouncing, spinning arrow
+ * The tutorial's trail of chunky chevrons flowing from the player's
+ * feet towards where to go next, with a shine running along it, and a bouncing, rocking arrow
  * over the spot with rings pulsing out under it. Gone once the tutorial is done, and while the
  * map grows.
  */
@@ -260,9 +265,19 @@ export function GuideArrow({ game, clock }: SceneProps) {
 
     useFrame(({ clock: time }) => {
         // Nothing to point at while the map grows: what it points at is still springing up.
-        const target = isMapTransitionPlaying(game, clock.alpha) ? null : getTutorialTarget(game);
+        const target =
+            getPlayerFishingSpot(game) || isMapTransitionPlaying(game, clock.alpha)
+                ? null
+                : getTutorialTarget(game);
         const { x, z } = interpolateMover(game.world.player, clock.alpha, player);
-        updateGuide(guide, target, x, z, time.elapsedTime);
+        const level = getMapLevel(game.store.getState());
+        const entry = ENTRANCES[level];
+        // Guide players around the solid back wall, into the open end of the counter.
+        const entering =
+            target === getBoothPoints(level, "booth_1").operator &&
+            x < entry.x + 0.3 &&
+            Math.abs(z - entry.z) > 0.4;
+        updateGuide(guide, entering ? entry : target, x, z, time.elapsedTime);
     });
 
     return (

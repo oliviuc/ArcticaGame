@@ -1,4 +1,5 @@
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
+import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import type { Point } from "@/game/core/math/vec2";
 import { isWithin } from "@/game/core/math/vec2";
@@ -9,12 +10,15 @@ import type { PlayerActivity, PlayerWorld } from "@/game/state/gameWorld";
 
 export const PLAYER_INVENTORY = "player" as const;
 
-export function createPlayerWorld(): PlayerWorld {
-    const { x, z } = MAP.playerSpawn;
+export function createPlayerWorld(atDocks = true): PlayerWorld {
+    const { x, z } = atDocks ? MAP.arrival : MAP.playerSpawn;
+    const dock = GATHER_SPOTS.dock_1.position;
     return {
-        ...createMover(x, z, Math.PI),
+        ...createMover(x, z, atDocks ? Math.atan2(dock.x - x, dock.z - z) : Math.PI),
         intentX: 0,
         intentZ: 0,
+        dashAt: Number.NEGATIVE_INFINITY,
+        dashHeading: 0,
         activity: "idle",
         pushX: 0,
         pushZ: 0,
@@ -58,6 +62,7 @@ export function damagePlayer(game: Game, amount: number, from: Point): void {
         fromZ: from.z,
     });
     if (player.health > 0) return;
+    player.dashAt = Number.NEGATIVE_INFINITY;
     player.faintedUntil = game.world.time + HEALTH.faintSeconds;
     player.pushLeft = 0;
     game.events.emit("playerFainted", { x: player.x, z: player.z });
@@ -122,6 +127,20 @@ function stepPush(player: PlayerWorld, dt: number): boolean {
     return true;
 }
 
+/** Start a short glide in the input direction, or straight ahead from a standstill. */
+export function dash(game: Game): boolean {
+    const p = game.world.player;
+    if (isPlayerFainted(game) || game.world.time - p.dashAt < BALANCE.player.dash.cooldown)
+        return false;
+    p.dashAt = game.world.time;
+    p.dashHeading =
+        Math.hypot(p.intentX, p.intentZ) >= BALANCE.player.moveDeadzone
+            ? Math.atan2(p.intentX, p.intentZ)
+            : p.heading;
+    game.events.emit("playerDashed", { heading: p.dashHeading });
+    return true;
+}
+
 /** First system each step: moves the player and resets their activity. */
 export function playerMovementSystem(game: Game, dt: number): void {
     const player = game.world.player;
@@ -131,6 +150,20 @@ export function playerMovementSystem(game: Game, dt: number): void {
         return;
     }
     const pushed = stepPush(player, dt);
+    const { speed, seconds } = BALANCE.player.dash;
+    if (game.world.time - player.dashAt <= seconds + 1e-8) {
+        player.activity = "walking";
+        player.heading = player.dashHeading;
+        // Keep every collision check as close together as on a normal walk.
+        const steps = Math.ceil(speed / BALANCE.player.walkSpeed);
+        const distance = (speed * dt) / steps;
+        for (let i = 0; i < steps; i++) {
+            player.x += Math.sin(player.heading) * distance;
+            player.z += Math.cos(player.heading) * distance;
+            constrainToTerrain(game, player, BALANCE.player.radius);
+        }
+        return;
+    }
     const { intentX, intentZ } = player;
     const magnitude = Math.hypot(intentX, intentZ);
     if (magnitude < BALANCE.player.moveDeadzone) {

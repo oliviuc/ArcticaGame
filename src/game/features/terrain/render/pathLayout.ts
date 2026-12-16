@@ -182,6 +182,17 @@ function marketWalk(level: MapLevel): PathDef[] {
             { points: [...pads, ...hall], width: WIDTH },
             {
                 points: [
+                    { x: door.x, z: door.z + 1.3 },
+                    { x: -1.8, z: 0.1 },
+                    { x: -5.6, z: -1.1 },
+                    MAP.arrival,
+                    { x: -12.9, z: 1.1 },
+                    { x: -14, z: 3.5 },
+                ],
+                width: WIDTH,
+            },
+            {
+                points: [
                     { x: door.x, z: door.z + 0.4 },
                     { x: door.x - 0.2, z: 1.8 },
                     { x: 0.4, z: back.z - 0.9 },

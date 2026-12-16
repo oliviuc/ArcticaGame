@@ -1,6 +1,7 @@
 export {
     createPlayerWorld,
     damagePlayer,
+    dash,
     facePlayerTowards,
     getPlayerActivity,
     getPlayerHealth,

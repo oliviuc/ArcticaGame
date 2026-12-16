@@ -121,15 +121,15 @@ export function createSnowTextures(): SurfaceTextures {
             const t = smoothstep(0.28, 0.72, height[p] ?? 0);
             const glint = hash(x, y, 3) > 0.9965 ? 1 : 0;
             const i = p * 4;
-            image.data[i] = 210 + 42 * t + glint * 6;
-            image.data[i + 1] = 225 + 28 * t + glint * 4;
-            image.data[i + 2] = 241 + 14 * t;
+            image.data[i] = 173 + 72 * t + glint * 6;
+            image.data[i + 1] = 216 + 35 * t + glint * 4;
+            image.data[i + 2] = 252 + 3 * t;
             image.data[i + 3] = 255;
         }
     }
     return {
         map: makeTexture(image, SNOW_TILE, SRGBColorSpace),
-        normalMap: normalMapFrom(height, 22, SNOW_TILE),
+        normalMap: normalMapFrom(height, 13, SNOW_TILE),
     };
 }
 

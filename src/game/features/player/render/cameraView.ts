@@ -1,12 +1,15 @@
 /** The follow camera's fixed framing, and what of the world it shows. No Three.js: plain maths. */
 
-/** Fixed viewing angle: about 55 degrees down, looking north (-z). */
-export const CAMERA_PITCH = (55 * Math.PI) / 180;
+/** Fixed viewing angle: about 50 degrees down, looking north (-z). */
+export const CAMERA_PITCH = (50 * Math.PI) / 180;
 /** Vertical field of view, in degrees; the game root creates the camera with it. */
 export const CAMERA_FOV = 35;
 /** Ground width kept visible around the player, so portrait phones see enough. */
 const VISIBLE_WIDTH = 18;
 const MIN_DISTANCE = 20;
+// Ease out to show both shore and village in landscape. On ultra-wide displays
+// cap the width instead so the view stays inside the surrounding cliffs.
+const LANDSCAPE_WIDTH = 35;
 const MAX_DISTANCE = 70;
 
 const HALF_FOV_TAN = Math.tan((CAMERA_FOV * Math.PI) / 360);
@@ -35,7 +38,10 @@ export function distanceToFitDepth(depth: number): number {
 
 /** How far the camera stays from the point it follows. */
 export function followDistance(aspect: number): number {
-    return Math.min(Math.max(distanceToFit(aspect, VISIBLE_WIDTH), MIN_DISTANCE), MAX_DISTANCE);
+    const width =
+        VISIBLE_WIDTH +
+        Math.min(1, Math.max(0, (aspect - 0.85) / 1.03)) * (LANDSCAPE_WIDTH - VISIBLE_WIDTH);
+    return Math.min(Math.max(distanceToFit(aspect, width), MIN_DISTANCE), MAX_DISTANCE);
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import { useDrag } from "@use-gesture/react";
+import { useTranslation } from "@/game/core/i18n/i18n";
 import { useRef } from "react";
 import type { Game } from "@/game/state/game";
 import { setMoveIntent } from "@/game/features/player";
@@ -13,6 +14,7 @@ const RADIUS = 52;
  * screen down is world +z (the camera looks north). Writes the DOM directly while dragging.
  */
 export function Joystick({ game }: { game: Game }) {
+    const { t } = useTranslation();
     const zone = useRef<HTMLDivElement>(null);
     const base = useRef<HTMLDivElement>(null);
     const knob = useRef<HTMLDivElement>(null);
@@ -48,6 +50,18 @@ export function Joystick({ game }: { game: Game }) {
     return (
         <div ref={zone} className="joystick-zone" {...bind()}>
             <div ref={base} className="joystick">
+                <div className="joystick__marks" aria-hidden>
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                </div>
+                <div className="joystick__hint" aria-hidden>
+                    <span>{t("hud.drag")}</span>
+                    <span>
+                        <kbd>WASD</kbd> {t("hud.move")}
+                    </span>
+                </div>
                 <div ref={knob} className="joystick__knob" />
             </div>
         </div>

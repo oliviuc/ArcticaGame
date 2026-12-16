@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame } from "@react-three/fiber";
+import { createPortal, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
     AnimationClip,
@@ -50,6 +50,8 @@ interface AnimatedCharacterProps {
     pose: (out: CharacterPose) => void;
     /** Attached to the character (fish stack on the back, labels...). */
     children?: ReactNode;
+    /** Optional accessory follows the animated head joint. */
+    headwear?: ReactNode;
     /** Real shadow-map shadows (2 extra draw calls). Crowds use a blob shadow instead. */
     castShadow?: boolean;
 }
@@ -82,6 +84,7 @@ export function AnimatedCharacter({
     model,
     pose,
     children,
+    headwear,
     castShadow = true,
 }: AnimatedCharacterProps) {
     const gltf = useCharacterGltf(model);
@@ -90,6 +93,10 @@ export function AnimatedCharacter({
         setCastShadow(copy, castShadow);
         return copy;
     }, [gltf.scene, castShadow]);
+    const head = useMemo(
+        () => (headwear ? scene.getObjectByName("head") : undefined),
+        [scene, headwear],
+    );
     const group = useRef<Group>(null);
     const mixer = useMemo(() => new AnimationMixer(scene), [scene]);
     useEffect(
@@ -163,6 +170,7 @@ export function AnimatedCharacter({
     return (
         <group ref={bind}>
             <primitive object={scene} />
+            {head && createPortal(headwear, head)}
             {children}
         </group>
     );

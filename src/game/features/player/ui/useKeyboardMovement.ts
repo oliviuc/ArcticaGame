@@ -17,8 +17,9 @@ const KEY_DIRECTIONS: Readonly<Record<string, readonly [number, number]>> = {
 };
 
 /** WASD / arrow keys for desktop, sharing the joystick's move command. */
-export function useKeyboardMovement(game: Game): void {
+export function useKeyboardMovement(game: Game, paused: boolean): void {
     useEffect(() => {
+        if (paused) return;
         const held = new Set<string>();
         const apply = () => {
             let x = 0;
@@ -50,9 +51,10 @@ export function useKeyboardMovement(game: Game): void {
         window.addEventListener("keyup", up);
         window.addEventListener("blur", release);
         return () => {
+            release();
             window.removeEventListener("keydown", down);
             window.removeEventListener("keyup", up);
             window.removeEventListener("blur", release);
         };
-    }, [game]);
+    }, [game, paused]);
 }

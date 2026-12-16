@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { InstancedMesh, Matrix4, Vector3 } from "three";
 import {
-    LEAP_SECONDS,
+    leapSeconds,
     MADE_SECONDS,
     SALE_FLIGHT,
     saleFlightSeconds,
@@ -205,12 +205,18 @@ function ResourceFlights({
             for (let i = 0; i < amount; i++) {
                 const flight = launchFlight(
                     flights,
-                    (resource === "fish" ? LEAP_SECONDS : seconds) + i * extraSeconds,
+                    resource === "fish" ? leapSeconds(i) : seconds + i * extraSeconds,
                     (resource === "fish" ? 3.15 : arc) + i * extraArc,
                     delay,
                 );
                 if (!flight) return;
-                aimAtInventory(flight, holder);
+                aimAtInventory(
+                    flight,
+                    holder,
+                    resource === "fish"
+                        ? getCount(game.store.getState(), holder, resource) - amount + i + 1
+                        : undefined,
+                );
                 flight.data.leap = resource === "fish";
                 place(flight.from);
             }

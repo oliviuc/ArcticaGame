@@ -8,6 +8,7 @@ import { advanceSeconds, fishIn, placePlayer } from "@/game/root/simulate";
 import {
     findFreeGatherSpot,
     getPlayerFishingSpot,
+    reel,
     isGatherSpotFree,
 } from "@/game/features/gathering";
 
@@ -66,5 +67,49 @@ describe("player fishing", () => {
         expect(findFreeGatherSpot(game.store.getState())).toBe("dock_2");
         for (const worker of ["fisherman_1", "fisherman_2"] as const) hireWorker(game, worker);
         expect(findFreeGatherSpot(game.store.getState())).toBeNull();
+    });
+});
+
+describe("active fishing", () => {
+    it("pays doubles then triples, with the flights capped to remaining bag space", () => {
+        const game = createGame();
+        const catches: number[] = [];
+        game.events.on("resourceGathered", (event) => catches.push(event.amount));
+        placePlayer(game, GATHER_SPOTS.dock_1.position);
+        for (let pull = 0; pull < 5; pull++) {
+            advanceSeconds(game, 1);
+            reel(game);
+        }
+        expect(catches).toEqual([2, 2, 3, 3]);
+        expect(fishIn(game, "player")).toBe(BALANCE.player.carryPerGood);
+        expect(getPlayerFishingSpot(game)).toBeNull();
+    });
+    it("allows only one try per cast and keeps the automatic catch after a miss", () => {
+        const game = createGame();
+        placePlayer(game, GATHER_SPOTS.dock_1.position);
+        advanceSeconds(game, 0.3);
+        reel(game);
+        advanceSeconds(game, 0.7);
+        reel(game);
+        expect(fishIn(game, "player")).toBe(0);
+        advanceSeconds(game, 0.5);
+        expect(fishIn(game, "player")).toBe(1);
+        for (let pull = 0; pull < 4; pull++) {
+            advanceSeconds(game, 1);
+            reel(game);
+        }
+        expect(fishIn(game, "player")).toBe(10);
+    });
+    it("resets the streak if you leave, even before the next fish bites", () => {
+        const game = createGame();
+        placePlayer(game, GATHER_SPOTS.dock_1.position);
+        advanceSeconds(game, 1);
+        reel(game);
+        expect(game.world.gathering.perfectStreak).toBe(1);
+        setMoveIntent(game, 1, 0);
+        advanceSeconds(game, 0.1);
+        expect(game.world.gathering.perfectStreak).toBe(0);
+        reel(game);
+        expect(fishIn(game, "player")).toBe(2);
     });
 });

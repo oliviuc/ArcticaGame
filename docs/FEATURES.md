@@ -66,6 +66,7 @@ Depends on: core, content
 
 Responsibility: the player character's movement, activity (`idle | walking | fishing | chopping | working | hunting | mining | fainted`) and health.
 
+- `dash(game) → boolean` starts a dash toward the input or current heading if ready. It emits `playerDashed { heading }`. `BALANCE.player.dash` controls distance, duration and recovery. The movement system checks terrain throughout the dash. `createPlayerWorld(atDocks)` starts the first quest at `MAP.arrival` and later saves at home.
 - Commands: `setMoveIntent(game, x, z)` (unit circle, from joystick or keys), `pushPlayer(game, from, distance, seconds)` (a shove away from a point over a few steps, for an impact such as a fisherman landing; they can still steer, stay inside the terrain, and turn to what pushed them unless walking)
 - Events: `playerStepped { foot }` (every `BALANCE.strideLength` metres really walked, alternating feet; drives the footstep sound). Employees and customers emit `personStepped { foot }` the same way (from `staffSystem` and `customersSystem`, using `takeStride` in `core/movement/mover.ts`)
 - Queries: `getPlayerActivity(game)`, `isPlayerWalking(game)`, `isPlayerWithin(game, point, radius)`, `PLAYER_INVENTORY`
@@ -84,6 +85,7 @@ At level 2, beyond the palisade (`isInForest`), the player and each lumberjack c
 
 Any logs that do not fit land in the snow (`game.world.gathering.droppedLogs`, session only). Before cutting, the player collects the oldest logs within 1.45 m that fit in the bag. Each expires after 30 seconds of simulation time, before pickup on the expiry step.
 
+- `reel(game)` attempts one timed pull per cast. `BALANCE.player.reel` defines the window and streak payouts. `reelResult { streak, caught }` carries zeros on a miss. Success uses the existing `resourceGathered` event and bag limits. Cast progress, streaks and dash recovery live in the unsaved world. `Hud` samples them through `HudFrame.update(alpha)` after simulation.
 - Commands: `stepGathering(game, spot, inventory, progress, dt, interval, amount)` (`amount` per catch, fewer if only fewer fit; used by the player and fishermen), `stepAxe(game, inventory, from, dt)` (one step of chopping the nearest tree in reach; returns it, or -1)
 - Queries: `getSpotOwner(spot)` (the fisherman it belongs to), `isGatherSpotFree(state, spot)`, `findFreeGatherSpot(state)` (first free spot in `GATHER_SPOT_IDS` order, nearest the market first, or null once all are taken), `getPlayerFishingSpot(game)`, `getPlayerCatchProgress(game)`, `isPlayerBlockedFull(game)` (fishing blocked by a full bag), `isInForest(game, from)` (outside the level 2 fence), `getPlayerChoppingTree(game)` (the tree being chopped, -1 when none), `getTreeChops(game)` + `isTreeChopActive(game, chop)` (every tree being chopped right now, by the player or a lumberjack: tree, inventory, 0..1 progress and per-step rate in reused slots)
 - Systems: `playerGatheringSystem`, `playerChoppingSystem`
@@ -175,7 +177,7 @@ Responsibility: in-world guidance: catch fish → sell → collect the cash → 
 
 - Queries: `getTutorialTarget(game)` (where the guide points; null while done or finished)
 - System: `tutorialSystem`
-- Render: `GuideArrow`, the only guidance (no text): a trail of chunky golden chevrons (one instanced mesh, shadow-casting) flowing on the snow from the player towards the target, with a shine running along it (at most ~7 m, stopping short of it), and a spinning arrow bouncing over the target (squashing as it lands) with two rings pulsing out under it. It stays readable on built-up ground: the trail lies above deck height and draws after buildings, parts hidden behind a counter or wall show through faintly (a second pass over the same instances), and the rings ignore depth. Shapes in `guideShapes.ts`
+- Render: `Quest` shows the current objective. While fishing it gives way to the timing meter. `GuideArrow` draws a trail of chunky golden chevrons (one instanced mesh, shadow-casting) flowing on the snow from the player towards the target, with a shine running along it (at most ~7 m, stopping short of it), and a rocking arrow bouncing over the target (squashing as it lands) with two rings pulsing out under it. It stays readable on built-up ground: the trail lies above deck height and draws after buildings, parts hidden behind a counter or wall show through faintly (a second pass over the same instances), and the rings ignore depth. Shapes in `guideShapes.ts`
 
 Depends on: economy, gathering, inventory, marketplace, player, purchases, staff, storage, terrain
 

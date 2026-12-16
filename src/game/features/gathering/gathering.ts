@@ -27,6 +27,8 @@ export function createGatheringWorld(): GatheringWorld {
         droppedLogs: [],
         playerSpot: null,
         playerProgress: 0,
+        reelAttempted: false,
+        perfectStreak: 0,
         playerBlockedFull: false,
         inForest: false,
         choppingTree: -1,
@@ -108,21 +110,46 @@ function spotUnderPlayer(game: Game): GatherSpotId | null {
     return null;
 }
 
+/** One try per cast. A mistimed pull leaves the normal automatic catch intact. */
+export function reel(game: Game): void {
+    const spot = getPlayerFishingSpot(game);
+    const state = game.world.gathering;
+    if (!spot || state.reelAttempted) return;
+    const progress = getPlayerCatchProgress(game);
+    const rule = BALANCE.player.reel;
+    if (progress < rule.start || progress >= rule.end) {
+        state.reelAttempted = true;
+        state.perfectStreak = 0;
+        game.events.emit("reelResult", { streak: 0, caught: 0 });
+        return;
+    }
+    const streak = state.perfectStreak + 1;
+    const size = streak >= rule.streakForTriple ? rule.triple : rule.double;
+    const caught = Math.min(size, getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "fish"));
+    if (caught <= 0 || !addResource(game, PLAYER_INVENTORY, "fish", caught).ok) return;
+    state.playerProgress = 0;
+    state.perfectStreak = streak;
+    game.events.emit("resourceGathered", {
+        spot,
+        inventory: PLAYER_INVENTORY,
+        resource: "fish",
+        amount: caught,
+    });
+    game.events.emit("reelResult", { streak, caught });
+}
+
 /** The player fishes automatically while standing still at any free spot. */
 export function playerGatheringSystem(game: Game, dt: number): void {
     const state = game.world.gathering;
     const spot = spotUnderPlayer(game);
-    if (spot !== state.playerSpot) {
+    if (spot !== state.playerSpot || isPlayerWalking(game)) {
+        state.reelAttempted = false;
+        state.perfectStreak = 0;
         state.playerSpot = spot;
         state.playerProgress = 0;
         state.playerBlockedFull = false;
     }
-    if (!spot) return;
-    if (isPlayerWalking(game)) {
-        // Fishing needs the player to stand still; moving restarts the catch.
-        state.playerProgress = 0;
-        return;
-    }
+    if (!spot || isPlayerWalking(game)) return;
     const result = stepGathering(
         game,
         spot,
@@ -133,6 +160,10 @@ export function playerGatheringSystem(game: Game, dt: number): void {
         BALANCE.player.catchAmount,
     );
     state.playerProgress = result.progress;
+    if (result.gathered || result.full) {
+        state.reelAttempted = false;
+        state.perfectStreak = 0;
+    }
     if (result.full) {
         if (!state.playerBlockedFull) {
             state.playerBlockedFull = true;

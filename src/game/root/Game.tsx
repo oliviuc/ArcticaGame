@@ -22,7 +22,7 @@ import {
     writeMutedSetting,
 } from "@/game/root/storage/deviceSettings";
 import { connectGameSounds, type GameSounds, type UiFeedbackId } from "./gameSounds";
-import { Hud } from "./Hud";
+import { Hud, type HudFrame } from "./Hud";
 import { LoadingOverlay, LoadingScreen } from "./LoadingOverlay";
 import { clearSave, loadSave, writeSave } from "@/game/root/storage/saveStorage";
 
@@ -59,6 +59,7 @@ export function Game() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [restarting, setRestarting] = useState(false);
     const [contextLost, setContextLost] = useState(false);
+    const hud = useRef<HudFrame>(null);
     const sounds = useRef<GameSounds | null>(null);
 
     // Pause (stop rendering, which stops the simulation) and save when the page is hidden.
@@ -114,11 +115,16 @@ export function Game() {
         <>
             <GameCanvas
                 runtime={runtime}
+                hud={hud}
                 paused={hidden || menuOpen || restarting}
                 onContextLost={setContextLost}
             />
             <LabelLayer />
-            <Hud game={runtime.game} />
+            <Hud
+                ref={hud}
+                game={runtime.game}
+                paused={hidden || menuOpen || restarting || contextLost}
+            />
             <GameMenu
                 open={menuOpen}
                 onOpenChange={setMenuOpen}

@@ -7,6 +7,10 @@
 - Scale: 1 unit = 1 m, Y-up, origin at the bottom centre. Pack scales and per-model overrides are set once in `scripts/build-assets.mjs` (mini characters ×2.6 ≈ 1.8 m tall; Holiday Kit ×2.5, so a wall tile is 2.5 m; Survival Kit ×2.7; Mini Market ×2.7).
 - Originals with their licence files are in `assets-src/kenney/` (a few spare pieces from the same packs are kept there unbuilt); `npm run assets` rebuilds the shipped GLBs.
 
+## In-game graphics
+
+The star, fish and lightning glyphs in `HudIcons.tsx` are inline SVG. The winter hat, snow trail, falling snow and strings of lights use procedural Three.js geometry. They use the existing Kenney character rig and scenery. The dash, reel and collection cues reuse the audio credited below.
+
 ## Models
 
 | File                                                                                                                                                        | Source pack                                                       | Author | Licence |

@@ -1,30 +1,159 @@
 "use client";
 
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
+import { useTranslation } from "@/game/core/i18n/i18n";
 import { MoneyCounter } from "@/game/features/economy/ui/MoneyCounter";
+import { getPlayerFishingSpot, getPlayerCatchProgress, reel } from "@/game/features/gathering";
+import { dash } from "@/game/features/player";
 import { CarriedResources } from "@/game/features/player/ui/CarriedResources";
 import { Joystick } from "@/game/features/player/ui/Joystick";
 import { useKeyboardMovement } from "@/game/features/player/ui/useKeyboardMovement";
 import { LevelCompleteToast } from "@/game/features/progression/ui/LevelCompleteToast";
 import { AreaUnlockedBanner } from "@/game/features/terrain/ui/AreaUnlockedBanner";
 import type { Game } from "@/game/state/game";
+import { Bolt, Fish } from "./HudIcons";
+import { LevelMeter, Quest } from "./Quest";
 
-/**
- * Minimal DOM HUD over the canvas. The joystick zone sits under the HUD chips. The menu button
- * in the top-right corner belongs to `GameMenu`, which layers above the HUD.
- */
-export function Hud({ game }: { game: Game }) {
-    useKeyboardMovement(game);
+export interface HudFrame {
+    update(alpha: number): void;
+}
+
+function act(game: Game) {
+    if (getPlayerFishingSpot(game)) reel(game);
+    else dash(game);
+}
+
+const { start, end } = BALANCE.player.reel;
+
+export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; paused: boolean }) {
+    useKeyboardMovement(game, paused);
+    const { t } = useTranslation();
+    const [fishing, setFishing] = useState(false);
+    const meter = useRef<HTMLDivElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
+    const result = useRef<HTMLDivElement>(null);
+    const [pull, setPull] = useState({ streak: 0, caught: 0 });
+
+    useEffect(
+        () =>
+            game.events.on("reelResult", (data) => {
+                setPull(data);
+                result.current?.animate(
+                    [
+                        { opacity: 0, transform: "translate(-50%,8px) scale(.6)" },
+                        {
+                            opacity: 1,
+                            transform: "translate(-50%,-16px) scale(1.12)",
+                            offset: 0.22,
+                        },
+                        { opacity: 1, transform: "translate(-50%,-27px) scale(1)", offset: 0.66 },
+                        { opacity: 0, transform: "translate(-50%,-50px)" },
+                    ],
+                    { duration: 860, easing: "ease-out" },
+                );
+            }),
+        [game],
+    );
+
+    useEffect(() => {
+        if (paused) return;
+        const press = (event: KeyboardEvent) => {
+            if (event.code !== "Space" || event.altKey || event.ctrlKey || event.metaKey) return;
+            // Space always goes to the action once play resumes. Enter still activates
+            // the focused menu button after a keyboard user dismisses the dialog.
+            event.preventDefault();
+            if (!event.repeat) act(game);
+        };
+        window.addEventListener("keydown", press);
+        return () => window.removeEventListener("keydown", press);
+    }, [game, paused]);
+
+    // Share the scene clock, including pauses. Only a change of action re-renders the HUD.
+    useImperativeHandle(
+        ref,
+        () => ({
+            update(alpha) {
+                const active = !!getPlayerFishingSpot(game);
+                if (active !== fishing) setFishing(active);
+                const el = button.current;
+                if (!el) return;
+                const substep = alpha * STEP_SECONDS;
+                if (active) {
+                    const progress = getPlayerCatchProgress(game);
+                    const attempted = game.world.gathering.reelAttempted;
+                    meter.current?.style.setProperty(
+                        "--catch",
+                        100 * (progress + substep / BALANCE.player.fishingInterval) + "%",
+                    );
+                    meter.current?.classList.toggle("missed", attempted);
+                    el.classList.toggle("ready", !attempted && progress >= start && progress < end);
+                } else if (fishing) el.classList.remove("ready");
+                const age = game.world.time + substep - game.world.player.dashAt;
+                const cooling = !active && age < BALANCE.player.dash.cooldown;
+                if (cooling)
+                    el.style.setProperty(
+                        "--charge",
+                        (age / BALANCE.player.dash.cooldown) * 360 + "deg",
+                    );
+                if (cooling || el.classList.contains("cooling"))
+                    el.classList.toggle("cooling", cooling);
+            },
+        }),
+        [fishing, game],
+    );
+
     return (
         <>
             <Joystick game={game} />
             <div className="hud">
                 <div className="hud__row">
                     <div className="hud__stack">
-                        <MoneyCounter game={game} />
+                        <LevelMeter game={game} />
                         <CarriedResources game={game} />
                     </div>
+                    <MoneyCounter game={game} />
                 </div>
+                {!fishing && <Quest game={game} />}
             </div>
+            <div className="catch-feedback" ref={result}>
+                {pull.caught ? (
+                    <>
+                        {t("hud.perfect")} +{pull.caught}{" "}
+                        {pull.streak > 1 && <small>×{pull.streak}</small>}
+                    </>
+                ) : (
+                    t("hud.miss")
+                )}
+            </div>
+            {fishing && (
+                <div ref={meter} className="reel-meter">
+                    <span>{t("hud.timing")}</span>
+                    <span>{t("hud.wait")}</span>
+                    <div className="reel-track">
+                        <i style={{ left: start * 100 + "%", width: (end - start) * 100 + "%" }} />
+                    </div>
+                </div>
+            )}
+            <button
+                ref={button}
+                type="button"
+                className="action"
+                disabled={paused}
+                onPointerDown={(event) => {
+                    if (event.button === 0 && !paused) act(game);
+                }}
+                onClick={(event) => {
+                    // Keyboard and assistive activation have no preceding pointer press.
+                    if (event.detail === 0) act(game);
+                }}
+                aria-label={t(fishing ? "hud.reel" : "hud.dash")}
+                aria-keyshortcuts="Space"
+            >
+                {fishing ? <Fish /> : <Bolt />}
+                <strong>{t(fishing ? "hud.reel" : "hud.dash")}</strong>
+                <kbd>{t("hud.space")}</kbd>
+            </button>
             <LevelCompleteToast game={game} />
             <AreaUnlockedBanner game={game} />
         </>

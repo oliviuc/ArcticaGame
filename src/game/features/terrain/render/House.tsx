@@ -34,13 +34,13 @@ interface HouseDesign {
 }
 
 /**
- * Level 1: a plain 2 x 1 tile hut. No windows, no chimney, an old plank doorstep. Its front is
+ * Level 1: a plain 2 x 1 tile hut. One window, no chimney, an old plank doorstep. Its front is
  * where the cabin's will be, so the door never moves.
  */
 const HUT: HouseDesign = {
     walls: [
         ["cabin-doorway", 0.5, 0, 0],
-        ["cabin-wall", -0.5, 0, 0],
+        ["cabin-window-a", -0.5, 0, 0],
         ["cabin-wall", -0.5, 0, Math.PI],
         ["cabin-wall", 0.5, 0, Math.PI],
         ["cabin-wall", -0.5, 0, -Math.PI / 2],

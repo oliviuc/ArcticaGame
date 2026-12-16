@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 :root {
-    --game-max-width: 600px;
     --bg: #000;
     --shell-bg: #06121f;
 }
@@ -22,11 +21,10 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-/* The game column: full height, capped at 600px, centered on desktop. */
+/* The camera adapts to the entire playable viewport. */
 .game-shell {
     position: relative;
     width: 100%;
-    max-width: var(--game-max-width);
     height: 100dvh;
     margin-inline: auto;
     overflow: hidden;
@@ -53,7 +51,12 @@ body {
     /* Overshooting ease for things that pop in. */
     --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     /* Top edge of the HUD and the menu button, below the notch. */
-    --hud-top: calc(env(safe-area-inset-top) + 10px);
+    --edge: clamp(14px, 2.4vw, 32px);
+    --hud-top: calc(env(safe-area-inset-top) + var(--edge));
+    --deep: #102a50;
+    --bevel: inset 0 2px 0 #ffffff26, 0 3px 0 #10284e, 0 6px 14px #10355844;
+    --panel: linear-gradient(#254e78, #132e56);
+    --controls-bottom: calc(env(safe-area-inset-bottom) + clamp(75px, 13vh, 115px));
 }
 
 /* ---------- Game: canvas and overlays ---------- */
@@ -143,7 +146,8 @@ body {
     position: absolute;
     inset: 0 0 auto 0;
     z-index: 60;
-    padding: var(--hud-top) 12px 0;
+    padding: var(--hud-top) calc(var(--edge) + env(safe-area-inset-right)) 0
+        calc(var(--edge) + env(safe-area-inset-left));
     pointer-events: none;
     display: grid;
     gap: 8px;
@@ -152,15 +156,16 @@ body {
 
 .hud__row {
     width: 100%;
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    display: flex;
+    justify-content: space-between;
+    padding-right: 66px;
     align-items: start;
     gap: 8px;
 }
 
 .hud__stack {
     display: grid;
-    gap: 6px;
+    gap: 14px;
     justify-items: start;
 }
 
@@ -187,8 +192,12 @@ body {
 }
 
 .hud-money {
-    height: 40px;
-    font-size: 21px;
+    height: 46px;
+    min-width: 100px;
+    margin-top: 2px;
+    padding-inline: 4px 19px;
+    gap: 12px;
+    font-size: 23px;
     transform-origin: left center;
 }
 
@@ -206,9 +215,10 @@ body {
 }
 
 .hud-money__icon {
-    width: 36px;
-    height: 25px;
-    margin-left: 2px;
+    width: 46px;
+    height: 36px;
+    margin-left: -8px;
+    transform: rotate(-12deg);
     filter: drop-shadow(0 1px 0 rgb(16 50 74 / 0.2));
 }
 
@@ -301,7 +311,7 @@ body {
 .menu-toggle {
     position: absolute;
     top: var(--hud-top);
-    right: 12px;
+    right: calc(var(--edge) + env(safe-area-inset-right));
     display: grid;
     place-items: center;
     color: var(--ink);
@@ -352,10 +362,13 @@ body {
 .game-menu__panel {
     position: absolute;
     top: calc(var(--hud-top) + 60px);
-    right: 12px;
+    right: calc(var(--edge) + env(safe-area-inset-right));
     display: grid;
     gap: 10px;
-    width: min(320px, calc(100% - 24px));
+    width: min(
+        320px,
+        calc(100% - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
     max-height: calc(100% - var(--hud-top) - 72px - env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -778,15 +791,19 @@ body {
 
 .joystick {
     position: absolute;
-    left: 50%;
-    top: calc(100% - 120px - env(safe-area-inset-bottom));
+    left: calc(env(safe-area-inset-left) + clamp(76px, 9vw, 132px));
+    top: calc(100% - var(--controls-bottom));
     width: 112px;
     height: 112px;
     margin: -56px 0 0 -56px;
     border-radius: 50%;
-    background: rgb(255 255 255 / 0.18);
-    border: 3px solid rgb(255 255 255 / 0.55);
-    opacity: 0.55;
+    background: radial-gradient(#24436870, #224e7d80);
+    border: 3px solid #ffffffc9;
+    box-shadow:
+        inset 0 4px 10px #142e5366,
+        0 3px 0 #1e416073,
+        0 4px 16px #11386a36;
+    opacity: 0.9;
     pointer-events: none;
 }
 
@@ -802,8 +819,11 @@ body {
     height: 50px;
     margin: -25px 0 0 -25px;
     border-radius: 50%;
-    background: rgb(255 255 255 / 0.92);
-    box-shadow: 0 3px 8px rgb(16 50 74 / 0.3);
+    background: linear-gradient(white, #c4ecff);
+    border: 3px solid white;
+    box-shadow:
+        0 4px 0 #7dacca,
+        0 6px 9px #17447e88;
 }
 
 /* ---------- Level complete ---------- */
@@ -1066,6 +1086,8 @@ body {
 }
 
 .full-tag {
+    /* Clear the player's hat and the tall stack of fish. */
+    translate: clamp(-101px, -8vw, -58px) -4px;
     background: var(--bad);
     color: #fff;
     font-size: 14px;
@@ -1117,4 +1139,442 @@ body {
     -webkit-text-stroke: 3px #673215;
     paint-order: stroke fill;
     filter: drop-shadow(0 1px 1px #fff);
+}
+
+/* Ice rim and blue enamel on the main game controls. */
+.game-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 47%, transparent 45%, #2263b316 76%, #03307659 110%);
+    pointer-events: none;
+}
+.hud-money,
+.level-meter,
+.quest,
+.reel-meter {
+    background: var(--panel);
+    border: 2px solid #e2f7ff;
+    box-shadow: var(--bevel);
+    color: white;
+    text-shadow: 0 2px 0 #0a2249;
+    font-weight: 900;
+}
+.level-meter {
+    font-size: 19px;
+    line-height: 1;
+    padding: 8px 16px 9px 51px;
+    margin-left: 12px;
+    border-radius: 17px;
+    position: relative;
+}
+.level-star {
+    width: 65px;
+    position: absolute;
+    left: -20px;
+    top: -9px;
+    filter: drop-shadow(0 3px 1px #11284842);
+}
+.level-track {
+    margin-top: 6px;
+    width: 104px;
+    height: 11px;
+    background: #081e40;
+    border-radius: 20px;
+    border: 2px solid #0c2343;
+    box-shadow: 0 1px 0 #ffffff55;
+}
+.level-track div {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(#97fffd, #04c9ff 60%, #00a7fd);
+    transition: width 0.45s var(--spring);
+}
+.hud-carry {
+    border: 2px solid #204576;
+}
+.menu-toggle,
+.action {
+    border: 3px solid white;
+    background: linear-gradient(#6ceaff, #10b5ff 45%, #0086ef 46%, #0877e3);
+    color: white;
+    box-shadow:
+        inset 0 2px 0 #beffff,
+        inset 0 -3px 0 #075aba,
+        0 0 0 2px #184773,
+        0 5px 0 #184773,
+        0 9px 14px #0a315044;
+}
+.menu-toggle {
+    border-radius: 15px;
+}
+.menu-toggle__bars {
+    filter: drop-shadow(0 2px 0 #1060a0);
+}
+.quest {
+    position: absolute;
+    top: var(--hud-top);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 46px);
+    display: flex;
+    align-items: center;
+    border-radius: 24px;
+    padding: 9px 26px 11px 66px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-size: 19px;
+    animation: quest-in 0.32s var(--spring);
+}
+.quest-caption {
+    color: #ffda44;
+    font-size: 12px;
+    font-weight: 950;
+    text-transform: uppercase;
+    letter-spacing: 0.11em;
+    margin-bottom: 2px;
+}
+.quest-medal {
+    position: absolute;
+    width: 66px;
+    height: 66px;
+    left: -9px;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at 40% 30%, #50ebff, #0774d1 70%);
+    border: 3px solid #fffac9;
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 2px #16335e,
+        inset 0 0 0 3px #ffb216,
+        0 4px 0 #142e58;
+}
+.quest-medal .cash-icon {
+    width: 46px;
+    height: 36px;
+}
+.quest-medal .level-star {
+    width: 48px;
+    position: static;
+}
+.quest-fish {
+    width: 65px;
+    filter: drop-shadow(0 3px 0 #18396166);
+    transform: rotate(-16deg);
+}
+@keyframes quest-in {
+    from {
+        translate: 0 -16px;
+        scale: 0.9;
+        opacity: 0;
+    }
+}
+
+.joystick__marks i {
+    position: absolute;
+    left: calc(50% - 7px);
+    top: 6px;
+    width: 14px;
+    height: 10px;
+    background: white;
+    clip-path: polygon(0 100%, 50% 10%, 100% 100%);
+    transform-origin: 7px 47px;
+}
+.joystick__marks i:nth-child(2) {
+    transform: rotate(90deg);
+}
+.joystick__marks i:nth-child(3) {
+    transform: rotate(180deg);
+}
+.joystick__marks i:nth-child(4) {
+    transform: rotate(270deg);
+}
+.joystick__hint,
+.action kbd {
+    position: absolute;
+    top: calc(100% + 13px);
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--deep);
+    text-align: center;
+    font-weight: 900;
+    font-size: 14px;
+    line-height: 1.2;
+    text-shadow:
+        0 1px 2px white,
+        0 0 5px white;
+    white-space: nowrap;
+}
+.joystick.is-active .joystick__hint,
+.joystick__hint span:first-child {
+    display: none;
+}
+.joystick kbd,
+.action kbd {
+    font:
+        900 12px/1 system-ui,
+        sans-serif;
+    color: white;
+    background: #203e65;
+    border: 2px solid #fff;
+    border-radius: 7px;
+    box-shadow: 0 2px 0 #102f54;
+    padding: 3px 8px;
+    text-shadow: none;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.action {
+    --size: 94px;
+    position: absolute;
+    z-index: 65;
+    bottom: calc(var(--controls-bottom) - var(--size) / 2);
+    right: calc(env(safe-area-inset-right) + clamp(76px, 9vw, 132px) - var(--size) / 2);
+    height: var(--size);
+    width: var(--size);
+    border-radius: 50%;
+    font-weight: 950;
+    cursor: pointer;
+    transition: transform 0.14s var(--spring);
+}
+.action:active {
+    transform: translateY(3px) scale(0.9);
+}
+.action svg {
+    width: 69%;
+    position: absolute;
+    left: 15%;
+    top: 0;
+    filter: drop-shadow(0 3px 1px #0b478966);
+}
+.action strong {
+    position: absolute;
+    left: 50%;
+    bottom: 9%;
+    transform: translateX(-50%) rotate(-5deg);
+    font-size: calc(var(--size) * 0.215);
+    line-height: 1.1;
+    font-weight: 1000;
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: -0.035em;
+    -webkit-text-stroke: 4px #153865;
+    paint-order: stroke fill;
+    text-shadow: 0 3px #153865;
+}
+.action.cooling::after {
+    position: absolute;
+    content: "";
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(transparent var(--charge), #0d3157b8 0);
+}
+.action.ready {
+    background: linear-gradient(#bfff59, #11c66a);
+    transform: scale(1.1);
+    box-shadow:
+        0 0 0 3px #157953,
+        0 0 24px #70ff23;
+}
+.reel-meter,
+.catch-feedback {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 62;
+    text-align: center;
+    pointer-events: none;
+}
+.reel-meter {
+    bottom: calc(var(--controls-bottom) - 28px);
+    padding: 9px 20px 16px;
+    border-radius: 22px;
+    width: min(310px, 75vw);
+    font-size: 17px;
+}
+.reel-track {
+    height: 17px;
+    border-radius: 99px;
+    background: #081c39;
+    margin-top: 10px;
+    position: relative;
+    box-shadow: 0 1px #ffffff66;
+}
+.reel-track i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: linear-gradient(#cbff4d, #03da77);
+    border-radius: 6px;
+}
+.reel-track::after {
+    content: "";
+    position: absolute;
+    left: var(--catch);
+    top: -5px;
+    bottom: -5px;
+    width: 6px;
+    border-radius: 6px;
+    transform: translateX(-50%);
+    background: white;
+    box-shadow: 0 1px 4px #091d40;
+}
+.reel-meter:not(.missed) span:nth-child(2),
+.reel-meter.missed span:first-child {
+    display: none;
+}
+.missed .reel-track i {
+    opacity: 0.25;
+}
+.catch-feedback {
+    opacity: 0;
+    top: 29%;
+    color: #ffe444;
+    font-size: clamp(24px, 4vw, 40px);
+    font-weight: 1000;
+    white-space: nowrap;
+    -webkit-text-stroke: 6px #123160;
+    paint-order: stroke fill;
+    text-shadow: 0 4px #123160;
+}
+.catch-feedback small {
+    color: white;
+}
+@media (max-width: 850px) {
+    .quest {
+        top: calc(var(--hud-top) + 76px);
+        font-size: 16px;
+        padding: 7px 19px 9px 57px;
+        border-radius: 19px;
+    }
+    .quest-medal {
+        width: 54px;
+        height: 54px;
+    }
+    .quest-caption {
+        font-size: 10px;
+    }
+    .quest-fish {
+        width: 49px;
+    }
+    .level-meter {
+        font-size: 15px;
+        padding: 7px 11px 8px 39px;
+        border-radius: 14px;
+    }
+    .level-star {
+        width: 53px;
+        left: -18px;
+        top: -6px;
+    }
+    .level-track {
+        width: 74px;
+        height: 10px;
+    }
+    .hud__row {
+        padding-right: 58px;
+    }
+    .hud-money {
+        min-width: 75px;
+        font-size: 18px;
+        padding-right: 12px;
+        height: 42px;
+        gap: 4px;
+    }
+    .hud-money__icon {
+        width: 37px;
+    }
+    .hud__stack {
+        gap: 8px;
+    }
+    .hud-carry-list {
+        margin-top: 90px;
+    }
+    .reel-meter {
+        bottom: auto;
+        top: calc(var(--hud-top) + 64px);
+        font-size: 15px;
+        padding: 7px 17px 11px;
+    }
+    .action {
+        --size: 78px;
+    }
+    .joystick:not(.is-active) {
+        scale: 0.85;
+    }
+}
+@media (pointer: coarse) {
+    .joystick__hint span:first-child {
+        display: inline;
+    }
+    .joystick__hint span:nth-child(2),
+    .action kbd {
+        display: none;
+    }
+}
+@media (max-height: 530px) {
+    .game-shell {
+        --edge: 10px;
+        --controls-bottom: 63px;
+    }
+    .joystick:not(.is-active) {
+        scale: 0.7;
+    }
+    .joystick__hint,
+    .action kbd {
+        display: none;
+    }
+    .action {
+        --size: 68px;
+    }
+    .quest,
+    .reel-meter {
+        top: var(--hud-top);
+        bottom: auto;
+        scale: 0.84;
+        transform-origin: left top;
+    }
+    .hud-carry-list {
+        margin-top: 0;
+    }
+}
+@media (max-width: 365px) {
+    .level-track {
+        width: 54px;
+    }
+    .level-meter {
+        font-size: 13px;
+        padding-left: 32px;
+        padding-right: 7px;
+    }
+    .level-star {
+        width: 47px;
+        top: -3px;
+    }
+    .hud-money {
+        font-size: 16px;
+        padding-right: 8px;
+    }
+    .hud-money__icon {
+        width: 30px;
+    }
+    .quest {
+        font-size: 14px;
+    }
+    .catch-feedback {
+        top: 35%;
+    }
+}
+@media (max-height: 530px) and (max-width: 620px) {
+    .quest,
+    .reel-meter {
+        top: calc(var(--hud-top) + 55px);
+    }
+    .catch-feedback {
+        top: 41%;
+    }
+    .hud-carry-list {
+        margin-top: 63px;
+    }
 }

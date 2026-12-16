@@ -18,7 +18,7 @@ const RISE = 1.4;
 /** Share of the lifetime after which a popup fades out. */
 const FADE_FROM = 0.7;
 /** Start heights: above a booth's stock label, or above a pad's price card. */
-const START_HEIGHT = { cash: 4.1, done: 3.2 } as const;
+const START_HEIGHT = { cash: 4.1, done: 3.2, pickup: 3.7 } as const;
 
 /** Over every other world label. */
 const POPUP_Z: LabelZRange = [40, 31];
@@ -99,6 +99,14 @@ export function MoneyPopups({ game }: SceneProps) {
             const { x, z } = boothPosition(getMapLevel(game.store.getState()), booth);
             show(x, z, "cash", `+${formatNumber(money)}`);
         });
+        let collected = 0;
+        const offPickup = game.events.on("cashCollected", ({ amount, remaining }) => {
+            collected += amount;
+            if (remaining > 0 && game.world.economy.collectLeft > amount) return;
+            const { x, z } = game.world.player;
+            show(x, z, "pickup", "+" + formatNumber(collected));
+            collected = 0;
+        });
         const offBuy = game.events.on("purchaseCompleted", ({ purchase }) => {
             // A new fisherman dropping in there says it better.
             if (isFishermanHire(purchase)) return;
@@ -106,6 +114,7 @@ export function MoneyPopups({ game }: SceneProps) {
             show(x, z, "done", "✓");
         });
         return () => {
+            offPickup();
             offSale();
             offBuy();
         };

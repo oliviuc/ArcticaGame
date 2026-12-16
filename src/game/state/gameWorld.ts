@@ -75,6 +75,8 @@ export interface PlayerWorld extends Mover {
     /** Movement input, each axis -1..1 (set by the input layer). */
     intentX: number;
     intentZ: number;
+    dashHeading: number;
+    dashAt: number;
     /** What the player is doing this step; drives animation. */
     activity: PlayerActivity;
     /** A shove in progress (something landed where they stood): its velocity and time left. */
@@ -126,6 +128,8 @@ export interface GatheringWorld {
     playerSpot: GatherSpotId | null;
     /** Seconds towards the player's next catch. */
     playerProgress: number;
+    reelAttempted: boolean;
+    perfectStreak: number;
     /** True while the player stands at a free fishing spot with a full inventory. */
     playerBlockedFull: boolean;
     /** The player has crossed the level 2 fence into the forest. */

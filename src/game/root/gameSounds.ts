@@ -254,6 +254,18 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             player.play("pop");
             vibrate(15);
         }),
+        game.events.on("playerDashed", () => {
+            player.play("poof", { rate: 1.32, volume: 0.8 });
+            vibrate(16);
+        }),
+        game.events.on("reelResult", ({ streak }) => {
+            if (!streak) {
+                player.play("pop", { rate: 0.72 });
+                return;
+            }
+            player.play("treeGrow", { rate: 1 + 0.11 * Math.min(5, streak) });
+            vibrate([18, 35, 15]);
+        }),
         game.events.on("playerStepped", ({ foot }) =>
             player.play("footstep", { rate: TUNING.footRate[foot] }),
         ),
@@ -345,7 +357,13 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         // One pop per step of the collection, so it runs and climbs like unloading fish.
-        game.events.on("cashCollected", () => player.play("pop")),
+        game.events.on("cashCollected", ({ amount }) => {
+            player.play("pop");
+            if (game.world.economy.collectLeft > 0 && game.world.economy.collectLeft <= amount) {
+                player.play("sale", { rate: 1.32 });
+                vibrate(18);
+            }
+        }),
         // Money flowing into a plate is the same pop as every other handover; the run of
         // them climbs in pitch as the price fills.
         game.events.on("purchasePaid", () => player.play("pop")),

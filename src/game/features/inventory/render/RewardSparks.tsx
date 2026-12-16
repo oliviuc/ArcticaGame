@@ -8,7 +8,7 @@ import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { showInstances } from "@/game/core/render/instancing/instances";
 import { createGlint } from "@/game/core/render/models/glint";
 import {
-    LEAP_SECONDS,
+    leapSeconds,
     MADE_SECONDS,
     saleFlightSeconds,
     TRANSFER_SECONDS,
@@ -52,10 +52,10 @@ export function RewardSparks({
         const pickup = game.events.on("logPickedUp", ({ x, z }) => {
             claim(0, 1)?.position.set(x, 0.3, z);
         });
-        const caught = game.events.on("resourceGathered", ({ spot, inventory }) => {
+        const caught = game.events.on("resourceGathered", ({ spot, inventory, amount }) => {
             const { x, z } = GATHER_SPOTS[spot].source;
             claim(0.16, 1.15)?.position.set(x - 0.6, 1.6, z);
-            const landing = claim(LEAP_SECONDS, 0.85);
+            const landing = claim(leapSeconds(amount - 1), amount > 1 ? 1.5 : 0.85);
             if (landing && !resolveAnchor(inventory, "fish", landing.position))
                 landing.at = -Infinity;
         });

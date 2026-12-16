@@ -7,6 +7,7 @@ export {
     isGatherSpotFree,
     isPlayerBlockedFull,
     playerGatheringSystem,
+    reel,
     stepGathering,
 } from "./gathering";
 export type { GatherStepResult } from "./gathering";

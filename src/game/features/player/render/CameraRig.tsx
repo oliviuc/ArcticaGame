@@ -17,8 +17,8 @@ import type { SceneProps } from "@/game/state/game";
 import { isPlayerWalking } from "@/game/features/player/player";
 import { CAMERA_PITCH, distanceToFitDepth, followDistance } from "./cameraView";
 
-/** Looks slightly ahead (north) of the player so more of what's ahead is on screen. */
-const LOOK_AHEAD_Z = -1.2;
+/** Leave enough foreground for the landing spot and the fishing holes. */
+const LOOK_AHEAD_Z = 0.45;
 const FOLLOW_SHARPNESS = 9;
 
 interface CameraRigProps extends SceneProps {
@@ -27,7 +27,7 @@ interface CameraRigProps extends SceneProps {
 }
 
 /**
- * Follows the player smoothly at a constant angle and distance, and keeps them visible through
+ * Follows the player smoothly at a constant angle, easing closer to frame a catch, and keeps them visible through
  * buildings in the way (the see-through circle follows the player). A camera shot
  * (core/render/camera/cameraShot.ts) pulls it back to another framing for a moment; the fog and the far
  * plane move back with it, so the wider view stays clear.
@@ -37,9 +37,9 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
     const pose = useRef<GroundPose>({ x: 0, z: 0, heading: 0 });
     const offset = useMemo(() => new Vector3(), []);
     const view = useMemo(() => new Vector3(), []);
+    const zoom = useRef(1);
     const shake = useMemo(() => new Vector3(), []);
-    /** The fog and far plane the game root set up, for the follow distance. */
-    const depth = useRef<{ near: number; far: number; cameraFar: number } | null>(null);
+    const farPlane = useRef<number | null>(null);
 
     useFrame(({ camera, scene, size }, delta) => {
         interpolateMover(game.world.player, clock.alpha, pose.current);
@@ -51,16 +51,19 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
         target.z += (pose.current.z + LOOK_AHEAD_Z - target.z) * t;
         const aspect = size.width / Math.max(size.height, 1);
         const follow = followDistance(aspect);
-        let distance = follow;
+        const fishing = game.world.player.activity === "fishing";
+        zoom.current += ((fishing ? 0.84 : 1) - zoom.current) * damp(4, delta);
+        let distance = follow * zoom.current;
         view.copy(target);
         const shotWeight = stepCameraShot(delta, isPlayerWalking(game));
         const shot = getCameraShot();
         if (shot && shotWeight > 0) {
             view.set(lerp(target.x, shot.x, shotWeight), 0, lerp(target.z, shot.z, shotWeight));
             const wide = Math.max(distanceToFitDepth(shot.depth), follow);
-            distance = lerp(follow, wide, shotWeight);
+            distance = lerp(distance, wide, shotWeight);
         }
-        pushBackDepth(scene.fog, camera as PerspectiveCamera, distance - follow, depth);
+        farPlane.current ??= camera.far;
+        pushBackDepth(scene.fog, camera as PerspectiveCamera, distance, farPlane.current);
         offset.set(0, Math.sin(CAMERA_PITCH) * distance, Math.cos(CAMERA_PITCH) * distance);
         camera.position.copy(view).add(offset);
         camera.lookAt(view);
@@ -74,21 +77,19 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
 }
 
 /**
- * Moves the fog and the far plane `extra` metres further out than the game root set them, so
+ * Keeps the fog relative to the focus distance and extends the far plane so
  * a camera pulled back for a shot sees as clearly as it does following the player.
  */
 function pushBackDepth(
     fog: unknown,
     camera: PerspectiveCamera,
-    extra: number,
-    base: { current: { near: number; far: number; cameraFar: number } | null },
+    distance: number,
+    cameraFar: number,
 ): void {
     if (!(fog instanceof Fog)) return;
-    base.current ??= { near: fog.near, far: fog.far, cameraFar: camera.far };
-    const { near, far, cameraFar } = base.current;
-    fog.near = near + extra;
-    fog.far = far + extra;
-    const wantedFar = cameraFar + extra;
+    fog.near = distance + 1;
+    fog.far = distance + 25;
+    const wantedFar = Math.max(cameraFar, distance + 75);
     if (camera.far !== wantedFar) {
         camera.far = wantedFar;
         camera.updateProjectionMatrix();

@@ -3,7 +3,7 @@ import type { ResourceId } from "@/game/content/resources";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 
-export const LEAP_SECONDS = 0.74;
+export const leapSeconds = (index: number) => 0.74 + 0.12 * index;
 export const TRANSFER_SECONDS = 0.3;
 /** A unit a building made hops from its machine onto its pile. */
 export const MADE_SECONDS = 0.42;
@@ -31,11 +31,12 @@ export function useStackCount(
         const pending = queue.current;
         const caught = game.events.on("resourceGathered", (event) => {
             if (event.inventory === inventory && event.resource === "fish")
-                pending.push({
-                    at: game.world.time + LEAP_SECONDS,
-                    resource: event.resource,
-                    amount: event.amount,
-                });
+                for (let i = 0; i < event.amount; i++)
+                    pending.push({
+                        at: game.world.time + leapSeconds(i),
+                        resource: event.resource,
+                        amount: 1,
+                    });
         });
         const delivered = game.events.on("resourceTransferred", ({ to, resource, amount }) => {
             if (to === inventory)

@@ -451,3 +451,24 @@ test("restart asks first, then starts a brand-new game", async ({ page }) => {
     await expect.poll(() => tutorialStep(page)).toBe("catch_fish");
     expect(errors).toEqual([]);
 });
+
+test("dash to the dock and reel a double with the action button", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.keyboard.press("Space");
+    const action = page.getByRole("button", { name: "Reel" });
+    await expect(action).toBeVisible();
+    // Press when the button lights up, in the same frame even on software WebGL.
+    await page.waitForFunction(() => {
+        const button = document.querySelector<HTMLButtonElement>(".action.ready");
+        if (!button) return false;
+        button.click();
+        return true;
+    });
+    await expect(page.getByTestId("carry-fish")).toHaveAttribute("data-count", "2");
+    await expect(page.locator(".catch-feedback")).toContainText("Perfect!");
+    await page.keyboard.down("ArrowRight");
+    await expect(page.getByRole("button", { name: "Dash" })).toBeVisible();
+    await page.keyboard.up("ArrowRight");
+    expect(errors).toEqual([]);
+});

@@ -135,11 +135,11 @@ export function createNewGameState(): GameState {
     };
 }
 
-function createWorld(): GameWorld {
+function createWorld(atDocks: boolean): GameWorld {
     return {
         time: 0,
         terrain: createTerrainWorld(),
-        player: createPlayerWorld(),
+        player: createPlayerWorld(atDocks),
         economy: createEconomyWorld(),
         gathering: createGatheringWorld(),
         storage: createStorageWorld(),
@@ -164,7 +164,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
     const state = options.save ? restoreState(options.save, fresh) : fresh;
     const game: Game = {
         store: createStore<GameState>()(() => state),
-        world: createWorld(),
+        world: createWorld(state.tutorial.step === "catch_fish"),
         events: createEventBus<GameEvents>(),
         rng: createRng(options.seed ?? 1),
     };

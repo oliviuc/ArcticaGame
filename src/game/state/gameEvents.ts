@@ -27,6 +27,8 @@ export interface GameEvents {
     };
     /** The player's foot lands while walking (sound and snow effects). */
     playerStepped: { foot: Foot };
+    playerDashed: { heading: number };
+    reelResult: { streak: number; caught: number };
     /** An employee's or customer's foot lands while walking (a much quieter step sound, heard only nearby). */
     personStepped: { foot: Foot; x: number; z: number };
     /** The player is at their spot but can't carry more. Fires once per stay. */

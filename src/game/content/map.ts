@@ -24,6 +24,8 @@ export const MAP = {
         /** Gate posts: walking through a gate keeps clear of them. */
         gatePostRadius: 0.32,
     },
+    /** First view looks across the docks, one dash from the fishing pad. */
+    arrival: { x: -11.05, z: -1.55 },
     /** In front of the house door. */
     playerSpawn: { x: 2.45, z: 0.3 },
 

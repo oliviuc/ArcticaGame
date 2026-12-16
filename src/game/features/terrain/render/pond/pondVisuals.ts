@@ -6,10 +6,10 @@ import { hashNoise } from "@/game/core/random/hashNoise";
 export const POND_WALL_BOTTOM_Y = -0.55;
 
 export const POND_COLORS = {
-    shallow: "#52c6f4",
-    deep: "#1583d6",
+    shallow: "#38ffe4",
+    deep: "#0662cf",
     /** Gradient from shallow to deep over this many metres from the shore. */
-    shallowWidth: 2.4,
+    shallowWidth: 4.8,
     wallTop: "#ffffff",
     wallBottom: "#8fd3ec",
     /** A bright icy lip on the snow around the water. */
@@ -20,7 +20,7 @@ export const POND_COLORS = {
     shoreIceWidth: 0.28,
     floe: "#eef9ff",
     /** The floes' clear blue sides. */
-    floeSide: "#7fd0f2",
+    floeSide: "#56d7f8",
     fishShadow: "#0d5a9c",
 } as const;
 
@@ -153,7 +153,7 @@ export const POND_SHIMMER = {
     /** Higher leaves fewer, shorter dashes of each band (0..1). */
     dashFrom: 0.75,
     /** How white the streaks are. */
-    streak: 0.1,
+    streak: 0.17,
     /** White waves rolling in to the shore, in metres inside the collision shore (the visible edge and its ice lie within ~0.5 m). */
     foam: { far: 1.6, near: 0.5, width: 0.09, speed: 0.2, strength: 0.35 },
     /** How fast it all drifts. */

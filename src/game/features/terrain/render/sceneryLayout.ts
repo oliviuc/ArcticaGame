@@ -257,6 +257,26 @@ export const DECOR: readonly PropPiece[] = [
  * stand, and north of the pond, where its cannery's hiring plates lie.
  */
 const DECOR_LEVEL_1: readonly PropPiece[] = [
+    // A windbreak of firs, clear of the walk from the cabin to the docks.
+    { id: "tree-snow-a", x: -24, z: -3.6, scale: 1.15 },
+    { id: "tree-snow-b", x: -21.4, z: -6.3, scale: 1.34 },
+    { id: "tree-snow-c", x: -19, z: -4.9, scale: 0.82 },
+    { id: "tree-snow-a", x: -16.4, z: -7.7, scale: 1.02 },
+    { id: "tree-snow-b", x: -14.3, z: -5.4, scale: 1.23 },
+    { id: "tree-snow-c", x: -15.9, z: -3.7, scale: 0.68 },
+    { id: "tree-snow-a", x: -11.6, z: -9.2, scale: 0.91 },
+    { id: "tree-snow-b", x: -5.6, z: -6.9, scale: 1.25 },
+    { id: "tree-snow-a", x: -3.6, z: -5.2, scale: 0.78 },
+    { id: "tree-snow-c", x: -1, z: -8, scale: 1.03 },
+    { id: "tree-snow-c", x: 4.8, z: -8.05, scale: 1.15 },
+    { id: "tree-snow-a", x: 7.2, z: -6.9, scale: 0.8 },
+    { id: "tree-snow-b", x: -9.4, z: 9.1, scale: 0.74 },
+    { id: "tree-snow-c", x: -9, z: 11.4, scale: 0.52 },
+    { id: "snowman-hat", x: -6.6, z: -3.5, rotation: -0.4, scale: 1.1 },
+    { id: "snow-pile", x: -17.5, z: -3.4, scale: 1.12 },
+    { id: "signpost-single", x: -13.5, z: -1, rotation: -0.15, scale: 1.5 },
+    { id: "lantern", x: -12.7, z: -2.7 },
+    { id: "lantern", x: -4.6, z: -2.6 },
     // A rock: on the bigger map, rocks are ore rocks (mining's), so it stays in the village.
     { id: "rocks-small", x: -7.2, z: -9.8, rotation: 2.8 },
     // A sled with a crate and a bucket north of the pond, off the paths.

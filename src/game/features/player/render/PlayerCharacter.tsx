@@ -1,6 +1,7 @@
 "use client";
 
-import { BALANCE } from "@/game/content/balance";
+import { WinterHat, SnowTrail } from "./PlayerEffects";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import {
     AnimatedCharacter,
@@ -82,6 +83,11 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
         out.visible = true;
         const activity = getPlayerActivity(game);
         out.animation = ANIMATIONS[activity];
+        const age = game.world.time - game.world.player.dashAt + (clock.alpha - 1) * STEP_SECONDS;
+        const glide = Math.max(0, Math.min(1, age / BALANCE.player.dash.seconds));
+        out.snapY = true;
+        out.y = 0.47 * Math.sin(glide * Math.PI);
+        out.stretch = 1 - 0.16 * Math.sin(glide * Math.PI) + 0.09 * Math.sin(glide * Math.PI * 2);
     };
     const readHealth = (_: number, out: HealthBarRead) => {
         const health = getPlayerHealth(game);
@@ -95,7 +101,8 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
     };
     return (
         <>
-            <AnimatedCharacter model="soldier" pose={pose}>
+            <SnowTrail game={game} clock={clock} />
+            <AnimatedCharacter model="soldier" pose={pose} headwear={<WinterHat />}>
                 <CarriedStack
                     capacity={BALANCE.player.carryPerGood}
                     layout={BACK_STACK}

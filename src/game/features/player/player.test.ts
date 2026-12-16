@@ -5,7 +5,7 @@ import { createGame } from "@/game/root/createGame";
 import { advanceSeconds, placeAtBooth, placePlayer } from "@/game/root/simulate";
 import { hireWorker } from "@/game/features/staff";
 import type { Game } from "@/game/state/game";
-import { setMoveIntent } from "@/game/features/player";
+import { dash, damagePlayer, setMoveIntent } from "@/game/features/player";
 
 function countSteps(game: Game) {
     const feet: string[] = [];
@@ -70,5 +70,34 @@ describe("footsteps of other people", () => {
         game.events.on("personStepped", () => steps++);
         advanceSeconds(game, 30);
         expect(steps).toBeGreaterThan(10);
+    });
+});
+
+describe("dash", () => {
+    it("lands a new player on the first dock, then needs to recharge", () => {
+        const game = createGame();
+        expect(dash(game)).toBe(true);
+        expect(dash(game)).toBe(false);
+        advanceSeconds(game, BALANCE.player.dash.seconds + 0.1);
+        expect(game.world.gathering.playerSpot).toBe("dock_1");
+        expect(game.world.player.activity).toBe("fishing");
+        expect(dash(game)).toBe(false);
+        advanceSeconds(game, BALANCE.player.dash.cooldown);
+        expect(dash(game)).toBe(true);
+    });
+
+    it("uses movement input, respects solid walls and can't start while fainted", () => {
+        const game = createGame();
+        const house = MAP_LEVELS[1].house;
+        placePlayer(game, house.door);
+        setMoveIntent(game, 0, -1);
+        dash(game);
+        advanceSeconds(game, BALANCE.player.dash.seconds);
+        expect(game.world.player.z).toBeCloseTo(
+            house.center.z + house.halfDepth + BALANCE.player.radius,
+        );
+        advanceSeconds(game, BALANCE.player.dash.cooldown);
+        damagePlayer(game, BALANCE.player.health.max, house.door);
+        expect(dash(game)).toBe(false);
     });
 });

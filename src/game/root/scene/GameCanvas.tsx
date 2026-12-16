@@ -2,6 +2,8 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
+import type { HudFrame } from "../Hud";
 import type { DirectionalLight } from "three";
 import { createFrameGovernor } from "@/game/core/loop/frameGovernor";
 import { LabelProjector } from "@/game/core/render/labels/LabelProjector";
@@ -16,11 +18,14 @@ import { isPerfReadoutRequested, PerfReadout } from "./PerfReadout";
 import { TIER_COUNT, TOP_TIER_INDEX, tierAt } from "./qualityTiers";
 import { SceneLighting } from "./SceneLighting";
 
-const SKY = "#cfe6f5";
+const SKY = "#98d7ff";
 
 /** The one per-frame hook that advances the simulation. Runs before every renderer. */
-function SimulationDriver({ runtime }: { runtime: GameRuntime }) {
-    useFrame((_, delta) => runtime.frame(delta), -1);
+function SimulationDriver({ runtime, hud }: Pick<GameCanvasProps, "runtime" | "hud">) {
+    useFrame((_, delta) => {
+        runtime.frame(delta);
+        hud.current?.update(runtime.clock.alpha);
+    }, -1);
     return null;
 }
 
@@ -45,11 +50,12 @@ function ContextLossWatcher({ onChange }: { onChange: (lost: boolean) => void })
 
 interface GameCanvasProps {
     readonly runtime: GameRuntime;
+    readonly hud: RefObject<HudFrame | null>;
     readonly paused: boolean;
     readonly onContextLost: (lost: boolean) => void;
 }
 
-export function GameCanvas({ runtime, paused, onContextLost }: GameCanvasProps) {
+export function GameCanvas({ runtime, hud, paused, onContextLost }: GameCanvasProps) {
     const { game, clock } = runtime;
     const sun = useRef<DirectionalLight>(null);
     // Starts at the tier this device held last time (the best one on a first visit); the
@@ -82,7 +88,7 @@ export function GameCanvas({ runtime, paused, onContextLost }: GameCanvasProps) 
                 <fog attach="fog" args={[SKY, 75, 150]} />
                 <FrameDriver governor={governor} paused={paused} onLevelChange={changeTier} />
                 <ContextLossWatcher onChange={onContextLost} />
-                <SimulationDriver runtime={runtime} />
+                <SimulationDriver runtime={runtime} hud={hud} />
                 <SceneLighting sun={sun} tier={tier} />
                 <CameraRig game={game} clock={clock} sun={sun} />
                 <Suspense fallback={null}>

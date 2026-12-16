@@ -17,6 +17,7 @@ import type { SceneProps } from "@/game/state/game";
 import { getMapLevel } from "@/game/features/terrain/terrain";
 import { getGateFrames } from "@/game/features/terrain/mapShapes";
 import { Bushes } from "./Bushes";
+import { Snowfall, WinterLights } from "./WinterLights";
 import { Fence } from "@/game/features/terrain/render/fence/Fence";
 import { Forest } from "@/game/features/terrain/render/forest/Forest";
 import { FOREST_TREES } from "@/game/features/terrain/render/forest/forestPieces";
@@ -206,6 +207,8 @@ export function Terrain({ game, clock: render }: SceneProps) {
         <group>
             <Ground level={level} from={from} />
             <Pond />
+            <Snowfall />
+            {(level === 1 || from === 1) && <WinterLights leaving={from === 1} />}
             <House level={level} reveal={clock} />
             <Fence level={level} reveal={clock} />
             <Bushes level={level} reveal={clock} />
