@@ -70,7 +70,7 @@ function addBush(parts: BufferGeometry[], bush: Bush, index: number): void {
         const color = i === 0 ? COLORS.leaf : COLORS.leafDark;
         parts.push(
             part(
-                new IcosahedronGeometry(1, 1),
+                new IcosahedronGeometry(1, i === 0 ? 1 : 0),
                 color,
                 px,
                 r * k * 0.8,

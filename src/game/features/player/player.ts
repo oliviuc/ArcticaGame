@@ -1,3 +1,4 @@
+import { rushing, dashCooldown } from "@/game/features/aurora";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
@@ -130,8 +131,7 @@ function stepPush(player: PlayerWorld, dt: number): boolean {
 /** Start a short glide in the input direction, or straight ahead from a standstill. */
 export function dash(game: Game): boolean {
     const p = game.world.player;
-    if (isPlayerFainted(game) || game.world.time - p.dashAt < BALANCE.player.dash.cooldown)
-        return false;
+    if (isPlayerFainted(game) || game.world.time - p.dashAt < dashCooldown(game)) return false;
     p.dashAt = game.world.time;
     p.dashHeading =
         Math.hypot(p.intentX, p.intentZ) >= BALANCE.player.moveDeadzone
@@ -173,7 +173,8 @@ export function playerMovementSystem(game: Game, dt: number): void {
         if (pushed) constrainToTerrain(game, player, BALANCE.player.radius);
         return;
     }
-    const distance = BALANCE.player.walkSpeed * magnitude * dt;
+    const distance =
+        BALANCE.player.walkSpeed * magnitude * dt * (rushing(game) ? BALANCE.aurora.speed : 1);
     player.x += (intentX / magnitude) * distance;
     player.z += (intentZ / magnitude) * distance;
     player.heading = Math.atan2(intentX, intentZ);

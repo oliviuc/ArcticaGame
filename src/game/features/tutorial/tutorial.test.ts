@@ -8,9 +8,17 @@ import { addResource, getCount } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { getForestTrees } from "@/game/features/terrain";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
-import { getTutorialTarget } from "@/game/features/tutorial";
+import { getTutorialTarget, viaGate } from "@/game/features/tutorial";
 
 describe("tutorial", () => {
+    it("routes both ways through the north gate and releases the target after crossing", () => {
+        const tree = { x: -13, z: -28 };
+        const cabin = { x: 2, z: -1 };
+        expect(viaGate(cabin, tree).x).toBeCloseTo(MAP.gate.northX);
+        expect(viaGate(tree, cabin).x).toBeCloseTo(MAP.gate.northX);
+        expect(viaGate({ x: MAP.gate.northX, z: -24 }, tree)).toEqual(tree);
+        expect(viaGate({ x: MAP.gate.northX, z: -17 }, cabin)).toEqual(cabin);
+    });
     it("asks the player to collect their first earnings before hiring", () => {
         const game = createGame();
         placePlayer(game, AWAY);

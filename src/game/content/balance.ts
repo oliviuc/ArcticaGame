@@ -6,6 +6,14 @@ const CATCH_SECONDS = 1.5;
  * Everything here is in seconds, metres, metres/second or money.
  */
 export const BALANCE = {
+    aurora: {
+        capacity: 12,
+        duration: 14,
+        reward: 25,
+        trailPrize: 100,
+        speed: 1.25,
+        points: { fish: 1, log: 1, meat: 2, metal: 2 },
+    },
     simulation: {
         stepsPerSecond: 20,
         /** Frame deltas above this are clamped (tab switches, hitches). */
@@ -106,10 +114,10 @@ export const BALANCE = {
         chopReach: 1.1,
     },
     /**
-     * Fighting the polar bears in the forest's dens (map level 2) with a big floating club: the
+     * Fighting the polar bears after log storage opens with a big floating club: the
      * player and hunters swing at the nearest bear in reach whenever their bag has room for its
-     * meat, each swing a hit of 1. A bear goes for the player once they come near it in its den
-     * and bites; it never leaves its den, and it is slower than the player, so walking off
+     * meat, each swing a hit of 1. A bear goes for the player once they come near it in the woods
+     * and gives up at the fence. It is slower than the player, so walking off
      * always gets away. Quick fights, plenty of bears.
      */
     hunting: {
@@ -121,22 +129,22 @@ export const BALANCE = {
         /** Gap from the swinger's edge to a bear's edge that the club bridges. */
         reach: 1.3,
         bearRadius: 0.75,
-        /** A knocked-out bear lumbers back into its den after this long. */
+        /** A knocked-out bear lumbers back onto its trail after this long. */
         respawnSeconds: 10,
         /**
          * Bears roam round their spot in a loop this many metres across (along x; z half as
          * much), once every `seconds`, slowing almost to a stop to sniff about twice a loop.
          */
-        roam: { size: 2.6, seconds: 14 },
+        roam: { size: 7.2, seconds: 22 },
         /** A hit bear reels back this far and stands dazed this long. */
         knockback: 0.35,
         dazeSeconds: 0.4,
         /**
-         * A bear goes for the player once they are within `aggroRadius` of it and inside its
-         * den (out to `leash` past its edge); it gives up when they leave or faint.
+         * A bear goes for the player once they are within `aggroRadius` of it and within
+         * `leash` of its trail centre; it gives up when they leave or faint.
          */
         aggroRadius: 4.2,
-        leash: 1.2,
+        leash: 10,
         /** Walking speeds (m/s): chasing the player, and back to its spot. */
         chaseSpeed: 2.5,
         returnSpeed: 1.8,

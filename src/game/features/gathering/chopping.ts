@@ -1,3 +1,4 @@
+import { recordHarvest } from "@/game/features/aurora";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { dropLogs, stepDroppedLogs } from "./droppedLogs";
@@ -79,6 +80,7 @@ function advanceCut(
     if (amount > 0 && !addResource(game, inventory, "log", amount).ok) return;
     fellTree(game, tree);
     if (amount < logsPerTree) dropLogs(game, tree, from, logsPerTree - amount);
+    recordHarvest(game, inventory, "log", amount);
     game.events.emit("treeFelled", { tree, inventory, amount, fromX: from.x, fromZ: from.z });
 }
 

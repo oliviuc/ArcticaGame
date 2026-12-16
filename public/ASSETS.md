@@ -9,7 +9,7 @@
 
 ## In-game graphics
 
-The star, fish and lightning glyphs in `HudIcons.tsx` are inline SVG. The winter hat, snow trail, falling snow and strings of lights use procedural Three.js geometry. They use the existing Kenney character rig and scenery. The dash, reel and collection cues reuse the audio credited below.
+The HUD glyphs, village chart and resource illustrations in `HudIcons.tsx`, `VillageMap.tsx` and `core/ui/ResourceIcon.tsx` are original inline SVG. The winter hat, Aurora particles, snow trail, falling snow, snowberry bushes, lanterns and strings of lights use procedural Three.js geometry. They use the existing Kenney character rig and scenery. The dash, reel and collection cues reuse the audio credited below.
 
 ## Models
 
@@ -45,9 +45,9 @@ The star, fish and lightning glyphs in `HudIcons.tsx` are inline SVG. The winter
 
 - **Lumber camp** (`src/game/features/staff/render/lumberCampGeometry.ts`, `LumberCamp.tsx`): the stone-ringed campfire with firewood and coals, its flames and sparks (cones and octahedra), seat logs (copies of the generated log), stumps, picnic table with a lantern and mugs, chopping block, split wood, a rick and a basket, all simple generated shapes in palette colours, merged per material. The plaid on two seat logs and the fire's ground glow are tiny canvas textures painted in code. Lanterns, the water barrel and the bucket are Kenney props from `props.glb`. No pack in use has a camp in this style.
 - **Lumber yard construction site** (`src/game/features/purchases/render/yardSiteGeometry.ts`, `LumberYardSite.tsx`): the fence posts, wrapped and sagging rope, snowbanks, A-frame barriers, the corner lantern and the BUILD sign's board are simple generated shapes in palette colours, merged into one mesh. The dirt (the snow's generated drifts in browns, `core/render/ground/groundTextures.ts`), the barriers' hazard stripes, the lantern's glow and the sign's face (the MDI `hammer` glyph and the localised word) are small canvas textures painted in code. No pack in use has a construction site in this style.
-- **Polar bears and clubs** (`src/game/features/hunting/render/huntingModels.ts`): round cartoon bears (spheres for the body, hump, head and muzzle, cylinder legs, cone claws) and the hunters' clubs, built in code in palette colours with flat shading. No pack in use has a polar bear.
+- **Polar bears and clubs** (`src/game/features/hunting/render/huntingModels.ts`): round cartoon bears with striped torus scarves (spheres for the body, hump, head and muzzle, cylinder legs, cone claws) and the hunters' clubs, built in code in palette colours with flat shading. No pack in use has a polar bear.
 - **Health bars** (`src/game/core/render/labels/HealthBars.tsx`): plain instanced quads in flat colours.
-- **Ore rocks and pickaxes** (`src/game/features/mining/render/miningModels.ts`): grey rocks with glowing orange ore clusters and the pickaxe, generated shapes in palette colours.
+- **Ore rocks and pickaxes** (`src/game/features/mining/render/miningModels.ts`): blue-violet rocks with glowing crystal clusters and the pickaxe, generated shapes in palette colours.
 - **Grill stove** (`src/game/features/production/render/grillGeometry.ts`): the red enamel stove, grate, knobs, wicker basket, checkered table and the fire's glow (vertex colours), all generated in code.
 - **Can factory** (`src/game/features/production/render/canneryGeometry.ts`): the body with hazard stripes, conveyor belt, press, gear, lamp, bin and pallet, generated in code.
 - **Meat, steak, metal and cans** (`src/game/core/render/models/goodsModels.ts`): carried and stacked goods, generated shapes in flat colours.

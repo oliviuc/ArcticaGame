@@ -1,5 +1,9 @@
 "use client";
 
+import { useStore } from "zustand";
+import { getMapLevel } from "@/game/features/terrain";
+import { AuroraMeter, type RushFrame } from "./AuroraMeter";
+import { dashCooldown } from "@/game/features/aurora";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
@@ -31,7 +35,19 @@ function act(game: Game) {
 
 const { width } = BALANCE.player.reel;
 
-export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; paused: boolean }) {
+export function Hud({
+    game,
+    ref,
+    paused,
+    openMap,
+}: {
+    openMap: () => void;
+    game: Game;
+    ref: Ref<HudFrame>;
+    paused: boolean;
+}) {
+    const level = useStore(game.store, getMapLevel);
+    const rush = useRef<RushFrame>(null);
     useKeyboardMovement(game, paused);
     const { t } = useTranslation();
     const [fishing, setFishing] = useState(false);
@@ -79,6 +95,7 @@ export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; pau
         ref,
         () => ({
             update(alpha) {
+                rush.current?.update();
                 const active = !!getPlayerFishingSpot(game);
                 if (active !== fishing) setFishing(active);
                 const el = button.current;
@@ -100,12 +117,9 @@ export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; pau
                     );
                 } else if (fishing) el.classList.remove("ready");
                 const age = game.world.time + substep - game.world.player.dashAt;
-                const cooling = !active && age < BALANCE.player.dash.cooldown;
-                if (cooling)
-                    el.style.setProperty(
-                        "--charge",
-                        (age / BALANCE.player.dash.cooldown) * 360 + "deg",
-                    );
+                const cooldown = dashCooldown(game);
+                const cooling = !active && age < cooldown;
+                if (cooling) el.style.setProperty("--charge", (age / cooldown) * 360 + "deg");
                 if (cooling || el.classList.contains("cooling"))
                     el.classList.toggle("cooling", cooling);
             },
@@ -119,12 +133,13 @@ export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; pau
             <div className="hud">
                 <div className="hud__row">
                     <div className="hud__stack">
-                        <LevelMeter game={game} />
+                        <LevelMeter game={game} open={openMap} />
                         <CarriedResources game={game} />
                     </div>
                     <MoneyCounter game={game} />
                 </div>
                 {!fishing && <Quest game={game} />}
+                {level === 2 && <AuroraMeter ref={rush} game={game} />}
             </div>
             <div className="catch-feedback" ref={result}>
                 {pull.caught ? (
@@ -137,7 +152,7 @@ export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; pau
                 )}
             </div>
             {fishing && (
-                <div ref={meter} className="reel-meter">
+                <div ref={meter} className={level === 2 ? "reel-meter forest-reel" : "reel-meter"}>
                     <span>{t("hud.timing")}</span>
                     <span>{t("hud.wait")}</span>
                     <div className="reel-track">

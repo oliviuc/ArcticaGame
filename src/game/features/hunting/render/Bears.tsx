@@ -3,11 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Color, MeshStandardMaterial, Object3D, Vector3, type InstancedMesh } from "three";
-import { useStore } from "zustand";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
-import { WILDS, BEAR_DENS } from "@/game/content/wilds";
 import { WORKER_IDS, WORKERS } from "@/game/content/workers";
-import { mergeParts } from "@/game/core/render/models/paintGeometry";
 import { shakeCamera } from "@/game/core/render/camera/cameraShake";
 import { ImpactFlashes, type SpawnFlash } from "@/game/core/render/effects/ImpactFlashes";
 import { showInstances } from "@/game/core/render/instancing/instances";
@@ -19,7 +16,6 @@ import { leaveScale, popScale } from "@/game/core/render/motion/popIn";
 import { SwingingTools, type ToolSwing } from "@/game/core/render/tools/SwingingTools";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getWorkerEntity } from "@/game/features/staff";
-import { getMapLevel } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import { HealthBars, type HealthBarRead } from "@/game/core/render/labels/HealthBars";
 import {
@@ -29,13 +25,7 @@ import {
     getPlayerHuntTarget,
     MAX_BEARS,
 } from "@/game/features/hunting";
-import {
-    BEAR_MODEL,
-    CLUB_MODEL,
-    createBearGeometry,
-    createClubGeometry,
-    createDenGeometry,
-} from "./huntingModels";
+import { BEAR_MODEL, CLUB_MODEL, createBearGeometry, createClubGeometry } from "./huntingModels";
 
 const { hitSeconds, dazeSeconds, bearHealth, biteSeconds } = BALANCE.hunting;
 const HUNTERS = WORKER_IDS.filter((id) => WORKERS[id].type === "hunter");
@@ -49,9 +39,9 @@ const REACTION = {
     knockSeconds: 0.5,
     returnSeconds: 0.55,
     /** Waddling: bob height, side-to-side roll and waddles per metre walked. */
-    bob: 0.07,
-    roll: 0.09,
-    strideRate: 3.2,
+    bob: 0.108,
+    roll: 0.13,
+    strideRate: 2.35,
     /** How fast a bear turns to face where it goes (1/s). */
     turnRate: 9,
     /** A bite: lunging forward this far and back over `lungeSeconds`. */
@@ -64,7 +54,7 @@ const REACTION = {
 const PLAIN = new Color(1, 1, 1);
 const TURN = Math.PI * 2;
 /**
- * Bears further than this outside the view are not drawn (nor cast shadows): the dens lie far
+ * Bears further than this outside the view are not drawn (nor cast shadows): their trails lie far
  * apart, so most of the bears are off screen. Generous, for shadows reaching into the view.
  */
 const CULL_RADIUS = 3;
@@ -72,37 +62,6 @@ const CULL_RADIUS = 3;
 /** The shortest way round from angle `from` to angle `to` (radians, -PI..PI). */
 function turnBetween(from: number, to: number): number {
     return ((((to - from + Math.PI) % TURN) + TURN) % TURN) - Math.PI;
-}
-
-/** The muddy wallows of the dens at the current map level, merged into one mesh. */
-function Dens({ game }: Pick<SceneProps, "game">) {
-    const level = useStore(game.store, getMapLevel);
-    const dens = useMemo(() => {
-        const ids = WILDS[level].dens;
-        if (ids.length === 0) return null;
-        const parts = ids.map((den) => {
-            const { center, radius } = BEAR_DENS[den];
-            return createDenGeometry(radius * 0.62).translate(center.x, 0.03, center.z);
-        });
-        return {
-            geometry: mergeParts(parts),
-            material: new MeshStandardMaterial({
-                vertexColors: true,
-                roughness: 1,
-                polygonOffset: true,
-                polygonOffsetFactor: -2,
-            }),
-        };
-    }, [level]);
-    useEffect(
-        () => () => {
-            dens?.geometry.dispose();
-            dens?.material.dispose();
-        },
-        [dens],
-    );
-    if (!dens) return null;
-    return <mesh geometry={dens.geometry} material={dens.material} receiveShadow />;
 }
 
 /** Each bear as the renderer sees it: its facing, its waddle and its last knockout and return. */
@@ -117,7 +76,7 @@ interface BearFx {
 }
 
 /**
- * The polar bears of the forest's dens (map level 2): waddling round their spots, turning on the
+ * The polar bears of the forest (map level 2): waddling round their spots, turning on the
  * player who comes near, glowing redder and rearing up as they wind up a bite and lunging in,
  * hopping and flashing white at every club hit, wobbling while dazed, spinning away in a poof
  * when knocked out and popping back in when they return. A health bar over each one that is
@@ -350,7 +309,6 @@ export function Bears({ game, clock }: SceneProps) {
 
     return (
         <>
-            <Dens game={game} />
             <instancedMesh
                 name="Bears"
                 ref={mesh}

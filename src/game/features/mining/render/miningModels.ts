@@ -13,17 +13,17 @@ import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
 /**
  * An ore rock, its ore and a miner's pickaxe, built in code (no pack in use has them): a chunky
- * grey boulder with a cap of snow and glinting orange nuggets of ore stuck in it, one cluster
+ * grey boulder with a cap of snow and glinting crystals of ore stuck in it, one cluster
  * per metal it still holds, so every hit visibly takes one away.
  */
 export const ORE_MODEL = {
     colors: {
-        rockTop: "#a7b0ba",
-        rockBottom: "#6c747e",
+        rockTop: "#7580b8",
+        rockBottom: "#3f4273",
         snow: "#f5f9fc",
-        ore: "#ffab2e",
-        oreLight: "#ffe07a",
-        oreDark: "#d9771c",
+        ore: "#00d5ff",
+        oreLight: "#ffe23b",
+        oreDark: "#9843ff",
     },
     /** Each cluster's place on a rock of radius 1: angle round it (radians), height. */
     clusters: [
@@ -74,10 +74,38 @@ export function createOreRockGeometry(): BufferGeometry {
 export function createOreClusterGeometry(): BufferGeometry {
     const { ore, oreLight, oreDark } = ORE_MODEL.colors;
     return mergeParts([
-        placePart(new OctahedronGeometry(0.17, 0), ore, 0, 0, 0, 0.3, 0.4, 0),
-        placePart(new OctahedronGeometry(0.12, 0), oreLight, 0.15, 0.07, 0.04, 0.6, 0.1, 0.2),
-        placePart(new OctahedronGeometry(0.11, 0), oreDark, -0.13, -0.03, 0.06, 0.1, 0.8, 0.3),
-        placePart(new OctahedronGeometry(0.08, 0), oreLight, 0.02, 0.15, -0.05, 0.4, 0.2, 0.6),
+        placePart(new CylinderGeometry(0.116, 0.148, 0.32, 5), ore, 0, 0.076, 0, 0.15, 0.4, -0.18),
+        placePart(
+            new ConeGeometry(0.117, 0.18, 5),
+            "#8ffbff",
+            0.045,
+            0.323,
+            0.037,
+            0.15,
+            0.4,
+            -0.18,
+        ),
+        placePart(
+            new OctahedronGeometry(0.142, 0).scale(1, 1.6, 1),
+            oreLight,
+            0.15,
+            0.07,
+            0.04,
+            0.6,
+            0.1,
+            0.2,
+        ),
+        placePart(
+            new OctahedronGeometry(0.14, 0).scale(1, 1.9, 1),
+            oreDark,
+            -0.13,
+            -0.03,
+            0.06,
+            0.1,
+            0.8,
+            0.3,
+        ),
+        placePart(new OctahedronGeometry(0.08, 0), oreLight, 0.05, 0.12, -0.13, 0.4, 0.2, 0.6),
     ]);
 }
 

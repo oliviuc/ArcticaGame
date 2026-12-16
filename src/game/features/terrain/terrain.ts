@@ -8,6 +8,7 @@ import {
 } from "@/game/core/math/convexPolygon";
 import type { Mover } from "@/game/core/movement/mover";
 import { fail, OK, type Result } from "@/game/core/result";
+import { acceptsResource, hopperInventoryId } from "@/game/features/inventory";
 import type { Game } from "@/game/state/game";
 import type { GameState, TerrainState } from "@/game/state/gameState";
 import type { Box, TerrainWorld } from "@/game/state/gameWorld";
@@ -113,7 +114,7 @@ function pushOutOfBox(point: { x: number; z: number }, radius: number, box: Box)
 
 /** Stumps (felled trees, flagged 1 in `felled`) are walked over. */
 function pushOutOfTrees(
-    mover: Mover,
+    mover: { x: number; z: number },
     radius: number,
     trees: readonly Tree[],
     felled: Uint8Array,
@@ -137,7 +138,11 @@ function pushOutOfTrees(
 }
 
 /** Pushes a circle of `radius` out of solid circles (ore rocks). */
-function pushOutOfCircles(mover: Mover, radius: number, circles: readonly Clearing[]): void {
+function pushOutOfCircles(
+    mover: { x: number; z: number },
+    radius: number,
+    circles: readonly Clearing[],
+): void {
     for (let i = 0; i < circles.length; i++) {
         const circle = circles[i];
         if (!circle) continue;
@@ -199,10 +204,28 @@ function keepOffFence(mover: Mover, radius: number, level: MapLevel): void {
     else pushCircleOut(settlement, mover, outerEdge + radius);
 }
 
-function keepInsideWorld(mover: Mover, radius: number, level: MapLevel): void {
+function keepInsideWorld(mover: { x: number; z: number }, radius: number, level: MapLevel): void {
     const { world } = MAP_SHAPES[level];
     mover.x = Math.min(Math.max(mover.x, world.minX + radius), world.maxX - radius);
     mover.z = Math.min(Math.max(mover.z, world.minZ + radius), world.maxZ - radius);
+}
+
+/** The grill opens its meat basket on completion, including on rehydration. */
+export function oreUnlocked(state: GameState): boolean {
+    return getMapLevel(state) === 2 && acceptsResource(state, hopperInventoryId("grill"), "meat");
+}
+
+/** Wildlife stays outside the fence even at a gate. Stumps can be crossed. */
+export function constrainWildlife(
+    game: Game,
+    point: { x: number; z: number },
+    radius: number,
+): void {
+    const { settlement, trees, rocks } = MAP_SHAPES[2];
+    pushOutOfTrees(point, radius, trees, game.world.terrain.forest.felled);
+    if (oreUnlocked(game.store.getState())) pushOutOfCircles(point, radius, rocks);
+    pushCircleOut(settlement, point, 2 * FENCE_OFFSET + radius);
+    keepInsideWorld(point, radius, 2);
 }
 
 /**
@@ -216,7 +239,7 @@ export function constrainToTerrain(game: Game, mover: Mover, radius: number): vo
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
     pushOutOfTrees(mover, radius, trees, game.world.terrain.forest.felled);
-    pushOutOfCircles(mover, radius, rocks);
+    if (oreUnlocked(game.store.getState())) pushOutOfCircles(mover, radius, rocks);
     keepOffFence(mover, radius, level);
     keepInsideWorld(mover, radius, level);
 }

@@ -9,9 +9,16 @@ import {
     hasOre,
     isPlayerMiningBlocked,
 } from "@/game/features/mining";
+import { constrainToTerrain } from "@/game/features/terrain";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer, reachLevel2 } from "@/game/root/simulate";
+import {
+    advanceSeconds,
+    placePlayer,
+    reachGrill,
+    reachLumberYard,
+    reachLevel2,
+} from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 
 const { hitSeconds, metalPerRock, regrowSeconds } = BALANCE.mining;
@@ -27,7 +34,7 @@ function loneRock(game: Game): number {
 /** A level 2 game with the player beside a lone rock (`rock`). */
 function besideRock(): { game: Game; rock: number } {
     const game = createGame();
-    reachLevel2(game);
+    reachGrill(game);
     const rock = loneRock(game);
     const at = getRocks(game)[rock];
     if (!at) throw new Error("no lone rock");
@@ -38,10 +45,32 @@ function besideRock(): { game: Game; rock: number } {
 const metal = (game: Game) => getCount(game.store.getState(), "player", "metal");
 
 describe("mining", () => {
-    it("has ore rocks only beyond the village", () => {
+    it("has no invisible boulders before the grill opens", () => {
+        const locked = createGame();
+        reachLumberYard(locked);
+        const unlocked = createGame();
+        reachGrill(unlocked);
+        const rock = getRocks(unlocked)[0];
+        if (!rock) throw new Error("no rock");
+        for (const game of [locked, unlocked]) {
+            placePlayer(game, rock);
+            constrainToTerrain(game, game.world.player, BALANCE.player.radius);
+            const gap = Math.hypot(game.world.player.x - rock.x, game.world.player.z - rock.z);
+            expect(gap).toBeCloseTo(game === locked ? 0 : rock.radius + BALANCE.player.radius);
+        }
+    });
+
+    it("reveals ore after the grill is built", () => {
         const game = createGame();
         expect(getRocks(game)).toHaveLength(0);
-        reachLevel2(game);
+        const expanded = createGame();
+        reachLevel2(expanded);
+        expect(getRocks(expanded)).toHaveLength(0);
+        const yard = createGame();
+        reachLumberYard(yard);
+        expect(getRocks(yard)).toHaveLength(0);
+        expect(getRockMetal(yard, 0)).toBe(0);
+        reachGrill(game);
         expect(getRocks(game).length).toBeGreaterThanOrEqual(10);
     });
 

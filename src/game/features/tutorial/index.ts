@@ -1,1 +1,7 @@
-export { createTutorialState, getTutorialTarget, tutorialSystem } from "./tutorial";
+export {
+    createTutorialState,
+    getTutorialTarget,
+    viaGate,
+    guideTarget,
+    tutorialSystem,
+} from "./tutorial";

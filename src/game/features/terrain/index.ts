@@ -2,6 +2,8 @@ export {
     addObstacle,
     boxAround,
     constrainToTerrain,
+    constrainWildlife,
+    oreUnlocked,
     createTerrainState,
     createTerrainWorld,
     distanceFromPond,

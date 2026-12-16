@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PRODUCTIONS } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
-import { BEAR_DENS, QUARRY } from "@/game/content/wilds";
+import { QUARRY } from "@/game/content/wilds";
 import { addResource, getCount, getLimit, removeResource } from "@/game/features/inventory";
 import { getRocks } from "@/game/features/mining";
 import { createGame } from "@/game/root/createGame";
@@ -23,13 +23,12 @@ function watch(game: Game, seconds: number, each: () => void): void {
 }
 
 describe("hunter", () => {
-    it("goes out to their den, clubs bears until the bag is full and brings the meat to the grill", () => {
+    it("goes out to the forest, clubs bears until the bag is full and brings the meat to the grill", () => {
         const game = createGame();
         reachGrill(game);
         placePlayer(game, AWAY);
         hireWorker(game, "hunter_1");
-        const den = BEAR_DENS.east;
-        let inDen = false;
+        let inWoods = false;
         let knockouts = 0;
         game.events.on("bearKnockedOut", (e) => {
             if (e.inventory === "worker:hunter_1") knockouts++;
@@ -37,10 +36,9 @@ describe("hunter", () => {
         watch(game, 60, () => {
             const worker = getWorkerEntity(game, "hunter_1");
             if (!worker) return;
-            const gap = Math.hypot(worker.x - den.center.x, worker.z - den.center.z);
-            if (gap < den.radius) inDen = true;
+            if (worker.x > 31) inWoods = true;
         });
-        expect(inDen).toBe(true);
+        expect(inWoods).toBe(true);
         expect(knockouts).toBeGreaterThanOrEqual(3);
         // The grill cooks what they bring by itself.
         const brought = count(game, "building:grill", "meat") + count(game, "storage", "steak");

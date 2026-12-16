@@ -6,10 +6,20 @@ import { PURCHASES } from "@/game/content/purchases";
 import { RESOURCE_IDS } from "@/game/content/resources";
 import { recordFrom } from "@/game/core/records";
 import { depositCash, earnMoney } from "@/game/features/economy";
+import { getBears } from "@/game/features/hunting";
+import { getRocks } from "@/game/features/mining";
+import { isGatherSpotFree } from "@/game/features/gathering";
 import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
 import { createGame, createNewGameState } from "@/game/root/createGame";
-import { advanceSeconds, placePlayer, reachLevel2, reachLumberYard } from "@/game/root/simulate";
+import {
+    advanceSeconds,
+    placePlayer,
+    reachLevel2,
+    reachLumberYard,
+    reachGrill,
+    reachCannery,
+} from "@/game/root/simulate";
 import { createSave, parseSave, restoreState, SAVE_VERSION } from "@/game/features/persistence";
 
 function roundTrip(save: unknown) {
@@ -31,6 +41,22 @@ function oldSave(version: number) {
 }
 
 describe("persistence", () => {
+    it("derives forest unlocks and the private pier from completed buildings on reload", () => {
+        for (const [reach, bears, ore, pier] of [
+            [reachLevel2, false, false, false],
+            [reachLumberYard, true, false, false],
+            [reachGrill, true, true, false],
+            [reachCannery, true, true, true],
+        ] as const) {
+            const game = createGame();
+            reach(game);
+            const loaded = roundTrip(createSave(game.store.getState()));
+            expect(getBears(loaded).length > 0).toBe(bears);
+            expect(getRocks(loaded).length > 0).toBe(ore);
+            expect(isGatherSpotFree(loaded.store.getState(), "pier")).toBe(pier);
+        }
+    });
+
     it("restores the economic state of a game", () => {
         const game = createGame();
         earnMoney(game, 1000);

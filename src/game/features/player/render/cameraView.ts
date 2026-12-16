@@ -1,7 +1,7 @@
 /** The follow camera's fixed framing, and what of the world it shows. No Three.js: plain maths. */
 
-/** Fixed viewing angle: about 50 degrees down, looking north (-z). */
-export const CAMERA_PITCH = (50 * Math.PI) / 180;
+/** Fixed viewing angle: about 53 degrees down, looking north (-z). */
+export const CAMERA_PITCH = (53 * Math.PI) / 180;
 /** Vertical field of view, in degrees; the game root creates the camera with it. */
 export const CAMERA_FOV = 35;
 /** Ground width kept visible around the player, so portrait phones see enough. */

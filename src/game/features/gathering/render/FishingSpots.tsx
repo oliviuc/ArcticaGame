@@ -1,5 +1,6 @@
 "use client";
 
+import { useStore } from "zustand";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
@@ -35,7 +36,7 @@ import {
 } from "@/game/features/gathering";
 import { getGathererCatchProgress } from "@/game/features/staff";
 import type { Game, SceneProps } from "@/game/state/game";
-import { DOCK_PIECES, dockPose } from "./dockLayout";
+import { ALL_DOCKS, DOCK_PIECES, dockPose } from "./dockLayout";
 
 const RIPPLE_SECONDS = 0.6;
 const ROD_COLOR = "#7a4a26";
@@ -254,23 +255,26 @@ function SpotVisual({ game, spot, clock }: SceneProps & { spot: GatherSpotId }) 
  * fisherman isn't hired yet show a pad: the player fishes there by standing on it.
  */
 export function FishingSpots({ game, clock }: SceneProps) {
+    const pier = useStore(game.store, (s) => isGatherSpotFree(s, "pier"));
     return (
         <group>
-            <MergedProps pieces={DOCK_PIECES} />
-            {GATHER_SPOT_IDS.map((id) => (
-                <group key={id}>
-                    <SpotVisual game={game} clock={clock} spot={id} />
-                    <IceRing game={game} clock={clock} spot={id} />
-                    <GroundPad
-                        x={GATHER_SPOTS[id].position.x}
-                        z={GATHER_SPOTS[id].position.z}
-                        radius={GATHER_SPOTS[id].radius}
-                        color={MARKER_COLORS.fish}
-                        isVisible={() => isGatherSpotFree(game.store.getState(), id)}
-                        isActive={() => getPlayerFishingSpot(game) === id}
-                    />
-                </group>
-            ))}
+            <MergedProps pieces={pier ? ALL_DOCKS : DOCK_PIECES} />
+            {GATHER_SPOT_IDS.map((id) =>
+                id === "pier" && !pier ? null : (
+                    <group key={id}>
+                        <SpotVisual game={game} clock={clock} spot={id} />
+                        <IceRing game={game} clock={clock} spot={id} />
+                        <GroundPad
+                            x={GATHER_SPOTS[id].position.x}
+                            z={GATHER_SPOTS[id].position.z}
+                            radius={GATHER_SPOTS[id].radius}
+                            color={MARKER_COLORS.fish}
+                            isVisible={() => isGatherSpotFree(game.store.getState(), id)}
+                            isActive={() => getPlayerFishingSpot(game) === id}
+                        />
+                    </group>
+                ),
+            )}
         </group>
     );
 }

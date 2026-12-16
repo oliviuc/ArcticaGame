@@ -2,12 +2,6 @@ import type { Point } from "@/game/core/math/vec2";
 import { keysOf } from "@/game/core/records";
 import type { MapLevel } from "./mapLevels";
 
-/**
- * The wild places of the bigger map (map level 2): ore rocks mined for metal and the bears'
- * dens, hunted for meat. Both are fixed content, like the forest; their state (metal left, bears
- * about) is not saved, so a reload finds every rock whole and every bear back.
- */
-
 /** A rock with ore veins: solid out to `radius`. Mining it with a pickaxe gives metal. */
 export interface OreRockDef {
     readonly x: number;
@@ -19,46 +13,11 @@ export interface OreRockDef {
 /** Solid radius of an ore rock of size 1. */
 export const ORE_ROCK_RADIUS = 0.76;
 
-/**
- * A clearing in the forest where wild bears roam, each round its own spot in it. No trees grow
- * in it, so the way in from its gate is clear.
- */
-export interface BearDenDef {
-    readonly center: Point;
-    /** The clearing's radius. */
-    readonly radius: number;
-    /** Each bear's spot, from the centre; it roams round it (`BALANCE.hunting.roam`). */
-    readonly spots: readonly Point[];
-    /**
-     * Hunters' way from the grill's basket (`MAP.grill.supplierSlots`) to just inside the den's
-     * gate, round the buildings and scenery between; the gate itself is added on.
-     */
-    readonly fromGrill: readonly Point[];
-}
-
-/** Four bears per den, spread round its middle. */
-const DEN_SPOTS: readonly Point[] = [
-    { x: -2, z: -1.4 },
-    { x: 2.1, z: -1.2 },
-    { x: -1.6, z: 1.9 },
-    { x: 1.9, z: 1.7 },
-];
-
-/**
- * One den out along each side gate's path, where it is clear of trees all the way from the gate.
- * Hunters (workers.ts) each have their den.
- */
-export const BEAR_DENS = {
-    /** Straight from the basket to the east gate. */
-    east: { center: { x: 36.6, z: -0.5 }, radius: 6.2, spots: DEN_SPOTS, fromGrill: [] },
-    /**
-     * Behind the grill, then west, north of the ore rock and the snow pile; far up the north
-     * path, past the trees the lumberjacks fell first.
-     */
+/** Routes are for staff only. Wildlife walks among the trees, without reserved clearings. */
+export const HUNTER_ROUTES = {
+    east: { center: { x: 32, z: -0.5 }, fromGrill: [] },
     north: {
-        center: { x: -4.9, z: -37.4 },
-        radius: 5.8,
-        spots: DEN_SPOTS,
+        center: { x: -4.9, z: -26 },
         fromGrill: [
             { x: 17.6, z: -14 },
             { x: 8, z: -14.6 },
@@ -67,9 +26,7 @@ export const BEAR_DENS = {
     },
     /** In front of the grill, past the house and along the west path. */
     west: {
-        center: { x: -45.6, z: -0.5 },
-        radius: 6.2,
-        spots: DEN_SPOTS,
+        center: { x: -39, z: -0.5 },
         fromGrill: [
             { x: 17.3, z: -10.6 },
             { x: 9.6, z: -8.8 },
@@ -82,16 +39,47 @@ export const BEAR_DENS = {
             { x: -23.8, z: -3.2 },
         ],
     },
-} as const satisfies Record<string, BearDenDef>;
+} as const;
+export type HunterRouteId = keyof typeof HUNTER_ROUTES;
+export const HUNTER_ROUTE_IDS = keysOf(HUNTER_ROUTES);
 
-export type BearDenId = keyof typeof BEAR_DENS;
-export const BEAR_DEN_IDS = keysOf(BEAR_DENS);
-
-/** One bear: its den and its spot there. Bears are numbered den by den. */
 export interface BearDef {
-    readonly den: BearDenId;
+    readonly route: HunterRouteId;
     readonly home: Point;
+    readonly angle: number;
 }
+
+function trail(route: HunterRouteId, x: number, z: number, angle: number): BearDef {
+    return { route, home: { x, z }, angle };
+}
+
+export const BEARS: Record<MapLevel, readonly BearDef[]> = {
+    1: [],
+    2: [
+        trail("east", 34, -0.5, 0),
+        trail("east", 39, -8, 1.2),
+        trail("east", 37, 8, 0.8),
+        trail("east", 30, 14, -0.4),
+        trail("east", 31, -15, 1.2),
+        trail("east", 38, -23, 1.9),
+        trail("east", 33, -35, 0.3),
+        trail("north", 21, -28, 0.6),
+        trail("north", 16, -39, 0.1),
+        trail("north", 7, -31, 2.4),
+        trail("north", -4.8, -28, 1.57),
+        trail("north", -5, -39, -0.25),
+        trail("north", -17, -30, 0.6),
+        trail("north", -25, -38, -0.4),
+        trail("north", -29, -25, 0.35),
+        trail("west", -41, -36, 0.5),
+        trail("west", -49, -26, 1.2),
+        trail("west", -39, -19, -0.9),
+        trail("west", -51, -11, 0.3),
+        trail("west", -41, -0.5, 0),
+        trail("west", -50, 5, 1.6),
+        trail("west", -38, 12, -0.4),
+    ],
+};
 
 /**
  * The miners' quarry, out of the west gate just north of its path: five rocks close together in
@@ -111,7 +99,7 @@ export const QUARRY = {
 
 /**
  * Ore lies only out in the forest, past the fence: the quarry, a rock beside the north and the
- * east paths, and a couple at each den's edge (with the bears about).
+ * east paths, and a couple at the forest edges.
  */
 const ROCKS_LEVEL_2: readonly OreRockDef[] = [
     // The quarry.
@@ -123,7 +111,7 @@ const ROCKS_LEVEL_2: readonly OreRockDef[] = [
     // Beside the north and the east paths.
     { x: -9.4, z: -26.8, size: 1.1 },
     { x: 31.6, z: 4.2, size: 1.05 },
-    // At the dens' edges.
+    // Deeper in the woods.
     { x: 41, z: 4.2, size: 1.2 },
     { x: 33.4, z: -5.2, size: 1 },
     { x: 0.4, z: -39.6, size: 1.1 },
@@ -138,33 +126,15 @@ export interface GladeDef {
     readonly radius: number;
 }
 
-/** Every map level's ore rocks, dens and other glades (none in the starting village). */
+/** Every map level's ore rocks and glades (none in the starting village). */
 export const WILDS: {
     readonly [L in MapLevel]: {
         readonly rocks: readonly OreRockDef[];
-        readonly dens: readonly BearDenId[];
         readonly glades: readonly GladeDef[];
     };
 } = {
-    1: { rocks: [], dens: [], glades: [] },
-    2: { rocks: ROCKS_LEVEL_2, dens: BEAR_DEN_IDS, glades: [QUARRY] },
-};
-
-function bearsOf(level: MapLevel): BearDef[] {
-    const bears: BearDef[] = [];
-    for (const den of WILDS[level].dens) {
-        const { center, spots } = BEAR_DENS[den];
-        for (const spot of spots) {
-            bears.push({ den, home: { x: center.x + spot.x, z: center.z + spot.z } });
-        }
-    }
-    return bears;
-}
-
-/** Every map level's bears, by index. */
-export const BEARS: { readonly [L in MapLevel]: readonly BearDef[] } = {
-    1: bearsOf(1),
-    2: bearsOf(2),
+    1: { rocks: [], glades: [] },
+    2: { rocks: ROCKS_LEVEL_2, glades: [QUARRY] },
 };
 
 /** Solid radius of an ore rock. */

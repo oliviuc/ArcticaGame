@@ -1,3 +1,4 @@
+import { recordHarvest } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { isWithin, type Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
@@ -39,6 +40,7 @@ export function stepDroppedLogs(game: Game): void {
             addResource(game, PLAYER_INVENTORY, "log", 1).ok
         ) {
             free--;
+            recordHarvest(game, PLAYER_INVENTORY, "log", 1);
             game.events.emit("logPickedUp", { x: log.x, z: log.z });
         } else {
             logs[kept++] = log;

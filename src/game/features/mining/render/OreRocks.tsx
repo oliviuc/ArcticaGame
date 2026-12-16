@@ -57,8 +57,8 @@ const ORE_GLOW = {
     size: 2.2,
     breathe: 0.08,
     breatheRate: 3.4,
-    glow: 0.55,
-    glowPulse: 0.3,
+    glow: 0.4,
+    glowPulse: 0.25,
     glowRate: 2.6,
 } as const;
 
@@ -110,7 +110,7 @@ export function OreRocks({ game, clock }: SceneProps) {
                 roughness: 0.3,
                 metalness: 0.35,
                 flatShading: true,
-                emissive: "#ff7a00",
+                emissive: "#008bf8",
                 emissiveIntensity: ORE_GLOW.glow,
             }),
             toolMaterial: new MeshStandardMaterial({

@@ -1,9 +1,10 @@
+import { recordHarvest } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import { isPlayerFainted, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
-import { getMapLevel, getOreRocks, type Clearing } from "@/game/features/terrain";
+import { oreUnlocked, getOreRocks, type Clearing } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 import type { MiningWorld } from "@/game/state/gameWorld";
@@ -26,12 +27,12 @@ export function createMiningWorld(): MiningWorld {
 
 /** The current map level's ore rocks, by index (solid circles), mined out or not. */
 export function getRocks(game: Game): readonly Clearing[] {
-    return getOreRocks(getMapLevel(game.store.getState()));
+    return getOreRocks(oreUnlocked(game.store.getState()) ? 2 : 1);
 }
 
 /** Metal still in a rock (0 while it grows its ore back). */
 export function getRockMetal(game: Game, rock: number): number {
-    return game.world.mining.metal[rock] ?? 0;
+    return getRocks(game)[rock] ? (game.world.mining.metal[rock] ?? 0) : 0;
 }
 
 /** The rock has ore to mine. */
@@ -128,6 +129,7 @@ export function stepPickaxe(
         world.hitAt[target] = game.world.time;
         if (left === 0) world.regrowAt[target] = game.world.time + regrowSeconds;
         const rock = getRocks(game)[target];
+        recordHarvest(game, inventory, "metal", 1);
         game.events.emit("rockHit", {
             rock: target,
             inventory,

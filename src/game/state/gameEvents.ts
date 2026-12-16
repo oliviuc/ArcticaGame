@@ -27,6 +27,7 @@ export interface GameEvents {
     };
     /** The player's foot lands while walking (sound and snow effects). */
     playerStepped: { foot: Foot };
+    auroraCharged: { burst: boolean; prize: number };
     playerDashed: { heading: number };
     reelResult: { streak: number; caught: number };
     /** An employee's or customer's foot lands while walking (a much quieter step sound, heard only nearby). */
@@ -84,7 +85,7 @@ export interface GameEvents {
      * it trots back.
      */
     bearKnockedOut: { bear: number; inventory: InventoryId; amount: number; x: number; z: number };
-    /** A knocked-out bear is back in its den. */
+    /** A knocked-out bear is back on its trail. */
     bearReturned: { bear: number };
     /** A bear standing at (`x`, `z`) bit the player. */
     bearBit: { bear: number; x: number; z: number };

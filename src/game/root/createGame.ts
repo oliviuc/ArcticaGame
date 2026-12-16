@@ -1,3 +1,4 @@
+import { createAuroraWorld } from "@/game/features/aurora";
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
 import { CONSTRUCTION_IDS, PRODUCTION_IDS } from "@/game/content/buildings";
@@ -138,6 +139,7 @@ export function createNewGameState(): GameState {
 function createWorld(atDocks: boolean): GameWorld {
     return {
         time: 0,
+        aurora: createAuroraWorld(),
         terrain: createTerrainWorld(),
         player: createPlayerWorld(atDocks),
         economy: createEconomyWorld(),

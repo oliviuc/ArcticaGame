@@ -1,6 +1,7 @@
+import { recordHarvest } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
-import { BEAR_DENS, BEARS, type BearDef } from "@/game/content/wilds";
+import { BEARS, type BearDef } from "@/game/content/wilds";
 import type { Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import {
@@ -9,7 +10,8 @@ import {
     markPlayerWorkingAt,
     PLAYER_INVENTORY,
 } from "@/game/features/player";
-import { getMapLevel } from "@/game/features/terrain";
+import { hasWoodYard } from "@/game/features/storage";
+import { constrainWildlife, distanceFromSettlement, getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 import type { HuntingWorld } from "@/game/state/gameWorld";
@@ -39,9 +41,6 @@ export const MAX_BEARS = Math.max(...MAP_LEVEL_IDS.map((level) => BEARS[level].l
 
 /** Each bear starts its roaming loop somewhere else along it, so they never move in step. */
 const ROAM_OFFSET = 4.3;
-/** A bear this close to its place on its loop walks the loop again. */
-const ON_LOOP = 0.15;
-
 export function createHuntingWorld(): HuntingWorld {
     const roamClock = new Float64Array(MAX_BEARS);
     for (let i = 0; i < MAX_BEARS; i++) roamClock[i] = i * ROAM_OFFSET;
@@ -66,10 +65,11 @@ export function createHuntingWorld(): HuntingWorld {
 
 /** The current map level's bears, by index (about or not). */
 export function getBears(game: Game): readonly BearDef[] {
-    return BEARS[getMapLevel(game.store.getState())];
+    const state = game.store.getState();
+    return BEARS[hasWoodYard(state) ? getMapLevel(state) : 1];
 }
 
-/** The bear is in its den (not knocked out). */
+/** The bear is in the woods (not knocked out). */
 export function isBearAbout(game: Game, bear: number): boolean {
     return bear >= 0 && bear < getBears(game).length && game.world.hunting.health[bear] !== 0;
 }
@@ -85,8 +85,12 @@ export function bearPositionAt<T extends { x: number; z: number }>(
 ): T {
     const angle = (clock / roam.seconds) * Math.PI * 2;
     const along = angle + 0.42 * Math.sin(2 * angle);
-    out.x = bear.home.x + (roam.size / 2) * Math.sin(along);
-    out.z = bear.home.z + (roam.size / 4) * Math.sin(2 * along);
+    const dx = (roam.size / 2) * Math.sin(along);
+    const dz = (roam.size / 4) * Math.sin(2 * along);
+    const c = Math.cos(bear.angle),
+        s = Math.sin(bear.angle);
+    out.x = bear.home.x + c * dx - s * dz;
+    out.z = bear.home.z + s * dx + c * dz;
     return out;
 }
 
@@ -154,18 +158,12 @@ export function findNearestBear(game: Game, from: Point): number {
     return best;
 }
 
-/** Keeps a bear inside its den's clearing. */
-function keepInDen(world: HuntingWorld, bear: number, def: BearDef): void {
-    const { center, radius } = BEAR_DENS[def.den];
-    const x = world.x[bear] ?? center.x;
-    const z = world.z[bear] ?? center.z;
-    const dx = x - center.x;
-    const dz = z - center.z;
-    const room = radius - bearRadius;
-    const distance = Math.hypot(dx, dz);
-    if (distance <= room) return;
-    world.x[bear] = center.x + (dx / distance) * room;
-    world.z[bear] = center.z + (dz / distance) * room;
+function keepInWoods(game: Game, bear: number): void {
+    const world = game.world.hunting;
+    getBearPosition(game, bear, scratch);
+    constrainWildlife(game, scratch, bearRadius);
+    world.x[bear] = scratch.x;
+    world.z[bear] = scratch.z;
 }
 
 /** Walks a bear up to `step` metres towards (`x`, `z`), turning that way. */
@@ -192,13 +190,13 @@ function knockOut(game: Game, bear: number, inventory: InventoryId): void {
     world.bite[bear] = 0;
     world.respawnAt[bear] = game.world.time + respawnSeconds;
     getBearPosition(game, bear, scratch);
+    recordHarvest(game, inventory, "meat", amount);
     game.events.emit("bearKnockedOut", { bear, inventory, amount, x: scratch.x, z: scratch.z });
 }
 
 /** A club blow from `from`: the bear reels back and, hit by the player, goes for them. */
 function hitBear(game: Game, bear: number, inventory: InventoryId, from: Point): void {
     const world = game.world.hunting;
-    const def = getBears(game)[bear];
     world.hitAt[bear] = game.world.time;
     world.bite[bear] = 0;
     world.health[bear] = Math.max(0, (world.health[bear] ?? 1) - 1);
@@ -209,7 +207,7 @@ function hitBear(game: Game, bear: number, inventory: InventoryId, from: Point):
     world.x[bear] = x + ((x - from.x) / away) * knockback;
     world.z[bear] = z + ((z - from.z) / away) * knockback;
     world.heading[bear] = Math.atan2(from.x - x, from.z - z);
-    if (def) keepInDen(world, bear, def);
+    keepInWoods(game, bear);
     game.events.emit("bearHit", { bear, inventory, fromX: from.x, fromZ: from.z });
     if (world.health[bear] === 0) knockOut(game, bear, inventory);
 }
@@ -245,12 +243,15 @@ export function stepClub(
     return swingResult;
 }
 
-/** The player is near bear `bear` in its den: it goes (or keeps going) for them. */
+/** The player is near bear `bear` in the woods: it goes (or keeps going) for them. */
 function wantsPlayer(game: Game, world: HuntingWorld, bear: number, def: BearDef): boolean {
     if (isPlayerFainted(game)) return false;
     const player = game.world.player;
-    const { center, radius } = BEAR_DENS[def.den];
-    if (Math.hypot(player.x - center.x, player.z - center.z) > radius + leash) return false;
+    if (
+        Math.hypot(player.x - def.home.x, player.z - def.home.z) > leash ||
+        distanceFromSettlement(2, player.x, player.z) <= 0
+    )
+        return false;
     if (world.chasing[bear] === 1) return true;
     const x = world.x[bear] ?? 0;
     const z = world.z[bear] ?? 0;
@@ -285,16 +286,10 @@ function chase(game: Game, world: HuntingWorld, bear: number, dt: number): void 
 function wander(world: HuntingWorld, bear: number, def: BearDef, dt: number): void {
     world.bite[bear] = 0;
     const clock = world.roam[bear] ?? 0;
-    bearPositionAt(def, clock, scratch);
-    const x = world.x[bear] ?? scratch.x;
-    const z = world.z[bear] ?? scratch.z;
-    if (Math.hypot(scratch.x - x, scratch.z - z) > ON_LOOP) {
-        walkTowards(world, bear, scratch.x, scratch.z, returnSpeed * dt);
-        return;
-    }
+    // Move the destination even when a trunk blocks the direct path.
     world.roam[bear] = clock + dt;
     bearPositionAt(def, clock + dt, scratch);
-    walkTowards(world, bear, scratch.x, scratch.z, Number.POSITIVE_INFINITY);
+    walkTowards(world, bear, scratch.x, scratch.z, returnSpeed * dt);
 }
 
 /** Puts a bear on its loop, as when it first appears or comes back. */
@@ -307,7 +302,7 @@ function place(world: HuntingWorld, bear: number, def: BearDef): void {
 }
 
 /**
- * Bears roam their loops; one the player comes near in its den goes for them and bites until
+ * Bears roam their loops; one the player comes near in the woods goes for them and bites until
  * they leave or faint; a hit one reels and stands dazed a moment; knocked-out ones come back
  * once their time is up.
  */
@@ -317,13 +312,17 @@ function stepBears(game: Game, world: HuntingWorld, dt: number): void {
     for (let i = 0; i < bears.length; i++) {
         const def = bears[i];
         if (!def) continue;
-        if (Number.isNaN(world.x[i] ?? Number.NaN)) place(world, i, def);
+        if (Number.isNaN(world.x[i] ?? Number.NaN)) {
+            place(world, i, def);
+            keepInWoods(game, i);
+        }
         world.prevX[i] = world.x[i] ?? 0;
         world.prevZ[i] = world.z[i] ?? 0;
         if (world.health[i] === 0) {
             if (now < (world.respawnAt[i] ?? 0)) continue;
             world.health[i] = bearHealth;
             place(world, i, def);
+            keepInWoods(game, i);
             game.events.emit("bearReturned", { bear: i });
             continue;
         }
@@ -331,12 +330,12 @@ function stepBears(game: Game, world: HuntingWorld, dt: number): void {
         world.chasing[i] = wantsPlayer(game, world, i, def) ? 1 : 0;
         if (world.chasing[i] === 1) chase(game, world, i, dt);
         else wander(world, i, def, dt);
-        keepInDen(world, i, def);
+        keepInWoods(game, i);
     }
 }
 
 /**
- * Bears roam their dens and fight the player; the player's club swings at the nearest one in
+ * Bears roam the forest and fight the player; the player's club swings at the nearest one in
  * reach (map level 2). Runs before the hunters (staff), who swing at the same bears.
  */
 export function huntingSystem(game: Game, dt: number): void {

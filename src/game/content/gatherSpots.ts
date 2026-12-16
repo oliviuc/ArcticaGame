@@ -46,6 +46,14 @@ export const GATHER_SPOTS = {
         radius: 1.3,
         chair: { x: -18.11, z: 0.18 },
     },
+    /** The cannery adds a player-only pier on the west bank, even with every fisherman hired. */
+    pier: {
+        resource: "fish",
+        position: { x: -28.4, z: 5.65 },
+        source: { x: -25.7, z: 5.65 },
+        radius: 1.3,
+        chair: { x: -28.9, z: 4.45 },
+    },
 } as const satisfies Record<string, GatherSpotDef>;
 
 export type GatherSpotId = keyof typeof GATHER_SPOTS;

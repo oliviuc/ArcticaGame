@@ -12,7 +12,7 @@ export interface Tree {
     readonly radius: number;
 }
 
-/** A round patch of ground kept free of trees (a bear den, the ground round an ore rock). */
+/** A round patch of ground kept free of trees (the quarry, the ground round an ore rock). */
 export interface Clearing {
     readonly x: number;
     readonly z: number;
@@ -47,7 +47,7 @@ function isOnGatePath(
 
 /**
  * Trees on a jittered grid over the world, leaving free: a walking ring all round the fence,
- * a straight path out of each side gate, the `clearings` (bear dens, the ground round ore rocks)
+ * a straight path out of each side gate, the `clearings` (the quarry, the ground round ore rocks)
  * and a margin along the world's edge. Built from a fixed seed, so every game (and every reload)
  * has the same forest.
  */

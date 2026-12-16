@@ -1,7 +1,13 @@
+import { recordHarvest } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { WORKER_IDS, WORKERS, type WorkerId } from "@/game/content/workers";
-import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
+import {
+    acceptsResource,
+    hopperInventoryId,
+    addResource,
+    getFreeSpaceFor,
+} from "@/game/features/inventory";
 import {
     facePlayerTowards,
     getPlayerActivity,
@@ -47,6 +53,7 @@ export function getSpotOwner(spot: GatherSpotId): WorkerId | undefined {
  * directly: staff depends on gathering, so it can't use staff's queries.
  */
 export function isGatherSpotFree(state: GameState, spot: GatherSpotId): boolean {
+    if (spot === "pier") return acceptsResource(state, hopperInventoryId("cannery"), "metal");
     const owner = SPOT_OWNERS[spot];
     return owner === undefined || !state.staff.hired.includes(owner);
 }
@@ -93,6 +100,7 @@ export function stepGathering(
         const caught = Math.min(amount, free);
         if (addResource(game, inventory, resource, caught).ok) {
             stepResult.gathered = true;
+            if (resource === "fish") recordHarvest(game, inventory, "fish", caught);
             game.events.emit("resourceGathered", { spot, inventory, resource, amount: caught });
         }
         next -= interval;
@@ -137,6 +145,7 @@ export function reel(game: Game): void {
     state.playerProgress = 0;
     state.reelStart = rollReelStart(game);
     state.perfectStreak = streak;
+    recordHarvest(game, PLAYER_INVENTORY, "fish", caught);
     game.events.emit("resourceGathered", {
         spot,
         inventory: PLAYER_INVENTORY,

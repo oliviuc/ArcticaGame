@@ -208,7 +208,8 @@ export function Terrain({ game, clock: render }: SceneProps) {
             <Ground level={level} from={from} />
             <Pond />
             <Snowfall />
-            {(level === 1 || from === 1) && <WinterLights leaving={from === 1} />}
+            {from !== null && <WinterLights level={from} leaving />}
+            <WinterLights level={level} leaving={false} />
             <House level={level} reveal={clock} />
             <Fence level={level} reveal={clock} />
             <Bushes level={level} reveal={clock} />

@@ -22,6 +22,7 @@ import {
     writeMutedSetting,
 } from "@/game/root/storage/deviceSettings";
 import { connectGameSounds, type GameSounds, type UiFeedbackId } from "./gameSounds";
+import { VillageMap } from "./VillageMap";
 import { Hud, type HudFrame } from "./Hud";
 import { LoadingOverlay, LoadingScreen } from "./LoadingOverlay";
 import { clearSave, loadSave, writeSave } from "@/game/root/storage/saveStorage";
@@ -56,6 +57,7 @@ export function Game() {
     const language = useLanguage();
     const [hidden, setHidden] = useState(isPageHidden);
     const [muted, setMuted] = useState(loadMutedSetting);
+    const [mapOpen, setMapOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [restarting, setRestarting] = useState(false);
     const [contextLost, setContextLost] = useState(false);
@@ -116,15 +118,28 @@ export function Game() {
             <GameCanvas
                 runtime={runtime}
                 hud={hud}
-                paused={hidden || menuOpen || restarting}
+                paused={hidden || menuOpen || mapOpen || restarting}
                 onContextLost={setContextLost}
             />
             <LabelLayer />
             <Hud
                 ref={hud}
                 game={runtime.game}
-                paused={hidden || menuOpen || restarting || contextLost}
+                openMap={() => {
+                    playUiFeedback("open");
+                    setMapOpen(true);
+                }}
+                paused={hidden || menuOpen || mapOpen || restarting || contextLost}
             />
+            {mapOpen && (
+                <VillageMap
+                    game={runtime.game}
+                    close={() => {
+                        playUiFeedback("close");
+                        setMapOpen(false);
+                    }}
+                />
+            )}
             <GameMenu
                 open={menuOpen}
                 onOpenChange={setMenuOpen}

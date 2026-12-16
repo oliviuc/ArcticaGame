@@ -254,6 +254,12 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             player.play("pop");
             vibrate(15);
         }),
+        game.events.on("auroraCharged", ({ prize, burst }) => {
+            if (prize > 0) {
+                player.play("levelComplete", { rate: burst ? 1.22 : 1.08, volume: 0.7 });
+                vibrate([18, 40, 28]);
+            }
+        }),
         game.events.on("playerDashed", () => {
             player.play("poof", { rate: 1.32, volume: 0.8 });
             vibrate(16);

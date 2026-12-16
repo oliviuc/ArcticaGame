@@ -3,7 +3,7 @@ import type { BoothId } from "./buildings";
 import type { GatherSpotId } from "./gatherSpots";
 import type { RouteId } from "./map";
 import type { MapLevel } from "./mapLevels";
-import type { BearDenId } from "./wilds";
+import type { HunterRouteId } from "./wilds";
 
 /** Gatherers collect a resource at a spot and carry it to central storage. */
 export interface GathererTypeDef {
@@ -45,7 +45,7 @@ export interface ChopperTypeDef {
 }
 
 /**
- * Hunters bonk the wild bears in their den in the forest, with the same floating club as the
+ * Hunters bonk the wild bears in the forest, with the same floating club as the
  * player, and carry the meat to the grill's basket, waiting there while it is full.
  */
 export interface HunterTypeDef {
@@ -130,8 +130,8 @@ export interface ChopperWorkerDef extends WorkerBase {
 
 export interface HunterWorkerDef extends WorkerBase {
     readonly type: "hunter";
-    /** The den they hunt in. Their slot at the grill's basket is `storageSlot`. */
-    readonly den: BearDenId;
+    /** The route to their stretch of forest. Their slot at the grill's basket is `storageSlot`. */
+    readonly route: HunterRouteId;
 }
 
 export interface MinerWorkerDef extends WorkerBase {
@@ -203,25 +203,25 @@ export const WORKERS = {
         storageSlot: 2,
         arrivalRoute: "doorToCamp",
     },
-    /** Map level 2, once the grill stands: three hunters (two in the east den). */
+    /** Map level 2, once the grill stands: three hunters (one per gate). */
     hunter_1: {
         level: 2,
         type: "hunter",
-        den: "east",
+        route: "east",
         storageSlot: 0,
         arrivalRoute: "doorToGrill",
     },
     hunter_2: {
         level: 2,
         type: "hunter",
-        den: "north",
+        route: "north",
         storageSlot: 1,
         arrivalRoute: "doorToGrill",
     },
     hunter_3: {
         level: 2,
         type: "hunter",
-        den: "east",
+        route: "west",
         storageSlot: 2,
         arrivalRoute: "doorToGrill",
     },

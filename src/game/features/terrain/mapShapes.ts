@@ -6,7 +6,7 @@ import {
     type MapLevelDef,
     type Rect,
 } from "@/game/content/mapLevels";
-import { BEAR_DENS, oreRockRadius, WILDS } from "@/game/content/wilds";
+import { oreRockRadius, WILDS } from "@/game/content/wilds";
 import { createConvexPolygon, type ConvexPolygon } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
 import { growForest, type Clearing, type Tree } from "./forest";
@@ -33,7 +33,7 @@ export interface MapShape {
     readonly trees: readonly Tree[];
     /** The ore rocks (`WILDS`), by index: solid circles. */
     readonly rocks: readonly Clearing[];
-    /** Where no tree grows: the bear dens and the ground round each ore rock. */
+    /** Where no tree grows: the quarry and the ground round each ore rock. */
     readonly clearings: readonly Clearing[];
 }
 
@@ -88,10 +88,6 @@ function buildShape(level: MapLevel): MapShape {
         radius: oreRockRadius(rock),
     }));
     const clearings: Clearing[] = [
-        ...WILDS[level].dens.map((den) => ({
-            ...BEAR_DENS[den].center,
-            radius: BEAR_DENS[den].radius,
-        })),
         ...rocks.map((rock) => ({ ...rock, radius: rock.radius + ROCK_CLEARANCE })),
         ...WILDS[level].glades.map(({ center, radius }) => ({ ...center, radius })),
     ];

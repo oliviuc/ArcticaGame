@@ -67,7 +67,10 @@ export function installDebugHandle(runtime: GameRuntime): () => void {
         placePlayer: (x, z) => placePlayer(game, { x, z }),
         move: (x, z) => setMoveIntent(game, x, z),
         grantMoney: (amount) => earnMoney(game, amount),
-        reach: (stage) => STAGES[stage](game),
+        reach: (stage) => {
+            STAGES[stage](game);
+            game.store.setState({ tutorial: { step: "done" } });
+        },
         give: (resource, amount, inventory = "player") => {
             addResource(game, inventory, resource, amount);
         },

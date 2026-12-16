@@ -1,3 +1,4 @@
+import { currentTrail } from "@/game/features/aurora";
 import { BOOTHS } from "@/game/content/buildings";
 import { cashPilePosition } from "@/game/content/cashPiles";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
@@ -27,7 +28,13 @@ import {
 } from "@/game/features/purchases";
 import { isWorkerHired } from "@/game/features/staff";
 import { hasWoodYard, STORAGE_INVENTORY } from "@/game/features/storage";
-import { findNearestStandingTree, getForestTrees, getMapLevel } from "@/game/features/terrain";
+import {
+    getGateFrames,
+    distanceFromSettlement,
+    findNearestStandingTree,
+    getForestTrees,
+    getMapLevel,
+} from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, TutorialState } from "@/game/state/gameState";
 
@@ -78,6 +85,7 @@ export function createTutorialState(): TutorialState {
 
 function nextStep(game: Game): TutorialStepId | null {
     const state = game.store.getState();
+    if (isProductionBuilt(state, CANNERY) && state.tutorial.step !== "complete") return "complete";
     switch (state.tutorial.step) {
         case "catch_fish":
             return getCount(state, PLAYER_INVENTORY, "fish") > 0 || getTotalEarned(state) > 0
@@ -153,7 +161,10 @@ function purchaseTarget(state: GameState, purchase: PurchaseId): Point {
     const money = getMoney(state);
     if (isPurchaseAvailable(state, purchase) && money >= cost)
         return purchasePosition(getMapLevel(state), purchase);
-    if (money + getUncollectedCash(state) >= cost)
+    if (
+        money + getUncollectedCash(state) >= cost ||
+        (isWorkerHired(state, "salesperson_1") && getUncollectedCash(state) > 0)
+    )
         return fullestPile(state) ?? earningTarget(state);
     return earningTarget(state);
 }
@@ -254,9 +265,12 @@ function canneryTarget(game: Game): Point {
     const carried = getCount(state, PLAYER_INVENTORY, "metal");
     const plate = purchasePosition(getMapLevel(state), CANNERY);
     if (carried >= missing || isBagFull(state, "metal")) return plate;
+    return oreTarget(game, carried > 0 ? plate : MAP.cannery.buildPad);
+}
+function oreTarget(game: Game, fallback: Point): Point {
     const { x, z } = game.world.player;
     const rock = getRocks(game)[findNearestOreRock(game, game.world.player)];
-    if (!rock) return carried > 0 ? plate : MAP.cannery.buildPad;
+    if (!rock) return fallback;
     const dx = x - rock.x;
     const dz = z - rock.z;
     const distance = Math.hypot(dx, dz) || 1;
@@ -300,4 +314,62 @@ export function getTutorialTarget(game: Game): Point | null {
         case "complete":
             return null;
     }
+}
+
+const gates = getGateFrames(2).filter((g) => g.side !== "south");
+const waypoint = { x: 0, z: 0 };
+
+/** Approach the opening squarely before aiming through it. Otherwise the arrows can lead
+ * diagonally into the stakes, especially on the return from a tree beside the fence. */
+export function viaGate(player: Point, target: Point): Point {
+    const d = distanceFromSettlement(2, player.x, player.z);
+    const headingOut = distanceFromSettlement(2, target.x, target.z) > MAP.fence.offset;
+    const sign = headingOut ? 1 : -1;
+    if ((d - MAP.fence.offset) * sign >= MAP.fence.offset + BALANCE.player.radius - 0.01)
+        return target;
+    let best = Infinity;
+    let gate;
+    for (const g of gates) {
+        const cost =
+            Math.hypot(g.x - player.x, g.z - player.z) + Math.hypot(g.x - target.x, g.z - target.z);
+        if (cost < best) {
+            best = cost;
+            gate = g;
+        }
+    }
+    if (
+        !gate ||
+        ((d - MAP.fence.offset) * sign >= 0 && Math.hypot(player.x - gate.x, player.z - gate.z) > 4)
+    )
+        return target;
+    const across = Math.abs((player.x - gate.x) * gate.alongX + (player.z - gate.z) * gate.alongZ);
+    const depth = ((player.x - gate.x) * gate.outX + (player.z - gate.z) * gate.outZ) * sign;
+    const offset = sign * (across > 1.15 && depth < -MAP.fence.offset ? -2.4 : 3.6);
+    waypoint.x = gate.x + gate.outX * offset;
+    waypoint.z = gate.z + gate.outZ * offset;
+    return waypoint;
+}
+
+/** Optional goals between the two tutorials and the repeating challenges after construction. */
+export function guideTarget(game: Game): Point | null {
+    const state = game.store.getState();
+    if (state.tutorial.step === "done" && state.terrain.level === 1) {
+        for (const id of ["salesperson_1", "market_2", "house_level_2"] as const)
+            if (isPurchaseAvailable(state, id)) return purchaseTarget(state, id);
+    }
+    if (state.tutorial.step === "complete") {
+        switch (currentTrail(game).resource) {
+            case "fish":
+                return isBagFull(state, "fish") ? MAP.storage.dropPad : fishingTarget(state);
+            case "log":
+                return choppingTarget(game);
+            case "meat":
+                return isBagFull(state, "meat") ? MAP.grill.dropPad : huntingTarget(game);
+            case "metal":
+                return isBagFull(state, "metal")
+                    ? MAP.cannery.dropPad
+                    : oreTarget(game, MAP.cannery.dropPad);
+        }
+    }
+    return getTutorialTarget(game);
 }

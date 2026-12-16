@@ -22,7 +22,8 @@ import { LumberCamp } from "@/game/features/staff/render/LumberCamp";
 import { Workers } from "@/game/features/staff/render/Workers";
 import { StorageYard } from "@/game/features/storage/render/StorageYard";
 import { Terrain } from "@/game/features/terrain/render/Terrain";
-import { getMapLevel } from "@/game/features/terrain";
+import { hasWoodYard } from "@/game/features/storage";
+import { getMapLevel, oreUnlocked } from "@/game/features/terrain";
 import { GuideArrow } from "@/game/features/tutorial/render/GuideArrow";
 import { Bears } from "@/game/features/hunting/render/Bears";
 import { OreRocks } from "@/game/features/mining/render/OreRocks";
@@ -46,6 +47,8 @@ interface GameSceneProps {
  */
 function ForestGathering({ game, clock }: GameSceneProps) {
     const level = useStore(game.store, getMapLevel);
+    const wildlife = useStore(game.store, hasWoodYard);
+    const ore = useStore(game.store, oreUnlocked);
     if (!MAP_LEVELS[level].forest) return null;
     return (
         <>
@@ -53,8 +56,8 @@ function ForestGathering({ game, clock }: GameSceneProps) {
             <ChoppingAxes game={game} clock={clock} />
             <AxeImpacts game={game} clock={clock} />
             <DroppedLogs game={game} clock={clock} />
-            <Bears game={game} clock={clock} />
-            <OreRocks game={game} clock={clock} />
+            {wildlife && <Bears game={game} clock={clock} />}
+            {ore && <OreRocks game={game} clock={clock} />}
         </>
     );
 }

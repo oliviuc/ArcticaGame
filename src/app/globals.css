@@ -1579,3 +1579,449 @@ body {
         margin-top: 63px;
     }
 }
+
+.resource-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.2em;
+    height: 1.2em;
+    vertical-align: middle;
+}
+.resource-icon svg {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 1px 0 #13337052);
+}
+.level-meter {
+    text-align: left;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: scale 0.18s var(--spring);
+}
+.level-meter:active {
+    scale: 0.93;
+}
+.mini-map {
+    position: absolute;
+    width: 1.12em;
+    top: 0.35em;
+    right: 0.6em;
+    rotate: 8deg;
+}
+.quest-medal > .resource-icon {
+    font-size: 44px;
+    rotate: -5deg;
+}
+.quest-progress {
+    position: relative;
+    margin-top: 4px;
+    height: 6px;
+    background: #061a3a;
+    border-radius: 6px;
+    overflow: hidden;
+}
+.quest-progress > * {
+    position: absolute;
+    inset: 0;
+    background: #ffcf31;
+    transition: width 0.25s ease;
+}
+.quest-progress b {
+    background: #18efb9;
+}
+.aurora {
+    position: fixed;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(#474299, #252064);
+    border-radius: 18px;
+    color: white;
+    font-size: 15px;
+    font-weight: 900;
+    text-shadow: 0 2px 0 #14255a;
+    padding: 3px 15px 13px;
+    border: 2px solid #e0fcff;
+    box-shadow: var(--bevel);
+    transition: background 0.2s;
+}
+.aurora b {
+    color: #50fff6;
+    font-size: 21px;
+}
+.aurora span {
+    color: #8fffea;
+}
+.aurora i {
+    position: absolute;
+    bottom: 6px;
+    left: 10px;
+    right: 10px;
+    background: #071644;
+    height: 7px;
+    border-radius: 5px;
+    overflow: hidden;
+}
+.aurora i:after {
+    content: "";
+    display: block;
+    height: 100%;
+    width: var(--fill, 0%);
+    background: linear-gradient(90deg, #976aff, #08edff, #82ffbe);
+    transition: width 0.36s ease-out;
+}
+.aurora.lit {
+    background: linear-gradient(#137cbd, #205890);
+    box-shadow:
+        var(--bevel),
+        0 0 18px 4px #40fff9;
+}
+.aurora.lit i:after {
+    transition-duration: 1s;
+    transition-timing-function: linear;
+}
+.rush-prize {
+    position: fixed;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+    animation: rush-up 2.2s both;
+    text-align: center;
+    color: white;
+    font-size: clamp(15px, 3vw, 23px);
+    padding: 5px 15px;
+    background: #352271ed;
+    font-weight: 1000;
+    border-radius: 20px;
+    border: 2px solid #a6ffff;
+    text-shadow: 0 2px 1px #152050;
+}
+.rush-prize strong {
+    color: #ffdb28;
+}
+@keyframes rush-up {
+    0% {
+        opacity: 0;
+        transform: translateY(20px) scale(0.5);
+    }
+    12% {
+        opacity: 1;
+        transform: translateY(-5px) scale(1.08);
+    }
+    23%,
+    78% {
+        opacity: 1;
+        transform: none;
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+}
+.village-map {
+    margin: auto;
+    width: min(830px, 94vw);
+    border: 3px solid #edffff;
+    max-height: 90dvh;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    color: #14396d;
+    background: linear-gradient(#effcff, #bce8ff);
+    border-radius: 27px;
+    box-shadow:
+        var(--bevel),
+        0 16px 50px #09224177;
+}
+.village-map[open] {
+    animation: chart-in 0.3s var(--spring);
+}
+@keyframes chart-in {
+    from {
+        scale: 0.8;
+        opacity: 0;
+    }
+}
+.village-map::backdrop {
+    background: #082653a8;
+    backdrop-filter: blur(6px);
+}
+.village-map header {
+    background: var(--panel);
+    min-height: 62px;
+    color: white;
+    font-size: 24px;
+    font-weight: 1000;
+    display: grid;
+    place-items: center;
+    position: relative;
+    text-shadow: 0 3px #051e4b;
+}
+.village-map button {
+    position: absolute;
+    right: 10px;
+    font-weight: 900;
+    width: 44px;
+    height: 44px;
+    line-height: 1;
+    border-radius: 15px;
+    background: linear-gradient(#ff9552, #f33c3c);
+    border: 2px solid white;
+    box-shadow: 0 3px 0 #a32b3f;
+    cursor: pointer;
+    font-size: 30px;
+}
+.village-map section {
+    display: grid;
+    grid-template-columns: 1.06fr 1fr;
+    gap: 16px;
+    padding: 16px;
+    align-items: center;
+}
+.chart {
+    width: 100%;
+    border: 3px solid white;
+    background: #b1e1ff;
+    border-radius: 16px;
+    box-shadow: 0 3px 0 #89bfe3;
+}
+.legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 900;
+    margin: 6px 0;
+}
+.legend span {
+    color: #fb3148;
+    font-size: 20px;
+}
+.legend b {
+    color: #ffb609;
+    font-size: 19px;
+    margin-left: 8px;
+    text-shadow: 0 1px #98541f;
+}
+.chart-wrap p {
+    background: linear-gradient(120deg, #302273, #3259a4);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.chart-wrap strong {
+    color: #79ffee;
+    font-weight: 1000;
+}
+.village-map ol {
+    display: grid;
+    gap: 7px;
+}
+.village-map li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 3px #93bfdb;
+    padding: 8px 10px;
+    line-height: 1.18;
+    min-height: 64px;
+}
+.village-map li.built {
+    background: #dcfff5;
+}
+.village-map li strong {
+    font-weight: 950;
+}
+.village-map li small {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    color: #3e668f;
+}
+.village-map li > .resource-icon {
+    font-size: 30px;
+}
+.village-map li > b {
+    font-size: 14px;
+    margin-left: auto;
+    color: #117358;
+    font-weight: 950;
+}
+.village-map li > b > span {
+    display: flex;
+    justify-content: end;
+    gap: 2px;
+    color: #713f27;
+}
+.village-map li.built > b {
+    font-size: 21px;
+    color: #00ac76;
+}
+@media (max-width: 850px) {
+    .quest-medal > .resource-icon {
+        font-size: 35px;
+    }
+    .aurora {
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        font-size: 12px;
+        padding: 1px 10px 10px;
+        gap: 4px;
+    }
+    .aurora i {
+        height: 5px;
+        bottom: 5px;
+    }
+    .area-banner {
+        top: calc(var(--hud-top) + 158px);
+    }
+    .area-banner__title {
+        font-size: 20px;
+    }
+    .rush-prize {
+        bottom: calc(143px + env(safe-area-inset-bottom));
+    }
+}
+@media (max-width: 680px) and (orientation: portrait) {
+    .village-map {
+        width: min(94vw, 430px);
+        max-height: 94dvh;
+    }
+    .village-map section {
+        grid-template-columns: 1fr;
+        padding: 10px;
+        gap: 9px;
+    }
+    .village-map header {
+        min-height: 54px;
+        font-size: 20px;
+    }
+    .chart {
+        height: min(23dvh, 220px);
+    }
+    .village-map li {
+        min-height: 0;
+        gap: 6px;
+        padding: 6px 10px;
+        font-size: 14px;
+    }
+    .village-map li > .resource-icon {
+        font-size: 25px;
+    }
+    .village-map li small,
+    .chart-wrap p {
+        font-size: 12px;
+    }
+    .legend {
+        margin: 3px;
+    }
+    .chart-wrap p {
+        padding: 6px 10px;
+    }
+}
+@media (max-height: 530px) {
+    .village-map section {
+        padding: 9px;
+        gap: 9px;
+    }
+    .village-map header {
+        min-height: 50px;
+        font-size: 18px;
+    }
+    .village-map li {
+        min-height: 0;
+        font-size: 13px;
+        padding: 5px;
+        gap: 5px;
+    }
+    .village-map li small,
+    .chart-wrap p {
+        font-size: 11px;
+    }
+    .village-map li > .resource-icon {
+        font-size: 22px;
+    }
+    .village-map li > b {
+        font-size: 12px;
+    }
+    .village-map button {
+        width: 40px;
+        height: 40px;
+    }
+    .chart {
+        height: 36dvh;
+    }
+    .rush-prize {
+        bottom: 70px;
+    }
+}
+@media (max-width: 365px) {
+    .mini-map {
+        width: 12px;
+        right: 4px;
+        top: 8px;
+    }
+}
+
+@media (min-width: 851px) and (min-height: 531px) {
+    .forest-reel {
+        bottom: calc(98px + env(safe-area-inset-bottom));
+    }
+    .game-shell:has(.forest-reel) .rush-prize {
+        bottom: calc(202px + env(safe-area-inset-bottom));
+    }
+}
+@media (max-width: 430px) {
+    .aurora {
+        font-size: 11px;
+        padding: 1px 7px 9px;
+        gap: 3px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+    }
+    .aurora b {
+        font-size: 16px;
+    }
+    .game-shell:has(.aurora) .joystick__hint,
+    .game-shell:has(.aurora) .action kbd {
+        display: none;
+    }
+    .game-shell:has(.aurora) {
+        --controls-bottom: calc(105px + env(safe-area-inset-bottom));
+    }
+    .rush-prize {
+        bottom: calc(164px + env(safe-area-inset-bottom));
+    }
+}
+@media (max-width: 365px) {
+    .level-meter {
+        padding-right: 10px;
+    }
+    .level-track {
+        width: 65px;
+    }
+    .mini-map {
+        right: 6px;
+    }
+}
+@media (max-height: 685px) and (orientation: portrait) {
+    .village-map li {
+        padding: 4px 7px;
+    }
+    .village-map ol {
+        gap: 5px;
+    }
+    .village-map section {
+        padding: 7px;
+        gap: 6px;
+    }
+    .chart-wrap p {
+        font-size: 11px;
+        line-height: 1.2;
+    }
+    .legend {
+        margin: 0;
+    }
+}

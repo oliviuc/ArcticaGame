@@ -1,7 +1,8 @@
+import { distanceFromSettlement } from "@/game/features/terrain";
 import { describe, expect, it } from "vitest";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
-import { BEAR_DENS, BEARS } from "@/game/content/wilds";
+import { BEARS } from "@/game/content/wilds";
 import {
     bearPositionAt,
     getBearPosition,
@@ -13,16 +14,22 @@ import {
 import { addResource, getCount } from "@/game/features/inventory";
 import { getPlayerActivity, getPlayerHealth, isPlayerFainted } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
-import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
+import {
+    advanceSeconds,
+    AWAY,
+    placePlayer,
+    reachLevel2,
+    reachLumberYard,
+} from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 
 const { bearHealth, hitSeconds, meatPerBear, respawnSeconds, roam, dazeSeconds, biteDamage } =
     BALANCE.hunting;
 const HEALTH = BALANCE.player.health;
 
-function levelTwo(): Game {
+function withYard(): Game {
     const game = createGame();
-    reachLevel2(game);
+    reachLumberYard(game);
     return game;
 }
 
@@ -35,14 +42,39 @@ function besideBear(game: Game, bear = 0): void {
 const meat = (game: Game) => getCount(game.store.getState(), "player", "meat");
 
 describe("hunting", () => {
-    it("has no bears in the village, and bears round every den out in the forest at level 2", () => {
+    it("opens the forest to wildlife only after log storage is built", () => {
         const game = createGame();
         expect(getBears(game)).toHaveLength(0);
         reachLevel2(game);
-        expect(getBears(game).length).toBe(BEARS[2].length);
+        expect(getBears(game)).toHaveLength(0);
+        expect(getBears(withYard())).toEqual(BEARS[2]);
         expect(BEARS[2].length).toBeGreaterThanOrEqual(8);
     });
 
+    it("moves through the woods on all three sides without entering the village", () => {
+        const game = withYard();
+        placePlayer(game, AWAY);
+        advanceSeconds(game, 0.1);
+        const starts = getBears(game).map((_, i) => getBearPosition(game, i, { x: 0, z: 0 }));
+        const distance = starts.map(() => 0);
+        expect(starts.some((p) => p.x < -33 && p.z > 5)).toBe(true);
+        expect(starts.some((p) => p.x > 30 && p.z > 5)).toBe(true);
+        expect(starts.some((p) => p.z < -30)).toBe(true);
+        for (let t = 0; t < roam.seconds; t += 0.5) {
+            advanceSeconds(game, 0.5);
+            starts.forEach((start, i) => {
+                const at = getBearPosition(game, i, { x: 0, z: 0 });
+                expect(distanceFromSettlement(2, at.x, at.z)).toBeGreaterThanOrEqual(
+                    2 * MAP.fence.offset + BALANCE.hunting.bearRadius - 1e-5,
+                );
+                distance[i] = Math.max(
+                    distance[i] ?? 0,
+                    Math.hypot(at.x - start.x, at.z - start.z),
+                );
+            });
+        }
+        expect(Math.min(...distance)).toBeGreaterThan(1);
+    });
     it("roams each bear on a loop round its spot, never far from it", () => {
         const bear = BEARS[2][0];
         if (!bear) throw new Error("no bear");
@@ -61,7 +93,7 @@ describe("hunting", () => {
     });
 
     it("clubs the bear beside the player: its health in hits knocks it out for its meat", () => {
-        const game = levelTwo();
+        const game = withYard();
         const hitEvents: number[] = [];
         const knockouts: number[] = [];
         game.events.on("bearHit", (e) => hitEvents.push(e.bear));
@@ -80,7 +112,7 @@ describe("hunting", () => {
     });
 
     it("stops a hit bear in its tracks for a moment", () => {
-        const game = levelTwo();
+        const game = withYard();
         const before = { x: 0, z: 0 };
         let hit = false;
         game.events.on("bearHit", () => {
@@ -100,8 +132,8 @@ describe("hunting", () => {
         expect(getBearPosition(game, 0, { x: 0, z: 0 })).not.toEqual(before);
     });
 
-    it("brings a knocked-out bear back to its den after a while", () => {
-        const game = levelTwo();
+    it("brings a knocked-out bear back to its trail after a while", () => {
+        const game = withYard();
         const returned: number[] = [];
         game.events.on("bearReturned", (e) => returned.push(e.bear));
         for (let i = 0; i < 100 && isBearAbout(game, 0); i++) {
@@ -118,7 +150,7 @@ describe("hunting", () => {
     });
 
     it("doesn't swing with a bag full of meat, and says so once", () => {
-        const game = levelTwo();
+        const game = withYard();
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         let full = 0;
         let hit = 0;
@@ -134,8 +166,8 @@ describe("hunting", () => {
         expect(getPlayerHuntTarget(game)).toBe(-1);
     });
 
-    it("goes for a player who comes near in its den, and bites them till they faint", () => {
-        const game = levelTwo();
+    it("goes for a player who comes near in the woods, and bites them till they faint", () => {
+        const game = withYard();
         // A full bag: the club stays down, so nothing stops the bites.
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         const bites: number[] = [];
@@ -160,7 +192,7 @@ describe("hunting", () => {
     });
 
     it("wakes a fainted player at home with full health, keeping what they carry", () => {
-        const game = levelTwo();
+        const game = withYard();
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         const woke: unknown[] = [];
         game.events.on("playerRespawned", (e) => woke.push(e));
@@ -183,7 +215,7 @@ describe("hunting", () => {
     });
 
     it("heals the player a while after the last bite", () => {
-        const game = levelTwo();
+        const game = withYard();
         addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         let bitten = false;
         game.events.on("bearBit", () => {
@@ -201,25 +233,27 @@ describe("hunting", () => {
         expect(getPlayerHealth(game)).toBe(HEALTH.max);
     });
 
-    it("gives up the chase once the player leaves its den, and never leaves it", () => {
-        const game = levelTwo();
-        const den = BEAR_DENS[BEARS[2][0]?.den ?? "east"];
+    it("gives up the chase at the village and stays outside the fence", () => {
+        const game = withYard();
+
         for (let i = 0; i < 10; i++) {
             besideBear(game);
             advanceSeconds(game, STEP_SECONDS);
         }
         expect(game.world.hunting.chasing[0]).toBe(1);
-        // Out past the den's edge, walking away (bears are slower than the player).
+        // Out past its reach, walking away (bears are slower than the player).
         expect(BALANCE.hunting.chaseSpeed).toBeLessThan(BALANCE.player.walkSpeed);
         placePlayer(game, AWAY);
         advanceSeconds(game, dazeSeconds + 0.1);
         expect(game.world.hunting.chasing[0]).toBe(0);
         for (let i = 0; i < 100; i++) {
             advanceSeconds(game, 0.1);
-            const at = getBearPosition(game, 0, { x: 0, z: 0 });
-            expect(Math.hypot(at.x - den.center.x, at.z - den.center.z)).toBeLessThanOrEqual(
-                den.radius,
-            );
+            for (let i = 0; i < getBears(game).length; i++) {
+                const at = getBearPosition(game, i, { x: 0, z: 0 });
+                expect(distanceFromSettlement(2, at.x, at.z)).toBeGreaterThanOrEqual(
+                    2 * MAP.fence.offset + BALANCE.hunting.bearRadius - 1e-5,
+                );
+            }
         }
     });
 });

@@ -1,3 +1,4 @@
+export { Fish } from "@/game/core/ui/ResourceIcon";
 import { useId } from "react";
 
 /** Bevels are part of the glyphs, so the small HUD stays sharp at any canvas resolution. */
@@ -34,39 +35,6 @@ export function Star() {
                 strokeWidth="4"
                 strokeLinecap="round"
             />
-        </svg>
-    );
-}
-
-export function Fish() {
-    return (
-        <svg viewBox="0 0 76 60" aria-hidden className="quest-fish">
-            <defs>
-                <linearGradient id="scales" x2="0" y2="1">
-                    <stop stopColor="#ff6927" />
-                    <stop offset=".55" stopColor="#ffac21" />
-                    <stop offset="1" stopColor="#ffdf66" />
-                </linearGradient>
-            </defs>
-            <g strokeLinejoin="round" strokeLinecap="round" stroke="#a83614" strokeWidth="2.5">
-                <path
-                    fill="#ff6920"
-                    d="M25 30Q15 16 4 17Q1 24 8 33Q2 40 5 49Q17 48 26 36M28 22Q25 14 19 10Q34 4 47 16M37 46 25 53 26 43"
-                />
-                <path fill="url(#scales)" d="M17 32Q43 -2 68 23Q78 34 67 43Q44 59 17 32Z" />
-                <path fill="#fff1bf" stroke="none" d="M23 36Q51 43 70 32Q72 42 57 46Q40 50 23 36" />
-                <path fill="#ff6a22" d="M43 35Q37 33 31 38L40 43Q45 43 43 35" />
-                <circle cx="57" cy="27" r="8" stroke="none" fill="#fff" />
-                <circle cx="59" cy="27" r="5.7" stroke="none" fill="#112b50" />
-                <circle cx="60" cy="25" r="2" fill="#fff" stroke="none" />
-                <path d="M64 37Q67 39 71 35" fill="none" />
-                <path
-                    d="M32 23Q40 18 48 18M26 28 27 27"
-                    stroke="#ffed86"
-                    strokeWidth="3.6"
-                    fill="none"
-                />
-            </g>
         </svg>
     );
 }

@@ -18,7 +18,8 @@ export const LOG_MODEL = {
     /** 1.35 m long and 0.38 m thick (oversized like every carried good, so it reads from afar). */
     length: 1.35,
     radius: 0.19,
-    segments: 16,
+    // The crib can draw 156 logs together, including both ends in the shadow pass.
+    segments: 10,
     colors: {
         bark: "#a8653a",
         end: "#f2cd92",
@@ -41,7 +42,7 @@ function createLogGeometry(): BufferGeometry {
         parts.push(placePart(face, colors.end, 0, radius, z, 0, turn));
         const ring = new RingGeometry(radius * 0.52, radius * 0.62, segments);
         parts.push(placePart(ring, colors.ring, 0, radius, z + side * 0.002, 0, turn));
-        const heart = new CircleGeometry(radius * 0.16, 10);
+        const heart = new CircleGeometry(radius * 0.16, 6);
         parts.push(placePart(heart, colors.heart, 0, radius, z + side * 0.003, 0, turn));
     }
     return mergeParts(parts);

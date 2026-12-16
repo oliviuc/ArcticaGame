@@ -154,7 +154,8 @@ test("the carry indicator appears with the first fish and hides when it's all dr
         )
         .toBe(true);
     await expect(fish).toBeVisible();
-    await expect(fish).toHaveText(/^🐟\s*[1-9]\/10$/);
+    await expect(fish.locator("svg.quest-fish")).toBeVisible();
+    await expect(fish).toHaveText(/^[1-9]\/10$/);
 
     await standAt(page, -7.6, 1.7, 3); // fish basket drop pad
     await expect(fish).toHaveAttribute("data-count", "0");
@@ -470,5 +471,54 @@ test("dash to the dock and reel a double with the action button", async ({ page 
     await page.keyboard.down("ArrowRight");
     await expect(page.getByRole("button", { name: "Dash" })).toBeVisible();
     await page.keyboard.up("ArrowRight");
+    expect(errors).toEqual([]);
+});
+
+test("the forest opens in stages and the village map pauses a trail", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => {
+        const h = window.__arcticGame!;
+        h.reach("level2");
+        h.grantMoney(1000);
+        h.advance(4);
+    });
+    const wilds = () =>
+        page.evaluate(() => {
+            const scene = window.__arcticScene!.scene;
+            return [!!scene.getObjectByName("Bears"), !!scene.getObjectByName("Ore rocks")];
+        });
+    await expect(page.locator(".quest")).toContainText("Gather logs");
+    expect(await wilds()).toEqual([false, false]);
+    async function deliver(resource: "log" | "metal", amount: number, x: number, z: number) {
+        await page.evaluate(([resource, amount]) => window.__arcticGame!.give(resource, amount), [
+            resource,
+            amount,
+        ] as const);
+        await standAt(page, x, z, 5);
+        await standAt(page, 0, 0, 0.2);
+    }
+    await deliver("log", 10, -18.2, -9.4);
+    expect(await wilds()).toEqual([false, false]);
+    await deliver("log", 10, -18.2, -9.4);
+    await expect.poll(wilds).toEqual([true, false]);
+    await deliver("log", 10, 13.6, -9.6);
+    expect(await wilds()).toEqual([true, false]);
+    await deliver("log", 2, 13.6, -9.6);
+    await expect.poll(wilds).toEqual([true, true]);
+    await deliver("metal", 10, -11, -4.6);
+    await expect(page.locator(".quest")).toContainText("Trail 1");
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.getByRole("button", { name: "Village map" }).click();
+    const map = page.getByRole("dialog", { name: "Village map" });
+    await expect(map).toBeVisible();
+    await expect(map.locator("li.built")).toHaveCount(5);
+    const t = await simTime(page);
+    await waitForSmoothFrames(page);
+    expect(await simTime(page)).toBe(t);
+    await page.keyboard.press("Escape");
+    await expect(map).toHaveCount(0);
+    await expect.poll(() => simTime(page)).toBeGreaterThan(t);
+    expect(await mapLevel(page)).toBe(2);
     expect(errors).toEqual([]);
 });

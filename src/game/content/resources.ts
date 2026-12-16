@@ -13,7 +13,7 @@ export const RESOURCES = {
     fish: { sellPrice: 5 },
     /** Chopped from the forest's trees (map level 2). */
     log: { sellPrice: 3 },
-    /** Bonked out of the wild bears in the forest's dens (map level 2): cooked on the grill. */
+    /** Bonked out of the wild bears in the forest (map level 2): cooked on the grill. */
     meat: { sellPrice: 0 },
     /** Cooked on the grill from raw meat: customers buy only cooked meat. */
     steak: { sellPrice: 10 },

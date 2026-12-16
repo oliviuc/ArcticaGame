@@ -58,7 +58,7 @@ Walk in through the gate and queue at the counter with the shortest line (max 5 
 
 ### Tutorial
 
-A short quest name accompanies a trail of chunky golden chevrons flowing from the player towards where to go, with a shine running along it, and a bouncing, rocking arrow over the spot with rings pulsing out under it. Catch fish → sell fish → collect the cash → hire the first fisherman; the tutorial ends there, since players have the hang of it by then. While saving up, the arrow points at the cash piles once collecting them would pay for the next hire. Progress is saved.
+A short quest name accompanies a trail of chunky golden chevrons flowing from the player towards where to go, with a shine running along it, and a bouncing, rocking arrow over the spot with rings pulsing out under it. Catch fish → sell fish → collect the cash → hire the first fisherman. The guide then suggests a salesperson, a market extension and the cabin upgrade. While saving up, the arrow points at the cash piles once collecting them would pay for the next hire. Progress is saved.
 
 ### Completion
 
@@ -70,7 +70,7 @@ Automatic: wallet, uncollected cash on every pile, inventories, the market's lev
 
 ### Presentation
 
-The camera looks down at 50° and follows smoothly. It shows about 18 m across a phone, opens wider in landscape and eases closer at a dock. Snow drifts across both maps. The star shows the current map level. Its bar tracks fishing business progress on the first map and the share of paid purchases on the expanded map. The wallet, inventory, quest and menu sit above the play area. The joystick and action button sit in the lower corners.
+The camera looks down at 53° and follows smoothly. It shows about 18 m across a phone, opens wider in landscape and eases closer at a dock. Snow drifts across both maps. The star shows the current map level. Its bar tracks fishing business progress on the first map and the share of paid purchases on the expanded map. The wallet, inventory, quest and menu sit above the play area. The joystick and action button sit in the lower corners.
 
 **See-through buildings**: when the player walks behind a building (the house, the fish storage, the market hall) or trees in the forest and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
 
@@ -129,7 +129,7 @@ Two raw goods are out in the forest, and two machines turn them into what custom
 
 | Good  | Where from                                     | Sold for |
 | ----- | ---------------------------------------------- | -------- |
-| Meat  | Bonking polar bears in their dens              | never    |
+| Meat  | Finding bears among the trees                  | never    |
 | Steak | The grill cooks meat, one every 0.8 s          | $10      |
 | Metal | Mining ore rocks outside the fence             | never    |
 | Can   | The can factory: one metal and one fish, 0.9 s | $16      |
@@ -140,13 +140,13 @@ All of them share the bag with fish and logs (10 in all). The market keeps them 
 
 The player has health: a bar of 10 over their head, shown only while it isn't full (green, then yellow, then red, with a white trail where it drops). It refills quickly (3 a second) once nothing has hurt them for 2.5 s.
 
-Three dens out in the forest, each a clearing on the path out of a side gate (east, north and west), hold four big round cartoon polar bears each, waddling about round their own spots and stopping to sniff. Walking in with room in the bag for meat, a huge wooden club appears over the player and bonks the nearest bear in reach every 0.28 s: each bonk flashes, squashes and knocks the bear back, dazed for a moment, with a cartoon bonk that climbs in pitch. Five bonks knock it out: it spins away in a puff with a squeal, and 3 meat fly into the bag. Knocked-out bears lumber back into their den 10 s later.
+Building the log storage brings 22 scarf-wearing polar bears to the forest. They walk winding trails among the trees on all three sides of the village, avoiding trunks and rocks. Walking in with room in the bag for meat, a huge wooden club appears over the player and bonks the nearest bear in reach every 0.28 s: each bonk flashes, squashes and knocks the bear back, dazed for a moment, with a cartoon bonk that climbs in pitch. Five bonks knock it out: it spins away in a puff with a squeal, and 3 meat fly into the bag. Knocked-out bears lumber back onto their trails 10 s later.
 
-The bears fight back. One that notices the player inside its den (within 4.2 m) waddles after them, slower than the player, and next to them rears up, flushing pink, for 1.5 s and bites: 1 off their health, a growl, a yelp, the camera jolting and the phone buzzing. Several can gang up. A bear never leaves its den, so walking off always gets away, and it forgets the player as soon as they are out. At 0 the player is knocked out ("KNOCKED OUT!" over them, a falling whistle) for 1.6 s, then wakes up at home with full health and a bell chime, keeping everything they carry. Bears never go for hunters. Health and the bears' state are not saved: a reload finds every bear back and the player at full health.
+The bears fight back. One that notices the player in the woods (within 4.2 m) waddles after them, slower than the player, and next to them rears up, flushing pink, for 1.5 s and bites: 1 off their health, a growl, a yelp, the camera jolting and the phone buzzing. Several can gang up. Bears break off pursuit at the village fence or when the player is more than ten metres from the centre of their trail. At 0 the player is knocked out ("KNOCKED OUT!" over them, a falling whistle) for 1.6 s, then wakes up at home with full health and a bell chime, keeping everything they carry. Bears never go for hunters. Health and the bears' state are not saved: a reload finds every bear back and the player at full health.
 
 ### Ore rocks
 
-Grey boulders studded with glowing orange ore lie only outside the fence: five together in the quarry, a clearing just north of the west path, one beside each of the north and east paths, and a couple at the edge of each den, with the bears about. With room in the bag, a big pickaxe appears over the player near a rock and chips at it every 0.32 s: each blow clinks (climbing in pitch through a run), flashes, shakes the rock and pops 1 metal into the bag. Three blows strip its ore with a puff; the bare rock grows its ore back in 20 s.
+Building the grill reveals blue-violet boulders with glowing crystals outside the fence, including five together in the quarry, a clearing just north of the west path, one beside each of the north and east paths, and several deeper in the woods. With room in the bag, a big pickaxe appears over the player near a rock and chips at it every 0.32 s: each blow clinks (climbing in pitch through a run), flashes, shakes the rock and pops 1 metal into the bag. Three blows strip its ore with a puff; the bare rock grows its ore back in 20 s.
 
 ### The grill
 
@@ -164,16 +164,19 @@ It runs by itself too. Metal dropped on its plate goes into the bin (up to 40). 
 
 Both machines can be kept fed by hired hands (three each, $200, $300 and $450), each next one offered once the one before is hired:
 
-- **Hunters** (a plate in front of the grill, once it stands) walk out to their den (two to the east one, one to the north), bonk bears with the same club and hits as the player until their bag holds 6 meat, and bring it back to the grill's basket. While the basket is full they wait beside it ("storage full" over them).
+- **Hunters** (a plate in front of the grill, once it stands) head into the woods through separate gates, bonk bears with the same club and hits as the player until their bag holds 6 meat, and bring it back to the grill's basket. While the basket is full they wait beside it ("storage full" over them).
 - **Miners** (a plate north-east of the can factory, once it stands) walk out of the west gate to the quarry, mine its rocks with the same pickaxe until their bag holds 6 metal, and bring it back to the factory's bin, waiting there while it is full. With every quarry rock mined out, they wait at the quarry for the ore to grow back.
 
 Salespeople take steaks and cans to the market like fish and logs. With all of them hired, the whole chain runs by itself while the player watches the machines.
 
 ### Tutorial, level 2
 
-Right after the house upgrade the arrows come back to build the lumber yard: chop logs (the arrow stands beside the trunk of the nearest tree, or points at the yard's build plate once the bag holds all the logs it can), bring them to the plate, back to the trees for the second bag-load, then, with all 20 logs in, pay the $250 (the arrow shows the plate once the player can afford it, else where to get the money). Then on to the grill: bring it 12 logs (from the crib, or fresh from the trees) and build it, go hunting (the arrow points at the nearest bear), bring the meat to the grill's plate and wait for the first steak, then mine 10 metal and build the can factory. The factory going up is the end of the tutorial.
+After the house upgrade the arrows guide construction of the lumber yard. chop logs (the arrow stands beside the trunk of the nearest tree, or points at the yard's build plate once the bag holds all the logs it can), bring them to the plate, back to the trees for the second bag-load, then, with all 20 logs in, pay the $250 (the arrow shows the plate once the player can afford it, else where to get the money). Then on to the grill: bring it 12 logs (from the crib, or fresh from the trees) and build it, go hunting (the arrow points at the nearest bear), bring the meat to the grill's plate and wait for the first steak, then mine 10 metal and build the can factory. The factory going up is the end of the tutorial.
 
-## Open questions
+### Village map and Aurora Rush
 
-- Level 3 and beyond: what comes after steaks and cans.
-- Whether to add offline progress later (one capped calculation if so).
+Tap the level badge to pause and see your position, next goal, woodland trails, live bears and available ore. The building list shows remaining costs and rewards. Gold arrows lead through the gates on the way out and back.
+
+Level 2 opens with trees and fishing. Gathering by hand fills a 12-point meter. Each fish and log counts once, each piece of meat or metal twice. A full meter pays $25, gives 25% extra running speed and halves dash cooldown for 14 seconds. Extra points carry forward.
+
+After the cannery, stay on map level 2. A personal fishing pier opens on the west bank. Repeating trails ask for 8 fish, 10 logs, 6 meat and 6 metal in turn. Each objective pays $100 and you keep the goods. Charge, boost and trail counters last for the session. The wallet, buildings and their unlocks persist.

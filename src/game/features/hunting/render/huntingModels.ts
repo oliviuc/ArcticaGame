@@ -1,5 +1,6 @@
 import {
     CircleGeometry,
+    TorusGeometry,
     ConeGeometry,
     CylinderGeometry,
     SphereGeometry,
@@ -39,8 +40,8 @@ export function createBearGeometry(): BufferGeometry {
     belly.scale(0.92, 0.6, 1.15);
     const hump = new SphereGeometry(0.4, 8, 6);
     hump.scale(1, 0.75, 1.1);
-    const head = new SphereGeometry(0.4, 10, 8);
-    head.scale(0.96, 0.9, 1.02);
+    const head = new SphereGeometry(0.445, 12, 8);
+    head.scale(1, 0.9, 0.94);
     const muzzle = new SphereGeometry(0.21, 8, 6);
     muzzle.scale(1, 0.78, 1.15);
     const parts = [
@@ -48,6 +49,29 @@ export function createBearGeometry(): BufferGeometry {
         placePart(belly, c.shade, 0, 0.6, -0.05),
         placePart(hump, c.fur, 0, 1.18, 0.12),
         placePart(head, c.fur, 0, 1.1, 0.78),
+        // A striped knitted scarf stands out between the firs and against bright snow.
+        placePart(
+            new TorusGeometry(0.465, 0.11, 6, 14).scale(1, 1.05, 1),
+            "#e82439",
+            0,
+            0.987,
+            0.457,
+            -0.2,
+            0,
+            0,
+        ),
+        placePart(new TorusGeometry(0.478, 0.083, 5, 14), "#ffb114", 0, 0.99, 0.33, -0.2, 0, 0),
+        placePart(
+            new SphereGeometry(0.15, 7, 4).scale(0.75, 0.72, 2.3),
+            "#e82439",
+            0.54,
+            1,
+            0.17,
+            0.3,
+            -0.2,
+            0.15,
+        ),
+        placePart(new SphereGeometry(0.1, 6, 4), "#ffce38", 0.61, 1.1, -0.14),
         // The muzzle, with a big shiny black nose on the end and rosy cheeks either side.
         placePart(muzzle, c.muzzle, 0, 1.0, 1.1),
         placePart(new SphereGeometry(0.085, 6, 4), c.nose, 0, 1.06, 1.33),
@@ -59,10 +83,10 @@ export function createBearGeometry(): BufferGeometry {
         placePart(new SphereGeometry(0.06, 6, 4), c.eye, 0.17, 1.22, 1.08),
         placePart(new SphereGeometry(0.022, 4, 3), c.shine, -0.155, 1.25, 1.13),
         placePart(new SphereGeometry(0.022, 4, 3), c.shine, 0.185, 1.25, 1.13),
-        placePart(new SphereGeometry(0.12, 6, 4), c.fur, -0.28, 1.42, 0.68),
-        placePart(new SphereGeometry(0.12, 6, 4), c.fur, 0.28, 1.42, 0.68),
-        placePart(new CircleGeometry(0.07, 8), c.innerEar, -0.28, 1.43, 0.79),
-        placePart(new CircleGeometry(0.07, 8), c.innerEar, 0.28, 1.43, 0.79),
+        placePart(new SphereGeometry(0.16, 6, 4), c.fur, -0.31, 1.45, 0.68),
+        placePart(new SphereGeometry(0.16, 6, 4), c.fur, 0.31, 1.45, 0.68),
+        placePart(new CircleGeometry(0.09, 8), c.innerEar, -0.31, 1.46, 0.825),
+        placePart(new CircleGeometry(0.09, 8), c.innerEar, 0.31, 1.46, 0.825),
         // A stubby tail.
         placePart(new SphereGeometry(0.11, 6, 4), c.fur, 0, 1.0, -0.88),
     ];
@@ -129,12 +153,4 @@ export function createClubGeometry(): BufferGeometry {
         );
     }
     return mergeParts(parts);
-}
-
-/** The muddy wallow in the middle of a den: a disc, its rim a little darker. */
-export function createDenGeometry(radius: number): BufferGeometry {
-    return mergeParts([
-        placePart(new CircleGeometry(radius, 20), "#8d6b4e", 0, 0, 0, -Math.PI / 2),
-        placePart(new CircleGeometry(radius * 0.72, 18), "#7a5a40", 0, 0.004, 0, -Math.PI / 2),
-    ]);
 }

@@ -54,9 +54,10 @@ export function dockPose(spot: GatherSpotId): DockPose {
 }
 
 /** Planks and rod holders for every dock, merged into one static mesh. */
-function dockPieces(): PropPiece[] {
+function dockPieces(withPier: boolean): PropPiece[] {
     const pieces: PropPiece[] = [];
     for (const spot of GATHER_SPOT_IDS) {
+        if (spot === "pier" && !withPier) continue;
         const { position } = GATHER_SPOTS[spot];
         const pose = dockPose(spot);
         for (const along of DOCK.plankCentres) {
@@ -81,4 +82,5 @@ function dockPieces(): PropPiece[] {
     return pieces;
 }
 
-export const DOCK_PIECES: readonly PropPiece[] = dockPieces();
+export const DOCK_PIECES: readonly PropPiece[] = dockPieces(false);
+export const ALL_DOCKS = dockPieces(true);

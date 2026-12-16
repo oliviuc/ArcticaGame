@@ -141,7 +141,7 @@ describe("level 1 content", () => {
         });
         const spots = fishermen.map((f) => f.spot);
         expect(new Set(spots).size).toBe(spots.length);
-        expect([...spots].sort()).toEqual(GATHER_SPOT_IDS.sort());
+        expect([...spots].sort()).toEqual(GATHER_SPOT_IDS.filter((id) => id !== "pier").sort());
         expect(new Set(fishermen.map((f) => f.storageSlot)).size).toBe(fishermen.length);
         for (const f of fishermen) expect(MAP.storage.gathererSlots[f.storageSlot]).toBeDefined();
     });

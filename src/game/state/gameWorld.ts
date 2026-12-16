@@ -16,6 +16,7 @@ import type { Mover, RouteWalker } from "@/game/core/movement/mover";
 export interface GameWorld {
     /** Simulation clock in seconds. Stops while the page is hidden. */
     time: number;
+    aurora: AuroraWorld;
     terrain: TerrainWorld;
     player: PlayerWorld;
     economy: EconomyWorld;
@@ -28,6 +29,13 @@ export interface GameWorld {
     hunting: HuntingWorld;
     mining: MiningWorld;
     production: ProductionWorld;
+}
+
+export interface AuroraWorld {
+    charge: number;
+    until: number;
+    trail: number;
+    collected: number;
 }
 
 /** Axis-aligned rectangle on the ground plane. */
@@ -198,9 +206,9 @@ export type ChopperPhase =
     "walkingToRest" | "resting" | "walkingToTree" | "chopping" | "walkingToStorage" | "depositing";
 
 export type HunterPhase =
-    /** Out through the gate to their den. */
-    | "walkingToDen"
-    /** In the den: after the nearest bear, bonking it once in reach (or waiting for one). */
+    /** Out through the gate to the woods. */
+    | "walkingToForest"
+    /** In the woods: after the nearest bear, bonking it once in reach (or waiting for one). */
     | "hunting"
     | "walkingToHopper"
     | "unloading"
@@ -327,7 +335,7 @@ export interface PurchasesWorld {
 
 /**
  * The wild bears of the current map level (`BEARS`), by index. Not saved: a reload finds every
- * bear back in its den.
+ * bear back in the woods.
  */
 export interface HuntingWorld {
     /** Health each bear has left; 0 while it is knocked out. */
