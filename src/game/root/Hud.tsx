@@ -4,7 +4,12 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { MoneyCounter } from "@/game/features/economy/ui/MoneyCounter";
-import { getPlayerFishingSpot, getPlayerCatchProgress, reel } from "@/game/features/gathering";
+import {
+    getPlayerCatchProgress,
+    getPlayerFishingSpot,
+    getPlayerReelStart,
+    reel,
+} from "@/game/features/gathering";
 import { dash } from "@/game/features/player";
 import { CarriedResources } from "@/game/features/player/ui/CarriedResources";
 import { Joystick } from "@/game/features/player/ui/Joystick";
@@ -24,7 +29,7 @@ function act(game: Game) {
     else dash(game);
 }
 
-const { start, end } = BALANCE.player.reel;
+const { width } = BALANCE.player.reel;
 
 export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; paused: boolean }) {
     useKeyboardMovement(game, paused);
@@ -82,12 +87,17 @@ export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; pau
                 if (active) {
                     const progress = getPlayerCatchProgress(game);
                     const attempted = game.world.gathering.reelAttempted;
+                    const start = getPlayerReelStart(game);
                     meter.current?.style.setProperty(
                         "--catch",
                         100 * (progress + substep / BALANCE.player.fishingInterval) + "%",
                     );
+                    meter.current?.style.setProperty("--zone", start * 100 + "%");
                     meter.current?.classList.toggle("missed", attempted);
-                    el.classList.toggle("ready", !attempted && progress >= start && progress < end);
+                    el.classList.toggle(
+                        "ready",
+                        !attempted && progress >= start && progress < start + width,
+                    );
                 } else if (fishing) el.classList.remove("ready");
                 const age = game.world.time + substep - game.world.player.dashAt;
                 const cooling = !active && age < BALANCE.player.dash.cooldown;
@@ -131,7 +141,7 @@ export function Hud({ game, ref, paused }: { game: Game; ref: Ref<HudFrame>; pau
                     <span>{t("hud.timing")}</span>
                     <span>{t("hud.wait")}</span>
                     <div className="reel-track">
-                        <i style={{ left: start * 100 + "%", width: (end - start) * 100 + "%" }} />
+                        <i style={{ width: width * 100 + "%" }} />
                     </div>
                 </div>
             )}

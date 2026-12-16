@@ -1403,6 +1403,7 @@ body {
 }
 .reel-track i {
     position: absolute;
+    left: var(--zone);
     top: 0;
     bottom: 0;
     background: linear-gradient(#cbff4d, #03da77);

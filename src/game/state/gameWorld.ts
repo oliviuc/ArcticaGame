@@ -128,6 +128,8 @@ export interface GatheringWorld {
     playerSpot: GatherSpotId | null;
     /** Seconds towards the player's next catch. */
     playerProgress: number;
+    /** Where this cast's timing zone starts (0..1 of the catch), or -1 until a cast begins. */
+    reelStart: number;
     reelAttempted: boolean;
     perfectStreak: number;
     /** True while the player stands at a free fishing spot with a full inventory. */

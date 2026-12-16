@@ -2,6 +2,7 @@ export {
     createGatheringWorld,
     findFreeGatherSpot,
     getPlayerCatchProgress,
+    getPlayerReelStart,
     getPlayerFishingSpot,
     getSpotOwner,
     isGatherSpotFree,

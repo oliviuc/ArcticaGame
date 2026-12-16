@@ -27,6 +27,7 @@ export function createGatheringWorld(): GatheringWorld {
         droppedLogs: [],
         playerSpot: null,
         playerProgress: 0,
+        reelStart: -1,
         reelAttempted: false,
         perfectStreak: 0,
         playerBlockedFull: false,
@@ -110,6 +111,12 @@ function spotUnderPlayer(game: Game): GatherSpotId | null {
     return null;
 }
 
+/** Where a new cast's timing zone starts: anywhere it fits between `earliest` and `latest`. */
+function rollReelStart(game: Game): number {
+    const { width, earliest, latest } = BALANCE.player.reel;
+    return earliest + game.rng.next() * (latest - width - earliest);
+}
+
 /** One try per cast. A mistimed pull leaves the normal automatic catch intact. */
 export function reel(game: Game): void {
     const spot = getPlayerFishingSpot(game);
@@ -117,7 +124,7 @@ export function reel(game: Game): void {
     if (!spot || state.reelAttempted) return;
     const progress = getPlayerCatchProgress(game);
     const rule = BALANCE.player.reel;
-    if (progress < rule.start || progress >= rule.end) {
+    if (progress < state.reelStart || progress >= state.reelStart + rule.width) {
         state.reelAttempted = true;
         state.perfectStreak = 0;
         game.events.emit("reelResult", { streak: 0, caught: 0 });
@@ -128,6 +135,7 @@ export function reel(game: Game): void {
     const caught = Math.min(size, getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "fish"));
     if (caught <= 0 || !addResource(game, PLAYER_INVENTORY, "fish", caught).ok) return;
     state.playerProgress = 0;
+    state.reelStart = rollReelStart(game);
     state.perfectStreak = streak;
     game.events.emit("resourceGathered", {
         spot,
@@ -143,6 +151,7 @@ export function playerGatheringSystem(game: Game, dt: number): void {
     const state = game.world.gathering;
     const spot = spotUnderPlayer(game);
     if (spot !== state.playerSpot || isPlayerWalking(game)) {
+        state.reelStart = -1;
         state.reelAttempted = false;
         state.perfectStreak = 0;
         state.playerSpot = spot;
@@ -161,6 +170,7 @@ export function playerGatheringSystem(game: Game, dt: number): void {
     );
     state.playerProgress = result.progress;
     if (result.gathered || result.full) {
+        state.reelStart = -1;
         state.reelAttempted = false;
         state.perfectStreak = 0;
     }
@@ -172,6 +182,8 @@ export function playerGatheringSystem(game: Game, dt: number): void {
         return;
     }
     state.playerBlockedFull = false;
+    // Rolled once a cast is really under way, so walking or a full bag don't spend the RNG.
+    if (state.reelStart < 0) state.reelStart = rollReelStart(game);
     markPlayerBusy(game, "fishing");
     facePlayerTowards(game, GATHER_SPOTS[spot].source);
 }
@@ -184,6 +196,11 @@ export function getPlayerFishingSpot(game: Game): GatherSpotId | null {
 /** The player stands at a fishing spot but can't catch anything: their bag is full. */
 export function isPlayerBlockedFull(game: Game): boolean {
     return game.world.gathering.playerBlockedFull;
+}
+
+/** Where the current cast's timing zone starts (0..1 of the catch); it spans `reel.width`. */
+export function getPlayerReelStart(game: Game): number {
+    return game.world.gathering.reelStart;
 }
 
 /** 0..1 progress of the player's current catch, for the progress ring. */

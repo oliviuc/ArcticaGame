@@ -15,8 +15,19 @@ export const BALANCE = {
     player: {
         walkSpeed: 5,
         dash: { speed: 15, seconds: 0.35, cooldown: 1.65 },
-        /** Time one pull per cast. Consecutive perfect pulls land a larger shoal. */
-        reel: { start: 0.6, end: 0.9, double: 2, triple: 3, streakForTriple: 3 },
+        /**
+         * Time one pull per cast. Each cast's timing zone (`width` of the catch) lands at random
+         * between `earliest` and `latest` (fractions of the catch). Consecutive perfect pulls land
+         * a larger shoal.
+         */
+        reel: {
+            width: 0.18,
+            earliest: 0.3,
+            latest: 0.92,
+            double: 2,
+            triple: 3,
+            streakForTriple: 3,
+        },
         /**
          * The player's bag holds up to this many of each good, each apart from the others: 10
          * fish and 10 logs at once. (Employees' bags are shared by every good.)
