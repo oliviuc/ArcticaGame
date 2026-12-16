@@ -12,6 +12,21 @@ export interface Tree {
     readonly radius: number;
 }
 
+/** A round patch of ground kept free of trees (a bear den, the ground round an ore rock). */
+export interface Clearing {
+    readonly x: number;
+    readonly z: number;
+    readonly radius: number;
+}
+
+function isInClearing(clearings: readonly Clearing[], x: number, z: number, margin: number) {
+    for (const clearing of clearings) {
+        const reach = clearing.radius + margin;
+        if ((x - clearing.x) ** 2 + (z - clearing.z) ** 2 < reach * reach) return true;
+    }
+    return false;
+}
+
 /** Is (x, z) on the straight path out of a side gate (the south gate's road is outside the world)? */
 function isOnGatePath(
     gates: readonly GateFrame[],
@@ -32,14 +47,16 @@ function isOnGatePath(
 
 /**
  * Trees on a jittered grid over the world, leaving free: a walking ring all round the fence,
- * a straight path out of each side gate, and a margin along the world's edge. Built from a fixed
- * seed, so every game (and every reload) has the same forest.
+ * a straight path out of each side gate, the `clearings` (bear dens, the ground round ore rocks)
+ * and a margin along the world's edge. Built from a fixed seed, so every game (and every reload)
+ * has the same forest.
  */
 export function growForest(
     forest: ForestDef,
     world: Rect,
     settlement: ConvexPolygon,
     gates: readonly GateFrame[],
+    clearings: readonly Clearing[] = [],
 ): Tree[] {
     const rng = createRng(forest.seed);
     const trees: Tree[] = [];
@@ -59,6 +76,7 @@ export function growForest(
             if (z < world.minZ + margin || z > world.maxZ - margin) continue;
             if (signedDistance(settlement, x, z) < ringEdge + radius) continue;
             if (isOnGatePath(gates, x, z, forest.pathWidth / 2 + radius)) continue;
+            if (isInClearing(clearings, x, z, radius)) continue;
             trees.push({ x, z, size, radius });
         }
     }

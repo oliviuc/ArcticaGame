@@ -20,7 +20,9 @@ import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { StaffWorld, WorkerEntity } from "@/game/state/gameWorld";
 import { stepGatherer } from "./gathererWorker";
+import { hunterHome, stepHunter } from "./hunterWorker";
 import { lumberjackArrivalRoute, stepLumberjack } from "./lumberjackWorker";
+import { minerHome, stepMiner } from "./minerWorker";
 import { isSellerOutOfStock, sellerArrivalRoute, sendToBooth, stepSeller } from "./sellerWorker";
 import { isWorkerHired } from "./staffState";
 
@@ -28,7 +30,10 @@ export function createStaffWorld(): StaffWorld {
     return { workers: [] };
 }
 
-/** Workplace position: the fishing spot, the booth's operator spot or the lumber camp spot. */
+/**
+ * Workplace position: the fishing spot, the booth's operator spot, the lumber camp spot, or the
+ * slot at the hopper a hunter or miner supplies.
+ */
 function workplaceOf(game: Game, worker: WorkerId): Point {
     const def = WORKERS[worker];
     switch (def.type) {
@@ -38,6 +43,10 @@ function workplaceOf(game: Game, worker: WorkerId): Point {
             return getBoothPoints(getMapLevel(game.store.getState()), def.booth).operator;
         case "lumberjack":
             return MAP.lumberCamp.restSpots[def.restSpot] ?? MAP.lumberCamp.center;
+        case "hunter":
+            return hunterHome(def);
+        case "miner":
+            return minerHome(def);
     }
 }
 
@@ -64,7 +73,28 @@ function createWorkerEntity(worker: WorkerId, walker: RouteWalker): WorkerEntity
                 phase: "walkingToRest",
                 timer: 0,
                 tree: -1,
-                axesDeployed: false,
+                inForest: false,
+            };
+        // Hunters and miners first walk to their hopper, then set off from there.
+        case "hunter":
+            return {
+                ...walker,
+                id: worker,
+                kind: "hunter",
+                phase: "walkingToHopper",
+                timer: 0,
+                bear: -1,
+                swing: 0,
+            };
+        case "miner":
+            return {
+                ...walker,
+                id: worker,
+                kind: "miner",
+                phase: "walkingToHopper",
+                timer: 0,
+                rock: -1,
+                swing: 0,
             };
     }
 }
@@ -155,6 +185,9 @@ export function staffSystem(game: Game, dt: number): void {
             stepSeller(game, entity, def, dt);
         else if (entity.kind === "chopper" && def.type === "lumberjack")
             stepLumberjack(game, entity, def, dt);
+        else if (entity.kind === "hunter" && def.type === "hunter")
+            stepHunter(game, entity, def, dt);
+        else if (entity.kind === "miner" && def.type === "miner") stepMiner(game, entity, def, dt);
         const foot = takeStride(entity, BALANCE.strideLength);
         if (foot) game.events.emit("personStepped", { foot, x: entity.x, z: entity.z });
     }
@@ -175,6 +208,8 @@ export function getWorkerStatus(game: Game, worker: WorkerId): WorkerStatus | nu
         return yardFull ? "storageFull" : null;
     }
     if (entity.phase === "waitingAtStorage") return "noStock";
+    // A hunter or miner waits beside a full hopper.
+    if (entity.phase === "waitingAtHopper") return "storageFull";
     const def = WORKERS[worker];
     if (entity.phase === "selling" && def.type === "salesperson") {
         if (isSellerOutOfStock(game.store.getState())) return "noStock";

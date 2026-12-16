@@ -32,4 +32,6 @@ export const MARKER_COLORS = {
     chop: "#ffd45c",
     /** A felled tree growing back. */
     regrow: "#7fdc6a",
+    /** Working a machine (the grill, the cannery) and feeding it. */
+    work: "#ff8a3d",
 } as const;

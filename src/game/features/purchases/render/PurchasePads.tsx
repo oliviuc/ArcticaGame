@@ -35,7 +35,7 @@ import { FisherHireStand } from "./FisherHireStand";
 import { LumberYardSite } from "./LumberYardSite";
 import { PAD_PLACES } from "./purchasePlaces";
 import {
-    BUILD_PLATE_ICON,
+    CONSTRUCTION_PLATE_ICONS,
     HOUSE_PLATE_ICON,
     MARKET_PLATE_ICON,
     MATERIALS_PLATE,
@@ -55,7 +55,7 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
         case "expand":
             return HOUSE_PLATE_ICON;
         case "construct":
-            return BUILD_PLATE_ICON;
+            return CONSTRUCTION_PLATE_ICONS[effect.building];
         case "hire":
             return WORKER_PLATE_ICONS[WORKERS[effect.worker].type];
     }
@@ -160,6 +160,8 @@ function ConstructionSite({ game, clock, purchase }: SceneProps & { purchase: Pu
         case "upgradeMarket":
             return <MarketSite game={game} clock={clock} market={effect.level} />;
         case "construct":
+            // The grill's and the cannery's plots are drawn with their buildings (production).
+            if (effect.building !== "lumber_yard") return null;
             return <LumberYardSite game={game} clock={clock} purchase={purchase} />;
         default:
             return null;

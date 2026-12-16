@@ -19,7 +19,70 @@ export function createPlayerWorld(): PlayerWorld {
         pushX: 0,
         pushZ: 0,
         pushLeft: 0,
+        health: HEALTH.max,
+        hurtAt: Number.NEGATIVE_INFINITY,
+        faintedUntil: 0,
     };
+}
+
+const HEALTH = BALANCE.player.health;
+/** A bite shoves the player this far away from the biter, over this long. */
+const HURT_PUSH = { distance: 0.7, seconds: 0.14 } as const;
+
+/** The player is fainted (out of health), waiting to wake up at home. */
+export function isPlayerFainted(game: Game): boolean {
+    return game.world.player.faintedUntil > 0;
+}
+
+/** Health the player has left (`BALANCE.player.health.max` when unhurt). */
+export function getPlayerHealth(game: Game): number {
+    return game.world.player.health;
+}
+
+/**
+ * Hurts the player by `amount` from `from` (a bear's bite): a little shove away from it, and at
+ * no health left they faint. Nothing hurts a fainted player.
+ */
+export function damagePlayer(game: Game, amount: number, from: Point): void {
+    const player = game.world.player;
+    if (isPlayerFainted(game) || amount <= 0) return;
+    player.health = Math.max(0, player.health - amount);
+    player.hurtAt = game.world.time;
+    const away = Math.hypot(player.x - from.x, player.z - from.z);
+    const distance = away + HURT_PUSH.distance;
+    pushPlayer(game, from, distance, HURT_PUSH.seconds);
+    game.events.emit("playerHurt", {
+        amount,
+        health: player.health,
+        fromX: from.x,
+        fromZ: from.z,
+    });
+    if (player.health > 0) return;
+    player.faintedUntil = game.world.time + HEALTH.faintSeconds;
+    player.pushLeft = 0;
+    game.events.emit("playerFainted", { x: player.x, z: player.z });
+}
+
+/**
+ * While fainted the player lies still; once the time is up they wake at home with full health.
+ * Otherwise their health refills a while after the last hurt. Returns whether they are fainted.
+ */
+function stepHealth(game: Game, player: PlayerWorld, dt: number): boolean {
+    if (player.faintedUntil > 0) {
+        if (game.world.time < player.faintedUntil) return true;
+        const { x, z } = MAP.playerSpawn;
+        player.x = player.prevX = x;
+        player.z = player.prevZ = z;
+        player.heading = Math.PI;
+        player.health = HEALTH.max;
+        player.faintedUntil = 0;
+        game.events.emit("playerRespawned", { x, z });
+        return false;
+    }
+    if (game.world.time - player.hurtAt >= HEALTH.regenDelay) {
+        player.health = Math.min(HEALTH.max, player.health + HEALTH.regenPerSecond * dt);
+    }
+    return false;
 }
 
 /** Input layer command. Values are clamped to a unit circle. */
@@ -63,6 +126,10 @@ function stepPush(player: PlayerWorld, dt: number): boolean {
 export function playerMovementSystem(game: Game, dt: number): void {
     const player = game.world.player;
     beginStep(player);
+    if (stepHealth(game, player, dt)) {
+        player.activity = "fainted";
+        return;
+    }
     const pushed = stepPush(player, dt);
     const { intentX, intentZ } = player;
     const magnitude = Math.hypot(intentX, intentZ);
@@ -97,8 +164,11 @@ export function isPlayerWithin(game: Game, point: Point, radius: number): boolea
     return isWithin(x, z, point, radius);
 }
 
+/** Work the player can be marked as doing (`markPlayerBusy`, `markPlayerWorkingAt`). */
+type PlayerWork = Exclude<PlayerActivity, "walking" | "fainted">;
+
 /** Interaction systems report work; walking keeps priority for animation. */
-export function markPlayerBusy(game: Game, activity: Exclude<PlayerActivity, "walking">): void {
+export function markPlayerBusy(game: Game, activity: PlayerWork): void {
     if (game.world.player.activity === "idle") game.world.player.activity = activity;
 }
 
@@ -118,12 +188,8 @@ export function isPlayerHeldInPlace(game: Game): boolean {
  * Work done against something the player may be pushing into (chopping a tree): while held in
  * place, marks the activity even over walking, and turns the player to `point`.
  */
-export function markPlayerWorkingAt(
-    game: Game,
-    activity: Exclude<PlayerActivity, "walking">,
-    point: Point,
-): void {
-    if (!isPlayerHeldInPlace(game)) return;
+export function markPlayerWorkingAt(game: Game, activity: PlayerWork, point: Point): void {
+    if (!isPlayerHeldInPlace(game) || isPlayerFainted(game)) return;
     game.world.player.activity = activity;
     faceTowards(game.world.player, point);
 }

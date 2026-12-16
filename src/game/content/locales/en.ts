@@ -13,12 +13,17 @@ export const en = {
     world: {
         /** Tag over the player when the bag is full. */
         full: "FULL",
+        /** Tag over the player while a bear has knocked them out (they wake up at home). */
+        fainted: "KNOCKED OUT!",
         storageFull: "Storage full",
         noStock: "Out of stock",
         /** The sign on the market hall's roof. */
         market: "Market",
         /** The sign on a plot where something is being built. */
         build: "Build",
+        /** The signs over the production buildings. */
+        grill: "Grill",
+        cannery: "Cannery",
     },
     areaUnlocked: {
         title: "New area unlocked!",

@@ -6,9 +6,10 @@ import {
     type MapLevelDef,
     type Rect,
 } from "@/game/content/mapLevels";
+import { BEAR_DENS, oreRockRadius, WILDS } from "@/game/content/wilds";
 import { createConvexPolygon, type ConvexPolygon } from "@/game/core/math/convexPolygon";
 import { superellipseOutline } from "@/game/core/math/superellipse";
-import { growForest, type Tree } from "./forest";
+import { growForest, type Clearing, type Tree } from "./forest";
 
 /** A gate's middle on the fence line, with unit vectors along the fence and out of the settlement. */
 export interface GateFrame {
@@ -30,7 +31,14 @@ export interface MapShape {
     readonly house: Rect;
     readonly gates: readonly GateFrame[];
     readonly trees: readonly Tree[];
+    /** The ore rocks (`WILDS`), by index: solid circles. */
+    readonly rocks: readonly Clearing[];
+    /** Where no tree grows: the bear dens and the ground round each ore rock. */
+    readonly clearings: readonly Clearing[];
 }
+
+/** Free ground round each ore rock, so it can be walked round and mined from every side. */
+const ROCK_CLEARANCE = 1.7;
 
 /** Fine enough to pass for the curve: within 5 mm of it everywhere. */
 const OUTLINE_POINTS = 160;
@@ -74,6 +82,19 @@ function buildShape(level: MapLevel): MapShape {
     const settlement = createConvexPolygon(superellipseOutline(def.settlement, OUTLINE_POINTS));
     const gates = getGateFrames(level);
     const { center, halfWidth, halfDepth } = def.house;
+    const rocks = WILDS[level].rocks.map((rock) => ({
+        x: rock.x,
+        z: rock.z,
+        radius: oreRockRadius(rock),
+    }));
+    const clearings: Clearing[] = [
+        ...WILDS[level].dens.map((den) => ({
+            ...BEAR_DENS[den].center,
+            radius: BEAR_DENS[den].radius,
+        })),
+        ...rocks.map((rock) => ({ ...rock, radius: rock.radius + ROCK_CLEARANCE })),
+        ...WILDS[level].glades.map(({ center, radius }) => ({ ...center, radius })),
+    ];
     return {
         settlement,
         world: def.world,
@@ -84,7 +105,9 @@ function buildShape(level: MapLevel): MapShape {
             maxZ: center.z + halfDepth,
         },
         gates,
-        trees: def.forest ? growForest(def.forest, def.world, settlement, gates) : [],
+        trees: def.forest ? growForest(def.forest, def.world, settlement, gates, clearings) : [],
+        rocks,
+        clearings,
     };
 }
 
@@ -92,3 +115,8 @@ export const MAP_SHAPES: { readonly [L in MapLevel]: MapShape } = {
     1: buildShape(1),
     2: buildShape(2),
 };
+
+/** The ore rocks of a map level, by index, as solid circles. */
+export function getOreRocks(level: MapLevel): readonly Clearing[] {
+    return MAP_SHAPES[level].rocks;
+}

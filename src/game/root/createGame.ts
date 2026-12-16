@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { BALANCE } from "@/game/content/balance";
-import { CONSTRUCTION_IDS } from "@/game/content/buildings";
+import { CONSTRUCTION_IDS, PRODUCTION_IDS } from "@/game/content/buildings";
 import { RESOURCE_IDS } from "@/game/content/resources";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
@@ -17,9 +17,11 @@ import {
     playerChoppingSystem,
     playerGatheringSystem,
 } from "@/game/features/gathering";
+import { createHuntingWorld, huntingSystem } from "@/game/features/hunting";
 import {
     createInventory,
     createLimitedInventory,
+    hopperInventoryId,
     siteInventoryId,
     workerInventoryId,
 } from "@/game/features/inventory";
@@ -31,8 +33,15 @@ import {
     marketplaceSystem,
     placeMarket,
 } from "@/game/features/marketplace";
+import { createMiningWorld, miningSystem } from "@/game/features/mining";
 import { restoreState, type CurrentSave } from "@/game/features/persistence";
 import { createPlayerWorld, PLAYER_INVENTORY, playerMovementSystem } from "@/game/features/player";
+import {
+    addProductionObstacles,
+    createHopperInventory,
+    createProductionWorld,
+    productionSystem,
+} from "@/game/features/production";
 import { createProgressionState, progressionSystem } from "@/game/features/progression";
 import {
     createPurchasesState,
@@ -63,17 +72,21 @@ import type { GameWorld } from "@/game/state/gameWorld";
 /**
  * Every system, in the order they run each fixed step. The player moves first, then the
  * player's interactions (collected cash is spendable on a pad in the same step), then
- * employees and customers react, stumps grow back, then progress is checked.
+ * employees react, the grill and the cannery work (with whoever is at them now), customers
+ * buy, stumps grow back, then progress is checked.
  */
 export const SYSTEMS: readonly GameSystem[] = [
     playerMovementSystem,
     playerGatheringSystem,
     playerChoppingSystem,
+    miningSystem,
+    huntingSystem,
     storageSystem,
     marketplaceSystem,
     cashCollectionSystem,
     purchasesSystem,
     staffSystem,
+    productionSystem,
     customersSystem,
     forestSystem,
     tutorialSystem,
@@ -93,9 +106,12 @@ function createInventories(): InventoriesState {
             PLAYER_INVENTORY,
             createLimitedInventory(recordFrom(RESOURCE_IDS, () => BALANCE.player.carryPerGood)),
         ],
-        [STORAGE_INVENTORY, createStorageInventory(level)],
+        [STORAGE_INVENTORY, createStorageInventory()],
         [MARKET_INVENTORY, createMarketInventory(level, createMarketplaceState().level)],
     ]);
+    for (const building of PRODUCTION_IDS) {
+        inventories.set(hopperInventoryId(building), createHopperInventory(building, false));
+    }
     for (const worker of WORKER_IDS) {
         inventories.set(workerInventoryId(worker), createInventory(workerCapacity(worker)));
     }
@@ -131,6 +147,9 @@ function createWorld(): GameWorld {
         staff: createStaffWorld(),
         customers: createCustomersWorld(),
         purchases: createPurchasesWorld(),
+        hunting: createHuntingWorld(),
+        mining: createMiningWorld(),
+        production: createProductionWorld(),
     };
 }
 
@@ -151,6 +170,7 @@ export function createGame(options: CreateGameOptions = {}): Game {
     };
     placeMarket(game);
     addWoodYardObstacle(game);
+    addProductionObstacles(game);
     restoreWorkers(game);
     return game;
 }

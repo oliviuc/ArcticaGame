@@ -42,6 +42,35 @@ export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
         scale: 1,
         towerShown: 20,
     },
+    /** The built goods (`goodsModels.ts`): slabs, ingots and cans lying flat, long side across. */
+    meat: {
+        icon: "🥩",
+        model: { built: "meat" },
+        flat: [0, Math.PI / 2, 0],
+        thickness: 0.27,
+        scale: 1,
+    },
+    steak: {
+        icon: "🍖",
+        model: { built: "steak" },
+        flat: [0, Math.PI / 2, 0],
+        thickness: 0.27,
+        scale: 1,
+    },
+    metal: {
+        icon: "🔩",
+        model: { built: "ingot" },
+        flat: [0, Math.PI / 2, 0],
+        thickness: 0.26,
+        scale: 1,
+    },
+    can: {
+        icon: "🥫",
+        model: { built: "can" },
+        flat: [0, Math.PI / 2, 0],
+        thickness: 0.52,
+        scale: 1,
+    },
 };
 
 /**

@@ -51,6 +51,33 @@ async function standAt(page: Page, x: number, z: number, seconds: number) {
     );
 }
 
+/**
+ * Stands just east of the standing tree nearest to a point and runs simulation time: the tree
+ * is then the nearest in the axe's reach.
+ */
+async function standBesideTree(page: Page, nearX: number, nearZ: number, seconds: number) {
+    await page.evaluate(
+        ([nearX, nearZ, seconds]) => {
+            const handle = window.__arcticGame!;
+            const { felled } = handle.game.world.terrain.forest;
+            let best = -1;
+            let bestDistance = Infinity;
+            handle.trees().forEach((tree, i) => {
+                const distance = Math.hypot(tree.x - nearX, tree.z - nearZ);
+                if (felled[i] !== 1 && distance < bestDistance) {
+                    best = i;
+                    bestDistance = distance;
+                }
+            });
+            const tree = handle.trees()[best];
+            if (!tree) throw new Error("no standing tree");
+            handle.placePlayer(tree.x + tree.radius + 0.5, tree.z);
+            handle.advance(seconds);
+        },
+        [nearX, nearZ, seconds] as const,
+    );
+}
+
 /** The tutorial step the game is at (it shows no text, only arrows). */
 const tutorialStep = (page: Page) =>
     page.evaluate(() => window.__arcticGame!.game.store.getState().tutorial.step);
@@ -253,7 +280,7 @@ test("upgrading the house grows the map, which stays grown after a reload", asyn
     expect(errors).toEqual([]);
 });
 
-test("level 2 deploys axes outside the gate and sweeps a cluster into one log reward", async ({
+test("level 2 brings out one axe beside a tree, fells trees one by one and drops extra logs", async ({
     page,
 }) => {
     const errors: string[] = [];
@@ -262,17 +289,20 @@ test("level 2 deploys axes outside the gate and sweeps a cluster into one log re
     await standAt(page, ...FISHER_STOP, 4);
     await standAt(page, -2.9, -2.5, 4);
     expect(await mapLevel(page)).toBe(2);
-    const visibleAxes = () =>
-        page.evaluate(() => window.__arcticScene?.scene.getObjectByName("Orbiting axes")?.visible);
-    await expect.poll(visibleAxes).toBe(false);
+    const visibleAxe = () =>
+        page.evaluate(() => window.__arcticScene?.scene.getObjectByName("Axes")?.visible ?? false);
+    // Out of the north gate, away from the trees: no axe.
     await standAt(page, -4.875, -23, 0.25);
-    await expect.poll(visibleAxes).toBe(true);
-    // Four pines immediately east of the north path.
-    await standAt(page, 1.25, -29.05, 0.6);
-    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "8");
-    await expect(page.locator(".log-tally")).toContainText("+8");
-    // Cross to the west cluster. One tree fills the bag and the rest leave loose logs.
-    await standAt(page, -11.6, -30, 0.6);
+    await expect.poll(visibleAxe).toBe(false);
+    // Beside the pines east of the north path the axe comes out; two blows fell a tree.
+    await standAt(page, -1.5, -26.55, 0.3);
+    await expect.poll(visibleAxe).toBe(true);
+    await standAt(page, -1.5, -26.55, 0.35);
+    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "2");
+    await expect(page.getByTestId("tally-log")).toContainText("+2");
+    // With the bag nearly full, the next tree's second log falls loose on the snow.
+    await page.evaluate(() => window.__arcticGame!.give("log", 7));
+    await standBesideTree(page, -1.5, -26.55, 0.65);
     await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "10");
     const loose = () =>
         page.evaluate(() => window.__arcticGame!.game.world.gathering.droppedLogs.length);
@@ -284,7 +314,7 @@ test("level 2 deploys axes outside the gate and sweeps a cluster into one log re
         )
         .toBe(true);
     await standAt(page, -18.2, -9.4, 3);
-    await expect.poll(visibleAxes).toBe(false);
+    await expect.poll(visibleAxe).toBe(false);
     await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "0");
     await page.evaluate(() => {
         const handle = window.__arcticGame!;

@@ -1,3 +1,4 @@
+import type { ConstructionId } from "@/game/content/buildings";
 import type { WorkerTypeId } from "@/game/content/workers";
 import type { PlateIcon } from "@/game/core/render/plates/plateIcons";
 
@@ -30,6 +31,35 @@ export const WORKER_PLATE_ICONS: Readonly<Record<WorkerTypeId, PlateIcon>> = {
         size: 24,
         path: "M12,2L22,8C22,12 20,14 16,15L13,10L9,6L12,2M4.11,19.84L2.12,18.33L9.19,9L11,10.81L4.11,19.84Z",
     },
+    /** Material Design Icons `spear` (Apache 2.0): a spear. */
+    hunter: {
+        size: 24,
+        path: "M16 9H16.41L3.41 22L2 20.59L15 7.59V9H16M16 4V8H20L22 2L16 4Z",
+    },
+    /** Material Design Icons `pickaxe` (Apache 2.0): a pickaxe. */
+    miner: {
+        size: 24,
+        path: "M14.79,10.62L3.5,21.9L2.1,20.5L13.38,9.21L14.79,10.62M19.27,7.73L19.86,7.14L19.07,6.35L19.71,5.71L18.29,4.29L17.65,4.93L16.86,4.14L16.27,4.73C14.53,3.31 12.57,2.17 10.47,1.37L9.64,3.16C11.39,4.08 13,5.19 14.5,6.5L14,7L17,10L17.5,9.5C18.81,11 19.92,12.61 20.84,14.36L22.63,13.53C21.83,11.43 20.69,9.47 19.27,7.73Z",
+    },
+};
+
+/** What each construction's plate shows. */
+export const CONSTRUCTION_PLATE_ICONS: Readonly<Record<ConstructionId, PlateIcon>> = {
+    /** Material Design Icons `hammer` (Apache 2.0): a hammer, for a building to put up. */
+    lumber_yard: {
+        size: 24,
+        path: "M2,19.63L13.43,8.2L12.72,7.5L14.14,6.07L12,3.89C13.2,2.7 15.09,2.7 16.27,3.89L19.87,7.5L18.45,8.91H21.29L22,9.62L18.45,13.21L17.74,12.5V9.62L16.27,11.04L15.56,10.33L4.13,21.76L2,19.63Z",
+    },
+    /** Material Design Icons `grill` (Apache 2.0): a barbecue with smoke. */
+    grill: {
+        size: 24,
+        path: "M8.06,2C7.88,3.17 8.17,4.16 8.95,4.97C9.45,5.47 9.61,6.14 9.42,7H10.41C10.53,6.45 10.55,6 10.45,5.55C10.36,5.13 10.05,4.63 9.5,4.03C9.05,3.47 8.89,2.8 9.05,2H8.06M10.55,2C10.36,3.17 10.66,4.16 11.44,4.97C11.94,5.47 12.09,6.14 11.91,7H12.89C13,6.45 13.03,6 12.94,5.55C12.84,5.13 12.53,4.63 12,4.03C11.53,3.47 11.38,2.8 11.53,2H10.55M13.08,2C12.89,3.17 13.19,4.16 13.97,4.97C14.47,5.47 14.61,6.14 14.39,7H15.42C15.55,6.45 15.56,6 15.47,5.55C15.38,5.13 15.06,4.63 14.53,4.03C14.06,3.47 13.91,2.8 14.06,2H13.08M5,8C5,9.42 5.39,10.7 6.14,11.84C6.87,12.96 7.91,13.85 9.14,14.39L5.16,20.44C5.06,20.56 5,20.75 5,21C5,21.41 5.16,21.69 5.44,21.84C5.56,21.94 5.75,22 6,22C6.41,22 6.69,21.84 6.84,21.56L7.83,19.97H14.2C14.41,20.55 14.79,21.05 15.28,21.42C15.78,21.8 16.36,22 17,22C17.83,22 18.53,21.69 19.13,21.09C19.72,20.5 20,19.8 20,19C20,18.17 19.72,17.47 19.13,16.88C18.53,16.28 17.83,16 17,16C16.36,16 15.78,16.17 15.28,16.55C14.78,16.92 14.42,17.41 14.2,18H9.14L11.11,14.95C11.27,15 11.56,15 12,15C12.44,15 12.73,15 12.89,14.95L13.88,16.5C14.29,15.96 14.84,15.54 15.47,15.28L14.91,14.39C16.03,13.89 17,13 17.79,11.77C18.59,10.5 19,9.27 19,8H5M17,18C17.3,18 17.53,18.09 17.72,18.28C17.91,18.47 18,18.72 18,19C18,19.27 17.91,19.5 17.72,19.71C17.54,19.91 17.28,20 17,20C16.74,20 16.5,19.91 16.29,19.71C16.09,19.5 16,19.26 16,19C16,18.7 16.09,18.47 16.29,18.28C16.5,18.09 16.73,18 17,18Z",
+    },
+    /** Material Design Icons `factory` (Apache 2.0): a factory, for the cannery. */
+    cannery: {
+        size: 24,
+        path: "M4,18V20H8V18H4M4,14V16H14V14H4M10,18V20H14V18H10M16,14V16H20V14H16M16,18V20H20V18H16M2,22V8L7,12V8L12,12V8L17,12L18,2H21L22,12V22H2Z",
+    },
 };
 
 /** Material Design Icons `storefront` (Apache 2.0): a shop with an awning, for the market. */
@@ -42,10 +72,4 @@ export const MARKET_PLATE_ICON: PlateIcon = {
 export const HOUSE_PLATE_ICON: PlateIcon = {
     size: 24,
     path: "M10 20v-6h4v6h5v-8h3L12 3L2 12h3v8z",
-};
-
-/** Material Design Icons `hammer` (Apache 2.0): a hammer, for a building to put up. */
-export const BUILD_PLATE_ICON: PlateIcon = {
-    size: 24,
-    path: "M2,19.63L13.43,8.2L12.72,7.5L14.14,6.07L12,3.89C13.2,2.7 15.09,2.7 16.27,3.89L19.87,7.5L18.45,8.91H21.29L22,9.62L18.45,13.21L17.74,12.5V9.62L16.27,11.04L15.56,10.33L4.13,21.76L2,19.63Z",
 };

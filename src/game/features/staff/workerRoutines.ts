@@ -1,7 +1,12 @@
 import type { WorkerDef } from "@/game/content/workers";
 import { faceTowards, walkTo } from "@/game/core/movement/mover";
 import { getStorageSectionCenter, getStorageSlot } from "@/game/features/storage";
-import type { StorageSection, WorkerEntity } from "@/game/state/gameWorld";
+import type {
+    GathererEntity,
+    SellerEntity,
+    StorageSection,
+    WorkerEntity,
+} from "@/game/state/gameWorld";
 
 /** Moves shared by every worker's cycle (gathererWorker.ts, sellerWorker.ts). */
 
@@ -13,7 +18,7 @@ export function startPhase<E extends WorkerEntity>(entity: E, phase: E["phase"])
 
 /** Heads for the worker's own slot at a part of the storage (the shelter unless told). */
 export function sendToStorage(
-    entity: WorkerEntity,
+    entity: GathererEntity | SellerEntity,
     def: WorkerDef,
     section: StorageSection = "shelter",
 ): void {

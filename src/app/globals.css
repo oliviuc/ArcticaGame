@@ -248,7 +248,7 @@ body {
 }
 
 .hud-carry__max {
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0.06em;
 }
 
@@ -1009,7 +1009,7 @@ body {
     padding: 3px 8px;
     border-radius: 999px;
     background: var(--chip-bg);
-    font-size: 12px;
+    font-size: 14px;
     box-shadow: 0 2px 6px rgb(16 50 74 / 0.25);
 }
 
@@ -1019,7 +1019,7 @@ body {
     gap: 4px;
     padding: 3px 9px 3px 6px;
     color: var(--cash-ink);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
 }
@@ -1029,12 +1029,12 @@ body {
     position: relative;
     translate: 24px 14px;
     padding: 3px 9px;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 .status-bubble {
     background: #fff4d6;
-    font-size: 11px;
+    font-size: 13px;
 }
 
 .player-status {
@@ -1043,10 +1043,32 @@ body {
     gap: 4px;
 }
 
+.knocked-out-tag {
+    display: inline-flex;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #2b1a2e;
+    color: #ffd23a;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    box-shadow: 0 2px 8px rgb(16 50 74 / 0.35);
+    animation: knocked-out 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes knocked-out {
+    from {
+        transform: rotate(-6deg) scale(1);
+    }
+    to {
+        transform: rotate(6deg) scale(1.1);
+    }
+}
+
 .full-tag {
     background: var(--bad);
     color: #fff;
-    font-size: 12px;
+    font-size: 14px;
     letter-spacing: 0.06em;
     animation: pulse 0.9s ease-in-out infinite alternate;
 }

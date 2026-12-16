@@ -40,7 +40,7 @@ export function createAxeGeometry(style: "camp" | "orbit"): BufferGeometry {
             0,
         ),
     ];
-    // The spinning axes need more contrast against the snow. Flare the steel out to the
+    // The swung axe needs more contrast against the snow. Flare the steel out to the
     // bright cutting edge and mark the pivot and grip with gold.
     const spinning = style === "orbit";
     const steel = head.front - edge.depth - head.back;

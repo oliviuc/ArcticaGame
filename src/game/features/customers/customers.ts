@@ -22,7 +22,7 @@ import {
 } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
 import { depositCash } from "@/game/features/economy";
-import { getCount, removeResource } from "@/game/features/inventory";
+import { acceptsResource, getCount, removeResource } from "@/game/features/inventory";
 import {
     getBoothPoints,
     getMarketLevel,
@@ -116,9 +116,9 @@ function spawnInterval(game: Game): number {
     return MARKET_LEVELS[getMarketLevel(game.store.getState())].spawnInterval;
 }
 
-/** Whether customers ask for `resource`: the counters sell it (the map level trades it). */
+/** Whether customers ask for `resource`: the counters sell it (the market's storage keeps it). */
 function isOrderable(state: GameState, resource: ResourceId): boolean {
-    return getMapLevelDef(getMapLevel(state)).goods.includes(resource);
+    return acceptsResource(state, MARKET_INVENTORY, resource);
 }
 
 /** What the next customer wants: one of the orderable goods, by their `orderShares`. */

@@ -11,13 +11,14 @@ import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import type { StackLayout } from "@/game/core/render/stacks/UnitStack";
 import { TransferPlate } from "@/game/core/render/plates/TransferPlate";
 import { getCount, getLimit } from "@/game/features/inventory";
-import { hasWoodYard, STORAGE_INVENTORY } from "@/game/features/storage";
+import { hasWoodYard, isStorageSectionOpen, STORAGE_INVENTORY } from "@/game/features/storage";
 import type { SceneProps } from "@/game/state/game";
 import {
     createFishBasketGeometry,
     FISH_BASKET_SHAPE,
     FISH_BASKET_SIGN,
 } from "./fishBasketGeometry";
+import { ProducedGoods } from "./ProducedGoods";
 import { StockSign } from "./StockSign";
 import { WoodYard } from "./WoodYard";
 
@@ -66,7 +67,8 @@ function useFishBasket() {
 
 /**
  * The shared store: the fish basket by the pond with the catch heaped in it, its plates (drop
- * fish, take fish) and, once it keeps logs (map level 2), its log crib by the lumber camp.
+ * fish, take fish) and, once it keeps logs (map level 2), its log crib by the lumber camp; then
+ * the steaks on the grill's table and the cans on the cannery's pallet once those stand.
  */
 export function StorageYard({ game }: SceneProps) {
     const playerOn = (pad: "drop" | ResourceId) => () => game.world.storage.activePad === pad;
@@ -76,6 +78,8 @@ export function StorageYard({ game }: SceneProps) {
     );
     const fishLimit = useStore(game.store, (s) => getLimit(s, STORAGE_INVENTORY, "fish"));
     const wood = useStore(game.store, hasWoodYard);
+    const steaks = useStore(game.store, (s) => isStorageSectionOpen(s, "grill"));
+    const cans = useStore(game.store, (s) => isStorageSectionOpen(s, "cannery"));
     const basket = useFishBasket();
     return (
         <group>
@@ -122,6 +126,8 @@ export function StorageYard({ game }: SceneProps) {
                 isActive={playerOn("fish")}
             />
             {wood && <WoodYard game={game} />}
+            {steaks && <ProducedGoods game={game} section="grill" />}
+            {cans && <ProducedGoods game={game} section="cannery" />}
         </group>
     );
 }

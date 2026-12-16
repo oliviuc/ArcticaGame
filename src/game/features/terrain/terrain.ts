@@ -12,7 +12,7 @@ import type { Game } from "@/game/state/game";
 import type { GameState, TerrainState } from "@/game/state/gameState";
 import type { Box, TerrainWorld } from "@/game/state/gameWorld";
 import { MAP_SHAPES, type GateFrame } from "./mapShapes";
-import type { Tree } from "./forest";
+import type { Clearing, Tree } from "./forest";
 import { createForestWorld, resetForest } from "./forestState";
 
 /** The pond's open water, which nobody walks into. */
@@ -136,6 +136,26 @@ function pushOutOfTrees(
     }
 }
 
+/** Pushes a circle of `radius` out of solid circles (ore rocks). */
+function pushOutOfCircles(mover: Mover, radius: number, circles: readonly Clearing[]): void {
+    for (let i = 0; i < circles.length; i++) {
+        const circle = circles[i];
+        if (!circle) continue;
+        const dx = mover.x - circle.x;
+        const dz = mover.z - circle.z;
+        const reach = radius + circle.radius;
+        const distSq = dx * dx + dz * dz;
+        if (distSq >= reach * reach) continue;
+        const dist = Math.sqrt(distSq);
+        if (dist < 1e-9) {
+            mover.x = circle.x + reach;
+            continue;
+        }
+        mover.x = circle.x + (dx / dist) * reach;
+        mover.z = circle.z + (dz / dist) * reach;
+    }
+}
+
 /** The fence beside a gate, in the gate's frame (along the fence, out of the settlement). */
 const GATE_SIDE_WALLS: readonly Box[] = [
     { minX: GATE_OPENING, maxX: GATE_REACH + 1, minZ: -FENCE_OFFSET, maxZ: FENCE_OFFSET },
@@ -186,16 +206,17 @@ function keepInsideWorld(mover: Mover, radius: number, level: MapLevel): void {
 }
 
 /**
- * Keeps a walking circle out of solid buildings and scenery, the pond, the trees and the fence (except
- * through its gates), and inside the world.
+ * Keeps a walking circle out of solid buildings and scenery, the pond, the trees, the ore rocks and
+ * the fence (except through its gates), and inside the world.
  */
 export function constrainToTerrain(game: Game, mover: Mover, radius: number): void {
     const level = getMapLevel(game.store.getState());
-    const { house, trees } = MAP_SHAPES[level];
+    const { house, trees, rocks } = MAP_SHAPES[level];
     pushOutOfBox(mover, radius, house);
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
     pushOutOfTrees(mover, radius, trees, game.world.terrain.forest.felled);
+    pushOutOfCircles(mover, radius, rocks);
     keepOffFence(mover, radius, level);
     keepInsideWorld(mover, radius, level);
 }

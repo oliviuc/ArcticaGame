@@ -3,6 +3,8 @@ import { BALANCE } from "@/game/content/balance";
 import { CASH_PILES } from "@/game/content/cashPiles";
 import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
+import { RESOURCE_IDS } from "@/game/content/resources";
+import { recordFrom } from "@/game/core/records";
 import { depositCash, earnMoney } from "@/game/features/economy";
 import { addResource } from "@/game/features/inventory";
 import { payTowardsPurchase } from "@/game/features/purchases";
@@ -149,7 +151,7 @@ describe("persistence", () => {
         const restored = roundTrip(createSave(game.store.getState()));
         const bag = restored.store.getState().inventories.player;
         expect(bag.items).toEqual({ fish: each, log: each });
-        expect(bag.limits).toEqual({ fish: each, log: each });
+        expect(bag.limits).toEqual(recordFrom(RESOURCE_IDS, () => each));
     });
 
     it("brings hired lumberjacks back at their seats in the camp, with the logs they carried", () => {

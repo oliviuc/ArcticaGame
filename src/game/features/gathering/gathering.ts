@@ -28,7 +28,7 @@ export function createGatheringWorld(): GatheringWorld {
         playerSpot: null,
         playerProgress: 0,
         playerBlockedFull: false,
-        axesDeployed: false,
+        inForest: false,
         choppingTree: -1,
         chops: createTreeChops(),
     };

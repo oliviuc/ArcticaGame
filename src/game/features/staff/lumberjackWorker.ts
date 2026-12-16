@@ -4,12 +4,7 @@ import { MAP_LEVELS } from "@/game/content/mapLevels";
 import { WORKER_TYPES, type ChopperWorkerDef } from "@/game/content/workers";
 import type { Point } from "@/game/core/math/vec2";
 import { faceTowards, followRoute, NO_ROUTE, setRoute } from "@/game/core/movement/mover";
-import {
-    areAxesDeployed,
-    getTreeChops,
-    isTreeChopActive,
-    stepAxeSweep,
-} from "@/game/features/gathering";
+import { isInForest, getTreeChops, isTreeChopActive, stepAxe } from "@/game/features/gathering";
 import {
     getCount,
     getFreeSpace,
@@ -201,13 +196,13 @@ export function stepLumberjack(
     const forest = MAP_LEVELS[state.terrain.level].forest !== null;
 
     // The destination steers the route. Every reachable tree can be cut on the way there.
-    entity.axesDeployed = areAxesDeployed(game, entity);
-    if (entity.axesDeployed && (entity.phase === "walkingToTree" || entity.phase === "chopping")) {
+    entity.inForest = isInForest(game, entity);
+    if (entity.inForest && (entity.phase === "walkingToTree" || entity.phase === "chopping")) {
         if (!yardHasRoom) {
             sendToRest(entity, def, campRoutes(def).fromForest);
             return;
         }
-        stepAxeSweep(game, inventory, entity, dt);
+        stepAxe(game, inventory, entity, dt);
         if (getFreeSpace(game.store.getState(), inventory) < BALANCE.forest.logsPerTree) {
             sendToYard(entity, def, FOREST_TO_YARD);
             return;
@@ -231,7 +226,7 @@ export function stepLumberjack(
             if (!isTreeStanding(game, entity.tree)) {
                 // Someone else felled it on the way: the next one, from here (still inside the
                 // fence, out through the gate first).
-                const inside = !entity.axesDeployed;
+                const inside = !entity.inForest;
                 const from = inside ? FOREST_EDGE : entity;
                 if (!sendToTree(game, entity, from, inside ? YARD_TO_FOREST : NO_ROUTE)) {
                     sendToRest(entity, def, inside ? NO_ROUTE : campRoutes(def).fromForest);

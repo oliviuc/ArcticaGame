@@ -3,6 +3,7 @@ import type { BoothId } from "./buildings";
 import type { GatherSpotId } from "./gatherSpots";
 import type { RouteId } from "./map";
 import type { MapLevel } from "./mapLevels";
+import type { BearDenId } from "./wilds";
 
 /** Gatherers collect a resource at a spot and carry it to central storage. */
 export interface GathererTypeDef {
@@ -43,6 +44,27 @@ export interface ChopperTypeDef {
     readonly walkSpeed: number;
 }
 
+/**
+ * Hunters bonk the wild bears in their den in the forest, with the same floating club as the
+ * player, and carry the meat to the grill's basket, waiting there while it is full.
+ */
+export interface HunterTypeDef {
+    readonly kind: "hunter";
+    /** Most meat carried before walking back to the grill. */
+    readonly capacity: number;
+    readonly walkSpeed: number;
+}
+
+/**
+ * Miners mine the ore rocks in the quarry (`QUARRY`), with the same floating pickaxe as the
+ * player, and carry the metal to the cannery's hopper, waiting there while it is full.
+ */
+export interface MinerTypeDef {
+    readonly kind: "miner";
+    readonly capacity: number;
+    readonly walkSpeed: number;
+}
+
 export const WORKER_TYPES = {
     fisherman: {
         kind: "gatherer",
@@ -58,13 +80,20 @@ export const WORKER_TYPES = {
         topUpMinimum: 10,
         walkSpeed: 3.4,
     },
-    /** Same spinning axes as the player, carrying five trees’ logs. */
+    /** Same axe as the player, carrying five trees’ logs. */
     lumberjack: {
         kind: "chopper",
         capacity: 10,
         walkSpeed: 3.2,
     },
-} as const satisfies Record<string, GathererTypeDef | SellerTypeDef | ChopperTypeDef>;
+    /** Three bears' meat a trip. */
+    hunter: { kind: "hunter", capacity: 6, walkSpeed: 3.6 },
+    /** Two rocks' metal a trip. */
+    miner: { kind: "miner", capacity: 6, walkSpeed: 3.4 },
+} as const satisfies Record<
+    string,
+    GathererTypeDef | SellerTypeDef | ChopperTypeDef | HunterTypeDef | MinerTypeDef
+>;
 
 export type WorkerTypeId = keyof typeof WORKER_TYPES;
 
@@ -74,7 +103,10 @@ interface WorkerBase {
      * worker of a later level is an extra.
      */
     readonly level: MapLevel;
-    /** Index into the storage slots for this worker's kind (MAP.storage / MAP.woodYard). */
+    /**
+     * Index into the storage slots for this worker's kind (MAP.storage / MAP.woodYard), or into
+     * the supplier slots of the building they supply (MAP.grill / MAP.cannery).
+     */
     readonly storageSlot: number;
     /** Path to the workplace from where they appear when first hired. */
     readonly arrivalRoute: RouteId;
@@ -96,7 +128,18 @@ export interface ChopperWorkerDef extends WorkerBase {
     readonly restSpot: number;
 }
 
-export type WorkerDef = GathererWorkerDef | SellerWorkerDef | ChopperWorkerDef;
+export interface HunterWorkerDef extends WorkerBase {
+    readonly type: "hunter";
+    /** The den they hunt in. Their slot at the grill's basket is `storageSlot`. */
+    readonly den: BearDenId;
+}
+
+export interface MinerWorkerDef extends WorkerBase {
+    readonly type: "miner";
+}
+
+export type WorkerDef =
+    GathererWorkerDef | SellerWorkerDef | ChopperWorkerDef | HunterWorkerDef | MinerWorkerDef;
 
 /**
  * Every employee that can be hired. Each is permanent and has a fixed assignment. Fishermen
@@ -160,6 +203,32 @@ export const WORKERS = {
         storageSlot: 2,
         arrivalRoute: "doorToCamp",
     },
+    /** Map level 2, once the grill stands: three hunters (two in the east den). */
+    hunter_1: {
+        level: 2,
+        type: "hunter",
+        den: "east",
+        storageSlot: 0,
+        arrivalRoute: "doorToGrill",
+    },
+    hunter_2: {
+        level: 2,
+        type: "hunter",
+        den: "north",
+        storageSlot: 1,
+        arrivalRoute: "doorToGrill",
+    },
+    hunter_3: {
+        level: 2,
+        type: "hunter",
+        den: "east",
+        storageSlot: 2,
+        arrivalRoute: "doorToGrill",
+    },
+    /** Once the cannery stands: three miners for the quarry. */
+    miner_1: { level: 2, type: "miner", storageSlot: 0, arrivalRoute: "doorToCanneryNorth" },
+    miner_2: { level: 2, type: "miner", storageSlot: 1, arrivalRoute: "doorToCanneryNorth" },
+    miner_3: { level: 2, type: "miner", storageSlot: 2, arrivalRoute: "doorToCanneryNorth" },
 } as const satisfies Record<string, WorkerDef>;
 
 export type WorkerId = keyof typeof WORKERS;

@@ -119,8 +119,9 @@ describe("tutorial", () => {
         expect(getTutorialTarget(game)).toEqual(plate.position);
         placePlayer(game, plate.position);
         advanceSeconds(game, BALANCE.purchases.holdSeconds + BALANCE.purchases.fillSeconds + 0.5);
-        expect(step()).toBe("finished");
-        expect(getTutorialTarget(game)).toBeNull();
+        // On to the grill, which takes logs too.
+        expect(step()).toBe("build_grill");
+        expect(getTutorialTarget(game)).not.toBeNull();
     });
 
     it("sends the player to unload only once they can't carry another log", () => {

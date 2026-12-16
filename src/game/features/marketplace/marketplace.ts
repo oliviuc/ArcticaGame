@@ -11,16 +11,19 @@ import {
 } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import type { MapLevel } from "@/game/content/mapLevels";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
 import { recordFrom } from "@/game/core/records";
 import { fail, OK, type Result } from "@/game/core/result";
 import {
     createLimitedInventory,
+    getLimit,
     setLimits,
     stepTransferAnyStream,
     type CapacityFailure,
 } from "@/game/features/inventory";
 import { isPlayerWithin, markPlayerBusy, PLAYER_INVENTORY } from "@/game/features/player";
+import { STORAGE_INVENTORY } from "@/game/features/storage";
 import { addObstacle, boxAround, getMapLevel, removeObstacle } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory, InventoryId, MarketplaceState } from "@/game/state/gameState";
@@ -32,18 +35,31 @@ import type { BoothRuntime, MarketplaceWorld } from "@/game/state/gameWorld";
  */
 export const MARKET_INVENTORY: InventoryId = "market";
 
-/** An empty market storage for a game at `level` with the market at `market`. */
-export function createMarketInventory(level: MapLevel, market: MarketLevel): Inventory {
-    return createLimitedInventory(marketStockLimits(level, market));
+/**
+ * An empty market storage for a game at `level` with the market at `market`, selling what the
+ * storage keeps (`stored`) as well as what the map level trades.
+ */
+export function createMarketInventory(
+    level: MapLevel,
+    market: MarketLevel,
+    stored: readonly ResourceId[] = [],
+): Inventory {
+    return createLimitedInventory(marketStockLimits(level, market, stored));
+}
+
+/** The goods the storage keeps (steaks and cans once their buildings stand). */
+function storedGoods(state: GameState): ResourceId[] {
+    return RESOURCE_IDS.filter((resource) => getLimit(state, STORAGE_INVENTORY, resource) > 0);
 }
 
 /**
  * Sizes the market's storage for the current map level and market level: called when the map
- * grows (it also keeps the new level's goods) and when the market goes up a level.
+ * grows (it also keeps the new level's goods), when the market goes up a level and when a
+ * building opens a new good in the storage (the grill's steaks, the cannery's cans).
  */
 export function stockMarketGoods(game: Game): Result<CapacityFailure> {
     const state = game.store.getState();
-    const limits = marketStockLimits(getMapLevel(state), getMarketLevel(state));
+    const limits = marketStockLimits(getMapLevel(state), getMarketLevel(state), storedGoods(state));
     return setLimits(game, MARKET_INVENTORY, limits);
 }
 

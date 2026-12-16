@@ -26,6 +26,12 @@ export const BALANCE = {
         radius: 0.45,
         /** Joystick/keyboard input below this strength counts as standing still. */
         moveDeadzone: 0.05,
+        /**
+         * The player's health: bears' bites take it (`hunting.biteDamage`). It refills at
+         * `regenPerSecond` once nothing has hurt them for `regenDelay`; at 0 they faint for
+         * `faintSeconds` and wake up at home with full health, keeping what they carry.
+         */
+        health: { max: 10, regenDelay: 2.5, regenPerSecond: 3, faintSeconds: 1.6 },
     },
     /**
      * A hired fisherman drops out of the sky at their hire stop: they touch down after
@@ -65,12 +71,12 @@ export const BALANCE = {
         emptyBoothPenalty: 1.5,
         /** ...plus up to this much randomness, so equal counters share customers. */
         choiceJitter: 0.1,
-        /** How often each good is asked for, relative to the others on sale. */
-        orderShares: { fish: 2, log: 1 },
+        /** How often each good is asked for, relative to the others on sale (0: never sold). */
+        orderShares: { fish: 2, log: 1, meat: 0, steak: 2, metal: 0, can: 2 },
     },
     /** Chopping the forest's trees (map level 2). */
     forest: {
-        /** One complete pass of the player's orbiting axes. */
+        /** Felling one tree: `chopHits` axe blows, evenly spread over this. */
         chopSeconds: 0.6,
         /** Overflow can be walked over until it fades from the snow. */
         dropLifetime: 30,
@@ -78,12 +84,67 @@ export const BALANCE = {
         dropDistance: 1.05,
         dropSpread: 0.44,
         logsPerTree: 2,
-        /** One orbiting axe per hit, for the player and lumberjacks alike. */
-        chopHits: 3,
+        /** Axe blows that fell a tree, for the player and lumberjacks alike. */
+        chopHits: 2,
         /** A felled tree leaves a stump that grows back into a tree after this long. */
         regrowSeconds: 180,
-        /** Gap from the player's edge to a trunk that the blades can bridge. */
-        chopReach: 2.1,
+        /** Gap from the player's edge to a trunk that the axe can bridge. */
+        chopReach: 1.1,
+    },
+    /**
+     * Fighting the polar bears in the forest's dens (map level 2) with a big floating club: the
+     * player and hunters swing at the nearest bear in reach whenever their bag has room for its
+     * meat, each swing a hit of 1. A bear goes for the player once they come near it in its den
+     * and bites; it never leaves its den, and it is slower than the player, so walking off
+     * always gets away. Quick fights, plenty of bears.
+     */
+    hunting: {
+        /** One swing of the club, ending in a hit. */
+        hitSeconds: 0.28,
+        /** A bear's health: hits that knock it out. */
+        bearHealth: 5,
+        meatPerBear: 3,
+        /** Gap from the swinger's edge to a bear's edge that the club bridges. */
+        reach: 1.3,
+        bearRadius: 0.75,
+        /** A knocked-out bear lumbers back into its den after this long. */
+        respawnSeconds: 10,
+        /**
+         * Bears roam round their spot in a loop this many metres across (along x; z half as
+         * much), once every `seconds`, slowing almost to a stop to sniff about twice a loop.
+         */
+        roam: { size: 2.6, seconds: 14 },
+        /** A hit bear reels back this far and stands dazed this long. */
+        knockback: 0.35,
+        dazeSeconds: 0.4,
+        /**
+         * A bear goes for the player once they are within `aggroRadius` of it and inside its
+         * den (out to `leash` past its edge); it gives up when they leave or faint.
+         */
+        aggroRadius: 4.2,
+        leash: 1.2,
+        /** Walking speeds (m/s): chasing the player, and back to its spot. */
+        chaseSpeed: 2.5,
+        returnSpeed: 1.8,
+        /**
+         * Within `biteReach` of the player's edge a bear winds up a bite over `biteSeconds`,
+         * which takes `biteDamage` of their health.
+         */
+        biteReach: 0.45,
+        biteSeconds: 1.5,
+        biteDamage: 1,
+    },
+    /**
+     * Mining the ore rocks with a big floating pickaxe (map level 2): every swing at the
+     * nearest rock in reach chips one metal off it, while the bag has room.
+     */
+    mining: {
+        hitSeconds: 0.32,
+        metalPerRock: 3,
+        /** Gap from the miner's edge to a rock's edge that the pickaxe bridges. */
+        reach: 1.3,
+        /** A mined-out rock grows its ore back after this long. */
+        regrowSeconds: 20,
     },
     cash: {
         /** The player picks up a cash pile's money within this distance of its centre. */

@@ -1,4 +1,4 @@
-import type { BoothId, MarketLevel } from "@/game/content/buildings";
+import type { BoothId, MarketLevel, ProductionId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { MapLevel } from "@/game/content/mapLevels";
@@ -75,4 +75,49 @@ export interface GameEvents {
     logPickedUp: { x: number; z: number };
     /** A stump grew back into a tree. */
     treeRegrown: { tree: number };
+    /** A club hit a bear (an index at the current map level). Feedback only. */
+    bearHit: { bear: number; inventory: InventoryId; fromX: number; fromZ: number };
+    /**
+     * A bear was knocked out at (`x`, `z`): `amount` meat went into `inventory`. It is away until
+     * it trots back.
+     */
+    bearKnockedOut: { bear: number; inventory: InventoryId; amount: number; x: number; z: number };
+    /** A knocked-out bear is back in its den. */
+    bearReturned: { bear: number };
+    /** A bear standing at (`x`, `z`) bit the player. */
+    bearBit: { bear: number; x: number; z: number };
+    /** Something at (`fromX`, `fromZ`) hurt the player by `amount`; `health` is what is left. */
+    playerHurt: { amount: number; health: number; fromX: number; fromZ: number };
+    /** The player ran out of health at (`x`, `z`) and fainted. */
+    playerFainted: { x: number; z: number };
+    /** The fainted player woke up at home (`x`, `z`) with full health. */
+    playerRespawned: { x: number; z: number };
+    /**
+     * A pickaxe swung from (`fromX`, `fromZ`) hit an ore rock (an index at the current map level,
+     * standing at `x`, `z`) and chipped one metal into `inventory`; `left` is the metal still in
+     * it (0: mined out).
+     */
+    rockHit: {
+        rock: number;
+        inventory: InventoryId;
+        left: number;
+        x: number;
+        z: number;
+        fromX: number;
+        fromZ: number;
+    };
+    /** A mined-out rock has its ore back. */
+    rockRegrown: { rock: number };
+    /**
+     * A production building took a unit of its input from its hopper (and its extra ingredient
+     * from the storage) onto the machine.
+     */
+    productionStarted: { building: ProductionId };
+    /** It made `amount` of `resource`, which went into `inventory` (the storage, beside it). */
+    productionFinished: {
+        building: ProductionId;
+        resource: ResourceId;
+        amount: number;
+        inventory: InventoryId;
+    };
 }

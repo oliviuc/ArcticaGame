@@ -9,6 +9,7 @@ import { showInstances } from "@/game/core/render/instancing/instances";
 import { createGlint } from "@/game/core/render/models/glint";
 import {
     LEAP_SECONDS,
+    MADE_SECONDS,
     saleFlightSeconds,
     TRANSFER_SECONDS,
 } from "@/game/core/render/stacks/useStackCount";
@@ -21,8 +22,8 @@ const BURSTS = 24;
 const RAYS = 7;
 
 /**
- * One batch for the glints on catches, loose logs, stock landing in a pile, and goods sold as
- * they leave the shelf and as they land.
+ * One batch for the glints on catches, loose logs, knocked-out bears, stock landing in a pile
+ * (from the player or off a machine), and goods sold as they leave the shelf and as they land.
  */
 export function RewardSparks({
     game,
@@ -80,7 +81,16 @@ export function RewardSparks({
                 }
             },
         );
+        const knocked = game.events.on("bearKnockedOut", ({ x, z }) => {
+            claim(0, 1.2)?.position.set(x, 0.7, z);
+        });
+        const made = game.events.on("productionFinished", ({ inventory, resource }) => {
+            const burst = claim(MADE_SECONDS, 0.6);
+            if (burst && !resolveAnchor(inventory, resource, burst.position)) burst.at = -Infinity;
+        });
         return () => {
+            knocked();
+            made();
             pickup();
             caught();
             unload();

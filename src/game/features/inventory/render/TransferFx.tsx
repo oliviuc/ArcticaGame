@@ -5,12 +5,14 @@ import { useEffect, useMemo, useRef } from "react";
 import type { InstancedMesh, Matrix4, Vector3 } from "three";
 import {
     LEAP_SECONDS,
+    MADE_SECONDS,
     SALE_FLIGHT,
     saleFlightSeconds,
     TRANSFER_SECONDS,
 } from "@/game/core/render/stacks/useStackCount";
 import { RewardSparks } from "./RewardSparks";
 import { poseFish } from "./fishFlight";
+import type { ProductionId } from "@/game/content/buildings";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import {
@@ -42,6 +44,13 @@ export type AnchorResolver = (
     units?: number,
 ) => boolean;
 type SourceResolver = (spot: GatherSpotId, out: Vector3) => void;
+/** Where the grill's and the cannery's goods go on and come off their machines. */
+export interface MachineAnchors {
+    /** Writes where the machine takes its input in ("in") or lets what it made out ("out"). */
+    readonly point: (building: ProductionId, end: "in" | "out", out: Vector3) => void;
+    /** The inventory the building takes `resource` from to start a unit, if it takes it. */
+    readonly ingredientFrom: (building: ProductionId, resource: ResourceId) => InventoryId | null;
+}
 /**
  * Writes where the unit of `resource` landing at world time `landsAt` sits on the back of the
  * customer in pool slot `slot`; false when that customer is gone.
@@ -57,11 +66,13 @@ interface TransferFxProps extends SceneProps {
     readonly resolveAnchor: AnchorResolver;
     readonly resolveSource: SourceResolver;
     readonly resolveCustomer: CustomerResolver;
+    readonly machines: MachineAnchors;
 }
 
 /**
  * Flights land on an inventory's holder, or on a customer (`customer` ≥ 0) who bought them, who
- * may be moving: `to` is refreshed every frame.
+ * may be moving: `to` is refreshed every frame. A `fixed` flight lands where it was aimed (a
+ * machine).
  */
 type UnitFlight = ArcFlight<{
     holder: InventoryId;
@@ -69,6 +80,7 @@ type UnitFlight = ArcFlight<{
     units: number | undefined;
     customer: number;
     landsAt: number;
+    fixed: boolean;
 }>;
 
 /** Clears a flight's target before it is aimed at an inventory. */
@@ -77,6 +89,14 @@ function aimAtInventory(flight: UnitFlight, holder: InventoryId, units?: number)
     flight.data.units = units;
     flight.data.customer = -1;
     flight.data.leap = false;
+    flight.data.fixed = false;
+}
+
+/** Aims a flight at a fixed point, which the caller writes into `flight.to`. */
+function aimAtPoint(flight: UnitFlight): Vector3 {
+    aimAtInventory(flight, flight.data.holder);
+    flight.data.fixed = true;
+    return flight.to;
 }
 
 /** Flying units: pool size, seconds in the air, arc heights (m) and tumbling (rad/flight). */
@@ -85,11 +105,16 @@ const TRANSFER_FX = {
     transfer: { seconds: TRANSFER_SECONDS, arc: 1.1 },
     /** Each extra unit of one catch (or one felled tree) flies a little later and higher, so they separate. */
     catch: { seconds: 0.45, arc: 2.2, extraSeconds: 0.1, extraArc: 0.5 },
+    /** A chip of metal off an ore rock, and a good hopping off its machine onto its pile. */
+    chip: { seconds: 0.4, arc: 1.5 },
+    made: { seconds: MADE_SECONDS, arc: 1.3 },
     spin: { yaw: 6, roll: 4 },
 } as const;
 
-/** Logs leave a felled tree from about this high up its trunk. */
+/** Logs leave a felled tree from about this high up its trunk, meat a bear from its back, and metal a rock from its ore. */
 const TRUNK_HEIGHT = 1;
+const BEAR_HEIGHT = 0.6;
+const ORE_HEIGHT = 0.7;
 
 /** Advances every active flight and writes the visible ones into the instanced mesh. */
 function drawFlights(
@@ -106,11 +131,12 @@ function drawFlights(
     let count = 0;
     for (const flight of flights) {
         if (!flight.active || !advanceFlight(flight, delta)) continue;
-        const { holder, units, customer, landsAt } = flight.data;
+        const { holder, units, customer, landsAt, fixed } = flight.data;
         const aimed =
-            customer >= 0
+            fixed ||
+            (customer >= 0
                 ? resolveCustomer(customer, resource, landsAt, flight.to)
-                : resolveAnchor(holder, resource, flight.to, units);
+                : resolveAnchor(holder, resource, flight.to, units));
         if (!aimed) {
             flight.active = false;
             continue;
@@ -143,6 +169,7 @@ function ResourceFlights({
     resolveAnchor,
     resolveSource,
     resolveCustomer,
+    machines,
 }: TransferFxProps & { resource: ResourceId }) {
     const unit = RESOURCE_VISUALS[resource];
     const { nodes } = useProps();
@@ -156,6 +183,7 @@ function ResourceFlights({
                 units: undefined,
                 customer: -1,
                 landsAt: 0,
+                fixed: false,
             })),
         [],
     );
@@ -245,14 +273,51 @@ function ResourceFlights({
                     flight.active = false;
             }
         });
+        // A knocked-out bear's meat bursts out of it; each pickaxe blow chips metal off its rock.
+        const offBear = game.events.on("bearKnockedOut", ({ inventory, amount, x, z }) => {
+            if (resource === "meat") burst(amount, inventory, (out) => out.set(x, BEAR_HEIGHT, z));
+        });
+        const offRock = game.events.on("rockHit", ({ inventory, x, z }) => {
+            if (resource !== "metal") return;
+            const { seconds, arc } = TRANSFER_FX.chip;
+            const flight = launchFlight(flights, seconds, arc);
+            if (!flight) return;
+            aimAtInventory(flight, inventory);
+            flight.from.set(x, ORE_HEIGHT, z);
+        });
+        // A machine takes its input from the top of its hopper's pile (and the cannery a fish
+        // from the basket) onto itself; what it made hops off onto its pile in the storage.
+        const offStarted = game.events.on("productionStarted", ({ building }) => {
+            const from = machines.ingredientFrom(building, resource);
+            if (!from) return;
+            const { seconds, arc } = TRANSFER_FX.transfer;
+            const flight = launchFlight(flights, seconds, arc);
+            if (!flight) return;
+            machines.point(building, "in", aimAtPoint(flight));
+            const left = getCount(game.store.getState(), from, resource);
+            if (!resolveAnchor(from, resource, flight.from, left + 1)) flight.active = false;
+        });
+        const offMade = game.events.on("productionFinished", (event) => {
+            if (event.resource !== resource) return;
+            const { seconds, arc } = TRANSFER_FX.made;
+            const flight = launchFlight(flights, seconds, arc);
+            if (!flight) return;
+            const state = game.store.getState();
+            aimAtInventory(flight, event.inventory, getCount(state, event.inventory, resource));
+            machines.point(event.building, "out", flight.from);
+        });
         return () => {
+            offBear();
+            offRock();
+            offStarted();
+            offMade();
             offSale();
             offPickup();
             offTransfer();
             offGather();
             offFelled();
         };
-    }, [game, resource, flights, resolveAnchor, resolveSource, resolveCustomer]);
+    }, [game, resource, flights, resolveAnchor, resolveSource, resolveCustomer, machines]);
 
     useFrame((_, delta) => {
         const mesh = ref.current;
@@ -282,7 +347,8 @@ function ResourceFlights({
 
 /**
  * Units flying between holders: storage, the market, characters, fishing holes, felled trees,
- * and from the market's shelves onto the customer who bought them. A fixed pool of flights per resource; purely visual.
+ * knocked-out bears, ore rocks, the grill's and the cannery's machines, and from the market's
+ * shelves onto the customer who bought them. A fixed pool of flights per resource; purely visual.
  */
 export function TransferFx(props: TransferFxProps) {
     return (

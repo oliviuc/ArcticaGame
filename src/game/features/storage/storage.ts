@@ -1,54 +1,80 @@
 import { BALANCE } from "@/game/content/balance";
-import { storageLimits, type ResourceLimits } from "@/game/content/buildings";
+import {
+    STORAGE_SECTION_IDS,
+    STORAGE_SECTIONS,
+    storageLimits,
+    type ConstructionId,
+    type ResourceLimits,
+    type StorageSectionId,
+} from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
-import type { MapLevel } from "@/game/content/mapLevels";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
-import { keysOf } from "@/game/core/records";
+import { recordFrom } from "@/game/core/records";
 import { fail, type Result } from "@/game/core/result";
 import {
     acceptsResource,
     createLimitedInventory,
+    getLimit,
     setLimits,
     stepTransferAnyStream,
     stepTransferStream,
     type CapacityFailure,
 } from "@/game/features/inventory";
 import { facePlayerTowards, isPlayerWithin, PLAYER_INVENTORY } from "@/game/features/player";
-import { addObstacle, boxAround, getMapLevel } from "@/game/features/terrain";
+import { addObstacle, boxAround } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory } from "@/game/state/gameState";
 import type { StoragePad, StorageSection, StorageWorld } from "@/game/state/gameWorld";
 
 export const STORAGE_INVENTORY = "storage" as const;
 
-const YARD_GOODS: readonly ResourceId[] = keysOf(MAP.woodYard.piles);
-const SECTION_GOODS: Readonly<Record<StorageSection, readonly ResourceId[]>> = {
-    shelter: RESOURCE_IDS.filter((resource) => !YARD_GOODS.includes(resource)),
-    yard: YARD_GOODS,
+/** The part of the storage each good lies in (goods no part keeps: the shelter). */
+const SECTION_OF = recordFrom(RESOURCE_IDS, (resource): StorageSection => {
+    for (const section of STORAGE_SECTION_IDS) {
+        if (STORAGE_SECTIONS[section].goods.includes(resource)) return section;
+    }
+    return "shelter";
+});
+
+/** Where each part of the storage is: its pile, its take pads and its workers' slots. */
+interface SectionPlace {
+    readonly center: Point;
+    readonly takePads: { readonly [R in ResourceId]?: Point };
+    readonly sellerSlots: readonly Point[];
+}
+
+const SECTION_PLACES: Readonly<Record<StorageSectionId, SectionPlace>> = {
+    shelter: MAP.storage,
+    yard: MAP.woodYard,
+    grill: {
+        center: MAP.grill.output,
+        takePads: { steak: MAP.grill.takePad },
+        sellerSlots: MAP.grill.sellerSlots,
+    },
+    cannery: {
+        center: MAP.cannery.output,
+        takePads: { can: MAP.cannery.takePad },
+        sellerSlots: MAP.cannery.sellerSlots,
+    },
 };
-const TAKE_PADS: Readonly<Record<ResourceId, Point>> = {
-    ...MAP.storage.takePads,
-    ...MAP.woodYard.takePads,
-};
+
+const TAKE_PADS: { [R in ResourceId]?: Point } = {};
+for (const section of STORAGE_SECTION_IDS)
+    Object.assign(TAKE_PADS, SECTION_PLACES[section].takePads);
 
 export function createStorageWorld(): StorageWorld {
     return { activePad: null, dwell: 0, transferTimer: 0 };
 }
 
-/**
- * What the storage keeps at `level`: the level's goods, but those of the log crib only once the
- * lumber yard is built (`yard`).
- */
-function limitsAt(level: MapLevel, yard: boolean): ResourceLimits {
-    const limits: { [R in ResourceId]?: number } = { ...storageLimits(level) };
-    if (!yard) for (const resource of YARD_GOODS) delete limits[resource];
-    return limits;
+/** What the storage keeps once the buildings in `built` stand. */
+function limitsWith(built: readonly ConstructionId[]): ResourceLimits {
+    return storageLimits((building) => built.includes(building));
 }
 
-/** An empty storage at `level`, with the log crib if the lumber yard is built (`yard`). */
-export function createStorageInventory(level: MapLevel, yard = false): Inventory {
-    return createLimitedInventory(limitsAt(level, yard));
+/** An empty storage with the parts the buildings in `built` open (the basket alone at first). */
+export function createStorageInventory(built: readonly ConstructionId[] = []): Inventory {
+    return createLimitedInventory(limitsWith(built));
 }
 
 /** Whether the storage keeps `resource` (its take pad is open). */
@@ -56,31 +82,36 @@ export function storesResource(state: GameState, resource: ResourceId): boolean 
     return acceptsResource(state, STORAGE_INVENTORY, resource);
 }
 
+/** Whether a part of the storage is open: there from the start, or its building stands. */
+export function isStorageSectionOpen(state: GameState, section: StorageSection): boolean {
+    return STORAGE_SECTIONS[section].goods.some((resource) => storesResource(state, resource));
+}
+
 /**
  * The storage keeps logs: the lumber yard (the log crib and the lumber camp, map level 2) is
  * built.
  */
 export function hasWoodYard(state: GameState): boolean {
-    return SECTION_GOODS.yard.some((resource) => storesResource(state, resource));
+    return isStorageSectionOpen(state, "yard");
 }
 
 /** The part of the storage where `resource` lies. */
 export function storageSectionOf(resource: ResourceId): StorageSection {
-    return YARD_GOODS.includes(resource) ? "yard" : "shelter";
+    return SECTION_OF[resource];
 }
 
 /** The goods that lie in a part of the storage. */
 export function getStorageSectionGoods(section: StorageSection): readonly ResourceId[] {
-    return SECTION_GOODS[section];
+    return STORAGE_SECTIONS[section].goods;
 }
 
-/** The middle of the fish basket or the log crib. */
+/** The middle of a part of the storage: the fish basket, the log crib, a building's pile. */
 export function getStorageSectionCenter(section: StorageSection): Point {
-    return section === "yard" ? MAP.woodYard.center : MAP.storage.center;
+    return SECTION_PLACES[section].center;
 }
 
-/** Where the take pad of `resource` is. */
-export function getTakePad(resource: ResourceId): Point {
+/** Where the take pad of `resource` is, if the storage has one for it. */
+export function getTakePad(resource: ResourceId): Point | undefined {
     return TAKE_PADS[resource];
 }
 
@@ -92,12 +123,22 @@ export function addWoodYardObstacle(game: Game): void {
 }
 
 /**
- * The map grew: the storage keeps the new level's goods too, those of the log crib once the
- * lumber yard is built.
+ * `building` was just built: the storage opens the part it brings (the log crib with the lumber
+ * yard, a steak table with the grill...) and keeps its goods from now on.
  */
-export function upgradeStorage(game: Game, level: MapLevel): Result<CapacityFailure> {
-    const yard = hasWoodYard(game.store.getState());
-    return setLimits(game, STORAGE_INVENTORY, limitsAt(level, yard));
+export function openStorageSection(
+    game: Game,
+    building: ConstructionId,
+): Result<CapacityFailure | "already_built"> {
+    const state = game.store.getState();
+    const built: ConstructionId[] = [building];
+    for (const section of STORAGE_SECTION_IDS) {
+        const opener = STORAGE_SECTIONS[section].building;
+        if (!opener || !isStorageSectionOpen(state, section)) continue;
+        if (opener === building) return fail("already_built");
+        built.push(opener);
+    }
+    return setLimits(game, STORAGE_INVENTORY, limitsWith(built));
 }
 
 /**
@@ -105,9 +146,7 @@ export function upgradeStorage(game: Game, level: MapLevel): Result<CapacityFail
  * logs in it.
  */
 export function buildWoodYard(game: Game): Result<CapacityFailure | "already_built"> {
-    const state = game.store.getState();
-    if (hasWoodYard(state)) return fail("already_built");
-    const result = setLimits(game, STORAGE_INVENTORY, limitsAt(getMapLevel(state), true));
+    const result = openStorageSection(game, "lumber_yard");
     if (result.ok) addWoodYardObstacle(game);
     return result;
 }
@@ -118,9 +157,12 @@ export function getStorageSlot(
     index: number,
     section: StorageSection = "shelter",
 ): Point {
-    const yardSlots = kind === "chopper" ? MAP.woodYard.chopperSlots : MAP.woodYard.sellerSlots;
-    const shelterSlots = kind === "gatherer" ? MAP.storage.gathererSlots : MAP.storage.sellerSlots;
-    const slots = section === "yard" ? yardSlots : shelterSlots;
+    const slots =
+        kind === "chopper"
+            ? MAP.woodYard.chopperSlots
+            : kind === "gatherer"
+              ? MAP.storage.gathererSlots
+              : SECTION_PLACES[section].sellerSlots;
     return slots[index] ?? getStorageSectionCenter(section);
 }
 
@@ -132,8 +174,9 @@ function padUnderPlayer(game: Game): StoragePad | null {
         return "yardDrop";
     }
     for (const resource of RESOURCE_IDS) {
-        if (!storesResource(state, resource)) continue;
-        if (isPlayerWithin(game, TAKE_PADS[resource], storage.padRadius)) return resource;
+        const pad = TAKE_PADS[resource];
+        if (!pad || getLimit(state, STORAGE_INVENTORY, resource) === 0) continue;
+        if (isPlayerWithin(game, pad, storage.padRadius)) return resource;
     }
     return null;
 }
@@ -170,7 +213,7 @@ export function storageSystem(game: Game, dt: number): void {
                   interval,
                   PLAYER_INVENTORY,
                   STORAGE_INVENTORY,
-                  SECTION_GOODS[section],
+                  STORAGE_SECTIONS[section].goods,
               )
             : stepTransferStream(
                   game,

@@ -32,30 +32,31 @@ function fillYard(game: Game): void {
 }
 
 describe("lumberjack", () => {
-    it("sweeps four trees together, then stows the axes back inside the gate", () => {
+    it("chops one tree of a cluster at a time, then heads back in through the gate", () => {
         const game = levelTwo();
         hireWorker(game, "lumberjack_1");
         const worker = getWorkerEntity(game, "lumberjack_1");
         if (worker?.kind !== "chopper") throw new Error("not a chopper");
-        expect(worker.axesDeployed).toBe(false);
+        expect(worker.inForest).toBe(false);
         // A gap in a cluster of four pines east of the north gate.
         worker.x = 1.25;
         worker.z = -29.05;
         worker.phase = "chopping";
         worker.tree = findNearestStandingTree(game, worker.x, worker.z);
         advanceSeconds(game, STEP_SECONDS);
-        expect(worker.axesDeployed).toBe(true);
+        expect(worker.inForest).toBe(true);
         const cuts = getTreeChops(game).filter((c) => isTreeChopActive(game, c));
-        expect(cuts).toHaveLength(4);
-        expect(cuts.every((c) => c.inventory === "worker:lumberjack_1")).toBe(true);
+        expect(cuts).toHaveLength(1);
+        expect(cuts[0]?.inventory).toBe("worker:lumberjack_1");
+        expect(cuts[0]?.tree).toBe(worker.tree);
         advanceSeconds(game, BALANCE.forest.chopSeconds - STEP_SECONDS);
-        expect(logsIn(game, "worker:lumberjack_1")).toBe(8);
-        for (let i = 0; i < 800 && worker.axesDeployed; i++) stepGame(game, STEP_SECONDS);
-        expect(worker.axesDeployed).toBe(false);
+        expect(logsIn(game, "worker:lumberjack_1")).toBe(BALANCE.forest.logsPerTree);
+        for (let i = 0; i < 800 && worker.inForest; i++) stepGame(game, STEP_SECONDS);
+        expect(worker.inForest).toBe(false);
         expect(worker.phase).toBe("walkingToStorage");
     });
 
-    it("never counts the same trunk twice when a lumberjack and player overlap", () => {
+    it("never counts the same trunk twice when a lumberjack and the player chop it together", () => {
         const game = levelTwo();
         hireWorker(game, "lumberjack_1");
         const worker = getWorkerEntity(game, "lumberjack_1");
@@ -67,14 +68,14 @@ describe("lumberjack", () => {
         placePlayer(game, worker);
         const felled: number[] = [];
         game.events.on("treeFelled", (e) => felled.push(e.tree));
+        const tree = worker.tree;
         advanceSeconds(game, BALANCE.forest.chopSeconds - STEP_SECONDS);
         expect(felled).toHaveLength(0);
         advanceSeconds(game, STEP_SECONDS);
-        expect(felled).toHaveLength(4);
-        expect(new Set(felled).size).toBe(4);
+        expect(felled).toEqual([tree]);
         expect(
             getCount(game.store.getState(), "player", "log") + logsIn(game, "worker:lumberjack_1"),
-        ).toBe(8);
+        ).toBe(BALANCE.forest.logsPerTree);
     });
 
     it("chops trees out in the forest and brings the logs to the log crib", () => {

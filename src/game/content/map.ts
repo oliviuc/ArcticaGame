@@ -173,6 +173,76 @@ export const MAP = {
     },
 
     /**
+     * The grill (map level 2), in the north-east: a big cartoon stove that cooks by itself,
+     * with the raw meat basket (its hopper) at its east end and the steak table (the storage's
+     * steaks) at its west end, all one solid block facing south. The player's plates lie in front
+     * of the basket (drop the meat carried) and of the table (take steaks). Hunters unload past
+     * the basket, salespeople load past the table.
+     */
+    grill: {
+        center: { x: 13.6, z: -12.2 },
+        halfWidth: 3.25,
+        halfDepth: 1,
+        /** The side its plates are on: +z (south, towards the camera) or -z. */
+        front: "south",
+        hopper: { x: 16, z: -12.2 },
+        output: { x: 11.2, z: -12.2 },
+        /** Height of the steak table's top, where the steaks lie. */
+        outputTop: 1,
+        dropPad: { x: 16, z: -9.9 },
+        takePad: { x: 11.2, z: -9.9 },
+        padRadius: 0.95,
+        supplierSlots: [
+            { x: 17.5, z: -12.8 },
+            { x: 17.5, z: -12.2 },
+            { x: 17.5, z: -11.6 },
+        ],
+        sellerSlots: [
+            { x: 9.7, z: -12.8 },
+            { x: 9.7, z: -12.2 },
+            { x: 9.7, z: -11.6 },
+        ],
+        /** Salespeople's way from the steak table to the market hall's back corner (east of the house). */
+        marketWay: [
+            { x: 7.4, z: -7.4 },
+            { x: 7.6, z: -1.4 },
+        ],
+        buildPad: { x: 13.6, z: -9.6 },
+    },
+
+    /**
+     * The cannery (map level 2), just north of the fish basket so the fish hop straight in: a
+     * can factory that runs by itself, with the metal hopper at its west end and the can pallet
+     * (the storage's cans) at its east end, one solid block facing north, onto the west path,
+     * where its plates lie (drop the metal carried; take cans). Miners unload past the hopper,
+     * salespeople load past the pallet.
+     */
+    cannery: {
+        center: { x: -11.6, z: -1.6 },
+        halfWidth: 3.3,
+        halfDepth: 1,
+        front: "north",
+        hopper: { x: -14.05, z: -1.6 },
+        output: { x: -9.15, z: -1.6 },
+        /** Height of the can pallet's top, where the cans lie. */
+        outputTop: 0.2,
+        dropPad: { x: -14, z: -3.9 },
+        takePad: { x: -9.15, z: -3.9 },
+        padRadius: 0.95,
+        supplierSlots: [
+            { x: -15.5, z: -2.2 },
+            { x: -15.5, z: -1.6 },
+            { x: -15.5, z: -1 },
+        ],
+        sellerSlots: [
+            { x: -7.7, z: -2.2 },
+            { x: -7.7, z: -1.6 },
+            { x: -7.7, z: -1 },
+        ],
+        buildPad: { x: -11, z: -4.6 },
+    },
+
+    /**
      * The market hall (level-1 places; it moves with `MapLevelDef.marketShift`): counters along
      * its front facing the customers (+z), the operators' lane behind them, then the shelves its
      * storage is kept on and the hall itself, all one solid block. It grows east from `westX`,
@@ -251,6 +321,29 @@ export const ROUTES = {
         { x: -12.6, z: -5.2 },
         { x: -13.6, z: -8.6 },
         MAP.lumberCamp.exit,
+    ],
+    /** East past the snowman and the barrel, then round behind the grill. */
+    doorToGrill: [
+        { x: 2.45, z: -1.6 },
+        { x: 5.2, z: -1.2 },
+        { x: 5.6, z: -5.4 },
+        { x: 7.4, z: -8.4 },
+        { x: 9.4, z: -13.6 },
+    ],
+    /** West along the path to the cannery's north side, then past its hopper. */
+    doorToCanneryNorth: [
+        { x: 2.45, z: -1.6 },
+        { x: -2.2, z: -1.6 },
+        { x: -7.4, z: -3.4 },
+        { x: -11.6, z: -3.9 },
+        { x: -15.3, z: -3.4 },
+    ],
+    /** West to the fish basket's path, then along the cannery's south side. */
+    doorToCannerySouth: [
+        { x: 2.45, z: -1.6 },
+        { x: -2.2, z: -1.6 },
+        { x: -6.9, z: -3 },
+        { x: -7.4, z: -0.1 },
     ],
 } as const satisfies Record<string, readonly Point[]>;
 

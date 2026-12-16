@@ -152,6 +152,74 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "lumberjack_2" }],
         effect: { kind: "hire", worker: "lumberjack_3" },
     },
+    /**
+     * The grill, built on its plot in the north-east (MAP.grill) once the lumber yard stands:
+     * a few trees' logs and a little money. The level 2 tutorial goes on to it.
+     */
+    grill: {
+        cost: 200,
+        materials: { resource: "log", amount: 12 },
+        position: MAP.grill.buildPad,
+        radius: 1.2,
+        requires: [{ purchase: "lumber_yard" }],
+        effect: { kind: "construct", building: "grill" },
+    },
+    /* Hunters are hired on one plate in front of the grill, each next one once the one before is. */
+    hunter_1: {
+        cost: 200,
+        position: { x: 15.2, z: -7.4 },
+        radius: 1,
+        requires: [{ purchase: "grill" }],
+        effect: { kind: "hire", worker: "hunter_1" },
+    },
+    hunter_2: {
+        cost: 300,
+        position: { x: 15.2, z: -7.4 },
+        radius: 1,
+        requires: [{ purchase: "hunter_1" }],
+        effect: { kind: "hire", worker: "hunter_2" },
+    },
+    hunter_3: {
+        cost: 450,
+        position: { x: 15.2, z: -7.4 },
+        radius: 1,
+        requires: [{ purchase: "hunter_2" }],
+        effect: { kind: "hire", worker: "hunter_3" },
+    },
+    /**
+     * The cannery, built on its plot north of the fish basket (MAP.cannery) once the grill
+     * stands: metal mined from the ore rocks and some money.
+     */
+    cannery: {
+        cost: 300,
+        materials: { resource: "metal", amount: 10 },
+        position: MAP.cannery.buildPad,
+        radius: 1.2,
+        requires: [{ purchase: "grill" }],
+        effect: { kind: "construct", building: "cannery" },
+    },
+    /* Miners are hired on one plate north of the west path, each next one once the one before is. */
+    miner_1: {
+        cost: 200,
+        position: { x: -8.2, z: -6.6 },
+        radius: 1,
+        requires: [{ purchase: "cannery" }],
+        effect: { kind: "hire", worker: "miner_1" },
+    },
+    miner_2: {
+        cost: 300,
+        position: { x: -8.2, z: -6.6 },
+        radius: 1,
+        requires: [{ purchase: "miner_1" }],
+        effect: { kind: "hire", worker: "miner_2" },
+    },
+    miner_3: {
+        cost: 450,
+        position: { x: -8.2, z: -6.6 },
+        radius: 1,
+        requires: [{ purchase: "miner_2" }],
+        effect: { kind: "hire", worker: "miner_3" },
+    },
     /** Beside the hut's west wall. Offered as soon as the tutorial ends (first fisherman hired). */
     house_level_2: {
         cost: 500,
@@ -168,7 +236,8 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
  * Everything the player can buy, with pads placed in the world. Hires and the market's second
  * level complete level 1; the house upgrade (once the first fisherman is hired) opens map
  * level 2, with the market's last two levels and the lumber yard, built in logs and money, where
- * lumberjacks are hired.
+ * lumberjacks are hired; then the grill (logs and money; its hunters) and the cannery
+ * (metal and money; its miners).
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

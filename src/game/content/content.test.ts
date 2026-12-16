@@ -252,9 +252,11 @@ describe("level 1 content", () => {
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
         for (const id of PURCHASE_IDS) {
-            // Staff hired at level 2 are checked against that level's settlement below.
+            // Staff hired and buildings put up at level 2 are checked against that level's
+            // settlement below.
             const { effect } = PURCHASES[id];
             if (effect.kind === "hire" && WORKERS[effect.worker].level !== 1) continue;
+            if (effect.kind === "construct") continue;
             const { x, z } = PURCHASES[id].position;
             expect(signedDistance(area, x, z)).toBeLessThan(-reach);
         }
@@ -481,7 +483,7 @@ describe("level 2 content", () => {
     });
 
     it("trades fish and logs, and keeps 500 logs from trees of 2 logs each", () => {
-        expect(RESOURCE_IDS).toEqual(["fish", "log"]);
+        expect(RESOURCE_IDS).toEqual(["fish", "log", "meat", "steak", "metal", "can"]);
         expect(MAP_LEVELS[1].goods).toEqual(["fish"]);
         expect(MAP_LEVELS[2].goods).toEqual(["fish", "log"]);
         for (const level of MAP_LEVEL_IDS) {

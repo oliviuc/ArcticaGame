@@ -126,6 +126,38 @@ export function removeResource(
 }
 
 /**
+ * Destroys one unit of `resources[i]` from `inventories[i]`, for every i (the ingredients a
+ * production building takes). Atomic: fails without changes unless every one of them is there.
+ * The pairs must be distinct; callers pass constant arrays, so nothing is allocated.
+ */
+export function removeEach(
+    game: Game,
+    inventories: readonly InventoryId[],
+    resources: readonly ResourceId[],
+): Result<RemoveFailure> {
+    const state = game.store.getState();
+    for (let i = 0; i < inventories.length; i++) {
+        const id = inventories[i];
+        const resource = resources[i];
+        if (!id || !resource || countOf(state.inventories[id], resource) < 1) {
+            return fail("insufficient");
+        }
+    }
+    game.store.setState((s) => {
+        const next = { ...s.inventories };
+        for (let i = 0; i < inventories.length; i++) {
+            const id = inventories[i];
+            const resource = resources[i];
+            if (!id || !resource) continue;
+            const inventory = next[id];
+            next[id] = withCount(inventory, resource, countOf(inventory, resource) - 1);
+        }
+        return { inventories: next };
+    });
+    return OK;
+}
+
+/**
  * Changes which resources an inventory holds and how many of each (the storage and the counters
  * as the map grows); its capacity becomes their sum. Never below what it already holds.
  */

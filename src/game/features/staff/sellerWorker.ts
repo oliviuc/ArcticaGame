@@ -1,10 +1,16 @@
 import { BALANCE } from "@/game/content/balance";
-import { marketBackCorner, marketLaneEntrance } from "@/game/content/buildings";
+import {
+    marketBackCorner,
+    marketLaneEntrance,
+    STORAGE_SECTION_IDS,
+} from "@/game/content/buildings";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { WORKER_TYPES, type SellerWorkerDef } from "@/game/content/workers";
+import { MAP } from "@/game/content/map";
 import { getMapLevelDef, type MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { followRoute, NO_ROUTE, setRoute } from "@/game/core/movement/mover";
+import { recordFrom } from "@/game/core/records";
 import { isBoothServing } from "@/game/features/customers";
 import {
     acceptsResource,
@@ -36,17 +42,33 @@ import { sendToStorage, startAtStorage, startPhase } from "./workerRoutines";
 type SectionRoutes = Readonly<Record<StorageSection, readonly Point[]>>;
 
 /**
- * The ways between each part of the storage and the market hall's lane: round the level's
- * village square, if it has one, then round the back of the hall's west end and in at the lane's
- * open end (the hall is solid between). `toMarket` gives the way there, else the way back.
+ * Each part of the storage's way out to the market hall's back corner (storage-to-market order):
+ * round the level's village square, if it has one (the cannery's can pallet, just north of the
+ * fish basket, goes the basket's way); the grill's steak table comes down east of the house.
+ */
+function sectionWays(level: MapLevel): SectionRoutes {
+    const { plaza } = getMapLevelDef(level);
+    const basket = plaza ? [plaza.passBasket] : [];
+    return {
+        shelter: basket,
+        yard: plaza ? plaza.passNorth : [],
+        grill: MAP.grill.marketWay,
+        cannery: basket,
+    };
+}
+
+/**
+ * The ways between each part of the storage and the market hall's lane: its way out, then round
+ * the back of the hall's west end and in at the lane's open end (the hall is solid between).
+ * `toMarket` gives the way there, else the way back.
  */
 function marketRoutes(level: MapLevel, toMarket: boolean): SectionRoutes {
-    const { plaza } = getMapLevelDef(level);
+    const ways = sectionWays(level);
     const hall = [marketBackCorner(level), marketLaneEntrance(level)];
-    const shelter = plaza ? [plaza.passBasket, ...hall] : hall;
-    const yard = plaza ? [...plaza.passNorth, ...hall] : hall;
-    if (toMarket) return { shelter, yard };
-    return { shelter: [...shelter].reverse(), yard: [...yard].reverse() };
+    return recordFrom(STORAGE_SECTION_IDS, (section) => {
+        const route = [...ways[section], ...hall];
+        return toMarket ? route : route.reverse();
+    });
 }
 const TO_MARKET: { readonly [L in MapLevel]: SectionRoutes } = {
     1: marketRoutes(1, true),
@@ -56,6 +78,22 @@ const FROM_MARKET: { readonly [L in MapLevel]: SectionRoutes } = {
     1: marketRoutes(1, false),
     2: marketRoutes(2, false),
 };
+
+/**
+ * The ways from one part of the storage to another: straight between those west of the house,
+ * round by the ways out to the market to or from the grill's steak table, east of it.
+ */
+function switchRoutes(level: MapLevel): Readonly<Record<StorageSection, SectionRoutes>> {
+    const ways = sectionWays(level);
+    return recordFrom(STORAGE_SECTION_IDS, (from) =>
+        recordFrom(STORAGE_SECTION_IDS, (to) =>
+            from !== to && (from === "grill" || to === "grill")
+                ? [...ways[from], ...[...ways[to]].reverse()]
+                : [],
+        ),
+    );
+}
+const BETWEEN_SECTIONS = { 1: switchRoutes(1), 2: switchRoutes(2) } as const;
 
 /**
  * A new salesperson's way from the house door: `fromDoor` (out in front of the house), then
@@ -195,15 +233,17 @@ function sendToFetch(
     def: SellerWorkerDef,
     good: ResourceId | null,
 ): void {
-    // From the counter they go out of the hall's lane and round the village square; between the
-    // basket and the crib, straight.
+    // From the counter they go out of the hall's lane and round the village square; between
+    // parts of the storage, straight, or round the house to or from the grill.
     const fromBooth = entity.phase === "selling";
+    const from = entity.section;
     entity.section = good ? storageSectionOf(good) : "shelter";
     sendToStorage(entity, def, entity.section);
-    if (fromBooth) {
-        const level = getMapLevel(game.store.getState());
-        setRoute(entity, FROM_MARKET[level][entity.section], entity.targetX, entity.targetZ);
-    }
+    const level = getMapLevel(game.store.getState());
+    const route = fromBooth
+        ? FROM_MARKET[level][entity.section]
+        : BETWEEN_SECTIONS[level][from][entity.section];
+    setRoute(entity, route, entity.targetX, entity.targetZ);
 }
 
 /**

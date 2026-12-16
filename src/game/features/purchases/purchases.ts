@@ -28,7 +28,8 @@ import {
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
 import { hireWorker, moveSellersWithMarket } from "@/game/features/staff";
-import { buildWoodYard, upgradeStorage } from "@/game/features/storage";
+import { buildProduction } from "@/game/features/production";
+import { buildWoodYard } from "@/game/features/storage";
 import { expandMap, getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, Inventory, InventoryId, PurchasesState } from "@/game/state/gameState";
@@ -121,13 +122,16 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             upgradeMarket(game, effect.level);
             return;
         case "expand":
-            // The bigger settlement trades more: the storage keeps it and the market sells it.
-            // The market moves along the south side, and everyone at it with it.
+            // The bigger settlement trades more: the market sells it. The market moves along the
+            // south side, and everyone at it with it.
             growMap(game, effect.level);
             return;
         case "construct":
-            // The lumber yard: the log crib opens; the camp beside it shows with it.
-            buildWoodYard(game);
+            // The lumber yard: the log crib opens; the camp beside it shows with it. The grill
+            // and the cannery: they stand, and the market sells what they make.
+            if (effect.building === "lumber_yard") buildWoodYard(game);
+            else buildProduction(game, effect.building);
+            stockMarketGoods(game);
             return;
     }
 }
@@ -135,7 +139,6 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
 function growMap(game: Game, level: MapLevel): void {
     const from = getMapLevel(game.store.getState());
     if (!expandMap(game, level).ok) return;
-    upgradeStorage(game, level);
     stockMarketGoods(game);
     placeMarket(game);
     moveCustomersWithMarket(game, from);

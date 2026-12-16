@@ -95,9 +95,10 @@ function useFlameCone(): ConeGeometry {
 /**
  * The fire: tongues of flame flickering each on their own beat, sparks drifting up and fading,
  * a soft halo and the warm glow on the ground pulsing with them. The flames and the sparks are
- * an instanced mesh each, moved per frame without allocating.
+ * an instanced mesh each, moved per frame without allocating. A fire in a grill
+ * (`groundGlow` false) has no glow on the ground.
  */
-export function Campfire() {
+export function Campfire({ groundGlow = true }: { readonly groundGlow?: boolean }) {
     const materials = useFireMaterials();
     const flames = useRef<InstancedMesh>(null);
     const sparks = useRef<InstancedMesh>(null);
@@ -163,6 +164,7 @@ export function Campfire() {
         <group>
             <mesh
                 ref={ground}
+                visible={groundGlow}
                 position-y={0.03}
                 rotation-x={-Math.PI / 2}
                 material={materials.ground}

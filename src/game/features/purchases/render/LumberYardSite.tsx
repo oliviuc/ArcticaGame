@@ -36,7 +36,7 @@ import {
     YARD_SITE,
 } from "./yardSiteGeometry";
 import { isOpenAt } from "./purchasePlaces";
-import { BUILD_PLATE_ICON } from "./purchaseVisuals";
+import { CONSTRUCTION_PLATE_ICONS } from "./purchaseVisuals";
 
 const { center } = MAP.lumberYard.site;
 
@@ -125,7 +125,7 @@ function drawBuildSign(canvas: HTMLCanvasElement, label: string): void {
 
     ctx.fillStyle = SIGN_STYLE.ink;
     const iconSize = h * 0.42;
-    drawIcon(ctx, BUILD_PLATE_ICON, w / 2, h * 0.37, iconSize);
+    drawIcon(ctx, CONSTRUCTION_PLATE_ICONS.lumber_yard, w / 2, h * 0.37, iconSize);
 
     let size = h * 0.24;
     ctx.font = `900 ${size}px ${CANVAS_FONT}`;

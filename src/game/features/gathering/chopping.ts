@@ -3,7 +3,7 @@ import { MAP } from "@/game/content/map";
 import { dropLogs, stepDroppedLogs } from "./droppedLogs";
 import { distanceSq, type Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
-import { markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
+import { isPlayerFainted, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
 import {
     distanceFromSettlement,
     fellTree,
@@ -18,7 +18,7 @@ import type { TreeChop } from "@/game/state/gameWorld";
 
 const { chopSeconds, chopHits, logsPerTree, chopReach } = BALANCE.forest;
 
-/** A slot per trunk so a full bag never limits the size of a sweep. */
+/** A slot per trunk, so every chopper's tree keeps its own progress. */
 export function createTreeChops(): TreeChop[] {
     return Array.from({ length: MAX_TREES }, () => ({
         tree: -1,
@@ -37,13 +37,16 @@ export function getTreeChops(game: Game): readonly TreeChop[] {
     return game.world.gathering.chops;
 }
 
-/** True for the player or a lumberjack once their centre passes the actual palisade. */
-export function areAxesDeployed(game: Game, from: Point): boolean {
+/**
+ * True for the player or a lumberjack once their centre passes the level 2 palisade: out among
+ * the trees, where their axe comes out for any tree in reach.
+ */
+export function isInForest(game: Game, from: Point): boolean {
     const level = getMapLevel(game.store.getState());
     return level === 2 && distanceFromSettlement(level, from.x, from.z) > MAP.fence.offset;
 }
 
-/** One continuous cut per tree. Overlapping sweeps never hit or pay out twice in one step. */
+/** One continuous cut per tree. Two choppers at one tree never hit or pay out twice a step. */
 function advanceCut(
     game: Game,
     tree: number,
@@ -79,54 +82,45 @@ function advanceCut(
     game.events.emit("treeFelled", { tree, inventory, amount, fromX: from.x, fromZ: from.z });
 }
 
-// Shared scratch for a single sweep, ordered by distance to the trunk's edge.
-const targets = new Int32Array(MAX_TREES);
-const distances = new Float64Array(MAX_TREES);
-
 /**
- * Advance every reachable tree, nearest first. A new tree starts its own
- * timer. Leaving one behind never interrupts its neighbours. Returns the nearest trunk in
- * range (even with a full bag), or -1 in a clearing.
+ * One step of the axe for the player or a lumberjack (`inventory`) standing at `from`: it chops
+ * the nearest standing tree in reach, `chopHits` blows to fell it. Walking off to another tree
+ * starts that one afresh. Returns the tree chopped (even with a full bag: its extra logs drop),
+ * or -1 with none in reach.
  */
-export function stepAxeSweep(game: Game, inventory: InventoryId, from: Point, dt: number): number {
+export function stepAxe(game: Game, inventory: InventoryId, from: Point, dt: number): number {
     const trees = getForestTrees(game);
-    let count = 0;
+    let nearest = -1;
+    let nearestGap = Infinity;
     for (let i = 0; i < trees.length; i++) {
         const tree = trees[i];
         if (!tree) continue;
         const d2 = distanceSq(from.x, from.z, tree.x, tree.z);
         const reach = BALANCE.player.radius + chopReach + tree.radius;
         if (d2 > reach * reach || !isTreeStanding(game, i)) continue;
-        const distance = Math.sqrt(d2) - tree.radius;
-        let index = count;
-        while (index > 0 && distance < (distances[index - 1] ?? Infinity)) {
-            targets[index] = targets[index - 1] ?? -1;
-            distances[index] = distances[index - 1] ?? Infinity;
-            index--;
+        const gap = Math.sqrt(d2) - tree.radius;
+        if (gap < nearestGap) {
+            nearestGap = gap;
+            nearest = i;
         }
-        targets[index] = i;
-        distances[index] = distance;
-        count++;
     }
-    if (!count) return -1;
-    for (let i = 0; i < count; i++) {
-        const tree = targets[i];
-        if (tree !== undefined) advanceCut(game, tree, inventory, from, dt);
-    }
-    return targets[0] ?? -1;
+    if (nearest >= 0) advanceCut(game, nearest, inventory, from, dt);
+    return nearest;
 }
 
 export function playerChoppingSystem(game: Game, dt: number): void {
     const { player, gathering } = game.world;
     stepDroppedLogs(game);
-    gathering.axesDeployed = areAxesDeployed(game, player);
-    const tree = gathering.axesDeployed ? stepAxeSweep(game, PLAYER_INVENTORY, player, dt) : -1;
+    gathering.inForest = isInForest(game, player);
+    // Knocked out by a bear, the player's axe stays away.
+    const chopping = gathering.inForest && !isPlayerFainted(game);
+    const tree = chopping ? stepAxe(game, PLAYER_INVENTORY, player, dt) : -1;
     const target = getForestTrees(game)[tree];
     gathering.choppingTree = isTreeStanding(game, tree) ? tree : -1;
     if (target) markPlayerWorkingAt(game, "chopping", target);
 }
 
-/** The nearest tree under the player's axes, or -1. */
+/** The tree the player's axe is chopping, or -1. */
 export function getPlayerChoppingTree(game: Game): number {
     return game.world.gathering.choppingTree;
 }

@@ -1,4 +1,4 @@
-import type { BoothId } from "@/game/content/buildings";
+import type { BoothId, ProductionId, StorageSectionId } from "@/game/content/buildings";
 import type { CashPileId } from "@/game/content/cashPiles";
 import type { GatherSpotId } from "@/game/content/gatherSpots";
 import type { MapLevel } from "@/game/content/mapLevels";
@@ -25,6 +25,9 @@ export interface GameWorld {
     staff: StaffWorld;
     customers: CustomersWorld;
     purchases: PurchasesWorld;
+    hunting: HuntingWorld;
+    mining: MiningWorld;
+    production: ProductionWorld;
 }
 
 /** Axis-aligned rectangle on the ground plane. */
@@ -65,7 +68,8 @@ export interface ForestWorld {
     version: number;
 }
 
-export type PlayerActivity = "idle" | "walking" | "fishing" | "chopping" | "working";
+export type PlayerActivity =
+    "idle" | "walking" | "fishing" | "chopping" | "hunting" | "mining" | "working" | "fainted";
 
 export interface PlayerWorld extends Mover {
     /** Movement input, each axis -1..1 (set by the input layer). */
@@ -77,6 +81,12 @@ export interface PlayerWorld extends Mover {
     pushX: number;
     pushZ: number;
     pushLeft: number;
+    /** Health left (`BALANCE.player.health`); not saved, a reload finds it full. */
+    health: number;
+    /** Simulation time something last hurt them (health refills a while after). */
+    hurtAt: number;
+    /** While fainted, the simulation time they wake up at home; 0 while up. */
+    faintedUntil: number;
 }
 
 export interface EconomyWorld {
@@ -119,7 +129,7 @@ export interface GatheringWorld {
     /** True while the player stands at a free fishing spot with a full inventory. */
     playerBlockedFull: boolean;
     /** The player has crossed the level 2 fence into the forest. */
-    axesDeployed: boolean;
+    inForest: boolean;
     /** The tree (index at the current map level) the player is chopping, or -1. */
     choppingTree: number;
     /** Independent progress for each tree, indexed like the forest. */
@@ -130,10 +140,11 @@ export interface GatheringWorld {
 export type StoragePad = "drop" | "yardDrop" | ResourceId;
 
 /**
- * Where in the storage a good lies: the shelter (the fish basket) or the yard (the log crib).
- * One inventory, two places, each with its own pads and worker slots.
+ * Where in the storage a good lies: the shelter (the fish basket), the yard (the log crib), the
+ * grill's steak table or the cannery's can pallet. One inventory, several places, each with its
+ * own pads and worker slots.
  */
-export type StorageSection = "shelter" | "yard";
+export type StorageSection = StorageSectionId;
 
 export interface StorageWorld {
     activePad: StoragePad | null;
@@ -180,6 +191,25 @@ export type SellerPhase =
 export type ChopperPhase =
     "walkingToRest" | "resting" | "walkingToTree" | "chopping" | "walkingToStorage" | "depositing";
 
+export type HunterPhase =
+    /** Out through the gate to their den. */
+    | "walkingToDen"
+    /** In the den: after the nearest bear, bonking it once in reach (or waiting for one). */
+    | "hunting"
+    | "walkingToHopper"
+    | "unloading"
+    /** The grill's basket is full: waiting beside it for room. */
+    | "waitingAtHopper";
+
+export type MinerPhase =
+    | "walkingToRock"
+    | "mining"
+    /** Every quarry rock is mined out: waiting there for the ore to grow back. */
+    | "waitingForOre"
+    | "walkingToHopper"
+    | "unloading"
+    | "waitingAtHopper";
+
 interface WorkerEntityBase extends RouteWalker {
     readonly id: WorkerId;
     /** Seconds accumulated towards the phase's next action (catch, transfer). */
@@ -201,12 +231,31 @@ export interface SellerEntity extends WorkerEntityBase {
 export interface ChopperEntity extends WorkerEntityBase {
     readonly kind: "chopper";
     phase: ChopperPhase;
-    axesDeployed: boolean;
+    inForest: boolean;
     /** The tree they are walking to or chopping (a forest index), or -1. */
     tree: number;
 }
 
-export type WorkerEntity = GathererEntity | SellerEntity | ChopperEntity;
+export interface HunterEntity extends WorkerEntityBase {
+    readonly kind: "hunter";
+    phase: HunterPhase;
+    /** The bear they are after (an index at the current map level), or -1. */
+    bear: number;
+    /** Seconds into their current swing at it. */
+    swing: number;
+}
+
+export interface MinerEntity extends WorkerEntityBase {
+    readonly kind: "miner";
+    phase: MinerPhase;
+    /** The rock they are walking to or mining (an index at the current map level), or -1. */
+    rock: number;
+    /** Seconds into their current swing at it. */
+    swing: number;
+}
+
+export type WorkerEntity =
+    GathererEntity | SellerEntity | ChopperEntity | HunterEntity | MinerEntity;
 
 export interface StaffWorld {
     /** Hired workers in hiring order. */
@@ -269,3 +318,67 @@ export interface PurchasesWorld {
     /** Timer for dropping materials (logs) onto the current plate, one at a time. */
     materialTimer: number;
 }
+
+/**
+ * The wild bears of the current map level (`BEARS`), by index. Not saved: a reload finds every
+ * bear back in its den.
+ */
+export interface HuntingWorld {
+    /** Health each bear has left; 0 while it is knocked out. */
+    health: Uint8Array;
+    /** Simulation time each knocked-out bear comes back. */
+    respawnAt: Float64Array;
+    /** Simulation time each bear was last hit (it reels and stands dazed a moment). */
+    hitAt: Float64Array;
+    /** Each bear's own roaming clock (it runs while the bear walks its loop). */
+    roam: Float64Array;
+    /** Where each bear stands, now and a step ago (NaN until first placed), and its facing. */
+    x: Float64Array;
+    z: Float64Array;
+    prevX: Float64Array;
+    prevZ: Float64Array;
+    heading: Float64Array;
+    /** 1 while a bear goes for the player. */
+    chasing: Uint8Array;
+    /** Seconds into each bear's bite wind-up, and when it last bit. */
+    bite: Float64Array;
+    bitAt: Float64Array;
+    /** The player's swing: seconds into it, and the bear it is aimed at (-1: none in reach). */
+    playerSwing: number;
+    playerBear: number;
+    /** The player is in reach of a bear with no room for its meat. */
+    playerBlockedFull: boolean;
+}
+
+/**
+ * The ore rocks of the current map level (`WILDS`), by index. Not saved: a reload finds every
+ * rock whole.
+ */
+export interface MiningWorld {
+    /** Metal left in each rock; 0 while it grows its ore back. */
+    metal: Uint8Array;
+    /** Simulation time each mined-out rock is whole again. */
+    regrowAt: Float64Array;
+    /** Simulation time each rock was last hit. */
+    hitAt: Float64Array;
+    /** The player's swing: seconds into it, and the rock it is aimed at (-1: none in reach). */
+    playerSwing: number;
+    playerRock: number;
+    playerBlockedFull: boolean;
+}
+
+/** One production building's work in progress. */
+export interface ProductionRuntime {
+    /** A unit of its input is on the machine, being made into its output. */
+    loaded: boolean;
+    /** Seconds into making it. */
+    timer: number;
+    /** The player is on its drop plate (past the pad's start delay). */
+    playerOnPlate: boolean;
+    /** Seconds the player has stood on its drop plate. */
+    dwell: number;
+    /** Timer for unloading the player's bag into its hopper, one unit at a time. */
+    transferTimer: number;
+}
+
+export type ProductionWorld = Record<ProductionId, ProductionRuntime>;

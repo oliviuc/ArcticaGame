@@ -1,7 +1,10 @@
 export {
     createPlayerWorld,
+    damagePlayer,
     facePlayerTowards,
     getPlayerActivity,
+    getPlayerHealth,
+    isPlayerFainted,
     isPlayerHeldInPlace,
     isPlayerWalking,
     isPlayerWithin,

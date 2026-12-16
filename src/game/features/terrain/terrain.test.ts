@@ -157,12 +157,23 @@ describe("fence", () => {
 
 describe("forest", () => {
     const { forest, world } = MAP_LEVELS[2];
-    const { trees, settlement, gates } = MAP_SHAPES[2];
+    const { trees, settlement, gates, clearings } = MAP_SHAPES[2];
 
     it("grows the same trees in every game, only beyond level 1", () => {
         expect(MAP_SHAPES[1].trees).toHaveLength(0);
-        expect(trees.length).toBeGreaterThan(150);
-        expect(growForest(forest, world, settlement, gates)).toEqual(trees);
+        // The bear dens and the ore rocks out in the forest take the room of some trees.
+        expect(trees.length).toBeGreaterThan(140);
+        expect(growForest(forest, world, settlement, gates, clearings)).toEqual(trees);
+    });
+
+    it("grows no tree in a bear den or on the ground round an ore rock", () => {
+        expect(clearings.length).toBeGreaterThan(0);
+        for (const tree of trees) {
+            for (const clearing of clearings) {
+                const distance = Math.hypot(tree.x - clearing.x, tree.z - clearing.z);
+                expect(distance).toBeGreaterThanOrEqual(clearing.radius);
+            }
+        }
     });
 
     it("leaves a walk round the fence, paths from the side gates and the world's edge free", () => {

@@ -1,13 +1,20 @@
-import { CONSTRUCTION_IDS, isMarketLevel, type MarketLevel } from "@/game/content/buildings";
+import {
+    CONSTRUCTION_IDS,
+    isMarketLevel,
+    PRODUCTION_IDS,
+    type ConstructionId,
+    type MarketLevel,
+} from "@/game/content/buildings";
 import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
-import { RESOURCES } from "@/game/content/resources";
+import { RESOURCE_IDS, RESOURCES } from "@/game/content/resources";
 import { TUTORIAL_STEPS, type TutorialStepId } from "@/game/content/tutorial";
 import { WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
-import { siteInventoryId } from "@/game/features/inventory";
+import { hopperInventoryId, siteInventoryId } from "@/game/features/inventory";
 import { createMarketInventory, MARKET_INVENTORY } from "@/game/features/marketplace";
+import { createHopperInventory } from "@/game/features/production";
 import { createStorageInventory, STORAGE_INVENTORY } from "@/game/features/storage";
 import type {
     CashPiles,
@@ -138,7 +145,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     for (const worker of save.staff.hired) if (isKeyOf(WORKERS, worker)) hired.add(worker);
     // An unknown map level is ignored; the house upgrades bought set the level anyway.
     let mapLevel: MapLevel = isMapLevel(save.terrain.level) ? save.terrain.level : 1;
-    let yardBuilt = false;
+    const built: ConstructionId[] = [];
     for (const purchase of PURCHASE_IDS) {
         if (!isComplete(purchase)) continue;
         const effect = PURCHASES[purchase].effect;
@@ -153,16 +160,23 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
                 if (effect.level > mapLevel) mapLevel = effect.level;
                 break;
             case "construct":
-                yardBuilt = true;
+                built.push(effect.building);
                 break;
         }
     }
-    // The storage and the market keep more goods on a bigger map (the storage logs only once
-    // the lumber yard is built; the market more at each of its levels), so they are sized
-    // before restoring what they hold.
+    // The storage keeps more goods as buildings stand (logs with the lumber yard, steaks with
+    // the grill, cans with the cannery), the market sells those and what the map level trades,
+    // more at each of its levels, and a building's hopper takes its input once it stands: all
+    // are sized before restoring what they hold.
     const sized = new Map<InventoryId, Inventory>();
-    sized.set(STORAGE_INVENTORY, createStorageInventory(mapLevel, yardBuilt));
-    sized.set(MARKET_INVENTORY, createMarketInventory(mapLevel, marketLevel));
+    const storage = createStorageInventory(built);
+    const stored = RESOURCE_IDS.filter((resource) => (storage.limits?.[resource] ?? 0) > 0);
+    sized.set(STORAGE_INVENTORY, storage);
+    sized.set(MARKET_INVENTORY, createMarketInventory(mapLevel, marketLevel, stored));
+    for (const building of PRODUCTION_IDS) {
+        const hopper = createHopperInventory(building, built.includes(building));
+        sized.set(hopperInventoryId(building), hopper);
+    }
     const inventories: InventoriesState = recordFrom(keysOf(fresh.inventories), (id) => {
         const site = sites.get(id);
         if (site) return site;

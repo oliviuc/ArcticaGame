@@ -10,7 +10,7 @@ import { MoneyPopups } from "@/game/features/economy/render/MoneyPopups";
 import { AxeImpacts } from "@/game/features/gathering/render/AxeImpacts";
 import { DroppedLogs } from "@/game/features/gathering/render/DroppedLogs";
 import { FishingSpots } from "@/game/features/gathering/render/FishingSpots";
-import { OrbitingAxes } from "@/game/features/gathering/render/OrbitingAxes";
+import { ChoppingAxes } from "@/game/features/gathering/render/ChoppingAxes";
 import { TreeRings } from "@/game/features/gathering/render/TreeRings";
 import { TransferFx } from "@/game/features/inventory/render/TransferFx";
 import { Market } from "@/game/features/marketplace/render/Market";
@@ -24,10 +24,14 @@ import { StorageYard } from "@/game/features/storage/render/StorageYard";
 import { Terrain } from "@/game/features/terrain/render/Terrain";
 import { getMapLevel } from "@/game/features/terrain";
 import { GuideArrow } from "@/game/features/tutorial/render/GuideArrow";
+import { Bears } from "@/game/features/hunting/render/Bears";
+import { OreRocks } from "@/game/features/mining/render/OreRocks";
+import { ProductionBuildings } from "@/game/features/production/render/ProductionBuildings";
 import type { Game, RenderClock } from "@/game/state/game";
 import {
     createAnchorResolver,
     createCustomerResolver,
+    MACHINE_ANCHORS,
     resolveSpotSource,
 } from "./inventoryAnchors";
 
@@ -36,16 +40,21 @@ interface GameSceneProps {
     readonly clock: RenderClock;
 }
 
-/** Keep the forest's instance buffers, labels and frame hooks out of the starting village. */
+/**
+ * Keep the forest's instance buffers, labels and frame hooks (its trees, bears and ore rocks)
+ * out of the starting village.
+ */
 function ForestGathering({ game, clock }: GameSceneProps) {
     const level = useStore(game.store, getMapLevel);
     if (!MAP_LEVELS[level].forest) return null;
     return (
         <>
             <TreeRings game={game} clock={clock} />
-            <OrbitingAxes game={game} clock={clock} />
+            <ChoppingAxes game={game} clock={clock} />
             <AxeImpacts game={game} clock={clock} />
             <DroppedLogs game={game} clock={clock} />
+            <Bears game={game} clock={clock} />
+            <OreRocks game={game} clock={clock} />
         </>
     );
 }
@@ -69,6 +78,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
             <ForestGathering game={game} clock={clock} />
             <StorageYard game={game} clock={clock} />
             <LumberCamp game={game} clock={clock} />
+            <ProductionBuildings game={game} clock={clock} />
             <FishermanChairs />
             <Market game={game} clock={clock} />
             <CashPiles game={game} clock={clock} />
@@ -84,6 +94,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
                 resolveAnchor={resolveAnchor}
                 resolveSource={resolveSpotSource}
                 resolveCustomer={resolveCustomer}
+                machines={MACHINE_ANCHORS}
             />
             <CashFx game={game} clock={clock} />
             <MoneyPopups game={game} clock={clock} />

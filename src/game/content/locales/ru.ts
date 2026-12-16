@@ -9,10 +9,13 @@ export const ru: Messages = {
     },
     world: {
         full: "ПОЛНО",
+        fainted: "НОКАУТ!",
         storageFull: "Склад полон",
         noStock: "Нет товара",
         market: "Рынок",
         build: "Стройка",
+        grill: "Гриль",
+        cannery: "Консервы",
     },
     areaUnlocked: {
         title: "Новая территория!",

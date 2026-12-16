@@ -23,8 +23,8 @@ export {
     MAX_TREES,
     type FellFailure,
 } from "./forestState";
-export type { Tree } from "./forest";
-export { getGateFrames, type GateFrame } from "./mapShapes";
+export type { Clearing, Tree } from "./forest";
+export { getGateFrames, getOreRocks, type GateFrame } from "./mapShapes";
 export {
     arrivingAt,
     arrivingSize,

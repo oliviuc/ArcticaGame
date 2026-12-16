@@ -1,7 +1,9 @@
+import { MAP } from "@/game/content/map";
 import { isFishermanHire } from "@/game/content/purchases";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
 import { PLAYER_INVENTORY } from "@/game/features/player";
-import { getForestTrees } from "@/game/features/terrain";
+import { getProductionRuntime } from "@/game/features/production";
+import { getForestTrees, getMapLevel, getOreRocks } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 
@@ -88,6 +90,68 @@ const SOUNDS = {
         maxVoices: 2,
     },
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
+    /** Each club blow on a bear: a cartoon bonk. The blows on one bear climb in pitch. */
+    bonk: {
+        src: "/audio/bonk.mp3",
+        volume: 0.42,
+        minIntervalMs: 90,
+        pitchJitter: 0.06,
+        maxVoices: 2,
+        streak: { step: 0.08, max: 0.16, resetMs: 700 },
+    },
+    /** A bear is knocked out: a puff, a squeal and sparkles. */
+    poof: {
+        src: "/audio/poof.mp3",
+        volume: 0.4,
+        minIntervalMs: 120,
+        pitchJitter: 0.06,
+        maxVoices: 2,
+    },
+    /** A bear bites the player: a wobbly growl over a rumble. */
+    bearBite: {
+        src: "/audio/bear-bite.mp3",
+        volume: 0.5,
+        minIntervalMs: 150,
+        pitchJitter: 0.08,
+        maxVoices: 2,
+    },
+    /** Under the bite: the player's cartoon "ouch", a quick falling yelp. */
+    ouch: {
+        src: "/audio/ouch.mp3",
+        volume: 0.32,
+        minIntervalMs: 150,
+        pitchJitter: 0.05,
+        maxVoices: 1,
+    },
+    /** The player faints: a long, wobbling, falling whistle. */
+    faint: { src: "/audio/faint.mp3", volume: 0.42, maxVoices: 1 },
+    /** They wake up at home: three rising bell notes. */
+    wakeUp: { src: "/audio/wake-up.mp3", volume: 0.4, maxVoices: 1 },
+    /** Each pickaxe blow on an ore rock: a bright clink over a thump. A run climbs in pitch. */
+    clink: {
+        src: "/audio/clink.mp3",
+        volume: 0.36,
+        minIntervalMs: 90,
+        pitchJitter: 0.05,
+        maxVoices: 2,
+        streak: { step: 0.05, max: 0.2, resetMs: 900 },
+    },
+    /** The grill: meat lands on the hot grate and sizzles (0.28 s of lead-in, timed to it). */
+    sizzle: {
+        src: "/audio/sizzle.mp3",
+        volume: 0.22,
+        minIntervalMs: 200,
+        pitchJitter: 0.08,
+        maxVoices: 2,
+    },
+    /** The cannery's press strikes (0.54 s of lead-in, timed to the press coming down). */
+    stamp: {
+        src: "/audio/stamp.mp3",
+        volume: 0.3,
+        minIntervalMs: 200,
+        pitchJitter: 0.05,
+        maxVoices: 2,
+    },
 } as const satisfies Record<string, SoundDef>;
 
 /** Tuning that depends on game values rather than on the sound itself. */
@@ -98,6 +162,14 @@ const TUNING = {
     treeRange: 30,
     /** A tree growing back is heard this far away (it is a reward to see, not a noise). */
     growRange: 22,
+    /** Bears, ore rocks and the grill and cannery at work fade out over this many metres. */
+    workRange: 26,
+    /** Phone vibrations (ms) for a bear's bite, and for fainting. */
+    biteVibrateMs: [0, 40, 30, 40],
+    faintVibrateMs: [0, 80, 60, 120],
+    /** Phone vibrations (ms) for the player's own blows: each hit, and the knockout. */
+    hitVibrateMs: 12,
+    knockoutVibrateMs: [0, 30, 40, 40],
     /** Phone vibrations (ms) for the player's own chopping: each axe hit, and the tree's fall. */
     chopVibrateMs: 12,
     fallVibrateMs: [0, 30, 40, 50],
@@ -219,6 +291,57 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             const at = getForestTrees(game)[tree];
             const volume = at ? closenessToPlayer(game, at.x, at.z, TUNING.growRange) : 0;
             if (volume > 0) player.play("treeGrow", { volume });
+        }),
+        game.events.on("bearHit", ({ inventory, fromX, fromZ }) => {
+            const volume = closenessToPlayer(game, fromX, fromZ, TUNING.workRange);
+            if (volume > 0) player.play("bonk", { volume });
+            if (isPlayer(inventory)) vibrate(TUNING.hitVibrateMs);
+        }),
+        game.events.on("bearKnockedOut", ({ inventory, x, z }) => {
+            const volume = closenessToPlayer(game, x, z, TUNING.workRange);
+            if (volume <= 0) return;
+            player.play("poof", { volume });
+            player.play(popFor(isPlayer(inventory)), { volume });
+            if (isPlayer(inventory)) vibrate([...TUNING.knockoutVibrateMs]);
+        }),
+        game.events.on("bearBit", () => {
+            player.play("bearBite");
+            player.play("ouch");
+            vibrate([...TUNING.biteVibrateMs]);
+        }),
+        game.events.on("playerFainted", () => {
+            player.play("faint");
+            vibrate([...TUNING.faintVibrateMs]);
+        }),
+        game.events.on("playerRespawned", () => player.play("wakeUp")),
+        game.events.on("rockHit", ({ inventory, left, x, z }) => {
+            const volume = closenessToPlayer(game, x, z, TUNING.workRange);
+            if (volume <= 0) return;
+            player.play("clink", { volume });
+            player.play(popFor(isPlayer(inventory)), { volume });
+            if (!isPlayer(inventory)) return;
+            // The last chip off a rock: a puff and a firmer buzz.
+            if (left === 0) {
+                player.play("poof", { volume: 0.6, rate: 1.25 });
+                vibrate([...TUNING.knockoutVibrateMs]);
+            } else vibrate(TUNING.hitVibrateMs);
+        }),
+        game.events.on("rockRegrown", ({ rock }) => {
+            const at = getOreRocks(getMapLevel(game.store.getState()))[rock];
+            const volume = at ? closenessToPlayer(game, at.x, at.z, TUNING.growRange) : 0;
+            if (volume > 0) player.play("treeGrow", { volume, rate: 1.12 });
+        }),
+        game.events.on("productionStarted", ({ building }) => {
+            const { x, z } = MAP[building].center;
+            const volume = closenessToPlayer(game, x, z, TUNING.workRange);
+            if (volume > 0) player.play(building === "grill" ? "sizzle" : "stamp", { volume });
+        }),
+        // What a machine makes pops onto its pile: the full pop while the player works it.
+        game.events.on("productionFinished", ({ building }) => {
+            const { x, z } = MAP[building].center;
+            const volume = closenessToPlayer(game, x, z, TUNING.workRange);
+            const byPlayer = getProductionRuntime(game, building).playerOnPlate;
+            if (volume > 0) player.play(popFor(byPlayer), { volume });
         }),
         game.events.on("saleCompleted", () => player.play("sale")),
         // One pop per step of the collection, so it runs and climbs like unloading fish.

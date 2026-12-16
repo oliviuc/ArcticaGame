@@ -9,6 +9,7 @@ export {
     getInventory,
     getLimit,
     getTotal,
+    removeEach,
     removeResource,
     setLimits,
     stepTransferAnyStream,
@@ -22,4 +23,4 @@ export type {
     TransferFailure,
     TransferStreamResult,
 } from "./inventory";
-export { siteInventoryId, workerInventoryId } from "./inventoryIds";
+export { hopperInventoryId, siteInventoryId, workerInventoryId } from "./inventoryIds";

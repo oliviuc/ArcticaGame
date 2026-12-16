@@ -1,6 +1,6 @@
 import { STEP_SECONDS } from "@/game/content/balance";
 import type { BoothId } from "@/game/content/buildings";
-import { PURCHASES } from "@/game/content/purchases";
+import { PURCHASES, type PurchaseId } from "@/game/content/purchases";
 import type { Point } from "@/game/core/math/vec2";
 import { earnMoney } from "@/game/features/economy";
 import { addResource, getCount, siteInventoryId } from "@/game/features/inventory";
@@ -59,10 +59,33 @@ export function reachLevel2(game: Game): void {
  */
 export function reachLumberYard(game: Game): void {
     reachLevel2(game);
-    const { cost, materials } = PURCHASES.lumber_yard;
-    if (materials)
-        addResource(game, siteInventoryId("lumber_yard"), materials.resource, materials.amount);
+    construct(game, "lumber_yard");
+}
+
+/** Brings a construction's materials to its plot and pays its price, as in play. */
+function construct(game: Game, purchase: PurchaseId): void {
+    const { cost, materials, effect } = PURCHASES[purchase];
+    if (materials && effect.kind === "construct")
+        addResource(game, siteInventoryId(effect.building), materials.resource, materials.amount);
     earnMoney(game, cost);
-    const result = payTowardsPurchase(game, "lumber_yard", cost);
-    if (!result.ok) throw new Error(`lumber yard failed: ${result.reason}`);
+    const result = payTowardsPurchase(game, purchase, cost);
+    if (!result.ok) throw new Error(`${purchase} failed: ${result.reason}`);
+}
+
+/**
+ * On top of `reachLumberYard`, builds the grill: it stands, its crate takes meat and the storage
+ * keeps steaks. Leaves the wallet as it was.
+ */
+export function reachGrill(game: Game): void {
+    reachLumberYard(game);
+    construct(game, "grill");
+}
+
+/**
+ * On top of `reachGrill`, builds the cannery: it stands, its hopper takes metal and the storage
+ * keeps cans. Leaves the wallet as it was.
+ */
+export function reachCannery(game: Game): void {
+    reachGrill(game);
+    construct(game, "cannery");
 }

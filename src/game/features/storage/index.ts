@@ -8,9 +8,10 @@ export {
     getStorageSlot,
     getTakePad,
     hasWoodYard,
+    isStorageSectionOpen,
+    openStorageSection,
     STORAGE_INVENTORY,
     storageSectionOf,
     storageSystem,
     storesResource,
-    upgradeStorage,
 } from "./storage";

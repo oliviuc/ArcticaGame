@@ -45,6 +45,8 @@ const WORKER_MODELS: Readonly<Record<keyof typeof WORKER_TYPES, CharacterModelId
     fisherman: "fisher",
     salesperson: "clerk",
     lumberjack: "shopperB",
+    hunter: "shopperD",
+    miner: "shopperB",
 };
 
 function animationFor(entity: WorkerEntity): CharacterAnimation {
@@ -53,6 +55,13 @@ function animationFor(entity: WorkerEntity): CharacterAnimation {
         case "gathering":
             return "holding-right";
         case "chopping":
+            return "attack-melee-right";
+        case "hunting":
+            // Clubbing a bear in reach, else looking out for the next.
+            return entity.kind === "hunter" && entity.swing > 0 ? "attack-melee-right" : "idle";
+        case "mining":
+            return "attack-melee-right";
+        case "unloading":
             return "interact-right";
         case "resting":
             return "sit"; // on their seat log by the camp fire

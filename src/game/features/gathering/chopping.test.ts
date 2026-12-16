@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { addResource, getCount, removeResource } from "@/game/features/inventory";
-import { getPlayerActivity, setMoveIntent } from "@/game/features/player";
+import { damagePlayer, getPlayerActivity, setMoveIntent } from "@/game/features/player";
 import {
     findNearestStandingTree,
     getForestTrees,
@@ -43,54 +43,51 @@ function besideTree(nearby = 1): { game: Game; tree: number; at: Tree } {
 
 const logs = (game: Game) => getCount(game.store.getState(), "player", "log");
 
+/** The spot `besideTree` puts the player on for `tree`. */
+function besideTreeSpot(game: Game, tree: number) {
+    const at = getForestTrees(game)[tree];
+    if (!at) throw new Error("no tree");
+    return { x: at.x + at.radius + RADIUS + 0.05, z: at.z };
+}
+
 describe("chopping", () => {
-    it("deploys only beyond a level 2 gate and stows the axes on the way back", () => {
+    it("takes the axe out only beyond a level 2 gate, and in again on the way back", () => {
         const game = createGame();
         advanceSeconds(game, 0.1);
-        expect(game.world.gathering.axesDeployed).toBe(false);
+        expect(game.world.gathering.inForest).toBe(false);
         reachLevel2(game);
         for (const gate of getGateFrames(2)) {
             if (gate.side === "south") continue;
             placePlayer(game, { x: gate.x - gate.outX, z: gate.z - gate.outZ });
             advanceSeconds(game, 0.05);
-            expect(game.world.gathering.axesDeployed).toBe(false);
+            expect(game.world.gathering.inForest).toBe(false);
             setMoveIntent(game, gate.outX, gate.outZ);
             advanceSeconds(game, 0.4);
-            expect(game.world.gathering.axesDeployed).toBe(true);
+            expect(game.world.gathering.inForest).toBe(true);
             expect(getPlayerChoppingTree(game)).toBe(-1);
             setMoveIntent(game, -gate.outX, -gate.outZ);
             advanceSeconds(game, 0.4);
-            expect(game.world.gathering.axesDeployed).toBe(false);
+            expect(game.world.gathering.inForest).toBe(false);
             setMoveIntent(game, 0, 0);
         }
     });
 
-    it("advances three independent rings and collects all three trees in one sweep", () => {
-        const { game } = besideTree(3);
-        const felled: number[] = [];
-        game.events.on("treeFelled", (e) => felled.push(e.tree));
-        advanceSeconds(game, chopSeconds / 3);
-        const cutting = getTreeChops(game).filter((c) => isTreeChopActive(game, c));
-        expect(cutting).toHaveLength(3);
-        const trees = cutting.map((c) => c.tree);
-        for (const cut of cutting) expect(cut.progress).toBeCloseTo(1 / 3);
-        advanceSeconds(game, (chopSeconds * 2) / 3);
-        expect(new Set(felled)).toEqual(new Set(trees));
-        expect(logs(game)).toBe(3 * logsPerTree);
-        expect(getTreeChops(game).some((c) => isTreeChopActive(game, c))).toBe(false);
-    });
-
-    it("bags the nearest logs and drops every extra log from a multi-tree sweep", () => {
+    it("chops only the nearest of three trees in reach, then the next one", () => {
         const { game, tree } = besideTree(3);
-        addResource(game, "player", "log", BALANCE.player.carryPerGood - 3);
         const felled: number[] = [];
         game.events.on("treeFelled", (e) => felled.push(e.tree));
+        advanceSeconds(game, chopSeconds / 2);
+        const cutting = getTreeChops(game).filter((c) => isTreeChopActive(game, c));
+        expect(cutting).toHaveLength(1);
+        expect(cutting[0]?.tree).toBe(tree);
+        expect(cutting[0]?.progress).toBeCloseTo(0.5);
+        advanceSeconds(game, chopSeconds / 2);
+        expect(felled).toEqual([tree]);
+        expect(logs(game)).toBe(logsPerTree);
         advanceSeconds(game, chopSeconds * 2);
         expect(felled).toHaveLength(3);
-        expect(felled[0]).toBe(tree);
-        expect(logs(game)).toBe(BALANCE.player.carryPerGood);
-        expect(game.world.gathering.droppedLogs).toHaveLength(3);
-        expect(game.world.gathering.droppedLogs.every((log) => log.tree !== tree)).toBe(true);
+        expect(new Set(felled).size).toBe(3);
+        expect(logs(game)).toBe(3 * logsPerTree);
     });
 
     it("keeps cutting while walking past the trees east of the north gate", () => {
@@ -104,12 +101,14 @@ describe("chopping", () => {
             -26.55 - BALANCE.player.walkSpeed * 0.6 * chopSeconds,
         );
         expect(logs(game)).toBe(logsPerTree);
+        // On to the next tree along the way.
+        advanceSeconds(game, 0.1);
         const next = getTreeChops(game).find((c) => isTreeChopActive(game, c));
         expect(next?.progress).toBeGreaterThan(0);
         expect(next?.progress).toBeLessThan(1);
     });
 
-    it("fells the tree the player stands by into two logs, with axe hits on the way", () => {
+    it("fells the tree the player stands by into two logs, with an axe hit on the way", () => {
         const { game, tree } = besideTree();
         const hits: number[] = [];
         const felled: unknown[] = [];
@@ -123,7 +122,8 @@ describe("chopping", () => {
         advanceSeconds(game, 0.15);
         expect(logs(game)).toBe(logsPerTree);
         expect(isTreeStanding(game, tree)).toBe(false);
-        expect(hits).toEqual([tree, tree]);
+        // Every blow but the last, which fells it.
+        expect(hits).toEqual(Array.from({ length: BALANCE.forest.chopHits - 1 }, () => tree));
         expect(felled).toEqual([
             {
                 tree,
@@ -133,6 +133,15 @@ describe("chopping", () => {
                 fromZ: game.world.player.z,
             },
         ]);
+    });
+
+    it("doesn't chop while the player lies knocked out beside a tree", () => {
+        const { game, tree } = besideTree();
+        damagePlayer(game, BALANCE.player.health.max, { x: game.world.player.x + 1, z: 0 });
+        placePlayer(game, besideTreeSpot(game, tree));
+        advanceSeconds(game, BALANCE.player.health.faintSeconds - 0.1);
+        expect(isTreeStanding(game, tree)).toBe(true);
+        expect(getTreeChops(game).some((c) => isTreeChopActive(game, c))).toBe(false);
     });
 
     it("shows the chop's progress at the tree while it lasts, and drops it when it stops", () => {

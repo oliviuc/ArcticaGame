@@ -17,7 +17,7 @@ import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
-import { acceptsResource, getCount, getLimit } from "@/game/features/inventory";
+import { getCount, getLimit } from "@/game/features/inventory";
 import {
     getBoothPoints,
     getBoothRuntime,
@@ -27,7 +27,7 @@ import {
 } from "@/game/features/marketplace";
 import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
-import { getShelfDisplay } from "./marketShelves";
+import { getShelfDisplay, SHELF_GOODS, shelfGoods } from "./marketShelves";
 import { MarketHall } from "./MarketHall";
 import { MarketUpgradeFx } from "./MarketUpgradeFx";
 
@@ -35,17 +35,17 @@ import { MarketUpgradeFx } from "./MarketUpgradeFx";
 function ShelfGoods({
     game,
     market,
-    sellsLogs,
+    goods,
     resource,
     count,
 }: Pick<SceneProps, "game"> & {
     market: MarketLevel;
-    sellsLogs: boolean;
+    goods: number;
     resource: ResourceId;
     count: (resource: ResourceId) => number;
 }) {
     const limit = useStore(game.store, (s) => getLimit(s, MARKET_INVENTORY, resource));
-    const { layout, shown } = getShelfDisplay(market, sellsLogs, resource);
+    const { layout, shown } = getShelfDisplay(market, goods, resource);
     if (limit <= 0) return null;
     return (
         <ResourceStack
@@ -94,7 +94,8 @@ interface Halls {
 export function Market({ game, clock }: SceneProps) {
     const level = useStore(game.store, getMapLevel);
     const market = useStore(game.store, getMarketLevel);
-    const sellsLogs = useStore(game.store, (s) => acceptsResource(s, MARKET_INVENTORY, "log"));
+    const goods = useStore(game.store, shelfGoods);
+    const sellsLogs = (goods & SHELF_GOODS.log) !== 0;
     const { t } = useTranslation();
     const label = t("world.market").toLocaleUpperCase();
     const [halls, setHalls] = useState<Halls>({ shown: market, leaving: null, celebrate: false });
@@ -147,7 +148,7 @@ export function Market({ game, clock }: SceneProps) {
                                 key={resource}
                                 game={game}
                                 market={market}
-                                sellsLogs={sellsLogs}
+                                goods={goods}
                                 resource={resource}
                                 count={count}
                             />

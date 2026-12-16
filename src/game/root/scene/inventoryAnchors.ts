@@ -1,5 +1,10 @@
 import type { Vector3 } from "three";
-import { marketOrigin } from "@/game/content/buildings";
+import {
+    marketOrigin,
+    PRODUCTION_IDS,
+    PRODUCTIONS,
+    type ProductionId,
+} from "@/game/content/buildings";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { BALANCE } from "@/game/content/balance";
@@ -17,13 +22,20 @@ import {
     type StackLayout,
 } from "@/game/core/render/stacks/stackLayout";
 import { getMarketLevel, MARKET_INVENTORY } from "@/game/features/marketplace";
-import { getShelfDisplay } from "@/game/features/marketplace/render/marketShelves";
+import { getShelfDisplay, shelfGoods } from "@/game/features/marketplace/render/marketShelves";
+import {
+    HOPPER_PILES,
+    machinePoint,
+    SITE_PILES,
+} from "@/game/features/production/render/productionLayout";
+import { PURCHASES } from "@/game/content/purchases";
+import { PRODUCED_PILES } from "@/game/features/storage/render/ProducedGoods";
 import { PILE_LAYOUT, PILE_UNITS } from "@/game/features/storage/render/StorageYard";
 import { STACK as CRIB_STACK } from "@/game/features/storage/render/WoodYard";
 import {
-    acceptsResource,
     getLimit,
     getCount,
+    hopperInventoryId,
     siteInventoryId,
     workerInventoryId,
 } from "@/game/features/inventory";
@@ -35,7 +47,7 @@ import {
     slotLandingAt,
     type CustomerHauls,
 } from "@/game/features/customers/render/customerHauls";
-import type { CustomerResolver } from "@/game/features/inventory/render/TransferFx";
+import type { CustomerResolver, MachineAnchors } from "@/game/features/inventory/render/TransferFx";
 import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getWorkerEntity } from "@/game/features/staff";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
@@ -54,6 +66,14 @@ const YARD_PILES: Partial<Record<ResourceId, { x: number; z: number }>> = MAP.wo
 
 const WORKER_BY_INVENTORY = new Map<InventoryId, WorkerId>(
     WORKER_IDS.map((worker) => [workerInventoryId(worker), worker]),
+);
+
+/** The grill's and the cannery's hoppers and plots, by their inventories. */
+const BUILDING_BY_HOPPER = new Map<InventoryId, ProductionId>(
+    PRODUCTION_IDS.map((building) => [hopperInventoryId(building), building]),
+);
+const BUILDING_BY_SITE = new Map<InventoryId, ProductionId>(
+    PRODUCTION_IDS.map((building) => [siteInventoryId(building), building]),
 );
 
 /**
@@ -127,7 +147,14 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
             return true;
         }
         if (inventory === STORAGE_INVENTORY) {
-            // Fish go in the fish basket; logs onto the pile in the log crib.
+            // Fish go in the fish basket, logs onto the pile in the log crib, steaks onto the
+            // grill's table and cans onto the cannery's pallet.
+            if (resource === "steak" || resource === "can") {
+                const section = resource === "steak" ? "grill" : "cannery";
+                const { layout, shown } = PRODUCED_PILES[section];
+                onPile(inventory, resource, out, units, layout, shown, MAP[section].output);
+                return true;
+            }
             const pile = YARD_PILES[resource] ?? MAP.storage.center;
             if (resource === "fish")
                 onPile(inventory, resource, out, units, PILE_LAYOUT, PILE_UNITS, pile);
@@ -138,11 +165,22 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
             out.set(SITE_PILE.x, PILE_HEIGHT, SITE_PILE.z);
             return true;
         }
+        const hopper = BUILDING_BY_HOPPER.get(inventory);
+        if (hopper) {
+            const { layout, shown } = HOPPER_PILES[hopper];
+            onPile(inventory, resource, out, units, layout, shown, MAP[hopper].center);
+            return true;
+        }
+        const site = BUILDING_BY_SITE.get(inventory);
+        if (site) {
+            const needed = PURCHASES[site].materials?.amount ?? 1;
+            onPile(inventory, resource, out, units, SITE_PILES[site], needed, MAP[site].center);
+            return true;
+        }
         if (inventory === MARKET_INVENTORY) {
             // The market's storage: its goods on the shelves behind the counters.
             const state = game.store.getState();
-            const sellsLogs = acceptsResource(state, inventory, "log");
-            const shelf = getShelfDisplay(getMarketLevel(state), sellsLogs, resource);
+            const shelf = getShelfDisplay(getMarketLevel(state), shelfGoods(state), resource);
             const origin = marketOrigin(state.terrain.level);
             onPile(inventory, resource, out, units, shelf.layout, shelf.shown, origin);
             return true;
@@ -176,6 +214,16 @@ export function createCustomerResolver(
         return true;
     };
 }
+
+/** The grill's and the cannery's machines, and where they take their ingredients from. */
+export const MACHINE_ANCHORS: MachineAnchors = {
+    point: machinePoint,
+    ingredientFrom: (building, resource) => {
+        const { input, extra } = PRODUCTIONS[building];
+        if (resource === input) return hopperInventoryId(building);
+        return resource === extra ? STORAGE_INVENTORY : null;
+    },
+};
 
 /** The water in a fishing hole, where caught fish jump out. */
 export function resolveSpotSource(spot: GatherSpotId, out: Vector3): void {

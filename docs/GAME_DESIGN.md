@@ -78,7 +78,7 @@ Fixed camera pitched ~55°, smooth follow, no rotation or zoom; ~18 m of ground 
 
 **Currency**: one look everywhere, green paper money: a green bundle with a cream band in the world (piles, flying bills) and the matching bill icon in the HUD, on prices and on "+10" popups. Never coins or gems.
 
-**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and the market, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance); a woody knock with every axe hit, a whoosh and a soft thud when a tree falls (with the pop of its logs landing), fading out with distance so lumberjacks far off stay quiet. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
+**Sound**: soft, bubbly and short. One pop does for every handover (a fish caught, a fish moving between bag, storage and the market, a cash pile collected, money paid into a plate), and a quick run of them climbs in pitch (employees make the same pop, quieter, for their catches, unloading and restocking); a soft two-note card-payment chime when a customer pays (a run of sales climbs slightly in pitch); the same pop for each bill paid into a plate, rising as the price fills; a soft rising three-note chime when something is bought, with a very quiet payment-confirmed sound underneath. a soft snow crunch with every other foot while the player walks (one per 1.3 m, none while pushing against a wall); employees and customers make the same step far more quietly, and only when within about 9 m of the player (fading out with distance); a woody knock with every axe hit, a whoosh and a soft thud when a tree falls (with the pop of its logs landing), a cartoon bonk for every club blow and a puff and squeal when a bear is knocked out, a growl and a yelp when one bites, a falling whistle on fainting and bells on waking up, a metal clink for every pickaxe blow, the grill's sizzle and the factory's stamp; all of them fade out with distance so workers far off stay quiet. Every sound has slight random pitch variation, repeats are throttled and overlapping copies are capped.
 
 ## Level 2: Forest and log crib
 
@@ -86,7 +86,7 @@ The house upgrade opens the forest and a second trade: wood.
 
 ### Chopping
 
-Three axes spring out as the player crosses the level 2 fence and fold away on the return trip. They circle at waist height with golden trails, speeding up near trees. Each pine within reach takes three hits in 0.6 s, even while walking. Standing between several pines cuts them together. Each hit flashes, scatters wood chips and snow, and rocks the tree as its yellow ring fills. The final sweep sends the trees falling away from the player, bouncing in clouds of snow. Logs tumble into the bag in a cascade, with a rising tally and a chime for a chain of trees. Each tree gives 2 logs, with the nearest trees filling the bag first. Chopping continues with a full bag. Extra logs bounce onto the snow and glow for 30 seconds of play. Walk over them with room in the bag to scoop them up. Each pickup and storage deposit has the same rising pop as collecting cash. Only nearby landings give the camera a slight bump. A stump is left, which the player can walk over, with a green ring round it filling while a sapling of the same kind of tree grows out of it; after 3 minutes it springs up into a full tree with a bounce, sparkles, a puff of snow and a bright little chime (not while the player stands on it). Logs share the bag with fish (10 in all).
+In the forest, a big blue axe pops into the player's hand as soon as a pine is within reach, and swings at the nearest one: two chunky blows in 0.6 s fell it, even while walking. One tree at a time, nearest first; walking along a row fells it tree after tree. Each hit flashes, scatters wood chips and snow, and rocks the tree as its yellow ring fills. The second blow sends the tree falling away from the player, bouncing in a cloud of snow. Logs tumble into the bag in a cascade, with a rising tally and a chime for a chain of trees. Each tree gives 2 logs. Chopping continues with a full bag. Extra logs bounce onto the snow and glow for 30 seconds of play. Walk over them with room in the bag to scoop them up. Each pickup and storage deposit has the same rising pop as collecting cash. Only nearby landings give the camera a slight bump. A stump is left, which the player can walk over, with a green ring round it filling while a sapling of the same kind of tree grows out of it; after 3 minutes it springs up into a full tree with a bounce, sparkles, a puff of snow and a bright little chime (not while the player stands on it). Logs share the bag with fish (10 in all).
 
 ### Storage and market
 
@@ -117,13 +117,61 @@ It takes 20 logs (ten trees, two bag-loads) and $250. Standing still on the plat
 
 South-west of the log crib, on a cobbled yard, is the lumberjacks' camp: a campfire in a ring of stones, its flames flickering and sparks drifting up, throwing a warm glow on the cobbles, with three seat logs round it (two with red plaid blankets). West of the fire stand two stumps, a picnic table with a lantern and three mugs, a chopping block with an axe stuck in it, split wood, a rick of firewood, a basket of kindling, a water barrel and lanterns. It is scenery only: nothing in it is solid.
 
-Once the lumber yard is built, a hire plate (axe icon) at the camp's south-east corner hires a lumberjack: $300 for the first, $500 for the second and $800 for the third (three at most). Each has their own seat by the fire and their own spot on the crib. A lumberjack walks out through the north gate to the nearest standing tree no one else is chopping, sweeps every tree in reach with the same three spinning axes as the player (0.6 s, 2 logs each) and moves on to the next, until their bag is full (10 logs, five trees), leaves any extra logs from that sweep for the player, then brings the bag back in through the gate to the log crib and unloads them one by one. While the crib has no room for logs, they sit on their log by the fire (a "storage full" sign over them) and go back to work as soon as there is room. They walk round the fire and the seats on their way in and out of the camp, never through them. They are extras: the level 1 goal does not need them.
+Once the lumber yard is built, a hire plate (axe icon) at the camp's south-east corner hires a lumberjack: $300 for the first, $500 for the second and $800 for the third (three at most). Each has their own seat by the fire and their own spot on the crib. A lumberjack walks out through the north gate to the nearest standing tree no one else is chopping, fells it with the same axe as the player (two blows in 0.6 s, 2 logs) and moves on to the next, until their bag is full (10 logs, five trees), leaves any extra logs for the player, then brings the bag back in through the gate to the log crib and unloads them one by one. While the crib has no room for logs, they sit on their log by the fire (a "storage full" sign over them) and go back to work as soon as there is room. They walk round the fire and the seats on their way in and out of the camp, never through them. They are extras: the level 1 goal does not need them.
+
+### Meat, metal, steaks and cans
+
+Level 2 is not realistic and doesn't try to be: everything is big, chunky, bouncy and quick. The goods are larger than life (a third bigger than before) so every pile, stack and flight reads from the camera.
+
+Two raw goods are out in the forest, and two machines turn them into what customers want. Customers never buy raw meat or metal: only steaks ($10) and cans of fish ($16), as often as fish, so each new good is a bigger earner than the last.
+
+| Good  | Where from                                     | Sold for |
+| ----- | ---------------------------------------------- | -------- |
+| Meat  | Bonking polar bears in their dens              | never    |
+| Steak | The grill cooks meat, one every 0.8 s          | $10      |
+| Metal | Mining ore rocks outside the fence             | never    |
+| Can   | The can factory: one metal and one fish, 0.9 s | $16      |
+
+All of them share the bag with fish and logs (10 in all). The market keeps them on its shelves (20, 40, 60, 80 of each by market level), and salespeople fetch whichever good it is shortest of.
+
+### Health and polar bears
+
+The player has health: a bar of 10 over their head, shown only while it isn't full (green, then yellow, then red, with a white trail where it drops). It refills quickly (3 a second) once nothing has hurt them for 2.5 s.
+
+Three dens out in the forest, each a clearing on the path out of a side gate (east, north and west), hold four big round cartoon polar bears each, waddling about round their own spots and stopping to sniff. Walking in with room in the bag for meat, a huge wooden club appears over the player and bonks the nearest bear in reach every 0.28 s: each bonk flashes, squashes and knocks the bear back, dazed for a moment, with a cartoon bonk that climbs in pitch. Five bonks knock it out: it spins away in a puff with a squeal, and 3 meat fly into the bag. Knocked-out bears lumber back into their den 10 s later.
+
+The bears fight back. One that notices the player inside its den (within 4.2 m) waddles after them, slower than the player, and next to them rears up, flushing pink, for 1.5 s and bites: 1 off their health, a growl, a yelp, the camera jolting and the phone buzzing. Several can gang up. A bear never leaves its den, so walking off always gets away, and it forgets the player as soon as they are out. At 0 the player is knocked out ("KNOCKED OUT!" over them, a falling whistle) for 1.6 s, then wakes up at home with full health and a bell chime, keeping everything they carry. Bears never go for hunters. Health and the bears' state are not saved: a reload finds every bear back and the player at full health.
+
+### Ore rocks
+
+Grey boulders studded with glowing orange ore lie only outside the fence: five together in the quarry, a clearing just north of the west path, one beside each of the north and east paths, and a couple at the edge of each den, with the bears about. With room in the bag, a big pickaxe appears over the player near a rock and chips at it every 0.32 s: each blow clinks (climbing in pitch through a run), flashes, shakes the rock and pops 1 metal into the bag. Three blows strip its ore with a puff; the bare rock grows its ore back in 20 s.
+
+### The grill
+
+Once the lumber yard stands, a plot in the north-east of the settlement can be built into a grill: 12 logs and $200 on its build plate, like the lumber yard. It is a fat red enamel stove with gold knobs and a fire under its grate, a wicker basket on one side and a checkered table on the other.
+
+It runs by itself: nobody stands at it. Raw meat dropped on its drop plate goes into the basket (up to 40). One piece after another hops onto the grate, sizzles over the fire (which roars up each time, the oven window flickering with it, steam rising), then leaps up in a spin and lands seared side up as a steak, squashing flat and springing back, before it hops onto the table: the steak store (80), with its own board counting it and a take plate for the player. It stops while the table is full, and starts again as soon as there is room.
+
+### The can factory
+
+Once the grill stands, a plot north of the fish basket can be built into a can factory: 10 metal and $300. A striped yellow-and-black machine with a conveyor belt, a big stamping press on an arm, a turning gear and a warning lamp, with a metal bin at one end and a pallet at the other.
+
+It runs by itself too. Metal dropped on its plate goes into the bin (up to 40). While the basket has fish, one ingot after another rides the belt to the press, which slams down on it (the lamp flashing red, steam bursting out, a heavy stamp), and a fresh can springs up wobbling and rolls on to the pallet: the can store (80), with its board and take plate. Each can uses one fish from the basket.
+
+### Hunters and miners
+
+Both machines can be kept fed by hired hands (three each, $200, $300 and $450), each next one offered once the one before is hired:
+
+- **Hunters** (a plate in front of the grill, once it stands) walk out to their den (two to the east one, one to the north), bonk bears with the same club and hits as the player until their bag holds 6 meat, and bring it back to the grill's basket. While the basket is full they wait beside it ("storage full" over them).
+- **Miners** (a plate north-east of the can factory, once it stands) walk out of the west gate to the quarry, mine its rocks with the same pickaxe until their bag holds 6 metal, and bring it back to the factory's bin, waiting there while it is full. With every quarry rock mined out, they wait at the quarry for the ore to grow back.
+
+Salespeople take steaks and cans to the market like fish and logs. With all of them hired, the whole chain runs by itself while the player watches the machines.
 
 ### Tutorial, level 2
 
-Right after the house upgrade the arrows come back to build the lumber yard: chop logs (the arrow stands beside the trunk of the nearest tree, or points at the yard's build plate once the bag holds all the logs it can), bring them to the plate, back to the trees for the second bag-load, then, with all 20 logs in, pay the $250 (the arrow shows the plate once the player can afford it, else where to get the money). The yard going up is the end of the tutorial.
+Right after the house upgrade the arrows come back to build the lumber yard: chop logs (the arrow stands beside the trunk of the nearest tree, or points at the yard's build plate once the bag holds all the logs it can), bring them to the plate, back to the trees for the second bag-load, then, with all 20 logs in, pay the $250 (the arrow shows the plate once the player can afford it, else where to get the money). Then on to the grill: bring it 12 logs (from the crib, or fresh from the trees) and build it, go hunting (the arrow points at the nearest bear), bring the meat to the grill's plate and wait for the first steak, then mine 10 metal and build the can factory. The factory going up is the end of the tutorial.
 
 ## Open questions
 
-- Level 2 and beyond: more buildings for the bigger settlement, and what comes after wood.
+- Level 3 and beyond: what comes after steaks and cans.
 - Whether to add offline progress later (one capped calculation if so).
