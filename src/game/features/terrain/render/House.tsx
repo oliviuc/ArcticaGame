@@ -66,7 +66,7 @@ const HUT: HouseDesign = {
 
 /**
  * Level 2: a 2 x 2 tile log cabin with windows, a chimney and a snowy porch, dressed like a home:
- * a lantern either side of the door, a bench under the window, and a barrel and a crate by the west wall.
+ * a lantern either side of the door, a bench under the window, a barrel and a crate by the west wall and a snow pile by the east one.
  */
 const CABIN: HouseDesign = {
     walls: [
@@ -102,7 +102,8 @@ const CABIN: HouseDesign = {
         { id: "bench", x: -1.25, z: 3.15, rotation: Math.PI },
         { id: "barrel", x: -3.3, z: 1.7 },
         { id: "box", x: -3.4, z: 0.7, rotation: 0.4 },
-        { id: "snow-pile", x: 3.6, z: 3.3, rotation: 0.6 },
+        // By the east wall, behind the backpack plate: in front of it, it would hide the plate.
+        { id: "snow-pile", x: 3.7, z: -0.9, rotation: 0.6 },
     ],
 };
 

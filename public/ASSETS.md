@@ -65,7 +65,7 @@ White glyphs on the pay plates, drawn from their SVG path data inlined in code (
 | `storefront`               | Booth build plates                     | Material Design Icons, https://pictogrammers.com/library/mdi/icon/storefront/    | Pictogrammers (Templarian) | Apache 2.0 |
 | `arrow-up-bold`            | Upgrade badge on plates                | Material Design Icons, https://pictogrammers.com/library/mdi/icon/arrow-up-bold/ | Pictogrammers (Templarian) | Apache 2.0 |
 | `home`                     | House upgrade plate                    | Material Design Icons, https://pictogrammers.com/library/mdi/icon/home/          | Pictogrammers (Templarian) | Apache 2.0 |
-| `bag-personal`             | Backpack upgrade plate                 | Material Design Icons, https://pictogrammers.com/library/mdi/icon/bag-personal/  | Pictogrammers (Templarian) | Apache 2.0 |
+| `weight`                   | Backpack upgrade plate                 | Material Design Icons, https://pictogrammers.com/library/mdi/icon/weight/        | Pictogrammers (Templarian) | Apache 2.0 |
 | `axe`                      | Lumberjack hire plates                 | Material Design Icons, https://pictogrammers.com/library/mdi/icon/axe/           | Pictogrammers (Templarian) | Apache 2.0 |
 | `hammer`                   | Construction plates and the BUILD sign | Material Design Icons, https://pictogrammers.com/library/mdi/icon/hammer/        | Pictogrammers (Templarian) | Apache 2.0 |
 | `spear`                    | Hunter hire plates                     | Material Design Icons, https://pictogrammers.com/library/mdi/icon/spear/         | Pictogrammers (Templarian) | Apache 2.0 |
