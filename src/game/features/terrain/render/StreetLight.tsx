@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { CanvasTexture, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import { MAP_LEVELS, atMarket, type MapLevel } from "@/game/content/mapLevels";
 import { MAP } from "@/game/content/map";
-import { COTTAGES } from "@/game/content/neighborhood";
+import { cottagePoint, COTTAGES } from "@/game/content/neighborhood";
 import { FENCE_LAYOUTS } from "./fence/fenceLayout";
 import { DECOR_BY_LEVEL } from "./sceneryLayout";
 import { applyRevealFade } from "./reveal/revealMaterial";
@@ -54,8 +54,9 @@ function paint(level: MapLevel) {
     pool(house.center.x, house.door.z + 0.49, 4.65, 3.2, 0.87);
     if (plaza) {
         for (const c of COTTAGES) {
+            const porch = cottagePoint(c, 0, c.depth / 2 + 0.45);
             pool(c.x, c.z, c.width * 0.92, c.depth, 0.85, true);
-            pool(c.x, c.z + c.depth / 2 + 0.45, c.width * 0.92, 2.42, 0.82);
+            pool(porch.x, porch.z, c.width * 0.92, 2.42, 0.82);
         }
         pool(plaza.center.x, plaza.center.z, 5, 5, 0.69);
         pool(-4.1, 6, 2.35, 2.35, 0.51);

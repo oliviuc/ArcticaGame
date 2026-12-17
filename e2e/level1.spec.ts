@@ -190,6 +190,47 @@ test("sales pile up as cash that the player walks over to collect", async ({ pag
     expect(errors).toEqual([]);
 });
 
+test("serving in person builds a sale streak that tips, and walking away ends it", async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+
+    // Full shelves and a queue that grew while nobody served, then the player steps in.
+    await page.evaluate(() => {
+        const handle = window.__arcticGame!;
+        handle.give("fish", 30, "market");
+        handle.advance(25);
+    });
+    const sales: { money: number; tip: number; streak: number }[] = [];
+    await page.exposeFunction("recordSale", (sale: (typeof sales)[number]) => sales.push(sale));
+    await page.evaluate(([x, z]) => {
+        const handle = window.__arcticGame!;
+        const record = (window as unknown as { recordSale: (sale: object) => void }).recordSale;
+        handle.game.events.on("saleCompleted", ({ money, tip, streak }) =>
+            record({ money, tip, streak }),
+        );
+        handle.placePlayer(x, z);
+    }, BOOTH_1_OPERATOR);
+
+    const chip = page.getByTestId("sale-streak");
+    await expect(chip).toBeVisible();
+    await expect
+        .poll(async () => Number(await chip.getAttribute("data-streak")), { timeout: 15_000 })
+        .toBeGreaterThanOrEqual(4);
+    await expect(chip).toContainText("tip");
+    const tips = sales.reduce((sum, sale) => sum + sale.tip, 0);
+    expect(tips).toBeGreaterThan(0);
+    // The tips are real money, on the pile with the takings.
+    const { cash } = await economy(page);
+    expect(cash.market).toBeGreaterThanOrEqual(sales.reduce((sum, sale) => sum + sale.money, 0));
+
+    await standAt(page, 0, 0, 4);
+    await expect(chip).toBeHidden();
+    expect(await page.evaluate(() => window.__arcticGame!.game.world.customers.streak)).toBe(0);
+    expect(errors).toEqual([]);
+});
+
 test("hire, and keep progress and uncollected cash after a reload", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
@@ -283,7 +324,7 @@ test("upgrading the house grows the map, which stays grown after a reload", asyn
     expect(errors).toEqual([]);
 });
 
-test("level 2 brings out one axe beside a tree, fells trees one by one and drops extra logs", async ({
+test("level 2 brings out one axe beside a tree, fells it into a log burst and leaves extra logs", async ({
     page,
 }) => {
     const errors: string[] = [];
@@ -297,18 +338,23 @@ test("level 2 brings out one axe beside a tree, fells trees one by one and drops
     // Out of the north gate, away from the trees: no axe.
     await standAt(page, -4.875, -23, 0.25);
     await expect.poll(visibleAxe).toBe(false);
-    // Beside the pines east of the north path the axe comes out; two blows fell a tree.
-    await standAt(page, -1.5, -26.55, 0.3);
-    await expect.poll(visibleAxe).toBe(true);
-    await standAt(page, -1.5, -26.55, 0.35);
-    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "2");
-    await expect(page.getByTestId("tally-log")).toContainText("+2");
-    // With the bag nearly full, the next tree's second log falls loose on the snow.
-    await page.evaluate(() => window.__arcticGame!.give("log", 7));
-    await standBesideTree(page, -1.5, -26.55, 0.65);
-    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "10");
     const loose = () =>
         page.evaluate(() => window.__arcticGame!.game.world.gathering.droppedLogs.length);
+    // Beside the pines east of the north path the axe comes out; three blows fell a tree, whose
+    // logs burst onto the snow and then fly into the bag one after another.
+    await standAt(page, -1.5, -26.55, 0.3);
+    await expect.poll(visibleAxe).toBe(true);
+    await standAt(page, -1.5, -26.55, 1.6);
+    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "2");
+    await expect(page.getByTestId("tally-log")).toContainText("+2");
+    expect(await loose()).toBe(0);
+    // Two more trees in quick succession make a TIMBER chain; with the bag nearly full, only
+    // one of their logs fits and the rest stay loose on the snow.
+    await page.evaluate(() => window.__arcticGame!.give("log", 7));
+    await standBesideTree(page, -1.5, -26.55, 0.65);
+    await standBesideTree(page, -1.5, -26.55, 0.65);
+    await expect(page.getByTestId("timber-chain")).toHaveAttribute("data-chain", /^[2-9]$/);
+    await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "10");
     const dropped = await loose();
     expect(dropped).toBeGreaterThan(0);
     await expect
@@ -493,30 +539,37 @@ test("the forest opens in stages and the village map pauses a trail", async ({ p
         });
     await expect(page.locator(".quest")).toContainText("Gather logs");
     expect(await wilds()).toEqual([false, false]);
-    async function deliver(resource: "log" | "metal", amount: number, x: number, z: number) {
-        await page.evaluate(([resource, amount]) => window.__arcticGame!.give(resource, amount), [
-            resource,
-            amount,
-        ] as const);
+    async function deliver(amount: number, x: number, z: number) {
+        await page.evaluate((amount) => window.__arcticGame!.give("log", amount), amount);
         await standAt(page, x, z, 5);
         await standAt(page, 0, 0, 0.2);
     }
-    await deliver("log", 10, -18.2, -9.4);
+    await deliver(10, -18.2, -9.4);
     expect(await wilds()).toEqual([false, false]);
-    await deliver("log", 10, -18.2, -9.4);
+    await deliver(10, -18.2, -9.4);
     expect(await wilds()).toEqual([false, false]);
-    await deliver("log", 10, MAP.grill.buildPad.x, MAP.grill.buildPad.z);
+    // The lumber yard stands: the tutorial is over, and nothing after it is guided.
+    await expect(page.locator(".quest")).toHaveCount(0);
+    await deliver(10, MAP.grill.buildPad.x, MAP.grill.buildPad.z);
     expect(await wilds()).toEqual([false, false]);
-    await deliver("log", 2, MAP.grill.buildPad.x, MAP.grill.buildPad.z);
+    await deliver(2, MAP.grill.buildPad.x, MAP.grill.buildPad.z);
+    // The grill brings the bears, but no ore yet.
+    await expect.poll(wilds).toEqual([true, false]);
+    await expect(page.getByTestId("area-banner")).toContainText("Bears on the loose!");
+    await deliver(10, MAP.cannery.buildPad.x, MAP.cannery.buildPad.z);
+    expect(await wilds()).toEqual([true, false]);
+    await deliver(6, MAP.cannery.buildPad.x, MAP.cannery.buildPad.z);
+    // The ore comes with the cannery.
     await expect.poll(wilds).toEqual([true, true]);
-    await expect(page.getByTestId("area-banner")).toContainText("Wildlife and ore unlocked!");
-    await deliver("metal", 10, MAP.cannery.buildPad.x, MAP.cannery.buildPad.z);
-    await expect(page.locator(".quest")).toContainText("Trail 1");
+    await expect(page.getByTestId("area-banner")).toContainText("Crystal ore unlocked!");
+    await expect(page.locator(".quest")).toHaveCount(0);
     await page.setViewportSize({ width: 320, height: 640 });
     await page.getByRole("button", { name: "Village map" }).click();
     const map = page.getByRole("dialog", { name: "Village map" });
     await expect(map).toBeVisible();
     await expect(map.locator("li.built")).toHaveCount(5);
+    // The trail shows here only.
+    await expect(map.locator(".map-trail")).toContainText("Trail 1");
     const t = await simTime(page);
     await waitForSmoothFrames(page);
     expect(await simTime(page)).toBe(t);
@@ -579,6 +632,8 @@ test("delivering by touch and keyboard rotates orders and triggers a feast", asy
         h.give("fish", 4);
         h.give("log", 5);
     });
+    // The bigger map mounts and compiles its shaders before the HUD's next frame.
+    await waitForSmoothFrames(page);
     await standAt(page, -0.2, 10.55, 5);
     const prompt = page.locator(".order-prompt");
     const button = prompt.getByRole("button");
@@ -598,5 +653,42 @@ test("delivering by touch and keyboard rotates orders and triggers a feast", asy
             return aurora.deliveries === 3 && aurora.until > time;
         }),
     ).toBe(true);
+    expect(errors).toEqual([]);
+});
+
+test("a bear rears up and bites a player who stays put, and two blows knock it out", async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    const fight = await page.evaluate(() => {
+        const h = window.__arcticGame!;
+        h.reach("grill");
+        h.advance(4);
+        const { hunting, player } = h.game.world;
+        const bearX = () => hunting.x[0] ?? 0;
+        const bearZ = () => hunting.z[0] ?? 0;
+        const seen = { rearing: 0, bites: 0, hits: 0 };
+        h.game.events.on("bearRearing", () => seen.rearing++);
+        h.game.events.on("bearBit", () => seen.bites++);
+        h.game.events.on("bearHit", () => seen.hits++);
+        // Near bear 0 but out of the club's reach: it comes up, rears and pounces.
+        h.placePlayer(bearX() - 3.2, bearZ());
+        for (let i = 0; i < 80 && seen.bites === 0; i++) h.advance(0.05);
+        const healthAfterBite = player.health;
+        // Then right beside it: the club does the rest.
+        for (let i = 0; i < 80 && hunting.health[0] !== 0; i++) {
+            h.placePlayer(bearX() - 1.2, bearZ());
+            h.advance(0.05);
+        }
+        return { ...seen, healthAfterBite, knockedOut: hunting.health[0] === 0 };
+    });
+    expect(fight.rearing).toBeGreaterThan(0);
+    expect(fight.bites).toBeGreaterThan(0);
+    expect(fight.healthAfterBite).toBeLessThanOrEqual(7);
+    expect(fight.hits).toBe(2);
+    expect(fight.knockedOut).toBe(true);
+    await expect(page.getByTestId("carry-meat")).toHaveAttribute("data-count", "4");
+    await expect(page.getByTestId("hurt-flash")).toHaveCount(1);
     expect(errors).toEqual([]);
 });

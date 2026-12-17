@@ -31,15 +31,22 @@ export const FOREST_TREES: { readonly [L in MapLevel]: readonly PropPiece[] } = 
 export const TREE_HEIGHT = 4.8;
 
 /**
- * A felled tree creaks over, crashes down away from whoever felled it, bounces once in the snow,
- * then sinks into it.
+ * A felled tree whips over away from whoever felled it (slowly at first, from the lean the axe
+ * left it with, then fast), crashes down flat, bounces in the snow, then sinks into it.
  */
 export const FALL = {
-    seconds: 0.75,
-    angle: Math.PI / 2 - 0.08,
+    seconds: 0.62,
+    /** The lean it starts from (`LooseTreeViews` leaves a chopped tree about there). */
+    lean: 0.17,
+    angle: Math.PI / 2 - 0.06,
+    /** How late the fall speeds up: higher hangs longer, then whips. */
+    whip: 2.3,
     /** The bounce after it lands: how high it kicks back up (radians) and for how long. */
-    bounce: 0.16,
-    bounceSeconds: 0.32,
+    bounce: 0.22,
+    bounceSeconds: 0.36,
+    /** It flattens as it hits the snow, springing back. */
+    squash: 0.3,
+    squashDamping: 9,
     /** Lies there a moment before sinking away. */
     restSeconds: 0.35,
     sinkSeconds: 0.5,

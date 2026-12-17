@@ -16,7 +16,9 @@ export type PurchaseEffect =
     /** Upgrades the house, which grows the map to `level` (mapLevels.ts). */
     | { readonly kind: "expand"; readonly level: MapLevel }
     /** Puts up a building paid for with materials as well as money. */
-    | { readonly kind: "construct"; readonly building: ConstructionId };
+    | { readonly kind: "construct"; readonly building: ConstructionId }
+    /** A bigger backpack: the player carries up to `perGood` of each good. */
+    | { readonly kind: "carry"; readonly perGood: number };
 
 export type PurchaseRequirement =
     { readonly purchase: PurchaseId } | { readonly milestone: MilestoneId };
@@ -40,6 +42,9 @@ export interface PurchaseDef {
     readonly requires: readonly PurchaseRequirement[];
     readonly effect: PurchaseEffect;
 }
+
+/** Where backpacks are bought: clear of the hut, the cabin and the paths to their doors. */
+const BACKPACK_PAD = { x: 5.7, z: -0.7 };
 
 const PURCHASE_DATA = {
     /* Fishermen are all hired on one pad, at their stop beside the far dock. */
@@ -187,12 +192,12 @@ const PURCHASE_DATA = {
         effect: { kind: "hire", worker: "hunter_3" },
     },
     /**
-     * The cannery, built beside the west gate (MAP.cannery) once the grill
-     * stands: metal mined from the ore rocks and some money.
+     * The cannery, built beside the west gate (MAP.cannery) once the grill stands: logs and
+     * some money. The ore rocks it needs metal from show up only once it is built.
      */
     cannery: {
         cost: 300,
-        materials: { resource: "metal", amount: 10 },
+        materials: { resource: "log", amount: 16 },
         position: MAP.cannery.buildPad,
         radius: 1.2,
         requires: [{ purchase: "grill" }],
@@ -220,6 +225,32 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "miner_2" }],
         effect: { kind: "hire", worker: "miner_3" },
     },
+    /*
+     * Backpacks are bought on one plate east of the house's door, each next one once the one
+     * before is bought: 15, 20, then (once the map has grown) 25 of every good instead of
+     * `BALANCE.player.carryPerGood`.
+     */
+    backpack_1: {
+        cost: 120,
+        position: BACKPACK_PAD,
+        radius: 1,
+        requires: [{ purchase: "fisherman_1" }],
+        effect: { kind: "carry", perGood: 15 },
+    },
+    backpack_2: {
+        cost: 350,
+        position: BACKPACK_PAD,
+        radius: 1,
+        requires: [{ purchase: "backpack_1" }],
+        effect: { kind: "carry", perGood: 20 },
+    },
+    backpack_3: {
+        cost: 800,
+        position: BACKPACK_PAD,
+        radius: 1,
+        requires: [{ purchase: "backpack_2" }, { purchase: "house_level_2" }],
+        effect: { kind: "carry", perGood: 25 },
+    },
     /** Beside the hut's west wall. Offered as soon as the tutorial ends (first fisherman hired). */
     house_level_2: {
         cost: 500,
@@ -237,7 +268,8 @@ export type PurchaseId = keyof typeof PURCHASE_DATA;
  * level complete level 1; the house upgrade (once the first fisherman is hired) opens map
  * level 2, with the market's last two levels and the lumber yard, built in logs and money, where
  * lumberjacks are hired; then the grill (logs and money; its hunters) and the cannery
- * (metal and money; its miners).
+ * (logs and money; its miners, and the ore they mine). Backpacks, from the first fisherman on,
+ * let the player carry more.
  */
 export const PURCHASES: { readonly [K in PurchaseId]: PurchaseDef } = PURCHASE_DATA;
 

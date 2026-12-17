@@ -1,11 +1,11 @@
 "use client";
 
 import { useStore } from "zustand";
-import { BOOTH_IDS, BOOTH_TYPE } from "@/game/content/buildings";
+import { BOOTH_IDS } from "@/game/content/buildings";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { progressBetweenSteps } from "@/game/core/render/motion/interpolate";
 import { ProgressRing } from "@/game/core/render/ground/ProgressRing";
-import { getServeProgress, isBoothServing } from "@/game/features/customers";
+import { getServeProgress, getServeSeconds, isBoothServing } from "@/game/features/customers";
 import { getBoothPoints, isBoothBuilt, isBoothOperated } from "@/game/features/marketplace";
 import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
@@ -44,7 +44,7 @@ export function ServeRings({ game, clock }: SceneProps) {
                                 if (!isBoothServing(game, booth)) return 0;
                                 return progressBetweenSteps(
                                     getServeProgress(game, booth),
-                                    BOOTH_TYPE.transactionSeconds,
+                                    getServeSeconds(game, booth),
                                     clock.alpha,
                                 );
                             }}

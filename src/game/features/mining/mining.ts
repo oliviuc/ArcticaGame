@@ -9,7 +9,7 @@ import {
     markPlayerWorkingAt,
     PLAYER_INVENTORY,
 } from "@/game/features/player";
-import { forestWildsUnlocked, getOreRocks, type Clearing } from "@/game/features/terrain";
+import { getOreRocks, oreUnlocked, type Clearing } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
 import type { MiningWorld } from "@/game/state/gameWorld";
@@ -32,7 +32,7 @@ export function createMiningWorld(): MiningWorld {
 
 /** The current map level's ore rocks, by index (solid circles), mined out or not. */
 export function getRocks(game: Game): readonly Clearing[] {
-    return getOreRocks(forestWildsUnlocked(game.store.getState()) ? 2 : 1);
+    return getOreRocks(oreUnlocked(game.store.getState()) ? 2 : 1);
 }
 
 /** Metal still in a rock (0 while it grows its ore back). */

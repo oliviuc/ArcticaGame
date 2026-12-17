@@ -34,12 +34,20 @@ const HAUL_FX = {
     catch: { seconds: 0.34, squash: 0.17 },
     /** The newest unit on their back pops in. */
     popSeconds: 0.26,
+    /**
+     * Served everything they asked for, they hop for joy as they turn to leave: `hops` little
+     * jumps over `seconds`, the first `height` m high and each one lower, stretching at the top.
+     */
+    joy: { seconds: 0.62, hops: 2, height: 0.5, stretch: 0.14, bubbleSeconds: 1.1 },
 } as const;
 
 /** A customer's body this frame: where they stand and how squashed they are. */
 export interface CustomerBody extends GroundPose {
     /** As `CharacterPose.size`: below 1 squashed (the map growing, a unit landing). */
     size: number;
+    /** Height off the ground (the hop for joy), and how stretched they are in the air. */
+    y: number;
+    stretch: number;
 }
 
 /** Reused per caller, so placing a body allocates nothing. */
@@ -48,7 +56,7 @@ export interface BodyScratch {
 }
 
 export function createBody(): CustomerBody {
-    return { x: 0, z: 0, heading: 0, size: 1 };
+    return { x: 0, z: 0, heading: 0, size: 1, y: 0, stretch: 1 };
 }
 
 export function createBodyScratch(): BodyScratch {
@@ -127,6 +135,29 @@ function catchSquash(haul: CustomerHaul, now: number): number {
     return 1 - squash * Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2;
 }
 
+/** Whether the customer has everything they came for (they leave happy). */
+export function isHappy(customer: CustomerEntity): boolean {
+    return customer.phase === "leaving" && customer.remaining === 0 && customer.order > 0;
+}
+
+/** True for a moment after a customer was served their whole order: their bubble shows it. */
+export function showsJoy(customer: CustomerEntity, now: number): boolean {
+    return isHappy(customer) && now - customer.servedAt < HAUL_FX.joy.bubbleSeconds;
+}
+
+/** Sets how high a just-served customer is in their hop for joy, and how stretched. */
+function joyHop(customer: CustomerEntity, now: number, out: CustomerBody): void {
+    out.y = 0;
+    out.stretch = 1;
+    if (!isHappy(customer)) return;
+    const { seconds, hops, height, stretch } = HAUL_FX.joy;
+    const t = (now - customer.servedAt) / seconds;
+    if (t < 0 || t >= 1) return;
+    const up = Math.abs(Math.sin(t * Math.PI * hops)) * (1 - t * 0.6);
+    out.y = up * height;
+    out.stretch = 1 + up * stretch;
+}
+
 /**
  * Where a customer shows: where they walk. While the map grows and the market moves, the crowd
  * squashes away with the old market and springs up with the new one; those at it (who moved
@@ -160,8 +191,10 @@ export function placeCustomerBody(
 ): void {
     placeCustomer(game, customer, alpha, out, scratch.move);
     out.size = scratch.move.size;
+    const now = game.world.time + alpha * STEP_SECONDS;
+    joyHop(customer, now, out);
     if (!haul || haul.serial !== customer.serial) return;
-    out.size *= catchSquash(haul, game.world.time + alpha * STEP_SECONDS);
+    out.size *= catchSquash(haul, now);
 }
 
 /** 0..1 through the newest unit's pop on the back, or 1 once it has settled. */
@@ -188,6 +221,10 @@ export function backSlot(
     const z = out.z * wide;
     const sin = Math.sin(body.heading);
     const cos = Math.cos(body.heading);
-    out.set(body.x + x * cos + z * sin, out.y * Math.max(body.size, 0), body.z + z * cos - x * sin);
+    out.set(
+        body.x + x * cos + z * sin,
+        body.y + out.y * Math.max(body.size, 0) * body.stretch,
+        body.z + z * cos - x * sin,
+    );
     return yaw;
 }

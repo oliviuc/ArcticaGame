@@ -114,7 +114,7 @@ const TRANSFER_FX = {
 
 /** Logs leave a felled tree from about this high up its trunk, meat a bear from its back, and metal a rock from its ore. */
 const TRUNK_HEIGHT = 1;
-const BEAR_HEIGHT = 0.6;
+const BEAR_HEIGHT = 1.5;
 const ORE_HEIGHT = 0.7;
 
 /** Advances every active flight and writes the visible ones into the instanced mesh. */

@@ -25,7 +25,7 @@ const RING = { inner: 1.55, outer: 1.82 } as const;
 /** A stump's ring is this much smaller: snug round it, clear of its neighbours' rings. */
 const STUMP_RING_SCALE = 0.5;
 /** Each axe hit kicks a chopped tree's ring out by this much, springing back. */
-const HIT_PULSE = { grow: 0.14, damping: 9 } as const;
+const HIT_PULSE = { grow: 0.24, damping: 9 } as const;
 /** Recent hits remembered for the pulse (one per tree being chopped). */
 const HIT_SLOTS = 20;
 

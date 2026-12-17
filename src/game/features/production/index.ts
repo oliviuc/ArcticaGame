@@ -2,6 +2,7 @@ export {
     addProductionObstacles,
     buildProduction,
     canStartUnit,
+    getIngredients,
     createHopperInventory,
     createProductionWorld,
     getProductionPlace,

@@ -1,3 +1,4 @@
+import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { PURCHASES } from "@/game/content/purchases";
 import { createSoundPlayer, type SoundDef } from "@/game/core/audio/soundPlayer";
@@ -68,19 +69,25 @@ const SOUNDS = {
     hireLand: { src: "/audio/hire-land.mp3", volume: 0.8, maxVoices: 1 },
     full: { src: "/audio/full.mp3", volume: 0.4, maxVoices: 1 },
     /**
-     * Each axe hit on a tree: a deep thunk with a crack of splinters. The hits on one tree climb
-     * in pitch towards its fall.
+     * Each axe hit on a tree: a deep thunk with a crack of splinters. The blows on one tree
+     * climb in pitch towards its fall (`TUNING.chopStep`); a swing through several trees is one
+     * thunk.
      */
     chop: {
         src: "/audio/chop.mp3",
-        volume: 0.6,
-        minIntervalMs: 120,
-        pitchJitter: 0.05,
-        maxVoices: 2,
-        streak: { step: 0.07, max: 0.14, resetMs: 900 },
+        volume: 0.7,
+        minIntervalMs: 90,
+        pitchJitter: 0.04,
+        maxVoices: 3,
     },
     /** A tree comes down: a soft whoosh and a thud in the snow. */
-    treeFall: { src: "/audio/tree-fall.mp3", volume: 0.6, pitchJitter: 0.06, maxVoices: 1 },
+    treeFall: {
+        src: "/audio/tree-fall.mp3",
+        volume: 0.7,
+        minIntervalMs: 140,
+        pitchJitter: 0.06,
+        maxVoices: 2,
+    },
     /** A felled tree grows back: a soft rising bloop and three bright bell notes. */
     treeGrow: {
         src: "/audio/tree-grow.mp3",
@@ -101,6 +108,8 @@ const SOUNDS = {
         maxVoices: 2,
         streak: { step: 0.08, max: 0.16, resetMs: 700 },
     },
+    /** The blow that knocks a bear out: the same thud, on its own voice so it always sounds. */
+    bonk: { src: "/audio/club-impact.mp3", volume: 0.7, pitchJitter: 0.04, maxVoices: 1 },
     /** Breaking an ore deposit. */
     poof: {
         src: "/audio/poof.mp3",
@@ -167,14 +176,40 @@ const TUNING = {
     /** Bears, ore rocks and the grill and cannery at work fade out over this many metres. */
     workRange: 26,
     /** Phone vibrations (ms) for a bear's bite, and for fainting. */
-    biteVibrateMs: [0, 40, 30, 40],
+    biteVibrateMs: [0, 70, 40, 90],
     faintVibrateMs: [0, 80, 60, 120],
     /** Phone vibrations (ms) for the player's own blows: each hit, and the knockout. */
     hitVibrateMs: 12,
     knockoutVibrateMs: [0, 30, 40, 40],
-    /** Phone vibrations (ms) for the player's own chopping: each axe hit, and the tree's fall. */
-    chopVibrateMs: 12,
-    fallVibrateMs: [0, 30, 40, 50],
+    /** The club's heavy blow on a bear, and the blow that knocks it out. */
+    clubVibrateMs: 28,
+    clubKnockoutVibrateMs: [0, 45, 35, 70],
+    /**
+     * A bear's sounds are the same few at other pitches: the club's thud deeper for the heavy
+     * blow and deeper still for the knockout, the bite's growl higher and quieter as it rears
+     * up (the warning), and each piece of meat landing in the bag a pop a step higher.
+     */
+    clubRate: 0.82,
+    knockoutRate: 0.62,
+    rearingGrowl: { rate: 1.45, volume: 0.6 },
+    meatPopStep: 0.1,
+    /** A dodged pounce: the bear thumping into the snow, and a bright chime for the player. */
+    dodge: { thumpRate: 0.7, chimeRate: 1.35 },
+    /**
+     * Phone vibrations (ms) for the player's own chopping: each axe hit (a little longer with
+     * every blow), the tree's fall, a TIMBER milestone and a golden pine's jackpot.
+     */
+    chopVibrateMs: 10,
+    chopVibrateStepMs: 5,
+    fallVibrateMs: [0, 35, 30, 60],
+    milestoneVibrateMs: [0, 20, 30, 20],
+    goldenVibrateMs: [0, 40, 40, 40, 40, 90],
+    /** Each blow on a tree plays this much higher than the one before. */
+    chopStep: 0.09,
+    /** The TIMBER chain's chime stops climbing after this many notes (two octaves). */
+    timberTopNote: 10,
+    /** A chain at least this long sighs out as it ends. */
+    timberEndFrom: 3,
     /** A new fisherman touching down. */
     landVibrateMs: [0, 45, 50, 25],
     /** Playback rate per foot, so steps alternate a little in pitch. */
@@ -200,8 +235,31 @@ const UI_FEEDBACK = {
     { sound: keyof typeof SOUNDS; rate: number; vibrateMs: number }
 >;
 
+/**
+ * The market's excitement, all from the game's own sounds at other pitches: the bell note of a
+ * sale in the player's streak, a VIP setting off and paying, rush hour ringing in and out, and
+ * a streak running out.
+ */
+const SALES = {
+    streakVolume: 0.7,
+    streakVibrateMs: 10,
+    vipRate: 1.26,
+    vipVolume: 0.8,
+    vipVibrateMs: [0, 22, 30, 34],
+    vipComingRate: 1.5,
+    vipComingVolume: 0.7,
+    rushRate: 1.12,
+    rushFanfareRate: 1.33,
+    rushFanfareVolume: 0.5,
+    rushVibrateMs: [0, 30, 40, 30, 40, 50],
+    calmRate: 0.7,
+    streakEndRate: 0.62,
+} as const;
+
 // Pentatonic climb, with the highest note held for long streaks.
 const CHAIN_NOTES = [0, 2, 4, 7, 9, 12] as const;
+/** The TIMBER chain's scale: one octave of it, repeated an octave up. */
+const TIMBER_NOTES = [0, 2, 4, 7, 9] as const;
 
 export type UiFeedbackId = keyof typeof UI_FEEDBACK;
 
@@ -242,7 +300,6 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
 
     let lastTap = -Infinity;
     let lastFall = -Infinity;
-    let combo = 0;
     let lastPickup = -Infinity;
     const subscriptions = [
         game.events.on("resourceGathered", ({ inventory }) => {
@@ -296,29 +353,48 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             if (closeness <= 0) return;
             player.play("personFootstep", { rate: TUNING.footRate[foot], volume: closeness });
         }),
-        game.events.on("treeChopHit", ({ tree, inventory }) => {
+        // Each blow on a tree is pitched a step higher than the last, up to the crack that fells it.
+        game.events.on("treeChopHit", ({ tree, inventory, hit }) => {
             const volume = treeCloseness(tree);
-            if (volume > 0) player.play("chop", { volume });
+            if (volume > 0) player.play("chop", { volume, rate: 0.9 + TUNING.chopStep * hit });
             if (isPlayer(inventory) && game.world.time - lastTap > 0.1) {
                 lastTap = game.world.time;
-                vibrate(TUNING.chopVibrateMs);
+                vibrate(TUNING.chopVibrateMs + TUNING.chopVibrateStepMs * hit);
             }
         }),
-        // A single thump per cluster. The second tree adds a bright rising reward chime.
-        game.events.on("treeFelled", ({ tree, inventory, amount }) => {
+        // One crack, whoosh and thump per swing, however many trees it brings down.
+        game.events.on("treeFelled", ({ tree, inventory, amount, golden }) => {
             const volume = treeCloseness(tree);
             if (volume <= 0) return;
             if (isPlayer(inventory)) {
-                const gap = game.world.time - lastFall;
-                combo = gap < 1.1 ? combo + 1 : 1;
+                if (golden) {
+                    player.play("unlock", { rate: 1.26 });
+                    player.play("levelComplete", { rate: 1.4, volume: 0.55 });
+                    vibrate([...TUNING.goldenVibrateMs]);
+                }
+                if (game.world.time === lastFall) return;
                 lastFall = game.world.time;
-                if (combo === 2) player.play("treeGrow", { volume: 0.9, rate: 1.22 });
-                if (gap === 0) return;
-                player.play("chop", { volume, rate: 1.08 });
+                const crack = 0.9 + TUNING.chopStep * (BALANCE.forest.chopHits + 1);
+                player.play("chop", { volume, rate: crack });
                 vibrate([...TUNING.fallVibrateMs]);
             }
             player.play("treeFall", { volume });
             if (amount > 0) player.play(popFor(isPlayer(inventory)), { volume });
+        }),
+        // The TIMBER chain climbs a pentatonic scale, tree by tree; a milestone rings up its cash.
+        game.events.on("timberChain", ({ chain, bonus }) => {
+            if (chain > 1) {
+                const step = Math.min(chain - 2, TUNING.timberTopNote);
+                const semitones = (TIMBER_NOTES[step % 5] ?? 0) + 12 * Math.floor(step / 5);
+                player.play("chime", { rate: 2 ** (semitones / 12), volume: 0.7 });
+            }
+            if (bonus > 0) {
+                player.play("sale", { rate: 1.3 });
+                vibrate([...TUNING.milestoneVibrateMs]);
+            }
+        }),
+        game.events.on("timberChainEnded", ({ chain }) => {
+            if (chain >= TUNING.timberEndFrom) player.play("powder", { rate: 0.8, volume: 0.5 });
         }),
         game.events.on("treeRegrown", ({ tree }) => {
             const at = getForestTrees(game)[tree];
@@ -327,15 +403,32 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         }),
         game.events.on("bearHit", ({ inventory, fromX, fromZ }) => {
             const volume = closenessToPlayer(game, fromX, fromZ, TUNING.workRange);
-            if (volume > 0) player.play("impact", { volume });
-            if (isPlayer(inventory)) vibrate(TUNING.hitVibrateMs);
+            if (volume > 0) player.play("impact", { volume, rate: TUNING.clubRate });
+            if (isPlayer(inventory)) vibrate(TUNING.clubVibrateMs);
         }),
         game.events.on("bearKnockedOut", ({ inventory, x, z }) => {
             const volume = closenessToPlayer(game, x, z, TUNING.workRange);
             if (volume <= 0) return;
             player.play("powder", { volume, rate: 0.77 });
-            player.play(popFor(isPlayer(inventory)), { volume });
-            if (isPlayer(inventory)) vibrate([...TUNING.knockoutVibrateMs]);
+            if (!isPlayer(inventory)) {
+                player.play("workerPop", { volume });
+                return;
+            }
+            player.play("bonk", { rate: TUNING.knockoutRate });
+            vibrate([...TUNING.clubKnockoutVibrateMs]);
+        }),
+        game.events.on("meatLanded", ({ index }) => {
+            player.play("pop", { rate: 1 + index * TUNING.meatPopStep });
+            vibrate(10);
+        }),
+        game.events.on("bearRearing", ({ x, z }) => {
+            const volume =
+                closenessToPlayer(game, x, z, TUNING.workRange) * TUNING.rearingGrowl.volume;
+            if (volume > 0) player.play("bearBite", { volume, rate: TUNING.rearingGrowl.rate });
+        }),
+        game.events.on("bearMissed", () => {
+            player.play("powder", { rate: TUNING.dodge.thumpRate });
+            player.play("chime", { rate: TUNING.dodge.chimeRate });
         }),
         game.events.on("bearBit", () => {
             player.play("bearBite");
@@ -376,7 +469,36 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             const byPlayer = getProductionRuntime(game, building).playerOnPlate;
             if (volume > 0) player.play(popFor(byPlayer), { volume });
         }),
-        game.events.on("saleCompleted", () => player.play("sale")),
+        // The payment chime; a sale in the player's own streak adds a bell note that climbs the
+        // scale with the streak and a tap, and a VIP's a fanfare.
+        game.events.on("saleCompleted", ({ streak, vip }) => {
+            player.play("sale");
+            if (streak >= 2) {
+                const note = CHAIN_NOTES[Math.min(streak - 1, CHAIN_NOTES.length) - 1] ?? 0;
+                player.play("chime", { rate: 2 ** (note / 12), volume: SALES.streakVolume });
+                vibrate(SALES.streakVibrateMs);
+            }
+            if (vip) {
+                player.play("unlock", { rate: SALES.vipRate, volume: SALES.vipVolume });
+                vibrate([...SALES.vipVibrateMs]);
+            }
+        }),
+        // A VIP setting off up the road twinkles; rush hour rings in with rising bells.
+        game.events.on("vipArrived", () =>
+            player.play("treeGrow", { rate: SALES.vipComingRate, volume: SALES.vipComingVolume }),
+        ),
+        game.events.on("rushStarted", () => {
+            player.play("wakeUp", { rate: SALES.rushRate });
+            player.play("levelComplete", {
+                rate: SALES.rushFanfareRate,
+                volume: SALES.rushFanfareVolume,
+            });
+            vibrate([...SALES.rushVibrateMs]);
+        }),
+        game.events.on("rushEnded", () => player.play("pop", { rate: SALES.calmRate })),
+        game.events.on("saleStreakEnded", ({ tips }) => {
+            if (tips > 0) player.play("pop", { rate: SALES.streakEndRate });
+        }),
         // One pop per step of the collection, so it runs and climbs like unloading fish.
         game.events.on("cashCollected", ({ amount }) => {
             player.play("pop");

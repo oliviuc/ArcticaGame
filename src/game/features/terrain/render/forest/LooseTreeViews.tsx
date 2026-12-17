@@ -21,16 +21,21 @@ import {
 /** How a chopped tree reacts to each axe hit, and how a regrown one springs up. */
 const MOTION = {
     hit: {
-        /** It rocks away from the axe and back, dying out. */
-        swing: 0.15,
-        swingSpeed: 24,
-        swingDamping: 5.5,
-        /** It gives a little more with every hit, leaning away. */
-        leanPerHit: 0.035,
-        maxLean: 0.09,
+        /** It is knocked away from the axe and rocks back, dying out; harder with every hit. */
+        swing: 0.2,
+        swingPerHit: 0.07,
+        swingSpeed: 26,
+        swingDamping: 6.5,
+        /** It gives a little more with every hit, leaning away (the fall starts from there). */
+        leanPerHit: 0.085,
+        maxLean: 0.2,
         /** A squash down and out at the hit. */
-        squash: 0.09,
+        squash: 0.2,
         squashDamping: 11,
+        /** The whole crown shudders sideways for an instant. */
+        shiver: 0.07,
+        shiverSpeed: 70,
+        shiverDamping: 13,
     },
     grow: {
         /** From the sapling's size (`Saplings`) up to full size, overshooting and settling. */
@@ -82,12 +87,18 @@ function LooseTreeView({ level, loose, index }: LooseTreeViewProps) {
         if (slot.kind === "chop") {
             const { hit } = MOTION;
             const since = now - slot.hitAt;
+            const reach = hit.swing + hit.swingPerHit * Math.min(slot.hits, 3);
+            // Knocked away at once (a cosine, so the blow shows on the frame it lands).
             const swing =
-                hit.swing * Math.exp(-since * hit.swingDamping) * Math.sin(since * hit.swingSpeed);
+                reach * Math.exp(-since * hit.swingDamping) * Math.cos(since * hit.swingSpeed);
             const lean = Math.min(slot.hits * hit.leanPerHit, hit.maxLean);
             const squash = hit.squash * Math.exp(-since * hit.squashDamping);
             b.rotation.y = slot.awayHeading;
             t.rotation.x = lean + swing;
+            t.rotation.z =
+                hit.shiver *
+                Math.exp(-since * hit.shiverDamping) *
+                Math.sin(since * hit.shiverSpeed);
             m.scale.set(size * (1 + squash * 0.6), size * (1 - squash), size * (1 + squash * 0.6));
         } else {
             const { grow } = MOTION;
@@ -95,7 +106,7 @@ function LooseTreeView({ level, loose, index }: LooseTreeViewProps) {
             const spring = Math.exp(-age * grow.damping) * Math.cos(age * grow.speed);
             const scale = 1 - (1 - grow.from) * spring;
             b.rotation.y = 0;
-            t.rotation.x = 0;
+            t.rotation.set(0, 0, 0);
             m.scale.set(size * scale, size * scale, size * scale);
         }
         // The model keeps its own turn, whichever way the tree leans.

@@ -1,4 +1,5 @@
 export {
+    createPlayerInventory,
     createPlayerWorld,
     damagePlayer,
     dash,
@@ -16,4 +17,5 @@ export {
     playerMovementSystem,
     pushPlayer,
     setMoveIntent,
+    upgradeBag,
 } from "./player";

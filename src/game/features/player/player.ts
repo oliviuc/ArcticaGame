@@ -2,14 +2,38 @@ import { breakChain, rushing, dashCooldown } from "@/game/features/aurora";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
+import { RESOURCE_IDS } from "@/game/content/resources";
 import type { Point } from "@/game/core/math/vec2";
 import { isWithin } from "@/game/core/math/vec2";
 import { beginStep, createMover, faceTowards, takeStride } from "@/game/core/movement/mover";
+import { recordFrom } from "@/game/core/records";
+import { fail, type Result } from "@/game/core/result";
+import { createLimitedInventory, getLimit, setLimits } from "@/game/features/inventory";
 import { constrainToTerrain } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
+import type { Inventory } from "@/game/state/gameState";
 import type { PlayerActivity, PlayerWorld } from "@/game/state/gameWorld";
 
 export const PLAYER_INVENTORY = "player" as const;
+
+/** The player's bag: room for `perGood` of every good, each apart from the others. */
+export function createPlayerInventory(perGood: number = BALANCE.player.carryPerGood): Inventory {
+    return createLimitedInventory(recordFrom(RESOURCE_IDS, () => perGood));
+}
+
+/** A bigger backpack (a purchase): the bag takes `perGood` of every good. Never smaller. */
+export function upgradeBag(
+    game: Game,
+    perGood: number,
+): Result<"invalid_amount" | "below_contents" | "not_bigger"> {
+    if (perGood <= getLimit(game.store.getState(), PLAYER_INVENTORY, "fish"))
+        return fail("not_bigger");
+    return setLimits(
+        game,
+        PLAYER_INVENTORY,
+        recordFrom(RESOURCE_IDS, () => perGood),
+    );
+}
 
 export function createPlayerWorld(atDocks = true): PlayerWorld {
     const { x, z } = atDocks ? MAP.arrival : MAP.playerSpawn;
@@ -31,8 +55,8 @@ export function createPlayerWorld(atDocks = true): PlayerWorld {
 }
 
 const HEALTH = BALANCE.player.health;
-/** A bite shoves the player this far away from the biter, over this long. */
-const HURT_PUSH = { distance: 0.7, seconds: 0.14 } as const;
+/** A bite bowls the player this far away from the biter, over this long. */
+const HURT_PUSH = { distance: 1.3, seconds: 0.16 } as const;
 
 /** The player is fainted (out of health), waiting to wake up at home. */
 export function isPlayerFainted(game: Game): boolean {

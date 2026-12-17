@@ -49,12 +49,12 @@ Checked by `npm run perf` in five scenes (level 1 start and busy market; level 2
 
 | What                                              | Budget     | Worst scene now |
 | ------------------------------------------------- | ---------- | --------------- |
-| Draw calls per frame, shadow pass included        | ≤ 190      | 157 (camp)      |
-| Triangles per frame, shadow pass included         | ≤ 450k     | 439k (camp)     |
-| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.9 ms (forest) |
-| Memory allocated per frame                        | ≤ 150 KB   | 88 KB (market)  |
+| Draw calls per frame, shadow pass included        | ≤ 190      | 180 (camp)      |
+| Triangles per frame, shadow pass included         | ≤ 450k     | 431k (camp)     |
+| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 3.0 ms (forest) |
+| Memory allocated per frame                        | ≤ 150 KB   | 117 KB (camp)   |
 | Walking: frames that miss their refresh           | ≤ 2 of 380 | 0               |
-| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.07%           |
+| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.05%           |
 
 Not checked automatically: GPU texture memory (≤ 128 MB), and the initial download (as small as possible; heavy assets load on demand).
 
@@ -214,3 +214,17 @@ All six checks passed in Chromium with the existing budgets. The first version o
 | Level 2 forest      |                  99 → 112 |              245k → 288k |                2.1 ms |                75 KB |
 
 The walking run recorded 385 frames, zero late frames and 0.05% speed jitter. The level 2 market camera and purchase pads follow the relocated hall.
+
+### Chopping, market and bear overhauls (2026-12-17)
+
+All six checks passed in Chromium with the existing budgets. The market's sale effects (bells and festoon bulbs as one instanced mesh each, bill fans, confetti), the forest's golden pines, log bursts and axe sweeps, the bigger bears with their bite rings, the cannery's fish crate and the ore rocks' pop-in are all in.
+
+| Scene               | Draw calls | Triangles | Script at 4× slowdown | Allocation per frame |
+| ------------------- | ---------: | --------: | --------------------: | -------------------: |
+| Level 1 arrival     |        108 |      248k |                2.5 ms |                53 KB |
+| Level 1 market      |        141 |      329k |                2.1 ms |               106 KB |
+| Level 2 lumber camp |        180 |      431k |                2.7 ms |               117 KB |
+| Level 2 market      |        151 |      419k |                2.7 ms |               110 KB |
+| Level 2 forest      |        102 |      284k |                3.0 ms |                78 KB |
+
+The walking run recorded 385 frames, zero late frames and 0.05% speed jitter. Allocation per frame rose by 13–20 KB in the market and camp scenes (budget 150 KB); it was not traced to a source. None of the scenes holds a rush hour, a VIP, a bear fight or the grill and cannery, so those are unmeasured. Growing the map still links about 31 shader programs in one go (62 in all, the same as before this change): about 8 s with software WebGL, unmeasured on a phone.

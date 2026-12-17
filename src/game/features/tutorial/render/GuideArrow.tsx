@@ -21,7 +21,7 @@ import { marketLaneEntrance } from "@/game/content/buildings";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { getMapLevel } from "@/game/features/terrain";
 import { getPlayerFishingSpot } from "@/game/features/gathering";
-import { guideTarget, viaGate } from "@/game/features/tutorial";
+import { getTutorialTarget, viaGate } from "@/game/features/tutorial";
 import { isMapTransitionPlaying } from "@/game/features/terrain";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import type { SceneProps } from "@/game/state/game";
@@ -268,7 +268,7 @@ export function GuideArrow({ game, clock }: SceneProps) {
         const target =
             getPlayerFishingSpot(game) || isMapTransitionPlaying(game, clock.alpha)
                 ? null
-                : guideTarget(game);
+                : getTutorialTarget(game);
         const { x, z } = interpolateMover(game.world.player, clock.alpha, player);
         const level = getMapLevel(game.store.getState());
         const entry = ENTRANCES[level];

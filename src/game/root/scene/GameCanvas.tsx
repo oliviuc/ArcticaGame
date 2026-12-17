@@ -6,6 +6,7 @@ import type { RefObject } from "react";
 import type { HudFrame } from "../Hud";
 import type { DirectionalLight } from "three";
 import { createFrameGovernor } from "@/game/core/loop/frameGovernor";
+import { stepHitStop } from "@/game/core/loop/hitStop";
 import { LabelProjector } from "@/game/core/render/labels/LabelProjector";
 import { CameraRig } from "@/game/features/player/render/CameraRig";
 import { CAMERA_FOV } from "@/game/features/player/render/cameraView";
@@ -23,7 +24,7 @@ const SKY = "#888ed1";
 /** The one per-frame hook that advances the simulation. Runs before every renderer. */
 function SimulationDriver({ runtime, hud }: Pick<GameCanvasProps, "runtime" | "hud">) {
     useFrame((_, delta) => {
-        runtime.frame(delta);
+        runtime.frame(stepHitStop(delta));
         hud.current?.update(runtime.clock.alpha);
     }, -1);
     return null;

@@ -1,4 +1,4 @@
-import { COTTAGES } from "@/game/content/neighborhood";
+import { cottagePoint, COTTAGES } from "@/game/content/neighborhood";
 import {
     BOOTH_IDS,
     boothPosition,
@@ -167,13 +167,15 @@ function gatePaths(level: MapLevel): PathDef[] {
                 ],
                 width: 1.8,
             },
-            ...COTTAGES.map(({ x, z, depth, lane }) => ({
-                points: [
-                    { x, z: z + depth / 2 },
-                    { x, z: lane },
-                ],
-                width: 1.55,
-            })),
+            // Straight out of each front door, as far as its lane.
+            ...COTTAGES.map((home) => {
+                const door = cottagePoint(home, 0, home.depth / 2);
+                const reach = (home.lane - door.z) / Math.cos(home.turn);
+                return {
+                    points: [door, cottagePoint(home, 0, home.depth / 2 + reach)],
+                    width: 1.55,
+                };
+            }),
         );
     }
     return paths;

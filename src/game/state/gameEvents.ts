@@ -29,7 +29,7 @@ export interface GameEvents {
     playerStepped: { foot: Foot };
     auroraCharged: { burst: boolean; prize: number };
     skillHit: {
-        kind: "reel" | "bullseye" | "log" | "metal" | "bear";
+        kind: "reel" | "log" | "metal" | "bear";
         chain: number;
         bonus: number;
     };
@@ -48,7 +48,9 @@ export interface GameEvents {
     inventoryFull: { inventory: InventoryId };
     /**
      * A customer bought `quantity` of `resource` at a counter, taken from `from` (the market's
-     * storage): the goods fly from its shelves to the customer.
+     * storage): the goods fly from its shelves to the customer. `money` is everything paid onto
+     * the cash pile, the `tip` included (a tip only when the player served in person; `streak`
+     * is then their run of sales, this one counted, else 0). `vip`: a VIP paid a multiple.
      */
     saleCompleted: {
         booth: BoothId;
@@ -57,7 +59,17 @@ export interface GameEvents {
         resource: ResourceId;
         quantity: number;
         money: number;
+        tip: number;
+        streak: number;
+        vip: boolean;
     };
+    /** The player's sale streak ran out after `streak` sales that paid `tips` in all. */
+    saleStreakEnded: { streak: number; tips: number };
+    /** A VIP customer set off up the road. Feedback only. */
+    vipArrived: { customerSlot: number };
+    /** Rush hour began (or was renewed): customers pour in for `seconds`. */
+    rushStarted: { seconds: number };
+    rushEnded: Record<string, never>;
     /** Earned money landed on a cash pile. */
     cashDeposited: { pile: CashPileId; amount: number };
     /** Money moved from a cash pile into the wallet; `remaining` is what's left on the pile. */
@@ -73,34 +85,70 @@ export interface GameEvents {
     marketUpgraded: { from: MarketLevel; level: MarketLevel };
     /** The map grew (the house upgrade): the reveal, the camera's pull-back and the banner. */
     mapExpanded: { from: MapLevel; level: MapLevel };
-    /** An axe hit while chopping a tree (index at the current map level). Feedback only. */
-    treeChopHit: { tree: number; inventory: InventoryId; fromX: number; fromZ: number };
     /**
-     * A tree came down. Only `amount` fit in `inventory`, the rest fell onto the snow. The chopper stood at
-     * (`fromX`, `fromZ`): it falls away from them.
+     * An axe hit while chopping a tree (index at the current map level): its `hit`-th blow, of
+     * the `BALANCE.forest.chopHits` that fell it (the last one is `treeFelled`). Feedback only.
+     */
+    treeChopHit: {
+        tree: number;
+        inventory: InventoryId;
+        hit: number;
+        fromX: number;
+        fromZ: number;
+    };
+    /**
+     * A tree came down. `amount` logs went straight into `inventory` (a lumberjack's bag; the
+     * player's all burst out onto the snow and fly in from there), the rest fell onto the snow.
+     * The chopper stood at (`fromX`, `fromZ`): it falls away from them. `golden`: it was a golden
+     * pine, which paid its jackpot.
      */
     treeFelled: {
         tree: number;
         inventory: InventoryId;
         amount: number;
+        golden: boolean;
         fromX: number;
         fromZ: number;
     };
-    /** The player took a loose log from this point on the snow. */
+    /** A loose log flew from this point on the snow into the player's bag. */
     logPickedUp: { x: number; z: number };
+    /**
+     * The player felled a tree within the TIMBER chain's window: it is `chain` trees long now,
+     * and `bonus` money went into the wallet (0 except at a milestone).
+     */
+    timberChain: { chain: number; bonus: number };
+    /** The player's TIMBER chain ran out at `chain` trees. */
+    timberChainEnded: { chain: number };
     /** A stump grew back into a tree. */
     treeRegrown: { tree: number };
     /** A club hit a bear (an index at the current map level). Feedback only. */
     bearHit: { bear: number; inventory: InventoryId; fromX: number; fromZ: number };
     /**
-     * A bear was knocked out at (`x`, `z`): `amount` meat went into `inventory`. It is away until
-     * it trots back.
+     * A bear was knocked out at (`x`, `z`) by a blow from (`fromX`, `fromZ`): `amount` meat went
+     * into `inventory`. It is away until it trots back.
      */
-    bearKnockedOut: { bear: number; inventory: InventoryId; amount: number; x: number; z: number };
+    bearKnockedOut: {
+        bear: number;
+        inventory: InventoryId;
+        amount: number;
+        x: number;
+        z: number;
+        fromX: number;
+        fromZ: number;
+    };
     /** A knocked-out bear is back on its trail. */
     bearReturned: { bear: number };
-    /** A bear standing at (`x`, `z`) bit the player. */
+    /** A bear at (`x`, `z`) reared up to pounce on the player: the warning before a bite. */
+    bearRearing: { bear: number; x: number; z: number };
+    /** A bear pounced on the player and bit them; it stands at (`x`, `z`) now. */
     bearBit: { bear: number; x: number; z: number };
+    /** A bear's pounce missed, the player having got clear: it landed at (`x`, `z`), winded. */
+    bearMissed: { bear: number; x: number; z: number };
+    /**
+     * A piece of the meat of a bear the player knocked out lands in their bag: piece `index`
+     * (from 0) of `amount`. Feedback only: the bag had it all at the knockout.
+     */
+    meatLanded: { index: number; amount: number };
     /** Something at (`fromX`, `fromZ`) hurt the player by `amount`; `health` is what is left. */
     playerHurt: { amount: number; health: number; fromX: number; fromZ: number };
     /** The player ran out of health at (`x`, `z`) and fainted. */

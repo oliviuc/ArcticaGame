@@ -37,6 +37,7 @@ import {
     CONSTRUCTION_PLATE_ICONS,
     HOUSE_PLATE_ICON,
     MARKET_PLATE_ICON,
+    BACKPACK_PLATE_ICON,
     MATERIALS_PLATE,
     PURCHASE_PLATE,
     WORKER_PLATE_ICONS,
@@ -57,6 +58,8 @@ function plateIconOf(purchase: PurchaseId): PlateIcon {
             return CONSTRUCTION_PLATE_ICONS[effect.building];
         case "hire":
             return WORKER_PLATE_ICONS[WORKERS[effect.worker].type];
+        case "carry":
+            return BACKPACK_PLATE_ICON;
     }
 }
 
@@ -96,7 +99,11 @@ function PurchasePlate({ game, clock, purchase }: SceneProps & { purchase: Purch
                 width={plate.width}
                 depth={plate.depth}
                 icon={plateIconOf(purchase)}
-                upgrade={def.effect.kind === "expand" || def.effect.kind === "upgradeMarket"}
+                upgrade={
+                    def.effect.kind === "expand" ||
+                    def.effect.kind === "upgradeMarket" ||
+                    def.effect.kind === "carry"
+                }
                 read={read}
             />
         </SquashGroup>

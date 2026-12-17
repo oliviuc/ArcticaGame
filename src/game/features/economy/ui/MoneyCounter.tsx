@@ -11,8 +11,15 @@ import { getMoney } from "@/game/features/economy";
 const COUNT_RATE = 0.18;
 
 /**
- * The wallet in the HUD, always visible. Counts towards the new value and pulses when it goes
- * up. Uncollected cash on piles isn't included: it can't be spent until it is picked up.
+ * The punch the chip takes when money comes in: it swells by `base`, and by `perHit` more for
+ * every rise within `runMs` of the last (a pile being collected), up to `max`, tilting and
+ * flashing as it does.
+ */
+const PUNCH = { base: 0.1, perHit: 0.022, max: 0.42, runMs: 320, ms: 240, tilt: 4 } as const;
+
+/**
+ * The wallet in the HUD, always visible. Counts towards the new value and takes a punch when it
+ * goes up, harder and harder through a run of rises. Uncollected cash on piles isn't included: it can't be spent until it is picked up.
  */
 export function MoneyCounter({ game }: { game: Game }) {
     const money = useStore(game.store, getMoney);
@@ -22,14 +29,27 @@ export function MoneyCounter({ game }: { game: Game }) {
     const chip = useRef<HTMLDivElement>(null);
     const text = useRef<HTMLSpanElement>(null);
     const shown = useRef(money);
+    const run = useRef({ hits: 0, at: -Infinity });
 
     useEffect(() => {
         const rising = money > shown.current;
         if (rising) {
-            chip.current?.animate([{ transform: "scale(1.12)" }, { transform: "scale(1)" }], {
-                duration: 220,
-                easing: "ease-out",
-            });
+            // A run of rises (a pile streaming in) punches harder and harder.
+            const now = performance.now();
+            run.current.hits = now - run.current.at < PUNCH.runMs ? run.current.hits + 1 : 0;
+            run.current.at = now;
+            const swell = Math.min(PUNCH.base + run.current.hits * PUNCH.perHit, PUNCH.max);
+            const tilt = run.current.hits % 2 ? PUNCH.tilt : -PUNCH.tilt;
+            chip.current?.animate(
+                [
+                    {
+                        transform: `scale(${1 + swell}) rotate(${tilt * swell}deg)`,
+                        filter: `brightness(${1 + swell * 1.6})`,
+                    },
+                    { transform: "scale(1) rotate(0deg)", filter: "brightness(1)" },
+                ],
+                { duration: PUNCH.ms, easing: "ease-out" },
+            );
         }
         let frame = 0;
         const tick = () => {

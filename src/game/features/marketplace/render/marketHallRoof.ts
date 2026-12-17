@@ -146,8 +146,22 @@ export function addRoof(parts: Parts, hall: Hall): void {
     ]);
 }
 
-/** Festoons of coloured bulbs sagging along the canvas's striped edge under the eave. */
-export function addStringLights(parts: Parts, hall: Hall): void {
+/** One bulb of the string lights, in the hall's space, west to east. */
+export interface HallBulb {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly color: string;
+}
+
+/** The string lights' bulbs are this big (drawn one by one, so they can twinkle and chase). */
+export const BULB_RADIUS = 0.095;
+
+/**
+ * Festoons of coloured bulbs sagging along the canvas's striped edge under the eave: the wires
+ * go into the hall's mesh, the bulbs are returned, west to east, to be drawn lit one by one.
+ */
+export function addStringLights(parts: Parts, hall: Hall): HallBulb[] {
     const fromY = hall.canvas.baseY - HALL.canvas.valance - 0.06;
     const z = hall.canvas.eaveZ + 0.12;
     const span = hall.width + 0.3;
@@ -156,14 +170,14 @@ export function addStringLights(parts: Parts, hall: Hall): void {
     const sag = 0.34;
     const bulbs = 7;
     const wires = 10;
+    const lit: HallBulb[] = [];
     const yAt = (t: number) => fromY - sag * 4 * t * (1 - t);
     for (let f = 0; f < festoons; f++) {
         const start = -span / 2 + length * f;
         for (let j = 0; j < bulbs; j++) {
             const t = (j + 0.5) / bulbs;
             const color = FESTIVE_COLORS[(j + f * 2) % FESTIVE_COLORS.length] ?? C.bulb;
-            const bulb = new SphereGeometry(0.085, 6, 4);
-            parts.glow.push(placePart(bulb, color, start + length * t, yAt(t) - 0.06, z));
+            lit.push({ x: start + length * t, y: yAt(t) - 0.06, z, color });
         }
         for (let j = 0; j < wires; j++) {
             const a = j / wires;
@@ -176,6 +190,7 @@ export function addStringLights(parts: Parts, hall: Hall): void {
             parts.wood.push(placePart(wire, C.iron, x, y, z, 0, 0, Math.atan2(-dx, dy)));
         }
     }
+    return lit;
 }
 
 /** A flagpole on each gable end with a pennant streaming out, gold balls on top. */

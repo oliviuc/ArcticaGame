@@ -15,6 +15,7 @@ import { createGame } from "@/game/root/createGame";
 import {
     advanceSeconds,
     placePlayer,
+    reachCannery,
     reachGrill,
     reachLumberYard,
     reachLevel2,
@@ -34,7 +35,7 @@ function loneRock(game: Game): number {
 /** A level 2 game with the player beside a lone rock (`rock`). */
 function besideRock(): { game: Game; rock: number } {
     const game = createGame();
-    reachGrill(game);
+    reachCannery(game);
     const rock = loneRock(game);
     const at = getRocks(game)[rock];
     if (!at) throw new Error("no lone rock");
@@ -45,11 +46,11 @@ function besideRock(): { game: Game; rock: number } {
 const metal = (game: Game) => getCount(game.store.getState(), "player", "metal");
 
 describe("mining", () => {
-    it("has no invisible boulders before the grill opens", () => {
+    it("has no invisible boulders before the cannery opens", () => {
         const locked = createGame();
-        reachLumberYard(locked);
+        reachGrill(locked);
         const unlocked = createGame();
-        reachGrill(unlocked);
+        reachCannery(unlocked);
         const rock = getRocks(unlocked)[0];
         if (!rock) throw new Error("no rock");
         for (const game of [locked, unlocked]) {
@@ -60,7 +61,7 @@ describe("mining", () => {
         }
     });
 
-    it("reveals ore after the grill is built", () => {
+    it("reveals ore only once the cannery is built", () => {
         const game = createGame();
         expect(getRocks(game)).toHaveLength(0);
         const expanded = createGame();
@@ -70,7 +71,10 @@ describe("mining", () => {
         reachLumberYard(yard);
         expect(getRocks(yard)).toHaveLength(0);
         expect(getRockMetal(yard, 0)).toBe(0);
-        reachGrill(game);
+        const grill = createGame();
+        reachGrill(grill);
+        expect(getRocks(grill)).toHaveLength(0);
+        reachCannery(game);
         expect(getRocks(game).length).toBeGreaterThanOrEqual(10);
     });
 

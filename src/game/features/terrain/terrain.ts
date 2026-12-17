@@ -1,4 +1,4 @@
-import { COTTAGES } from "@/game/content/neighborhood";
+import { cottageCorners, COTTAGES } from "@/game/content/neighborhood";
 import { MAP } from "@/game/content/map";
 import type { MapLevel } from "@/game/content/mapLevels";
 import {
@@ -64,7 +64,8 @@ export function boxAround(x: number, z: number, halfWidth: number, halfDepth: nu
     return { minX: x - halfWidth, maxX: x + halfWidth, minZ: z - halfDepth, maxZ: z + halfDepth };
 }
 
-const homes = COTTAGES.map(({ x, z, width, depth }) => boxAround(x, z, width / 2, depth / 2));
+/** The cottages' walls: polygons, as a cottage may stand at an angle. */
+const homes = COTTAGES.map((home) => createConvexPolygon(cottageCorners(home)));
 
 /** Buildings that exist from the start (the house is per level). The market adds its hall and counters. */
 export function createTerrainWorld(): TerrainWorld {
@@ -213,21 +214,32 @@ function keepInsideWorld(mover: { x: number; z: number }, radius: number, level:
     mover.z = Math.min(Math.max(mover.z, world.minZ + radius), world.maxZ - radius);
 }
 
-/** Finishing the grill reveals both bears and ore. Its open basket also records this on reload. */
+/** Finishing the grill brings the bears. Its open basket also records this on reload. */
 export function forestWildsUnlocked(state: GameState): boolean {
     return getMapLevel(state) === 2 && acceptsResource(state, hopperInventoryId("grill"), "meat");
 }
 
-/** Wildlife stays outside the fence even at a gate. Stumps can be crossed. */
+/** Finishing the cannery reveals the ore rocks, which it needs metal from (its bin records it). */
+export function oreUnlocked(state: GameState): boolean {
+    return (
+        getMapLevel(state) === 2 && acceptsResource(state, hopperInventoryId("cannery"), "metal")
+    );
+}
+
+/**
+ * Wildlife stays outside the fence even at a gate, `fenceRadius` clear of it (a long animal needs
+ * more room there than between trunks). Stumps can be crossed.
+ */
 export function constrainWildlife(
     game: Game,
     point: { x: number; z: number },
     radius: number,
+    fenceRadius = radius,
 ): void {
     const { settlement, trees, rocks } = MAP_SHAPES[2];
     pushOutOfTrees(point, radius, trees, game.world.terrain.forest.felled);
-    if (forestWildsUnlocked(game.store.getState())) pushOutOfCircles(point, radius, rocks);
-    pushCircleOut(settlement, point, 2 * FENCE_OFFSET + radius);
+    if (oreUnlocked(game.store.getState())) pushOutOfCircles(point, radius, rocks);
+    pushCircleOut(settlement, point, 2 * FENCE_OFFSET + fenceRadius);
     keepInsideWorld(point, radius, 2);
 }
 
@@ -239,11 +251,11 @@ export function constrainToTerrain(game: Game, mover: Mover, radius: number): vo
     const level = getMapLevel(game.store.getState());
     const { house, trees, rocks } = MAP_SHAPES[level];
     pushOutOfBox(mover, radius, house);
-    if (level === 2) for (const home of homes) pushOutOfBox(mover, radius, home);
+    if (level === 2) for (const home of homes) pushCircleOut(home, mover, radius);
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
     pushOutOfTrees(mover, radius, trees, game.world.terrain.forest.felled);
-    if (forestWildsUnlocked(game.store.getState())) pushOutOfCircles(mover, radius, rocks);
+    if (oreUnlocked(game.store.getState())) pushOutOfCircles(mover, radius, rocks);
     keepOffFence(mover, radius, level);
     keepInsideWorld(mover, radius, level);
 }

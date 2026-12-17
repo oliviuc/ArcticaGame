@@ -5,6 +5,7 @@ import {
     type ConstructionId,
     type MarketLevel,
 } from "@/game/content/buildings";
+import { BALANCE } from "@/game/content/balance";
 import { CASH_PILES, type CashPileId } from "@/game/content/cashPiles";
 import { isMapLevel, type MapLevel } from "@/game/content/mapLevels";
 import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
@@ -14,6 +15,7 @@ import { WORKERS, type WorkerId } from "@/game/content/workers";
 import { isKeyOf, keysOf, recordFrom } from "@/game/core/records";
 import { hopperInventoryId, siteInventoryId } from "@/game/features/inventory";
 import { createMarketInventory, MARKET_INVENTORY } from "@/game/features/marketplace";
+import { createPlayerInventory, PLAYER_INVENTORY } from "@/game/features/player";
 import { createHopperInventory } from "@/game/features/production";
 import { createStorageInventory, STORAGE_INVENTORY } from "@/game/features/storage";
 import type {
@@ -109,6 +111,12 @@ function isTutorialStep(step: string): step is TutorialStepId {
 const RETIRED_TUTORIAL_STEPS: Readonly<Record<string, TutorialStepId>> = {
     // The tutorial used to go on to the first salesperson; it now ends at the first fisherman.
     hire_salesperson: "done",
+    // It used to go on to the grill and the cannery; it now ends once the lumber yard stands.
+    build_grill: "finished",
+    hunt_meat: "finished",
+    cook_meat: "finished",
+    build_cannery: "finished",
+    complete: "finished",
 };
 
 function restoreTutorialStep(step: string, fresh: TutorialStepId): TutorialStepId {
@@ -146,6 +154,7 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     // An unknown map level is ignored; the house upgrades bought set the level anyway.
     let mapLevel: MapLevel = isMapLevel(save.terrain.level) ? save.terrain.level : 1;
     const built: ConstructionId[] = [];
+    let carryPerGood: number = BALANCE.player.carryPerGood;
     for (const purchase of PURCHASE_IDS) {
         if (!isComplete(purchase)) continue;
         const effect = PURCHASES[purchase].effect;
@@ -162,6 +171,9 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
             case "construct":
                 built.push(effect.building);
                 break;
+            case "carry":
+                carryPerGood = Math.max(carryPerGood, effect.perGood);
+                break;
         }
     }
     // The storage keeps more goods as buildings stand (logs with the lumber yard, steaks with
@@ -172,6 +184,8 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
     const storage = createStorageInventory(built);
     const stored = RESOURCE_IDS.filter((resource) => (storage.limits?.[resource] ?? 0) > 0);
     sized.set(STORAGE_INVENTORY, storage);
+    // The player's bag is as big as the best backpack bought.
+    sized.set(PLAYER_INVENTORY, createPlayerInventory(carryPerGood));
     sized.set(MARKET_INVENTORY, createMarketInventory(mapLevel, marketLevel, stored));
     for (const building of PRODUCTION_IDS) {
         const hopper = createHopperInventory(building, built.includes(building));

@@ -7,8 +7,10 @@ import { MAP_LEVELS, atMarket } from "@/game/content/mapLevels";
 import { PURCHASES } from "@/game/content/purchases";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
+import { currentTrail } from "@/game/features/aurora";
 import { getBears, getBearPosition, isBearAbout } from "@/game/features/hunting";
 import { getRocks, hasOre } from "@/game/features/mining";
+import { isProductionBuilt } from "@/game/features/production";
 import { getRemainingCost, getRemainingMaterials } from "@/game/features/purchases";
 import { getForestTrees, getGateFrames, isTreeStanding } from "@/game/features/terrain";
 import { guideTarget } from "@/game/features/tutorial";
@@ -18,7 +20,7 @@ const stops = [
     ["fisherman_1", "boat", "fish"],
     ["house_level_2", "cabin", "log"],
     ["lumber_yard", "yard", "log"],
-    ["grill", "fire", "metal"],
+    ["grill", "fire", "steak"],
     ["cannery", "factory", "can"],
 ] as const;
 
@@ -220,6 +222,7 @@ export function VillageMap({ game, close }: { game: Game; close: () => void }) {
         return () => el?.close();
     }, []);
     const state = game.store.getState();
+    const trail = currentTrail(game);
     return (
         <dialog
             className="village-map"
@@ -245,7 +248,7 @@ export function VillageMap({ game, close }: { game: Game; close: () => void }) {
                         </div>
                         <p>
                             {state.terrain.level === 1 ? (
-                                t("hud.fishingTip", { bonus: BALANCE.skill.bullseyeBonus })
+                                t("hud.fishingTip")
                             ) : (
                                 <>
                                     <strong>✦ {t("hud.rush")} </strong>
@@ -261,6 +264,17 @@ export function VillageMap({ game, close }: { game: Game; close: () => void }) {
                                 <OrderDetails game={game} />
                                 <p>{t("hud.orderTip", { bonus: BALANCE.orders.feastBonus })}</p>
                             </div>
+                        )}
+                        {isProductionBuilt(state, "cannery") && (
+                            <p className="map-trail">
+                                <ResourceIcon resource={trail.resource} />
+                                <strong>
+                                    {t("hud.trail", { n: game.world.aurora.trail + 1 })} · +$
+                                    {BALANCE.aurora.trailPrize}
+                                </strong>{" "}
+                                {t(`hud.trail_${trail.resource}`)} {game.world.aurora.collected}/
+                                {trail.goal}
+                            </p>
                         )}
                     </div>
                     <ol>

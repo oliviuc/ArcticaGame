@@ -84,11 +84,10 @@ export function recordHarvest(
 export function skillHit(game: Game, kind: GameEvents["skillHit"]["kind"]) {
     const { time, aurora: a } = game.world;
     const rules = BALANCE.skill;
-    if (kind !== "reel" && kind !== "bullseye") a.impactAt = time;
+    if (kind !== "reel") a.impactAt = time;
     a.chain = time < a.chainUntil ? a.chain + 1 : 1;
     a.chainUntil = time + rules.chainSeconds;
-    const bonus =
-        Math.min(rules.maxBonus, a.chain - 1) + (kind === "bullseye" ? rules.bullseyeBonus : 0);
+    const bonus = Math.min(rules.maxBonus, a.chain - 1);
     if (bonus > 0) earnMoney(game, bonus);
     game.events.emit("skillHit", { kind, chain: a.chain, bonus });
 }

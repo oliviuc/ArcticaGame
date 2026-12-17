@@ -24,8 +24,21 @@ import {
 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 
-const { bearHealth, hitSeconds, meatPerBear, respawnSeconds, roam, dazeSeconds, biteDamage } =
-    BALANCE.hunting;
+const {
+    bearHealth,
+    hitSeconds,
+    meatPerBear,
+    respawnSeconds,
+    roam,
+    dazeSeconds,
+    biteDamage,
+    bearRadius,
+    biteReach,
+    biteSeconds,
+    biteLand,
+    missSeconds,
+    meatFlight,
+} = BALANCE.hunting;
 const HEALTH = BALANCE.player.health;
 
 function withGrill(): Game {
@@ -38,6 +51,17 @@ function withGrill(): Game {
 function besideBear(game: Game, bear = 0): void {
     const at = getBearPosition(game, bear, { x: 0, z: 0 });
     placePlayer(game, { x: at.x + 0.9, z: at.z });
+}
+
+/**
+ * Stands the player west of bear 0 with `gap` metres between their edges, their bag full of
+ * meat so the club stays down.
+ */
+function standOff(game: Game, gap: number): void {
+    const at = getBearPosition(game, 0, { x: 0, z: 0 });
+    placePlayer(game, { x: at.x - bearRadius - BALANCE.player.radius - gap, z: at.z });
+    const room = BALANCE.player.carryPerGood - meat(game);
+    if (room > 0) addResource(game, "player", "meat", room);
 }
 
 const meat = (game: Game) => getCount(game.store.getState(), "player", "meat");
@@ -69,7 +93,7 @@ describe("hunting", () => {
             starts.forEach((start, i) => {
                 const at = getBearPosition(game, i, { x: 0, z: 0 });
                 expect(distanceFromSettlement(2, at.x, at.z)).toBeGreaterThanOrEqual(
-                    2 * MAP.fence.offset + BALANCE.hunting.bearRadius - 1e-5,
+                    2 * MAP.fence.offset + BALANCE.hunting.fenceRadius - 1e-5,
                 );
                 distance[i] = Math.max(
                     distance[i] ?? 0,
@@ -100,9 +124,13 @@ describe("hunting", () => {
         const game = withGrill();
         const hitEvents: number[] = [];
         const knockouts: number[] = [];
+        const bites: number[] = [];
+        const landed: number[] = [];
         game.events.on("bearHit", (e) => hitEvents.push(e.bear));
         game.events.on("bearKnockedOut", (e) => knockouts.push(e.amount));
-        // Follow the bear: it stops, dazed, after each hit.
+        game.events.on("bearBit", (e) => bites.push(e.bear));
+        game.events.on("meatLanded", (e) => landed.push(e.index));
+        // Follow the bear: it is knocked back and stops, dazed, after each hit.
         for (let i = 0; i < 100 && knockouts.length === 0; i++) {
             besideBear(game);
             advanceSeconds(game, STEP_SECONDS);
@@ -111,8 +139,59 @@ describe("hunting", () => {
         expect(knockouts).toEqual([meatPerBear]);
         expect(meat(game)).toBe(meatPerBear);
         expect(isBearAbout(game, 0)).toBe(false);
-        // Swing by swing, quickly.
-        expect(bearHealth * hitSeconds).toBeLessThan(2);
+        // Two heavy blows, each landing before the bear can finish rearing up.
+        expect(bearHealth).toBe(2);
+        expect(hitSeconds).toBeLessThan(biteSeconds);
+        expect(bites).toEqual([]);
+        // The meat is in the bag at once; its pieces are announced one by one as they land.
+        expect(landed).toEqual([]);
+        advanceSeconds(game, meatFlight.first + meatFlight.apart * meatPerBear);
+        expect(landed).toEqual(Array.from({ length: meatPerBear }, (_, i) => i));
+    });
+
+    it("rears up as a warning beyond the club's reach, then pounces and bites", () => {
+        const game = withGrill();
+        const events: string[] = [];
+        game.events.on("bearRearing", (e) => e.bear === 0 && events.push("rearing"));
+        game.events.on("bearBit", (e) => e.bear === 0 && events.push("bit"));
+        game.events.on("bearMissed", (e) => e.bear === 0 && events.push("missed"));
+        game.events.on("bearHit", (e) => e.bear === 0 && events.push("hit"));
+        // Out of the club's reach, so only standing there decides it.
+        expect(biteReach).toBeGreaterThan(BALANCE.hunting.reach);
+        advanceSeconds(game, STEP_SECONDS);
+        standOff(game, biteReach - 0.1);
+        advanceSeconds(game, biteSeconds - 0.1);
+        expect(events).toEqual(["rearing"]);
+        expect(getPlayerHealth(game)).toBe(HEALTH.max);
+        advanceSeconds(game, 0.2);
+        expect(events).toEqual(["rearing", "bit"]);
+        expect(getPlayerHealth(game)).toBe(HEALTH.max - biteDamage);
+        // A few bites, not many, knock the player out.
+        expect(Math.ceil(HEALTH.max / biteDamage)).toBeLessThanOrEqual(4);
+    });
+
+    it("misses a player who gets clear of the pounce, and lies winded", () => {
+        const game = withGrill();
+        const missed: number[] = [];
+        let hurt = 0;
+        game.events.on("bearMissed", (e) => missed.push(e.bear));
+        game.events.on("playerHurt", () => hurt++);
+        advanceSeconds(game, STEP_SECONDS);
+        standOff(game, biteReach - 0.1);
+        advanceSeconds(game, biteSeconds - 0.1);
+        // Reared up it is rooted to the spot: stepping back out of its pounce is enough.
+        const reared = getBearPosition(game, 0, { x: 0, z: 0 });
+        standOff(game, biteLand + 0.2);
+        advanceSeconds(game, 0.2);
+        expect(missed).toEqual([0]);
+        expect(hurt).toBe(0);
+        expect(getPlayerHealth(game)).toBe(HEALTH.max);
+        // It pounced all the same, and stays where it landed while it gets its breath back.
+        const landedAt = getBearPosition(game, 0, { x: 0, z: 0 });
+        expect(landedAt.x).toBeLessThan(reared.x - 1);
+        advanceSeconds(game, missSeconds - 0.3);
+        expect(getBearPosition(game, 0, { x: 0, z: 0 })).toEqual(landedAt);
+        expect(missed).toEqual([0]);
     });
 
     it("stops a hit bear in its tracks for a moment", () => {
@@ -187,7 +266,7 @@ describe("hunting", () => {
         expect(isPlayerFainted(game)).toBe(true);
         expect(fainted).toBe(1);
         expect(getPlayerHealth(game)).toBe(0);
-        expect(hurt).toHaveLength(HEALTH.max / biteDamage);
+        expect(hurt).toHaveLength(Math.ceil(HEALTH.max / biteDamage));
         expect(hurt.at(-1)).toBe(0);
         expect(bites).toHaveLength(hurt.length);
         expect(bites).toContain(0);
@@ -255,7 +334,7 @@ describe("hunting", () => {
             for (let i = 0; i < getBears(game).length; i++) {
                 const at = getBearPosition(game, i, { x: 0, z: 0 });
                 expect(distanceFromSettlement(2, at.x, at.z)).toBeGreaterThanOrEqual(
-                    2 * MAP.fence.offset + BALANCE.hunting.bearRadius - 1e-5,
+                    2 * MAP.fence.offset + BALANCE.hunting.fenceRadius - 1e-5,
                 );
             }
         }

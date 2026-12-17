@@ -8,7 +8,6 @@ import {
 } from "three";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
-export const BEAR_MODEL = { hitY: 1.03, barY: 2.02 } as const;
 const FUR = "#fffae7";
 const SHADE = "#decfb0";
 const SKIN = "#292331";

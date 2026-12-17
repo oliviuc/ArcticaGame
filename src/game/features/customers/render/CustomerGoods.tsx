@@ -40,7 +40,9 @@ function GoodsOnBacks({
     const scratch = useMemo(() => createTransformScratch(), []);
     const body = useMemo(() => createBody(), []);
     const bodyScratch = useMemo(() => createBodyScratch(), []);
-    const capacity = game.world.customers.slots.length * BALANCE.customers.orderMax;
+    // Every customer's order, and the one VIP's bigger one.
+    const { orderMax, vip } = BALANCE.customers;
+    const capacity = game.world.customers.slots.length * orderMax + vip.orderMax;
 
     useFrame(() => {
         const mesh = ref.current;
@@ -56,7 +58,7 @@ function GoodsOnBacks({
             placeCustomerBody(game, customer, haul, clock.alpha, body, bodyScratch);
             if (body.size <= 0.01) continue;
             const wide = squashWidth(body.size) * visual.scale;
-            const up = body.size * visual.scale;
+            const up = body.size * body.stretch * visual.scale;
             const t = landingPop(haul, now);
             for (let i = 0; i < carried && count < capacity; i++) {
                 const yaw = backSlot(body, resource, i, scratch.position);

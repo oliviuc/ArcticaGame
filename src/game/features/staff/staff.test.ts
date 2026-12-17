@@ -237,11 +237,14 @@ describe("salesperson", () => {
         const game = createGame({ seed: 3 });
         addResource(game, "storage", "fish", 60);
         hireWorker(game, "salesperson_1");
+        let sold = 0;
+        game.events.on("saleCompleted", ({ quantity }) => {
+            sold += quantity;
+        });
         advanceSeconds(game, 120);
         const state = game.store.getState();
         expect(state.economy.totalEarned).toBeGreaterThan(50);
         // Fish are conserved: what left storage is in the market, in hands, or sold.
-        const sold = state.economy.totalEarned / 5;
         expect(
             fishIn(game, "storage") +
                 fishIn(game, "market") +

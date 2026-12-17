@@ -9,22 +9,28 @@ import {
     type Group,
     type InstancedMesh,
 } from "three";
-import { COTTAGES } from "@/game/content/neighborhood";
+import { cottagePoint, COTTAGES } from "@/game/content/neighborhood";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 import { SeeThroughMeshes } from "@/game/core/render/seeThrough/SeeThroughMeshes";
 import { arrivingSize } from "../mapTransition";
 import type { RevealClock } from "./reveal/useMapReveal";
 
-const SIDING = ["#297e88", "#b9533d", "#9f4436", "#367388", "#c17a3d", "#517662", "#ae4138"];
+const SIDING = ["#b9533d", "#9f4436", "#367388", "#c17a3d", "#517662", "#ae4138"];
 const TRIM = "#ffedca";
 const TIMBER = "#572e25";
 const SNOW = "#f5faff";
 const SMOKE = 5;
+/** Where each chimney stands: the cottages', then the cabin's, which smokes with them. */
+const STACKS = [
+    ...COTTAGES.map((home) => cottagePoint(home, home.width * 0.28, -0.48)),
+    { x: 2.35, z: -6.6 },
+];
 
 function neighborhood() {
     const parts: BufferGeometry[] = [];
     for (const [i, home] of COTTAGES.entries()) {
         const { x, z, width, depth } = home;
+        const first = parts.length;
         const side = width / 2;
         const front = depth / 2;
         const height = 2.35 + (i % 3) * 0.14;
@@ -132,6 +138,11 @@ function neighborhood() {
         beam(0.12, 0.12, 0.09, "#ffbe58", 0.28, 0.9, front + 0.22);
         beam(1.4, 0.22, 0.47, "#aa6a44", 0, 0.11, front + 0.34);
         beam(1.56, 0.12, 0.34, "#cb9458", 0, 0.06, front + 0.735);
+        // Built facing south, then turned where it stands.
+        if (home.turn !== 0) {
+            for (let k = first; k < parts.length; k++)
+                parts[k]?.translate(-x, 0, -z).rotateY(home.turn).translate(x, 0, z);
+        }
     }
     return mergeParts(parts);
 }
@@ -167,10 +178,8 @@ export function Cottages({ reveal }: { reveal: RevealClock }) {
         root.visible = root.scale.y > 0.001;
         if (!root.visible) return;
         let n = 0;
-        for (let i = 0; i <= COTTAGES.length; i++) {
+        for (const [i, { x, z }] of STACKS.entries()) {
             const home = COTTAGES[i];
-            const x = home ? home.x + home.width * 0.28 : 2.35;
-            const z = home ? home.z - 0.48 : -6.6;
             if (Math.abs(x - camera.position.x) > 26) continue;
             const y = home
                 ? 2.88 + (i % 3) * 0.14 + home.width * 0.5 * Math.tan(0.61 + (i % 2) * 0.09)
@@ -196,7 +205,7 @@ export function Cottages({ reveal }: { reveal: RevealClock }) {
             <SeeThroughMeshes parts={parts} />
             <instancedMesh
                 ref={smoke}
-                args={[undefined, undefined, (COTTAGES.length + 1) * SMOKE]}
+                args={[undefined, undefined, STACKS.length * SMOKE]}
                 frustumCulled={false}
                 renderOrder={13}
             >

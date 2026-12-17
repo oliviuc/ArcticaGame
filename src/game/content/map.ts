@@ -229,6 +229,18 @@ export const MAP = {
             { x: -30.6, z: -5.75 },
             { x: -30.6, z: -6.35 },
         ],
+        /**
+         * The crate its fish are kept in, against its front (solid): fishermen bring their catch
+         * here while it runs low, each to their own spot in front of it, by `fishWay` from the
+         * fishermen's stop.
+         */
+        fishCrate: { x: -27.4, z: -4.72, halfWidth: 0.62, halfDepth: 0.38 },
+        fishSlots: [
+            { x: -27.95, z: -3.85 },
+            { x: -27.4, z: -3.85 },
+            { x: -26.85, z: -3.85 },
+        ],
+        fishWay: [{ x: -23.4, z: -1.5 }],
         sellerSlots: [
             { x: -22.8, z: -5.15 },
             { x: -22.8, z: -5.75 },

@@ -22,7 +22,7 @@ import { MAP_LEVELS, type MapLevel } from "@/game/content/mapLevels";
 import { MAP_SHAPES } from "../mapShapes";
 import { DECOR_BY_LEVEL } from "./sceneryLayout";
 
-import { COTTAGES } from "@/game/content/neighborhood";
+import { cottagePoint, COTTAGES } from "@/game/content/neighborhood";
 import { FENCE_LAYOUTS } from "./fence/fenceLayout";
 const COLORS = ["#fff1b0", "#ffab4b", "#fff5c9", "#ffce62"];
 
@@ -78,12 +78,12 @@ function makeLamps(level: MapLevel, leaving: boolean) {
         for (const x of [house.center.x + 0.15, house.center.x + 2.35])
             light(x, 2.06, house.center.z + 3.5, 0.22, "#ffcf73");
         for (const c of COTTAGES) {
-            for (const sign of [-1, 1])
+            for (const sign of [-1, 1]) {
+                const pane = cottagePoint(c, sign * c.width * 0.305, c.depth / 2 + 0.39);
                 halos.push(
-                    new PlaneGeometry(2.5, 2.45)
-                        .rotateX(-0.92)
-                        .translate(c.x + sign * c.width * 0.305, 1.46, c.z + c.depth / 2 + 0.39),
+                    new PlaneGeometry(2.5, 2.45).rotateX(-0.92).translate(pane.x, 1.46, pane.z),
                 );
+            }
         }
     }
     // Street lamps show a lit glass body below the metal cap even at a steep camera angle.

@@ -119,7 +119,7 @@ export function VillageRewards({
         }),
         [game, near, hit],
     );
-    const name = hit?.kind === "bullseye" ? "bullseye" : hit?.kind === "reel" ? "chain" : "impact";
+    const name = hit?.kind === "reel" ? "chain" : "impact";
     return (
         <>
             {hit && !near && (

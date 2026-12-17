@@ -45,7 +45,7 @@ describe("persistence", () => {
         for (const [reach, bears, ore, pier] of [
             [reachLevel2, false, false, false],
             [reachLumberYard, false, false, false],
-            [reachGrill, true, true, false],
+            [reachGrill, true, false, false],
             [reachCannery, true, true, true],
         ] as const) {
             const game = createGame();
@@ -376,6 +376,35 @@ describe("persistence", () => {
         expect(state.inventories.player.items).toEqual({ fish: 4 });
         // A step the tutorial no longer has: it had got past the first fisherman, so it's over.
         expect(state.tutorial.step).toBe("done");
+    });
+
+    it("restores the bag as big as the best backpack bought, whatever the save says", () => {
+        const game = createGame();
+        game.store.setState({
+            purchases: {
+                paid: {
+                    fisherman_1: PURCHASES.fisherman_1.cost,
+                    backpack_1: PURCHASES.backpack_1.cost,
+                    backpack_2: PURCHASES.backpack_2.cost - 1,
+                },
+            },
+        });
+        addResource(game, "player", "fish", BALANCE.player.carryPerGood);
+        const save = JSON.parse(JSON.stringify(createSave(game.store.getState())));
+        save.inventories.player.fish = 99;
+        const state = roundTrip(save).store.getState();
+        expect(state.inventories.player.limits?.fish).toBe(15);
+        expect(state.inventories.player.items.fish).toBe(15);
+    });
+
+    it("ends the tutorial for a save on one of the steps it used to have after the lumber yard", () => {
+        for (const step of ["build_grill", "hunt_meat", "cook_meat", "build_cannery", "complete"]) {
+            const save = { ...createSave(createNewGameState()), tutorial: { step } };
+            const parsed = parseSave(JSON.parse(JSON.stringify(save)));
+            if (!parsed.ok) throw new Error(parsed.reason);
+            const state = restoreState(parsed.save, createNewGameState());
+            expect(state.tutorial.step).toBe("finished");
+        }
     });
 
     it("rejects data that is not a save", () => {

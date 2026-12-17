@@ -7,7 +7,6 @@ import {
 } from "@/game/content/buildings";
 import { GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
-import { BALANCE } from "@/game/content/balance";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { WORKER_IDS, workerCapacity, type WorkerId } from "@/game/content/workers";
 import type { Mover } from "@/game/core/movement/mover";
@@ -24,7 +23,7 @@ import {
 import { getMarketLevel, MARKET_INVENTORY } from "@/game/features/marketplace";
 import { getShelfDisplay, shelfGoods } from "@/game/features/marketplace/render/marketShelves";
 import {
-    HOPPER_PILES,
+    hopperPile,
     machinePoint,
     SITE_PILES,
 } from "@/game/features/production/render/productionLayout";
@@ -142,7 +141,7 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         units = getCount(game.store.getState(), inventory, resource),
     ): boolean => {
         if (inventory === PLAYER_INVENTORY) {
-            const capacity = BALANCE.player.carryPerGood;
+            const capacity = getLimit(game.store.getState(), inventory, resource);
             onBack(game.world.player, inventory, out, units, resource, capacity, BACK_STACK);
             return true;
         }
@@ -167,7 +166,7 @@ export function createAnchorResolver(game: Game, clock: RenderClock) {
         }
         const hopper = BUILDING_BY_HOPPER.get(inventory);
         if (hopper) {
-            const { layout, shown } = HOPPER_PILES[hopper];
+            const { layout, shown } = hopperPile(hopper, resource);
             onPile(inventory, resource, out, units, layout, shown, MAP[hopper].center);
             return true;
         }
@@ -220,8 +219,7 @@ export const MACHINE_ANCHORS: MachineAnchors = {
     point: machinePoint,
     ingredientFrom: (building, resource) => {
         const { input, extra } = PRODUCTIONS[building];
-        if (resource === input) return hopperInventoryId(building);
-        return resource === extra ? STORAGE_INVENTORY : null;
+        return resource === input || resource === extra ? hopperInventoryId(building) : null;
     },
 };
 

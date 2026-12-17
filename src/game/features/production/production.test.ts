@@ -5,6 +5,8 @@ import { PRODUCTIONS } from "@/game/content/buildings";
 import { acceptsResource, addResource, getCount } from "@/game/features/inventory";
 import { createSave, parseSave } from "@/game/features/persistence";
 import { canStartUnit, getProductionProgress, isProductionBuilt } from "@/game/features/production";
+import { constrainToTerrain } from "@/game/features/terrain";
+import { createMover } from "@/game/core/movement/mover";
 import { createGame } from "@/game/root/createGame";
 import {
     advanceSeconds,
@@ -87,20 +89,44 @@ describe("production", () => {
         expect(getProductionProgress(game, "grill")).toBeGreaterThanOrEqual(0);
     });
 
-    it("cans fish from the storage with the metal dropped in, and waits without fish", () => {
+    it("cans the fish and the metal dropped on its plate, never fish from the basket", () => {
         const game = createGame();
         reachCannery(game);
         addResource(game, "building:cannery", "metal", 4);
-        expect(canStartUnit(game.store.getState(), "cannery")).toBe(false); // no fish yet
-        placePlayer(game, MAP.cannery.dropPad);
+        // A basket full of fish is no use to it: the fish must be brought to its crate.
+        addResource(game, "storage", "fish", 30);
+        expect(canStartUnit(game.store.getState(), "cannery")).toBe(false);
+        placePlayer(game, AWAY);
         advanceSeconds(game, 2);
         expect(count(game, "storage", "can")).toBe(0);
-        addResource(game, "storage", "fish", 3);
-        advanceSeconds(game, 4 * PRODUCTIONS.cannery.seconds + 0.2);
+        expect(count(game, "storage", "fish")).toBe(30);
+
+        // The plate takes both ingredients from the bag, and nothing else.
+        addResource(game, "player", "fish", 3);
+        addResource(game, "player", "metal", 2);
+        addResource(game, "player", "log", 5);
+        placePlayer(game, MAP.cannery.dropPad);
+        advanceSeconds(game, onPlate(5) + 4 * PRODUCTIONS.cannery.seconds);
+        expect(count(game, "player", "fish")).toBe(0);
+        expect(count(game, "player", "metal")).toBe(0);
+        expect(count(game, "player", "log")).toBe(5);
         expect(count(game, "storage", "can")).toBe(3);
-        expect(count(game, "storage", "fish")).toBe(0);
-        expect(count(game, "building:cannery", "metal")).toBe(1);
+        expect(count(game, "storage", "fish")).toBe(30);
+        expect(count(game, "building:cannery", "fish")).toBe(0);
+        expect(count(game, "building:cannery", "metal")).toBe(3);
         expect(acceptsResource(game.store.getState(), "market", "can")).toBe(true);
+    });
+
+    it("keeps its fish crate solid beside the machine", () => {
+        const before = createGame();
+        reachGrill(before);
+        const game = createGame();
+        reachCannery(game);
+        expect(game.world.terrain.obstacles.length).toBe(before.world.terrain.obstacles.length + 2);
+        const crate = MAP.cannery.fishCrate;
+        const mover = createMover(crate.x, crate.z + 0.1);
+        constrainToTerrain(game, mover, BALANCE.player.radius);
+        expect(mover.z).toBeCloseTo(crate.z + crate.halfDepth + BALANCE.player.radius);
     });
 
     it("waits with a full storage of what it makes", () => {
@@ -119,6 +145,7 @@ describe("production", () => {
         reachCannery(game);
         addResource(game, "building:grill", "meat", 7);
         addResource(game, "building:cannery", "metal", 9);
+        addResource(game, "building:cannery", "fish", 5);
         addResource(game, "storage", "steak", 11);
         addResource(game, "storage", "can", 12);
         addResource(game, "market", "steak", 3);
@@ -129,7 +156,7 @@ describe("production", () => {
         expect(isProductionBuilt(state, "grill")).toBe(true);
         expect(isProductionBuilt(state, "cannery")).toBe(true);
         expect(state.inventories["building:grill"].items.meat).toBe(7);
-        expect(state.inventories["building:cannery"].items.metal).toBe(9);
+        expect(state.inventories["building:cannery"].items).toMatchObject({ metal: 9, fish: 5 });
         expect(state.inventories.storage.items).toMatchObject({ steak: 11, can: 12 });
         expect(state.inventories.market.items.steak).toBe(3);
         expect(acceptsResource(state, "market", "can")).toBe(true);

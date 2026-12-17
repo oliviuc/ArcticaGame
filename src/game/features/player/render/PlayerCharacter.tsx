@@ -19,7 +19,8 @@ import { isPlayerBlockedFull } from "@/game/features/gathering";
 import { isPlayerHuntBlocked } from "@/game/features/hunting";
 import { isPlayerMiningBlocked } from "@/game/features/mining";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
-import { getCount, getFreeSpaceFor } from "@/game/features/inventory";
+import { getCount, getFreeSpaceFor, getLimit } from "@/game/features/inventory";
+import { useStore } from "zustand";
 import {
     getPlayerActivity,
     getPlayerHealth,
@@ -75,6 +76,8 @@ function PlayerStatus({ game }: { game: Game }) {
 }
 
 export function PlayerCharacter({ game, clock }: SceneProps) {
+    // The stack on their back is sized for the bag, which a backpack upgrade makes bigger.
+    const bag = useStore(game.store, (s) => getLimit(s, PLAYER_INVENTORY, "fish"));
     const carriedCount = useStackCount(game, PLAYER_INVENTORY, (resource) =>
         getCount(game.store.getState(), PLAYER_INVENTORY, resource),
     );
@@ -104,7 +107,8 @@ export function PlayerCharacter({ game, clock }: SceneProps) {
             <SnowTrail game={game} clock={clock} />
             <AnimatedCharacter model="soldier" pose={pose} headwear={<WinterHat />}>
                 <CarriedStack
-                    capacity={BALANCE.player.carryPerGood}
+                    key={bag}
+                    capacity={bag}
                     layout={BACK_STACK}
                     count={carriedCount}
                     order={() => getCarryOrder(game, PLAYER_INVENTORY)}

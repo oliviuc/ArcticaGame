@@ -25,6 +25,7 @@ import {
     isPlayerWithin,
     markPlayerBusy,
     PLAYER_INVENTORY,
+    upgradeBag,
 } from "@/game/features/player";
 import { isMilestoneReached } from "@/game/features/progression";
 import { hireWorker, isHirePadOccupied, moveSellersWithMarket } from "@/game/features/staff";
@@ -132,6 +133,9 @@ function applyEffect(game: Game, purchase: PurchaseId): void {
             if (effect.building === "lumber_yard") buildWoodYard(game);
             else buildProduction(game, effect.building);
             stockMarketGoods(game);
+            return;
+        case "carry":
+            upgradeBag(game, effect.perGood);
             return;
     }
 }

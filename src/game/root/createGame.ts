@@ -1,8 +1,6 @@
 import { createAuroraWorld } from "@/game/features/aurora";
 import { createStore } from "zustand/vanilla";
-import { BALANCE } from "@/game/content/balance";
 import { CONSTRUCTION_IDS, PRODUCTION_IDS } from "@/game/content/buildings";
-import { RESOURCE_IDS } from "@/game/content/resources";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
 import { createEventBus } from "@/game/core/events/eventBus";
 import { createRng } from "@/game/core/random/rng";
@@ -21,7 +19,6 @@ import {
 import { createHuntingWorld, huntingSystem } from "@/game/features/hunting";
 import {
     createInventory,
-    createLimitedInventory,
     hopperInventoryId,
     siteInventoryId,
     workerInventoryId,
@@ -36,7 +33,12 @@ import {
 } from "@/game/features/marketplace";
 import { createMiningWorld, miningSystem } from "@/game/features/mining";
 import { restoreState, type CurrentSave } from "@/game/features/persistence";
-import { createPlayerWorld, PLAYER_INVENTORY, playerMovementSystem } from "@/game/features/player";
+import {
+    createPlayerInventory,
+    createPlayerWorld,
+    PLAYER_INVENTORY,
+    playerMovementSystem,
+} from "@/game/features/player";
 import {
     addProductionObstacles,
     createHopperInventory,
@@ -103,10 +105,7 @@ export function stepGame(game: Game, dt: number): void {
 function createInventories(): InventoriesState {
     const level = 1;
     const inventories = new Map<InventoryId, Inventory>([
-        [
-            PLAYER_INVENTORY,
-            createLimitedInventory(recordFrom(RESOURCE_IDS, () => BALANCE.player.carryPerGood)),
-        ],
+        [PLAYER_INVENTORY, createPlayerInventory()],
         [STORAGE_INVENTORY, createStorageInventory()],
         [MARKET_INVENTORY, createMarketInventory(level, createMarketplaceState().level)],
     ]);

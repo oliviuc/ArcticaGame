@@ -9,10 +9,8 @@ export const BALANCE = {
     skill: {
         chainSeconds: 3.25,
         maxBonus: 5,
-        bullseyeBonus: 4,
-        bullseyeShare: 0.38,
         impactCooldown: 0.68,
-        dashDamage: 3,
+        dashDamage: 2,
     },
     orders: {
         reach: 2.55,
@@ -72,7 +70,7 @@ export const BALANCE = {
          * `regenPerSecond` once nothing has hurt them for `regenDelay`; at 0 they faint for
          * `faintSeconds` and wake up at home with full health, keeping what they carry.
          */
-        health: { max: 10, regenDelay: 2.5, regenPerSecond: 3, faintSeconds: 1.6 },
+        health: { max: 10, regenDelay: 3.5, regenPerSecond: 2, faintSeconds: 1.6 },
     },
     /**
      * A new worker drops from the sky onto their hire pad: they touch down after
@@ -102,11 +100,11 @@ export const BALANCE = {
         /** At the front of a counter nobody operates, a customer gives up and leaves after this long. */
         patienceSeconds: 5,
         /**
-         * The pool of customers. Never what stops them coming: measured, at most 67 are about at
-         * once (map level 2, top market, both counters serving through a full waiting line while
-         * those served walk out).
+         * The pool of customers. Never what stops them coming: measured, at most 72 are about at
+         * once (map level 2, top market, the player serving one counter and a cashier the other
+         * through back-to-back rush hours and a full waiting line while those served walk out).
          */
-        maxActive: 70,
+        maxActive: 80,
         walkSpeed: 3,
         /** Choosing a counter: queue length, plus this for one closed or out of their good... */
         emptyBoothPenalty: 1.5,
@@ -114,66 +112,135 @@ export const BALANCE = {
         choiceJitter: 0.1,
         /** How often each good is asked for, relative to the others on sale (0: never sold). */
         orderShares: { fish: 2, log: 1, meat: 0, steak: 2, metal: 0, can: 2 },
+        /**
+         * Serving in person is a game: every sale (one customer's transaction, whatever it
+         * holds) at a counter the player operates within `graceSeconds` of their last one adds
+         * to their streak, and each pays a tip on top of the price, $1 more for every
+         * `salesPerTip` sales in the streak, up to `maxTip`. Every `rushEvery` sales of one
+         * streak made outside rush hour ring one in (`rush`).
+         */
+        streak: { graceSeconds: 2.5, salesPerTip: 3, maxTip: 3, rushEvery: 12 },
+        /**
+         * Now and then (`chance` of each newcomer once the first sale is made, one at a time) a
+         * VIP comes: they order `orderMin`..`orderMax` and pay `payMultiplier` times the price.
+         */
+        vip: { chance: 0.05, orderMin: 4, orderMax: 6, payMultiplier: 2 },
+        /**
+         * Rush hour, for `seconds`: customers arrive `spawnFactor` of the market's interval apart
+         * and walk `walkFactor` as fast, and the streak's tips are multiplied by `tipFactor`.
+         */
+        rush: { seconds: 12, spawnFactor: 0.4, walkFactor: 1.35, tipFactor: 2 },
     },
     /** Chopping the forest's trees (map level 2). */
     forest: {
         /** Felling one tree: `chopHits` axe blows, evenly spread over this. */
         chopSeconds: 0.6,
-        /** Overflow can be walked over until it fades from the snow. */
+        /** Loose logs lie on the snow this long before they fade. */
         dropLifetime: 30,
-        pickupRadius: 1.45,
-        dropDistance: 1.05,
+        /**
+         * Loose logs fly into the player's bag from within `pickupRadius` once they have lain
+         * `dropSettle` seconds (the burst out of the trunk and the bounce), one every
+         * `pickupInterval`, oldest first.
+         */
+        pickupRadius: 4.5,
+        pickupInterval: 0.1,
+        dropSettle: 0.4,
+        dropDistance: 1.15,
         dropSpread: 0.44,
         logsPerTree: 2,
         /** Axe blows that fell a tree, for the player and lumberjacks alike. */
-        chopHits: 2,
+        chopHits: 3,
         /** A felled tree leaves a stump that grows back into a tree after this long. */
         regrowSeconds: 180,
         /** Gap from the player's edge to a trunk that the axe can bridge. */
         chopReach: 1.1,
+        /**
+         * The TIMBER chain: every tree the player fells within `window` seconds of the last one
+         * adds to it. Each tree in the chain makes their axe `speedPerTree` faster, up to
+         * `maxSpeedBonus`, and every `milestone` trees pay `bonusPerTier` times the milestones
+         * reached so far, up to `maxBonus`, straight into the wallet.
+         */
+        timber: {
+            window: 2.5,
+            milestone: 5,
+            bonusPerTier: 4,
+            maxBonus: 20,
+            speedPerTree: 0.02,
+            maxSpeedBonus: 0.3,
+        },
+        /**
+         * Golden pines: `share` of the trees (rolled again whenever one grows back) wear a gold
+         * star. Felling one bursts into `logs` logs and pays `cash` into the wallet. Lumberjacks
+         * leave them for the player.
+         */
+        golden: { share: 0.04, logs: 6, cash: 30 },
     },
     /**
-     * Fighting the polar bears after the grill opens with a big floating club: the
-     * player and hunters swing at the nearest bear in reach whenever their bag has room for its
-     * meat, each swing a hit of 1. A bear goes for the player once they come near it in the woods
-     * and gives up at the fence. It is slower than the player, so walking off
-     * always gets away. Quick fights, plenty of bears.
+     * Fighting the polar bears after the grill opens with a big floating club: the player and
+     * hunters swing at the nearest bear in reach whenever their bag has room for its meat, each
+     * heavy swing a hit of 1, two hits a knockout. A bear goes for the player once they come near
+     * it in the woods and gives up at the fence: it stops short of the club's reach, rears up
+     * (the warning) and pounces. Getting clear in time makes it miss and leaves it winded; a
+     * blow landed first stops the pounce. It is slower than the player, so walking off always
+     * gets away.
      */
     hunting: {
-        /** One swing of the club, ending in a hit. */
-        hitSeconds: 0.28,
+        /** One heavy swing of the club, ending in a hit. */
+        hitSeconds: 0.5,
         /** A bear's health: hits that knock it out. */
-        bearHealth: 5,
-        meatPerBear: 3,
+        bearHealth: 2,
+        meatPerBear: 4,
         /** Gap from the swinger's edge to a bear's edge that the club bridges. */
         reach: 1.3,
-        bearRadius: 0.75,
+        /**
+         * A bear counts as `bearRadius` round for clubs and bites, and is drawn `bearScale`
+         * times its model's size; it squeezes between trunks and rocks as if only `bodyRadius`
+         * round (half its width), or a big bear would wedge fast among the trees, and keeps
+         * `fenceRadius` (half its length) clear of the fence, so its nose never pokes through.
+         */
+        bearRadius: 1.15,
+        bodyRadius: 0.85,
+        fenceRadius: 2.3,
+        bearScale: 1.55,
         /** A knocked-out bear lumbers back onto its trail after this long. */
-        respawnSeconds: 10,
+        respawnSeconds: 12,
         /**
          * Bears roam round their spot in a loop this many metres across (along x; z half as
          * much), once every `seconds`, slowing almost to a stop to sniff about twice a loop.
          */
         roam: { size: 7.2, seconds: 22 },
-        /** A hit bear reels back this far and stands dazed this long. */
-        knockback: 0.35,
-        dazeSeconds: 0.4,
+        /** A hit bear is knocked back this far and stands dazed this long. */
+        knockback: 1.1,
+        dazeSeconds: 0.55,
         /**
          * A bear goes for the player once they are within `aggroRadius` of it and within
          * `leash` of its trail centre; it gives up when they leave or faint.
          */
-        aggroRadius: 4.2,
-        leash: 10,
+        aggroRadius: 5.5,
+        leash: 12,
         /** Walking speeds (m/s): chasing the player, and back to its spot. */
-        chaseSpeed: 2.5,
+        chaseSpeed: 3.4,
         returnSpeed: 1.8,
         /**
-         * Within `biteReach` of the player's edge a bear winds up a bite over `biteSeconds`,
-         * which takes `biteDamage` of their health.
+         * The bite. With the player's edge within `biteReach` of its own (further than the club
+         * reaches) a bear stops and rears up for `biteSeconds`, then pounces up to `lunge` metres
+         * at them: it lands, taking `biteDamage` of their health, if their edge is then within
+         * `biteLand` of where it stood; else it misses. It catches its breath for `restSeconds`
+         * after a bite and lies winded for `missSeconds` after a miss.
          */
-        biteReach: 0.45,
-        biteSeconds: 1.5,
-        biteDamage: 1,
+        biteReach: 1.5,
+        biteSeconds: 0.85,
+        biteLand: 1.8,
+        lunge: 1.7,
+        biteDamage: 3,
+        restSeconds: 0.7,
+        missSeconds: 1.2,
+        /**
+         * A knocked-out bear's meat flies to the player's bag piece by piece: the first lands
+         * after `first` seconds and the rest `apart` seconds apart (feedback only: the bag has it
+         * all at once).
+         */
+        meatFlight: { first: 0.45, apart: 0.1 },
     },
     /**
      * Mining the ore rocks with a big floating pickaxe (map level 2): every swing at the

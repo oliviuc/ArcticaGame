@@ -21,10 +21,11 @@ import {
     takeStride,
 } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
-import { depositCash } from "@/game/features/economy";
+import { depositCash, getTotalEarned } from "@/game/features/economy";
 import { acceptsResource, getCount, removeResource } from "@/game/features/inventory";
 import {
     getBoothPoints,
+    getBoothRuntime,
     getMarketLevel,
     getQueueSlotZ,
     isBoothBuilt,
@@ -96,6 +97,8 @@ function createCustomer(slot: number): CustomerEntity {
         remaining: 0,
         waited: 0,
         promised: false,
+        vip: false,
+        servedAt: Number.NEGATIVE_INFINITY,
     };
 }
 
@@ -108,12 +111,62 @@ export function createCustomersWorld(): CustomersWorld {
         queues: recordFrom(BOOTH_IDS, () => []),
         waitingLine: [],
         serveTimers: recordFrom(BOOTH_IDS, () => 0),
+        streak: 0,
+        streakAt: 0,
+        streakTips: 0,
+        rushSales: 0,
+        rushUntil: 0,
     };
 }
 
-/** A bigger market draws customers more often. */
+/** Rush hour is on: customers pour in (`BALANCE.customers.rush`). */
+export function isRushHour(game: Game): boolean {
+    return game.world.time < game.world.customers.rushUntil;
+}
+
+/** Seconds of rush hour left, 0 when there is none. */
+export function getRushSecondsLeft(game: Game): number {
+    return Math.max(0, game.world.customers.rushUntil - game.world.time);
+}
+
+/** A bigger market draws customers more often, and rush hour far more often still. */
 function spawnInterval(game: Game): number {
-    return MARKET_LEVELS[getMarketLevel(game.store.getState())].spawnInterval;
+    const interval = MARKET_LEVELS[getMarketLevel(game.store.getState())].spawnInterval;
+    return isRushHour(game) ? interval * BALANCE.customers.rush.spawnFactor : interval;
+}
+
+/** The player's run of sales served in person, 0 when they have none going. */
+export function getSaleStreak(game: Game): number {
+    return game.world.customers.streak;
+}
+
+/** How many more sales in the player's streak ring in rush hour. */
+export function getSalesToRush(game: Game): number {
+    return BALANCE.customers.streak.rushEvery - game.world.customers.rushSales;
+}
+
+/** What a sale in a streak of `streak` sales (this one counted) tips, in or out of rush hour. */
+export function streakTip(streak: number, rush: boolean): number {
+    const { salesPerTip, maxTip } = BALANCE.customers.streak;
+    const tip = Math.min(maxTip, Math.floor(streak / salesPerTip));
+    return rush ? tip * BALANCE.customers.rush.tipFactor : tip;
+}
+
+/** The VIP customer about right now (there is never more than one), or null. */
+export function findVip(game: Game): CustomerEntity | null {
+    for (const customer of game.world.customers.slots) {
+        if (customer.vip && customer.phase !== "inactive") return customer;
+    }
+    return null;
+}
+
+/**
+ * Whether the next newcomer is a VIP: none before the first sale (the first customers teach the
+ * loop), never two at once, else by chance.
+ */
+function rollVip(game: Game): boolean {
+    if (getTotalEarned(game.store.getState()) === 0 || findVip(game)) return false;
+    return game.rng.next() < BALANCE.customers.vip.chance;
 }
 
 /** Whether customers ask for `resource`: the counters sell it (the market's storage keeps it). */
@@ -229,24 +282,30 @@ function trySpawn(game: Game): boolean {
     const booth = line.length === 0 ? chooseBooth(game, resource) : null;
     const capacity = linePlacesNow(game.store.getState()).length;
     if (!booth && line.length >= capacity) return false;
+    const { orderMin, orderMax, vip } = BALANCE.customers;
     customer.serial = world.nextSerial++;
     customer.resource = resource;
-    customer.order = game.rng.int(BALANCE.customers.orderMin, BALANCE.customers.orderMax);
+    customer.vip = rollVip(game);
+    customer.order = customer.vip
+        ? game.rng.int(vip.orderMin, vip.orderMax)
+        : game.rng.int(orderMin, orderMax);
     customer.remaining = customer.order;
     customer.waited = 0;
     customer.promised = false;
+    customer.servedAt = Number.NEGATIVE_INFINITY;
     customer.x = customer.prevX = entrance.x;
     customer.z = customer.prevZ = entrance.z;
     customer.heading = customer.prevHeading = Math.PI; // walking north, up the road
     if (booth) {
         const level = getMapLevel(game.store.getState());
         joinQueue(game, customer, booth, APPROACH_ROUTES[level][booth], 0);
-        return true;
+    } else {
+        customer.phase = "waiting";
+        customer.route = NO_ROUTE; // a new route to the line's end, whatever their last one was
+        walkToLinePlace(game, customer, line.length);
+        line.push(customer.slot);
     }
-    customer.phase = "waiting";
-    customer.route = NO_ROUTE; // a new route to the line's end, whatever their last one was
-    walkToLinePlace(game, customer, line.length);
-    line.push(customer.slot);
+    if (customer.vip) game.events.emit("vipArrived", { customerSlot: customer.slot });
     return true;
 }
 
@@ -282,8 +341,7 @@ function stepSpawning(game: Game, dt: number): void {
     if (world.spawnTimer >= interval && trySpawn(game)) world.spawnTimer -= interval;
 }
 
-function moveCustomer(customer: CustomerEntity, dt: number): void {
-    const speed = BALANCE.customers.walkSpeed;
+function moveCustomer(customer: CustomerEntity, speed: number, dt: number): void {
     switch (customer.phase) {
         case "approaching":
             if (followRoute(customer, speed, dt)) {
@@ -302,7 +360,10 @@ function moveCustomer(customer: CustomerEntity, dt: number): void {
             }
             return;
         case "leaving":
-            if (followRoute(customer, speed, dt)) customer.phase = "inactive";
+            if (followRoute(customer, speed, dt)) {
+                customer.phase = "inactive";
+                customer.vip = false;
+            }
             return;
         case "inactive":
             return;
@@ -373,6 +434,53 @@ export function moveCustomersWithMarket(game: Game, from: MapLevel): void {
     }
 }
 
+/**
+ * Seconds one sale takes at the booth right now: the player, serving in person, is quicker than
+ * a salesperson.
+ */
+export function getServeSeconds(game: Game, booth: BoothId): number {
+    return getBoothRuntime(game, booth).playerOperating
+        ? BOOTH_TYPE.playerTransactionSeconds
+        : BOOTH_TYPE.transactionSeconds;
+}
+
+/**
+ * A sale the player made in person: it adds to their streak, which pays a tip and, every so many
+ * sales, rings in rush hour. Returns the tip.
+ */
+function extendStreak(game: Game): number {
+    const world = game.world.customers;
+    const { rushEvery } = BALANCE.customers.streak;
+    world.streak++;
+    world.streakAt = game.world.time;
+    // Rush hour is earned afresh each time: sales made during one don't count towards the next.
+    if (!isRushHour(game) && ++world.rushSales >= rushEvery) {
+        const { seconds } = BALANCE.customers.rush;
+        world.rushSales = 0;
+        world.rushUntil = game.world.time + seconds;
+        game.events.emit("rushStarted", { seconds });
+    }
+    const tip = streakTip(world.streak, isRushHour(game));
+    world.streakTips += tip;
+    return tip;
+}
+
+/** Ends the streak once no sale has followed its last one in time, and rush hour on time. */
+function stepStreak(game: Game): void {
+    const world = game.world.customers;
+    const { time } = game.world;
+    if (world.streak > 0 && time - world.streakAt > BALANCE.customers.streak.graceSeconds) {
+        game.events.emit("saleStreakEnded", { streak: world.streak, tips: world.streakTips });
+        world.streak = 0;
+        world.streakTips = 0;
+        world.rushSales = 0;
+    }
+    if (world.rushUntil > 0 && time >= world.rushUntil) {
+        world.rushUntil = 0;
+        game.events.emit("rushEnded", {});
+    }
+}
+
 /** True while a transaction is running at the booth (salespeople finish it before leaving). */
 export function isBoothServing(game: Game, booth: BoothId): boolean {
     return game.world.customers.serveTimers[booth] > 0;
@@ -411,14 +519,18 @@ function stepServing(game: Game, dt: number): void {
             continue;
         }
         world.serveTimers[booth] += dt;
-        if (world.serveTimers[booth] < BOOTH_TYPE.transactionSeconds) continue;
+        if (world.serveTimers[booth] < getServeSeconds(game, booth)) continue;
         world.serveTimers[booth] = 0;
         const quantity = Math.min(front.remaining, stock);
         if (!removeResource(game, MARKET_INVENTORY, front.resource, quantity).ok) continue;
-        const money = quantity * RESOURCES[front.resource].sellPrice;
+        const price = quantity * RESOURCES[front.resource].sellPrice;
+        const byPlayer = getBoothRuntime(game, booth).playerOperating;
+        const tip = byPlayer ? extendStreak(game) : 0;
+        const money = price * (front.vip ? BALANCE.customers.vip.payMultiplier : 1) + tip;
         // The payment lands on the booth's cash pile; the player collects it from there.
         depositCash(game, BOOTHS[booth].cashPile, money);
         front.remaining -= quantity;
+        front.servedAt = game.world.time;
         game.events.emit("saleCompleted", {
             booth,
             from: MARKET_INVENTORY,
@@ -426,6 +538,9 @@ function stepServing(game: Game, dt: number): void {
             resource: front.resource,
             quantity,
             money,
+            tip,
+            streak: byPlayer ? world.streak : 0,
+            vip: front.vip,
         });
         if (front.remaining === 0) leaveQueue(game, booth);
     }
@@ -435,10 +550,13 @@ export function customersSystem(game: Game, dt: number): void {
     for (const customer of game.world.customers.slots) {
         if (customer.phase !== "inactive") beginStep(customer);
     }
+    stepStreak(game);
     stepWaitingLine(game);
     stepSpawning(game, dt);
+    const { walkSpeed, rush } = BALANCE.customers;
+    const speed = isRushHour(game) ? walkSpeed * rush.walkFactor : walkSpeed;
     for (const customer of game.world.customers.slots) {
-        moveCustomer(customer, dt);
+        moveCustomer(customer, speed, dt);
         if (customer.phase === "inactive") continue;
         const foot = takeStride(customer, BALANCE.strideLength);
         if (foot) game.events.emit("personStepped", { foot, x: customer.x, z: customer.z });
@@ -448,7 +566,7 @@ export function customersSystem(game: Game, dt: number): void {
 
 /** 0..1 progress of the booth's running transaction, for the counter progress ring. */
 export function getServeProgress(game: Game, booth: BoothId): number {
-    return game.world.customers.serveTimers[booth] / BOOTH_TYPE.transactionSeconds;
+    return Math.min(game.world.customers.serveTimers[booth] / getServeSeconds(game, booth), 1);
 }
 
 export function countActiveCustomers(game: Game): number {

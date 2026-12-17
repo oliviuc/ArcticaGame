@@ -40,6 +40,10 @@ export function createGatheringWorld(): GatheringWorld {
         inForest: false,
         choppingTree: -1,
         chops: createTreeChops(),
+        swingPhase: 0,
+        pickupAt: 0,
+        timberChain: 0,
+        timberUntil: 0,
     };
 }
 
@@ -143,9 +147,7 @@ export function reel(game: Game, alpha = 0): void {
     const size = streak >= rule.streakForTriple ? rule.triple : rule.double;
     const caught = Math.min(size, getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "fish"));
     if (caught <= 0 || !addResource(game, PLAYER_INVENTORY, "fish", caught).ok) return;
-    const center = state.reelStart + rule.width / 2;
-    const gold = Math.abs(progress - center) <= (rule.width * BALANCE.skill.bullseyeShare) / 2;
-    skillHit(game, gold ? "bullseye" : "reel");
+    skillHit(game, "reel");
     state.playerProgress = 0;
     state.reelStart = rollReelStart(game);
     state.perfectStreak = streak;

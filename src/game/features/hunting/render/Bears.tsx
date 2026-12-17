@@ -2,9 +2,10 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Color, MeshStandardMaterial, Object3D, Vector3, type InstancedMesh } from "three";
+import { Color, MeshStandardMaterial, Object3D, type InstancedMesh } from "three";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { WORKER_IDS, WORKERS } from "@/game/content/workers";
+import { hitStop } from "@/game/core/loop/hitStop";
 import { shakeCamera } from "@/game/core/render/camera/cameraShake";
 import { ImpactFlashes, type SpawnFlash } from "@/game/core/render/effects/ImpactFlashes";
 import { showInstances } from "@/game/core/render/instancing/instances";
@@ -25,8 +26,11 @@ import {
     getPlayerHuntTarget,
     MAX_BEARS,
 } from "@/game/features/hunting";
+import { BearDust } from "./BearDust";
+import { BEAR_HEIGHTS, KNOCKOUT, POUNCE } from "./bearMoves";
+import { BiteWarnings } from "./BiteWarnings";
+import { DodgeTag } from "./DodgeTag";
 import {
-    BEAR_MODEL,
     CLUB_MODEL,
     createBearGeometry,
     createBearHead,
@@ -34,52 +38,94 @@ import {
     createClubGeometry,
 } from "./huntingModels";
 
-const { hitSeconds, dazeSeconds, bearHealth, biteSeconds } = BALANCE.hunting;
+const { hitSeconds, dazeSeconds, bearHealth, biteSeconds, bearScale, missSeconds } =
+    BALANCE.hunting;
 const HUNTERS = WORKER_IDS.filter((id) => WORKERS[id].type === "hunter");
 
-/** How a hit bear reacts, and how one goes and comes back (seconds). */
+/** How a hit bear reacts, and how one comes back (seconds, metres, radians). */
 const REACTION = {
-    flashSeconds: 0.07,
-    flash: new Color(2.6, 2.6, 2.6),
-    hopSeconds: 0.26,
-    hopHeight: 0.065,
-    knockSeconds: 0.5,
+    flashSeconds: 0.1,
+    flash: new Color(2.8, 2.8, 2.8),
+    /** A blow lifts it off its paws, flattens it and leaves it reeling. */
+    hopSeconds: 0.34,
+    hopHeight: 0.42,
+    squash: 0.3,
+    reel: 0.2,
+    leanBack: 0.3,
     returnSeconds: 0.55,
     /** Body roll and footfalls per metre of travel. */
-    bob: 0.024,
+    bob: 0.024 * bearScale,
     roll: 0.043,
-    strideRate: 1.37,
+    strideRate: 1.37 / bearScale,
     /** How fast a bear turns to face where it goes (1/s). */
     turnRate: 9,
-    /** A bite: lunging forward this far and back over `lungeSeconds`. */
-    lunge: 0.55,
-    lungeSeconds: 0.32,
-    /** Winding up a bite it glows angrier and angrier, and rears up a little. */
-    angry: new Color(1.34, 0.79, 0.64),
-    rear: 0.12,
+    /** Rearing up to pounce: back on its hind legs, redder and redder, shaking with it. */
+    angry: new Color(1.7, 0.52, 0.42),
+    rear: 0.68,
+    tremble: 0.035,
+    /** Diving out of the pounce nose first, and flattening as it lands. */
+    dive: 0.42,
+    landSquash: 0.26,
+    landSeconds: 0.3,
+    /** Winded after a miss: flat on its belly, panting. */
+    flop: 0.3,
+    pant: 0.05,
+    /** The blows that jolt the game: hit stop (s) and camera shake for the player's own. */
+    hitStop: 0.055,
+    hitShake: 0.34,
+    knockStop: 0.09,
+    knockShake: 0.55,
+    biteStop: 0.07,
+    biteShake: 0.66,
+    missShake: 0.22,
 } as const;
 const PLAIN = new Color(1, 1, 1);
 const TURN = Math.PI * 2;
 /**
  * Bears further than this outside the view are not drawn (nor cast shadows): their trails lie far
- * apart, so most of the bears are off screen. Generous, for shadows reaching into the view.
+ * apart, so most of the bears are off screen. Generous, for shadows reaching into the view and
+ * for one sent flying.
  */
-const CULL_RADIUS = 3;
+const CULL_RADIUS = 5;
 
 /** The shortest way round from angle `from` to angle `to` (radians, -PI..PI). */
 function turnBetween(from: number, to: number): number {
     return ((((to - from + Math.PI) % TURN) + TURN) % TURN) - Math.PI;
 }
 
-/** Each bear as the renderer sees it: its facing, its gait and its last knockout and return. */
+/**
+ * Each bear as the renderer sees it: its facing, its gait, where it was last drawn, its last
+ * knockout (where, and which way it flew), pounce (where from, and whether it missed) and return.
+ */
 interface BearFx {
     yaw: number;
     stride: number;
+    drawX: number;
+    drawZ: number;
     knockAt: number;
     knockX: number;
     knockZ: number;
     knockYaw: number;
+    flyX: number;
+    flyZ: number;
+    pounceAt: number;
+    pounceX: number;
+    pounceZ: number;
+    missAt: number;
     returnAt: number;
+}
+
+/**
+ * Tips `pose` by `pitch` about a point `up` above and `forward` in front of its origin (its hips
+ * when it rears up, its middle when it somersaults), instead of about its paws.
+ */
+function pitchAbout(pose: Object3D, yaw: number, pitch: number, up: number, forward: number) {
+    const sin = Math.sin(pitch);
+    const cos = Math.cos(pitch);
+    const along = forward * (1 - cos) - up * sin;
+    pose.position.x += Math.sin(yaw) * along;
+    pose.position.z += Math.cos(yaw) * along;
+    pose.position.y += up * (1 - cos) + forward * sin;
 }
 
 /** The body, head and four paws share a root transform per animal. Only
@@ -120,37 +166,76 @@ export function Bears({ game, clock }: SceneProps) {
         Array.from({ length: MAX_BEARS }, (): BearFx => ({
             yaw: 0,
             stride: 0,
+            drawX: 0,
+            drawZ: 0,
             knockAt: -Infinity,
             knockX: 0,
             knockZ: 0,
             knockYaw: 0,
+            flyX: 0,
+            flyZ: 0,
+            pounceAt: -Infinity,
+            pounceX: 0,
+            pounceZ: 0,
+            missAt: -Infinity,
             returnAt: -Infinity,
         })),
     );
     const pose = useMemo(() => new Object3D(), []);
     const tint = useMemo(() => new Color(), []);
-    const lungeWay = useMemo(() => new Vector3(), []);
     const view = useMemo(() => createViewCuller(), []);
     const at = useMemo(() => ({ x: 0, z: 0 }), []);
 
     useEffect(() => {
-        const offKnock = game.events.on("bearKnockedOut", ({ bear, inventory, x, z }) => {
+        const offHit = game.events.on("bearHit", ({ inventory }) => {
+            if (inventory !== PLAYER_INVENTORY) return;
+            hitStop(REACTION.hitStop);
+            shakeCamera(REACTION.hitShake);
+        });
+        const offKnock = game.events.on(
+            "bearKnockedOut",
+            ({ bear, inventory, x, z, fromX, fromZ }) => {
+                const slot = fx.current[bear];
+                if (!slot) return;
+                const away = Math.hypot(x - fromX, z - fromZ) || 1;
+                slot.knockAt = game.world.time;
+                slot.knockX = x;
+                slot.knockZ = z;
+                slot.knockYaw = slot.yaw;
+                slot.flyX = (x - fromX) / away;
+                slot.flyZ = (z - fromZ) / away;
+                if (inventory !== PLAYER_INVENTORY) return;
+                hitStop(REACTION.knockStop);
+                shakeCamera(REACTION.knockShake);
+            },
+        );
+        const pounce = (bear: number) => {
             const slot = fx.current[bear];
             if (!slot) return;
-            slot.knockAt = game.world.time;
-            slot.knockX = x;
-            slot.knockZ = z;
-            slot.knockYaw = slot.yaw;
-            if (inventory === PLAYER_INVENTORY) shakeCamera(0.26);
+            slot.pounceAt = game.world.time;
+            slot.pounceX = slot.drawX;
+            slot.pounceZ = slot.drawZ;
+        };
+        const offBite = game.events.on("bearBit", ({ bear }) => {
+            pounce(bear);
+            hitStop(REACTION.biteStop);
+            shakeCamera(REACTION.biteShake);
         });
-        const offBite = game.events.on("bearBit", () => shakeCamera(0.3));
+        const offMiss = game.events.on("bearMissed", ({ bear }) => {
+            pounce(bear);
+            const slot = fx.current[bear];
+            if (slot) slot.missAt = game.world.time;
+            shakeCamera(REACTION.missShake);
+        });
         const offReturn = game.events.on("bearReturned", ({ bear }) => {
             const slot = fx.current[bear];
             if (slot) slot.returnAt = game.world.time;
         });
         return () => {
+            offHit();
             offKnock();
             offBite();
+            offMiss();
             offReturn();
         };
     }, [game]);
@@ -175,18 +260,40 @@ export function Bears({ game, clock }: SceneProps) {
             let walking = 0;
             let roll = 0;
             let pitch = 0;
+            // What the pitch turns about: its paws, its hips (rearing) or its middle (flying).
+            let pivotUp = 0;
+            let pivotForward = 0;
+            // 0..1: reared up on its hind legs, and thrown about (its paws flailing).
+            let reared = 0;
+            let flail = 0;
+            let droop = 0;
             let yaw = slot.yaw;
             let color = PLAIN;
             if (world.health[i] === 0) {
-                // Sink into the snow without spinning.
-                const t = (now - slot.knockAt) / REACTION.knockSeconds;
-                if (t >= 1) continue;
-                pose.position.set(slot.knockX, 0, slot.knockZ);
+                // Launched away from the blow in a backwards somersault, then a bounce and gone.
+                const age = now - slot.knockAt;
+                if (age >= KNOCKOUT.seconds) continue;
+                const flight = Math.min(1, age / KNOCKOUT.flight);
+                const out = 1 - (1 - flight) * (1 - flight);
+                pose.position.set(
+                    slot.knockX + slot.flyX * KNOCKOUT.distance * out,
+                    0,
+                    slot.knockZ + slot.flyZ * KNOCKOUT.distance * out,
+                );
                 yaw = slot.knockYaw;
-                roll = t * 0.78;
-                lift = -t * 0.18;
-                scale = leaveScale(t);
-                color = t < 0.15 ? REACTION.flash : PLAIN;
+                pitch = -TURN * KNOCKOUT.turns * out;
+                pivotUp = BEAR_HEIGHTS.middle;
+                flail = 1;
+                if (flight < 1) {
+                    lift = 4 * KNOCKOUT.height * flight * (1 - flight);
+                    scale = 1 + 0.14 * Math.sin(Math.PI * flight);
+                } else {
+                    const landed = (age - KNOCKOUT.flight) / (KNOCKOUT.seconds - KNOCKOUT.flight);
+                    lift = Math.sin(Math.PI * landed) * KNOCKOUT.bounce * (1 - landed);
+                    squashY = 1 - 0.34 * Math.exp(-landed * 5);
+                    scale = leaveScale(landed);
+                }
+                if (age < REACTION.flashSeconds) color = REACTION.flash;
             } else {
                 const prevX = world.prevX[i] ?? Number.NaN;
                 const x = world.x[i] ?? Number.NaN;
@@ -201,46 +308,79 @@ export function Bears({ game, clock }: SceneProps) {
 
                 const sinceHit = now - (world.hitAt[i] ?? -Infinity);
                 const dazed = sinceHit < dazeSeconds;
-                if (!dazed) {
+                const sincePounce = now - slot.pounceAt;
+                const pouncing = sincePounce < POUNCE.seconds;
+                if (!dazed && !pouncing) {
                     walking = Math.min(1, moved / STEP_SECONDS / 0.75);
-                    slot.stride += Math.min(moved / STEP_SECONDS, 3) * dt * REACTION.strideRate;
+                    slot.stride += Math.min(moved / STEP_SECONDS, 4) * dt * REACTION.strideRate;
                     lift = Math.abs(Math.sin(slot.stride * Math.PI)) * REACTION.bob * walking;
                     roll = Math.sin(slot.stride * Math.PI) * REACTION.roll * walking;
                 }
-                // Winding up a bite: redder and redder, rearing up; then the lunge.
+                // Rearing up to pounce: up on its hind legs, redder and redder, trembling.
                 const windUp = (world.bite[i] ?? 0) / biteSeconds;
                 if (windUp > 0) {
-                    color = tint.lerpColors(PLAIN, REACTION.angry, windUp * windUp);
-                    pitch = -REACTION.rear * windUp * windUp;
-                    lift += 0.12 * windUp * windUp;
+                    reared = 1 - (1 - Math.min(1, windUp * 2.2)) ** 3;
+                    const fury = windUp * windUp;
+                    const pulse = windUp > 0.6 ? 0.5 + 0.5 * Math.sin(now * 38) : 1;
+                    color = tint.lerpColors(PLAIN, REACTION.angry, fury * (0.6 + 0.4 * pulse));
+                    roll += Math.sin(now * 46) * REACTION.tremble * fury;
+                    scale = 1 + 0.08 * fury;
                 }
-                const sinceBite = (now - (world.bitAt[i] ?? -Infinity)) / REACTION.lungeSeconds;
-                if (sinceBite < 1) {
-                    const lunge = Math.sin(Math.PI * sinceBite) * REACTION.lunge;
-                    pose.position.addScaledVector(
-                        lungeWay.set(Math.sin(yaw), 0, Math.cos(yaw)),
-                        lunge,
+                if (pouncing) {
+                    // The leap from where it reared up, nose first, to where it stands now.
+                    const leap = sincePounce / POUNCE.seconds;
+                    const eased = 1 - (1 - leap) * (1 - leap);
+                    pose.position.set(
+                        lerp(slot.pounceX, pose.position.x, eased),
+                        0,
+                        lerp(slot.pounceZ, pose.position.z, eased),
                     );
-                    pitch += Math.sin(Math.PI * sinceBite) * 0.3;
+                    lift += Math.sin(Math.PI * leap) * POUNCE.height;
+                    reared = (1 - leap) * (1 - leap);
+                    pitch += Math.sin(Math.PI * leap) * REACTION.dive;
+                    flail = 1 - leap;
+                } else if (sincePounce < POUNCE.seconds + REACTION.landSeconds) {
+                    const landed = (sincePounce - POUNCE.seconds) / REACTION.landSeconds;
+                    squashY = 1 - REACTION.landSquash * Math.sin(Math.PI * landed) * (1 - landed);
+                }
+                // Winded after a miss: flat on its belly, panting, slowly getting up.
+                const winded =
+                    (now - slot.missAt - POUNCE.seconds) / (missSeconds - POUNCE.seconds);
+                if (winded > 0 && winded < 1 && !dazed) {
+                    const down = Math.min(1, winded * 8) * (1 - winded ** 4);
+                    squashY *= 1 - REACTION.flop * down + REACTION.pant * down * Math.sin(now * 17);
+                    droop = down;
                 }
                 if (sinceHit < REACTION.hopSeconds) {
-                    lift +=
-                        Math.sin((Math.PI * sinceHit) / REACTION.hopSeconds) * REACTION.hopHeight;
+                    const hop = sinceHit / REACTION.hopSeconds;
+                    lift += Math.sin(Math.PI * hop) * REACTION.hopHeight;
+                    pitch -= REACTION.leanBack * Math.sin(Math.PI * hop);
+                    pivotUp = BEAR_HEIGHTS.middle;
+                    flail = Math.max(flail, 1 - hop);
                 }
                 if (dazed) {
-                    const wobble = Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 30);
-                    squashY = 1 - 0.076 * wobble;
-                    roll = Math.sin(sinceHit * 22) * 0.07 * (1 - sinceHit / dazeSeconds);
+                    const wobble = Math.exp(-sinceHit * 7) * Math.cos(sinceHit * 26);
+                    squashY = 1 - REACTION.squash * wobble;
+                    roll = Math.sin(sinceHit * 21) * REACTION.reel * (1 - sinceHit / dazeSeconds);
+                    droop = Math.min(1, sinceHit * 6);
                 }
                 if (sinceHit < REACTION.flashSeconds) color = REACTION.flash;
-                scale = popScale((now - slot.returnAt) / REACTION.returnSeconds);
-                if (now - slot.returnAt >= REACTION.returnSeconds) scale = 1;
+                const back = now - slot.returnAt;
+                if (back < REACTION.returnSeconds) scale *= popScale(back / REACTION.returnSeconds);
+                if (reared > 0) {
+                    pitch -= REACTION.rear * reared;
+                    pivotForward = -BEAR_HEIGHTS.hipsBack;
+                }
+                slot.drawX = pose.position.x;
+                slot.drawZ = pose.position.z;
             }
             if (!view.sees(pose.position.x, 0, pose.position.z, CULL_RADIUS)) continue;
             pose.position.setY(lift);
+            if (pitch !== 0) pitchAbout(pose, yaw, pitch, pivotUp, pivotForward);
             pose.rotation.set(pitch, yaw, roll, "YXZ");
             const wide = 1 + (1 - squashY) * 0.6;
-            pose.scale.set(scale * wide, scale * squashY, scale * wide);
+            const size = scale * bearScale;
+            pose.scale.set(size * wide, size * squashY, size * wide);
             pose.updateMatrix();
             bears.setMatrixAt(count, pose.matrix);
             bears.setColorAt(count, color);
@@ -248,11 +388,15 @@ export function Bears({ game, clock }: SceneProps) {
             const sniff = (1 - walking) * (0.5 + 0.5 * Math.sin(now * 1.88 + i));
             joint.position.set(0, 1.04, 0.46);
             joint.rotation.set(
-                0.03 + 0.25 * sniff + 0.042 * Math.sin(phase * 2) * walking,
-                0.11 * Math.sin(now * 1.5 + i) + roll,
+                0.03 +
+                    0.25 * sniff * (1 - reared) +
+                    0.042 * Math.sin(phase * 2) * walking +
+                    0.5 * reared +
+                    0.45 * droop,
+                0.11 * Math.sin(now * 1.5 + i) * (1 - reared) + roll + 0.2 * droop,
                 0,
             );
-            joint.scale.setScalar(1);
+            joint.scale.setScalar(1 + 0.1 * reared);
             joint.updateMatrix();
             head.setMatrixAt(count, joint.matrix.premultiply(pose.matrix));
             head.setColorAt(count, color);
@@ -268,7 +412,14 @@ export function Bears({ game, clock }: SceneProps) {
                     0.85 + up * 0.092,
                     (front ? 0.41 : -0.64) + swing * 0.075,
                 );
-                joint.rotation.set(-swing * 0.34, 0.09 * sign, 0);
+                // Front paws up and clawing while reared; all four flailing while thrown about.
+                const claw = front ? reared * (1.15 + 0.3 * Math.sin(now * 23 + k * 2)) : 0;
+                const thrash = flail * 0.7 * Math.sin(now * 31 + k * 1.9);
+                joint.rotation.set(
+                    -swing * 0.34 - claw + thrash + (front ? -0.9 : 0.9) * droop * 0.5,
+                    0.09 * sign,
+                    front ? sign * 0.25 * reared : 0,
+                );
                 joint.scale.set(front ? 0.94 : 1.09, 1, front ? 0.92 : 1.08);
                 joint.updateMatrix();
                 leg.setMatrixAt(count * 4 + k, joint.matrix.premultiply(pose.matrix));
@@ -295,7 +446,7 @@ export function Bears({ game, clock }: SceneProps) {
         if (Number.isNaN(prevX) || Number.isNaN(x)) return;
         out.x = lerp(prevX, x, clock.alpha);
         out.z = lerp(world.prevZ[index] ?? 0, world.z[index] ?? 0, clock.alpha);
-        out.y = BEAR_MODEL.barY;
+        out.y = BEAR_HEIGHTS.bar;
         out.share = health / bearHealth;
         out.active = true;
     };
@@ -326,7 +477,7 @@ export function Bears({ game, clock }: SceneProps) {
         getBearPosition(game, bear, at);
         out.targetX = at.x;
         out.targetZ = at.z;
-        out.targetY = BEAR_MODEL.hitY;
+        out.targetY = BEAR_HEIGHTS.hit;
         out.active = true;
     };
 
@@ -334,10 +485,11 @@ export function Bears({ game, clock }: SceneProps) {
         (spawn: SpawnFlash) => {
             const offHit = game.events.on("bearHit", ({ bear, fromX, fromZ }) => {
                 getBearPosition(game, bear, at);
-                spawn(at.x, BEAR_MODEL.hitY + 0.2, at.z, Math.atan2(fromX - at.x, fromZ - at.z), 1);
+                const angle = Math.atan2(fromX - at.x, fromZ - at.z);
+                spawn(at.x, BEAR_HEIGHTS.hit + 0.3, at.z, angle, 2.3);
             });
             const offKnock = game.events.on("bearKnockedOut", ({ x, z }) => {
-                spawn(x, BEAR_MODEL.hitY + 0.3, z, 0.4, 1.9);
+                spawn(x, BEAR_HEIGHTS.hit + 0.5, z, 0.4, 3.6);
             });
             return () => {
                 offHit();
@@ -378,7 +530,9 @@ export function Bears({ game, clock }: SceneProps) {
                 castShadow
                 customDepthMaterial={SHADOW_MATERIALS.tinted}
             />
-            <HealthBars name="BearHealth" count={MAX_BEARS} read={readBar} />
+            <BiteWarnings game={game} clock={clock} />
+            <BearDust game={game} clock={clock} />
+            <HealthBars name="BearHealth" count={MAX_BEARS} read={readBar} size={1.5} />
             <SwingingTools
                 name="Clubs"
                 geometry={look.club}
@@ -386,7 +540,7 @@ export function Bears({ game, clock }: SceneProps) {
                 reach={CLUB_MODEL.reach}
                 swingers={1 + HUNTERS.length}
                 read={readClub}
-                scale={1.5}
+                scale={2.1}
             />
             <ImpactFlashes
                 game={game}
@@ -394,8 +548,10 @@ export function Bears({ game, clock }: SceneProps) {
                 subscribe={flashHits}
                 tipColor="#ff4d6a"
                 baseColor="#fff1a8"
+                seconds={0.26}
             />
             <RewardTally game={game} clock={clock} resource="meat" subscribe={rewardMeat} />
+            <DodgeTag game={game} clock={clock} />
         </>
     );
 }

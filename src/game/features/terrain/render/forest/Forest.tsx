@@ -17,6 +17,7 @@ import { FALL, FOREST_TREES, TREE_MODELS, treeHash } from "./forestPieces";
 import { boundInstances, showInstances } from "@/game/core/render/instancing/instances";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import { ForestFx } from "./ForestFx";
+import { GoldenPines } from "./GoldenPines";
 import { LooseTreeViews } from "./LooseTreeViews";
 import { createLooseTrees, isTreeLoose, nowSeconds, type LooseTrees } from "./looseTrees";
 import { Saplings } from "./Saplings";
@@ -172,7 +173,7 @@ function Stumps({ game }: { game: Game }) {
 
 const FALL_TOTAL = FALL.seconds + FALL.bounceSeconds + FALL.restSeconds + FALL.sinkSeconds;
 /** Trees falling at once; a new fall takes over the oldest. */
-const FALL_SLOTS = 12;
+const FALL_SLOTS = 16;
 
 interface Fall {
     tree: number;
@@ -227,8 +228,11 @@ function FallingTree({
         const sinking = Math.max(age - sinkFrom, 0) / FALL.sinkSeconds;
         y.position.set(piece.x, -FALL.sinkDepth * sinking * sinking, piece.z);
         y.rotation.y = fall.heading;
-        // Carry the last hit's lean into the fall and accelerate out of the character's way.
-        t.rotation.x = 0.12 + (FALL.angle - 0.12) * falling ** 1.65 - bounce;
+        // Carry the last hit's lean into the fall, hang a moment, then whip over.
+        t.rotation.x = FALL.lean + (FALL.angle - FALL.lean) * falling ** FALL.whip - bounce;
+        // Flat into the snow on landing (the trunk lies along the group's y), springing back.
+        const squash = landed > 0 ? FALL.squash * Math.exp(-landed * FALL.squashDamping) : 0;
+        t.scale.set(1 + squash * 0.6, 1 + squash * 0.15, 1 - squash);
     });
     return (
         <group ref={yaw} visible={false}>
@@ -300,6 +304,7 @@ export function Forest({ game, level }: { game: Game; level: MapLevel }) {
             <Stumps game={game} />
             <Saplings game={game} level={level} />
             <FallingTrees game={game} level={level} />
+            <GoldenPines game={game} />
             <ForestFx game={game} level={level} />
         </group>
     );

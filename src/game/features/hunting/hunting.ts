@@ -26,6 +26,8 @@ const {
     meatPerBear,
     reach,
     bearRadius,
+    bodyRadius,
+    fenceRadius,
     respawnSeconds,
     roam,
     knockback,
@@ -36,7 +38,12 @@ const {
     returnSpeed,
     biteReach,
     biteSeconds,
+    biteLand,
+    lunge,
     biteDamage,
+    restSeconds,
+    missSeconds,
+    meatFlight,
 } = BALANCE.hunting;
 const PLAYER_RADIUS = BALANCE.player.radius;
 
@@ -61,6 +68,10 @@ export function createHuntingWorld(): HuntingWorld {
         chasing: new Uint8Array(MAX_BEARS),
         bite: new Float64Array(MAX_BEARS),
         bitAt: new Float64Array(MAX_BEARS).fill(Number.NEGATIVE_INFINITY),
+        restUntil: new Float64Array(MAX_BEARS),
+        meatPops: 0,
+        meatPopOf: 0,
+        meatPopAt: 0,
         playerSwing: 0,
         playerBear: -1,
         playerBlockedFull: false,
@@ -98,6 +109,9 @@ export function bearPositionAt<T extends { x: number; z: number }>(
 }
 
 const scratch = { x: 0, z: 0 };
+const biteFrom = { x: 0, z: 0 };
+/** A pounce that lands stops this far from the player's edge. */
+const LANDING_GAP = 0.15;
 
 /**
  * Where bear `index` of the current map level stands now (NaN before the hunting system first
@@ -164,7 +178,7 @@ export function findNearestBear(game: Game, from: Point): number {
 function keepInWoods(game: Game, bear: number): void {
     const world = game.world.hunting;
     getBearPosition(game, bear, scratch);
-    constrainWildlife(game, scratch, bearRadius);
+    constrainWildlife(game, scratch, bodyRadius, fenceRadius);
     world.x[bear] = scratch.x;
     world.z[bear] = scratch.z;
 }
@@ -184,7 +198,7 @@ function walkTowards(world: HuntingWorld, bear: number, x: number, z: number, st
 }
 
 /** A bear is knocked out: its meat (what fits) goes into `inventory`; it comes back later. */
-function knockOut(game: Game, bear: number, inventory: InventoryId): void {
+function knockOut(game: Game, bear: number, inventory: InventoryId, from: Point): void {
     const world = game.world.hunting;
     const amount = Math.min(meatPerBear, getFreeSpaceFor(game.store.getState(), inventory, "meat"));
     if (amount > 0) addResource(game, inventory, "meat", amount);
@@ -192,12 +206,27 @@ function knockOut(game: Game, bear: number, inventory: InventoryId): void {
     world.chasing[bear] = 0;
     world.bite[bear] = 0;
     world.respawnAt[bear] = game.world.time + respawnSeconds;
+    if (inventory === PLAYER_INVENTORY && amount > 0) {
+        world.meatPops = world.meatPopOf = amount;
+        world.meatPopAt = game.world.time + meatFlight.first;
+    }
     getBearPosition(game, bear, scratch);
     recordHarvest(game, inventory, "meat", amount);
-    game.events.emit("bearKnockedOut", { bear, inventory, amount, x: scratch.x, z: scratch.z });
+    game.events.emit("bearKnockedOut", {
+        bear,
+        inventory,
+        amount,
+        x: scratch.x,
+        z: scratch.z,
+        fromX: from.x,
+        fromZ: from.z,
+    });
 }
 
-/** A club blow from `from`: the bear reels back and, hit by the player, goes for them. */
+/**
+ * A club blow from `from`: the bear is knocked back, out of any pounce it was rearing up for,
+ * and, hit by the player, goes for them.
+ */
 function hitBear(
     game: Game,
     bear: number,
@@ -218,13 +247,13 @@ function hitBear(
     world.heading[bear] = Math.atan2(from.x - x, from.z - z);
     keepInWoods(game, bear);
     game.events.emit("bearHit", { bear, inventory, fromX: from.x, fromZ: from.z });
-    if (world.health[bear] === 0) knockOut(game, bear, inventory);
+    if (world.health[bear] === 0) knockOut(game, bear, inventory, from);
 }
 
 /**
  * One step of the floating club, for the player or a hunter (`inventory`) standing at `from`
- * (`radius`: their size): a swing at the nearest bear in reach while the bag has room for its
- * meat, every swing a hit, `bearHealth` hits a knockout. `swing` is the caller's timer.
+ * (`radius`: their size): a heavy swing at the nearest bear in reach while the bag has room for
+ * its meat, every swing a hit, `bearHealth` hits a knockout. `swing` is the caller's timer.
  */
 export function stepClub(
     game: Game,
@@ -272,28 +301,49 @@ function wantsPlayer(game: Game, world: HuntingWorld, bear: number, def: BearDef
     return Math.hypot(player.x - x, player.z - z) <= aggroRadius;
 }
 
-/** Goes for the player: up to them, then winds up bites while they stay in reach. */
+/**
+ * Goes for the player: up to `biteReach` of them, where it stops and rears up; once reared up
+ * for `biteSeconds` it pounces at them, whether or not they are still there. It bites if they
+ * are within `biteLand`, else it lands in the snow, winded.
+ */
 function chase(game: Game, world: HuntingWorld, bear: number, dt: number): void {
     const player = game.world.player;
     const x = world.x[bear] ?? player.x;
     const z = world.z[bear] ?? player.z;
-    const gap = Math.hypot(player.x - x, player.z - z) - bearRadius - PLAYER_RADIUS;
-    if (gap > biteReach) {
-        world.bite[bear] = Math.max(0, (world.bite[bear] ?? 0) - dt);
-        const step = Math.min(chaseSpeed * dt, gap - biteReach * 0.6);
+    const away = Math.hypot(player.x - x, player.z - z);
+    const gap = away - bearRadius - PLAYER_RADIUS;
+    const reared = world.bite[bear] ?? 0;
+    if (reared === 0 && gap > biteReach) {
+        const step = Math.min(chaseSpeed * dt, gap - biteReach * 0.8);
         if (step > 0) walkTowards(world, bear, player.x, player.z, step);
         return;
     }
-    world.heading[bear] = Math.atan2(player.x - x, player.z - z);
-    const wound = (world.bite[bear] ?? 0) + dt;
-    if (wound < biteSeconds) {
-        world.bite[bear] = wound;
+    // Rooted to the spot, turning to keep them in front of it.
+    if (away > 1e-6) world.heading[bear] = Math.atan2(player.x - x, player.z - z);
+    if (reared === 0) game.events.emit("bearRearing", { bear, x, z });
+    if (reared + dt < biteSeconds) {
+        world.bite[bear] = reared + dt;
         return;
     }
+    const lands = gap <= biteLand;
+    // The pounce carries it up to their side, or as far as it goes.
+    const leap = Math.min(lunge, Math.max(0, gap - LANDING_GAP));
+    const heading = world.heading[bear] ?? 0;
+    const landX = x + Math.sin(heading) * leap;
+    const landZ = z + Math.cos(heading) * leap;
+    world.x[bear] = landX;
+    world.z[bear] = landZ;
     world.bite[bear] = 0;
     world.bitAt[bear] = game.world.time;
-    game.events.emit("bearBit", { bear, x, z });
-    damagePlayer(game, biteDamage, { x, z });
+    world.restUntil[bear] = game.world.time + (lands ? restSeconds : missSeconds);
+    if (!lands) {
+        game.events.emit("bearMissed", { bear, x: landX, z: landZ });
+        return;
+    }
+    game.events.emit("bearBit", { bear, x: landX, z: landZ });
+    biteFrom.x = landX;
+    biteFrom.z = landZ;
+    damagePlayer(game, biteDamage, biteFrom);
 }
 
 /** Walks a bear back to its loop, then along it. */
@@ -313,12 +363,13 @@ function place(world: HuntingWorld, bear: number, def: BearDef): void {
     world.z[bear] = world.prevZ[bear] = scratch.z;
     world.chasing[bear] = 0;
     world.bite[bear] = 0;
+    world.restUntil[bear] = 0;
 }
 
 /**
- * Bears roam their loops; one the player comes near in the woods goes for them and bites until
- * they leave or faint; a hit one reels and stands dazed a moment; knocked-out ones come back
- * once their time is up.
+ * Bears roam their loops; one the player comes near in the woods goes for them, rearing up and
+ * pouncing until they leave or faint; a hit one is knocked back and stands dazed a moment, one
+ * that just pounced catches its breath; knocked-out ones come back once their time is up.
  */
 function stepBears(game: Game, world: HuntingWorld, dt: number): void {
     const now = game.world.time;
@@ -341,10 +392,21 @@ function stepBears(game: Game, world: HuntingWorld, dt: number): void {
             continue;
         }
         if (now - (world.hitAt[i] ?? Number.NEGATIVE_INFINITY) < dazeSeconds) continue;
+        if (now < (world.restUntil[i] ?? 0)) continue;
         world.chasing[i] = wantsPlayer(game, world, i, def) ? 1 : 0;
         if (world.chasing[i] === 1) chase(game, world, i, dt);
         else wander(world, i, def, dt);
         keepInWoods(game, i);
+    }
+}
+
+/** Announces each piece of the player's last knockout as its flight lands in their bag. */
+function stepMeatPops(game: Game, world: HuntingWorld): void {
+    while (world.meatPops > 0 && game.world.time >= world.meatPopAt) {
+        const index = world.meatPopOf - world.meatPops;
+        world.meatPops--;
+        world.meatPopAt += meatFlight.apart;
+        game.events.emit("meatLanded", { index, amount: world.meatPopOf });
     }
 }
 
@@ -356,6 +418,7 @@ export function huntingSystem(game: Game, dt: number): void {
     const world = game.world.hunting;
     if (getBears(game).length === 0) return;
     stepBears(game, world, dt);
+    stepMeatPops(game, world);
     if (isPlayerFainted(game)) {
         world.playerSwing = 0;
         world.playerBear = -1;

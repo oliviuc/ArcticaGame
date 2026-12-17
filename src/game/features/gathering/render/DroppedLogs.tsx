@@ -14,12 +14,18 @@ import { getForestTrees, MAX_TREES } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 import { createLogHalo } from "./logEffects";
 
-const { logsPerTree, dropLifetime } = BALANCE.forest;
-// A tree cannot grow back until well after its loose logs have expired.
+const { logsPerTree, dropLifetime, dropSettle } = BALANCE.forest;
+// A tree cannot grow back until well after its loose logs have expired; golden pines' extra
+// logs fit in the room left by the trees still standing.
 const MAX_LOGS = MAX_TREES * logsPerTree;
-const FLIGHT = 0.48;
+/** They are in the air for as long as they can't be picked up yet, bursting this high. */
+const FLIGHT = dropSettle;
+const BURST_HEIGHT = 7.6;
 
-/** Loose logs spring off stumps, bounce twice, then twinkle until collected. */
+/**
+ * Loose logs burst out of a felled trunk in a fountain, bounce twice, then twinkle on the snow
+ * until they fly into the player's bag.
+ */
 export function DroppedLogs({ game, clock }: SceneProps) {
     const timber = useRef<InstancedMesh>(null);
     const halos = useRef<InstancedMesh>(null);
@@ -48,6 +54,7 @@ export function DroppedLogs({ game, clock }: SceneProps) {
         let sparkle = 0;
         for (const log of gathering.droppedLogs) {
             const tree = trees[log.tree];
+            if (count >= MAX_LOGS) break;
             if (!tree || distanceSq(player.x, player.z, log.x, log.z) > 28 * 28) continue;
             const age = now - log.at;
             const t = Math.min(1, age / FLIGHT);
@@ -60,7 +67,8 @@ export function DroppedLogs({ game, clock }: SceneProps) {
             const bounce = landed < 0 ? 0 : Math.abs(Math.sin(landed * 14)) * Math.exp(-landed * 7);
             const x = lerp(tree.x, log.x, t);
             const z = lerp(tree.z, log.z, t);
-            const y = 1.3 * (1 - t) + 5.4 * t * (1 - t) + bounce * 0.65 + (1 + wave) * 0.046;
+            const y =
+                1.3 * (1 - t) + BURST_HEIGHT * t * (1 - t) + bounce * 0.65 + (1 + wave) * 0.046;
             const squash = landed >= 0 ? 0.36 * Math.exp(-landed * 19) : 0;
             pose.position.set(x, y, z);
             pose.rotation.set(

@@ -14,6 +14,11 @@ export interface GathererTypeDef {
     /** Most units carried before walking to storage. */
     readonly capacity: number;
     readonly walkSpeed: number;
+    /**
+     * With a full bag they take it to the cannery's fish crate instead of the basket while the
+     * crate holds this many fish or fewer (and has room for the whole bag).
+     */
+    readonly feedCanneryBelow: number;
 }
 
 /**
@@ -72,6 +77,7 @@ export const WORKER_TYPES = {
         catchAmount: 1,
         capacity: 10,
         walkSpeed: 3.2,
+        feedCanneryBelow: 20,
     },
     salesperson: {
         kind: "seller",
@@ -86,8 +92,8 @@ export const WORKER_TYPES = {
         capacity: 10,
         walkSpeed: 3.2,
     },
-    /** Three bears' meat a trip. */
-    hunter: { kind: "hunter", capacity: 6, walkSpeed: 3.6 },
+    /** Two bears' meat a trip. */
+    hunter: { kind: "hunter", capacity: 8, walkSpeed: 3.6 },
     /** Two rocks' metal a trip. */
     miner: { kind: "miner", capacity: 6, walkSpeed: 3.4 },
 } as const satisfies Record<

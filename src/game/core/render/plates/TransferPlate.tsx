@@ -19,6 +19,8 @@ interface TransferPlateProps {
     readonly color: string;
     /** The good it hands out, shown in a corner badge where plates hand out different goods. */
     readonly badge?: ResourceId | null;
+    /** A second good the plate takes (the cannery's fish), in the other corner. */
+    readonly secondBadge?: ResourceId | null;
     /** Polled every frame: the player stands on it. */
     readonly isActive: () => boolean;
 }
@@ -37,6 +39,7 @@ export function TransferPlate({
     buildingSide = "west",
     color,
     badge = null,
+    secondBadge = null,
     isActive,
 }: TransferPlateProps) {
     const mesh = useRef<Mesh>(null);
@@ -58,7 +61,7 @@ export function TransferPlate({
         const active = isActive();
         if (active !== drawn.current?.active || badge !== drawn.current.badge) {
             drawn.current = { active, badge };
-            drawTransferPlate(ctx, direction, buildingSide, color, active, badge);
+            drawTransferPlate(ctx, direction, buildingSide, color, active, badge, secondBadge);
             const map = material.current?.map;
             if (map) map.needsUpdate = true;
         }

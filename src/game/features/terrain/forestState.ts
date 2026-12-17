@@ -1,5 +1,6 @@
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
+import { createRng } from "@/game/core/random/rng";
 import { fail, OK, type Result } from "@/game/core/result";
 import type { Game } from "@/game/state/game";
 import type { ForestWorld } from "@/game/state/gameWorld";
@@ -11,13 +12,37 @@ export const MAX_TREES = Math.max(...MAP_LEVEL_IDS.map((level) => MAP_SHAPES[lev
 
 export type FellFailure = "unknown_tree" | "already_felled";
 
+/** The golden pines' dice start here in every game, like the forest's own seed. */
+const GOLDEN_SEED = 20261217;
+
 export function createForestWorld(): ForestWorld {
     return {
         felled: new Uint8Array(MAX_TREES),
         regrowAt: new Float64Array(MAX_TREES),
         felledList: [],
         version: 0,
+        golden: new Uint8Array(MAX_TREES),
+        goldenLevel: 0,
+        luck: createRng(GOLDEN_SEED),
     };
+}
+
+/** A standing golden pine (`BALANCE.forest.golden`): felling it pays a jackpot. */
+export function isTreeGolden(game: Game, tree: number): boolean {
+    return game.world.terrain.forest.golden[tree] === 1 && isTreeStanding(game, tree);
+}
+
+/** Rolls which of the level's trees are golden, once per map level. */
+function rollGoldenTrees(game: Game): void {
+    const forest = game.world.terrain.forest;
+    const level = game.store.getState().terrain.level;
+    if (forest.goldenLevel === level) return;
+    forest.goldenLevel = level;
+    const count = getForestTrees(game).length;
+    for (let i = 0; i < count; i++) {
+        forest.golden[i] = forest.luck.next() < BALANCE.forest.golden.share ? 1 : 0;
+    }
+    forest.version++;
 }
 
 /** The current map level's trees, by index (standing or not). */
@@ -60,6 +85,7 @@ export function fellTree(game: Game, tree: number): Result<FellFailure> {
     const forest = game.world.terrain.forest;
     if (forest.felled[tree] === 1) return fail("already_felled");
     forest.felled[tree] = 1;
+    forest.golden[tree] = 0;
     forest.regrowAt[tree] = game.world.time + BALANCE.forest.regrowSeconds;
     forest.felledList.push(tree);
     forest.version++;
@@ -71,6 +97,8 @@ export function resetForest(game: Game): void {
     const forest = game.world.terrain.forest;
     forest.felled.fill(0);
     forest.felledList.length = 0;
+    forest.golden.fill(0);
+    forest.goldenLevel = 0;
     forest.version++;
 }
 
@@ -102,10 +130,12 @@ export function findNearestStandingTree(
 
 /**
  * Stumps grow back once their time is up, unless the player stands where the tree would be
- * (it would trap them); those wait until the player moves off.
+ * (it would trap them); those wait until the player moves off. A tree that grows back may come
+ * up golden.
  */
 export function forestSystem(game: Game): void {
     const forest = game.world.terrain.forest;
+    rollGoldenTrees(game);
     const list = forest.felledList;
     if (list.length === 0) return;
     const trees = getForestTrees(game);
@@ -117,6 +147,7 @@ export function forestSystem(game: Game): void {
         if (!tree || game.world.time < (forest.regrowAt[index] ?? 0)) continue;
         if (Math.hypot(tree.x - x, tree.z - z) < tree.radius + reach) continue;
         forest.felled[index] = 0;
+        forest.golden[index] = forest.luck.next() < BALANCE.forest.golden.share ? 1 : 0;
         list[i] = list[list.length - 1] ?? index;
         list.pop();
         forest.version++;

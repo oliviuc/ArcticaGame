@@ -18,10 +18,12 @@ import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
 import type { Game, SceneProps } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
 import { CustomerGoods } from "./CustomerGoods";
+import { VipCrown } from "./VipCrown";
 import {
     createBody,
     createBodyScratch,
     placeCustomerBody,
+    showsJoy,
     type BodyScratch,
     type CustomerBody,
     type CustomerHaul,
@@ -39,12 +41,27 @@ const CUSTOMER_MODELS: readonly CharacterModelId[] = [
 /** Above a customer's head: what they want and how many they still want. */
 const BUBBLE_Y = 2.35;
 
-function OrderBubble({ customer }: { customer: CustomerEntity }) {
+/** What a served customer's bubble shows, by pool slot. */
+const JOY_EMOTES = ["❤️", "😊", "🤩", "👍"] as const;
+
+function OrderBubble({ game, customer }: Pick<SceneProps, "game"> & { customer: CustomerEntity }) {
     const text = useLiveText(() => customer.remaining, String);
     // The slot is reused by customers wanting other things: show only the current one's icon.
     const icons = useRef<(HTMLSpanElement | null)[]>([]);
+    const bubble = useRef<HTMLDivElement>(null);
     const shown = useRef<string | null>(null);
+    const mood = useRef({ happy: false, vip: false });
     useFrame(() => {
+        // Served their whole order, the bubble turns into a happy face for a moment; a VIP's
+        // is gold with a crown.
+        const happy = showsJoy(customer, game.world.time);
+        const vip = customer.vip && customer.phase !== "inactive";
+        if (bubble.current && (happy !== mood.current.happy || vip !== mood.current.vip)) {
+            mood.current.happy = happy;
+            mood.current.vip = vip;
+            bubble.current.classList.toggle("is-happy", happy);
+            bubble.current.classList.toggle("is-vip", vip);
+        }
         if (shown.current === customer.resource) return;
         shown.current = customer.resource;
         RESOURCE_IDS.forEach((resource, i) => {
@@ -55,9 +72,17 @@ function OrderBubble({ customer }: { customer: CustomerEntity }) {
     return (
         <WorldLabel
             y={BUBBLE_Y}
-            isVisible={() => customer.phase === "approaching" || customer.phase === "queued"}
+            isVisible={() =>
+                customer.phase === "approaching" ||
+                customer.phase === "queued" ||
+                showsJoy(customer, game.world.time)
+            }
         >
-            <div className="order-bubble">
+            <div className="order-bubble" ref={bubble}>
+                <span className="order-bubble__crown">👑</span>
+                <span className="order-bubble__joy">
+                    {JOY_EMOTES[customer.slot % JOY_EMOTES.length]}
+                </span>
                 {RESOURCE_IDS.map((resource, i) => (
                     <span
                         key={resource}
@@ -91,6 +116,10 @@ function Customer({ game, clock, customer, haul }: SceneProps & CustomerProps) {
         out.z = body.z;
         out.heading = body.heading;
         out.size = body.size;
+        // The hop for joy is theirs to place exactly; an eased height would smear it.
+        out.y = body.y;
+        out.snapY = true;
+        out.stretch = body.stretch;
         out.animation = isMoving(customer) ? "walk" : "idle";
     };
     return (
@@ -99,12 +128,14 @@ function Customer({ game, clock, customer, haul }: SceneProps & CustomerProps) {
             pose={pose}
             castShadow={false}
         >
-            <OrderBubble customer={customer} />
+            <OrderBubble game={game} customer={customer} />
         </AnimatedCharacter>
     );
 }
 
 const SHADOW_RADIUS = 0.42;
+/** Share of its size a shadow loses per metre its customer is off the ground. */
+const SHADOW_LIFT = 0.6;
 
 interface ShadowScratch {
     readonly body: CustomerBody;
@@ -122,7 +153,8 @@ function drawShadows(game: Game, mesh: InstancedMesh, alpha: number, s: ShadowSc
         placeCustomerBody(game, customer, s.hauls[customer.slot], alpha, s.body, s.bodyScratch);
         if (s.body.size <= 0.01) continue;
         const y = GROUND_MARKER.height.pad;
-        const size = Math.min(s.body.size, 1);
+        // The shadow shrinks under a customer in the air.
+        const size = Math.min(s.body.size, 1) * (1 - s.body.y * SHADOW_LIFT);
         s.matrix.makeTranslation(s.body.x, y, s.body.z).multiply(s.flat);
         mesh.setMatrixAt(count++, s.matrix.multiply(s.scale.makeScale(size, size, 1)));
     }
@@ -182,6 +214,7 @@ export function Customers({ game, clock, hauls }: CustomersProps) {
                     haul={hauls[customer.slot]}
                 />
             ))}
+            <VipCrown game={game} clock={clock} hauls={hauls} />
         </group>
     );
 }

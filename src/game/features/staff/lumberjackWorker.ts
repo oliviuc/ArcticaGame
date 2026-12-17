@@ -13,7 +13,12 @@ import {
     workerInventoryId,
 } from "@/game/features/inventory";
 import { getStorageSlot, STORAGE_INVENTORY } from "@/game/features/storage";
-import { getForestTrees, getGateFrames, isTreeStanding } from "@/game/features/terrain";
+import {
+    getForestTrees,
+    getGateFrames,
+    isTreeGolden,
+    isTreeStanding,
+} from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { ChopperEntity } from "@/game/state/gameWorld";
 import { startAtStorage, startPhase } from "./workerRoutines";
@@ -107,6 +112,11 @@ function isTaken(game: Game, self: ChopperEntity, tree: number): boolean {
     return false;
 }
 
+/** A tree a lumberjack fells: standing, and not a golden pine (those are the player's). */
+function isTheirs(game: Game, tree: number): boolean {
+    return isTreeStanding(game, tree) && !isTreeGolden(game, tree);
+}
+
 /** The free standing tree nearest `from`, or -1. Allocation-free. */
 function findTree(game: Game, self: ChopperEntity, from: Point): number {
     const trees = getForestTrees(game);
@@ -114,7 +124,7 @@ function findTree(game: Game, self: ChopperEntity, from: Point): number {
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let i = 0; i < trees.length; i++) {
         const tree = trees[i];
-        if (!tree || !isTreeStanding(game, i)) continue;
+        if (!tree || !isTheirs(game, i)) continue;
         const distance = Math.hypot(tree.x - from.x, tree.z - from.z) - tree.radius;
         if (distance < bestDistance && !isTaken(game, self, i)) {
             bestDistance = distance;
@@ -220,7 +230,7 @@ export function stepLumberjack(
             return;
         }
         case "walkingToTree": {
-            if (!isTreeStanding(game, entity.tree)) {
+            if (!isTheirs(game, entity.tree)) {
                 // Someone else felled it on the way: the next one, from here (still inside the
                 // fence, out through the gate first).
                 const inside = !entity.inForest;
@@ -237,7 +247,7 @@ export function stepLumberjack(
             return;
         }
         case "chopping": {
-            if (isTreeStanding(game, entity.tree)) return;
+            if (isTheirs(game, entity.tree)) return;
             if (!sendToTree(game, entity, entity, NO_ROUTE)) {
                 sendToYard(entity, def, FOREST_TO_YARD);
             }

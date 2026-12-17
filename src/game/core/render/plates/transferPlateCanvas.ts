@@ -21,7 +21,7 @@ const SIDE_ANGLE: Readonly<Record<PlateSide, number>> = {
  * Draws a transfer plate (goods into or out of a building): the pay plates' see-through slab
  * and corner marks and one big arrow in the pad's colour: towards the building (on
  * `buildingSide`) to put things in, away from it to take them out. Where plates hand out different goods, a badge in the
- * corner shows which (`badge`). No text. Brighter while the player stands on it.
+ * corner shows which (`badge`; `secondBadge` in the other corner for a plate that takes two). No text. Brighter while the player stands on it.
  */
 export function drawTransferPlate(
     ctx: CanvasRenderingContext2D,
@@ -30,6 +30,7 @@ export function drawTransferPlate(
     color: string,
     active: boolean,
     badge: ResourceId | null,
+    secondBadge: ResourceId | null = null,
 ): void {
     const { width: w, height: h } = ctx.canvas;
     const s = h / 230;
@@ -66,11 +67,16 @@ export function drawTransferPlate(
     drawIcon(ctx, UPGRADE_ARROW_ICON, w / 2, h / 2, 130 * s);
     ctx.restore();
 
-    if (badge) {
-        // A white disc in the top-left corner with the good's icon.
-        const radius = 34 * s;
-        const bx = inset + radius + 6 * s;
-        const by = inset + radius + 6 * s;
+    // A white disc with the good's icon in the top-left corner, and a second good's in the
+    // top-right one.
+    const radius = 34 * s;
+    const by = inset + radius + 6 * s;
+    const discs = [
+        [badge, inset + radius + 6 * s],
+        [secondBadge, w - inset - radius - 6 * s],
+    ] as const;
+    for (const [resource, bx] of discs) {
+        if (!resource) continue;
         ctx.beginPath();
         ctx.arc(bx, by, radius, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
@@ -79,6 +85,6 @@ export function drawTransferPlate(
         ctx.strokeStyle = color;
         ctx.lineWidth = 5 * s;
         ctx.stroke();
-        drawResourceIcon(ctx, badge, bx, by, radius * 1.45);
+        drawResourceIcon(ctx, resource, bx, by, radius * 1.45);
     }
 }

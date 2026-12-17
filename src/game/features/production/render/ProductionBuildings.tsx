@@ -13,25 +13,29 @@ import { TransferPlate } from "@/game/core/render/plates/TransferPlate";
 import { ResourceStack } from "@/game/core/render/stacks/ResourceStack";
 import { useStackCount } from "@/game/core/render/stacks/useStackCount";
 import { getCount, getLimit, hopperInventoryId } from "@/game/features/inventory";
-import { getProductionRuntime, isProductionBuilt } from "@/game/features/production";
+import {
+    getIngredients,
+    getProductionRuntime,
+    isProductionBuilt,
+} from "@/game/features/production";
 import { getMaterialsBrought, isPurchaseAvailable } from "@/game/features/purchases";
 import type { SceneProps } from "@/game/state/game";
 import { CanneryWorks } from "./CanneryWorks";
 import { GrillWorks } from "./GrillWorks";
 import { createBuildingGeometry, createFootprintGeometry } from "./productionGeometry";
-import { HOPPER_PILES, SITE_PILES } from "./productionLayout";
+import { hopperPile, SITE_PILES } from "./productionLayout";
 
 const PLATE_SIZE = 1.9;
 /** The side of its drop plate each building stands on. */
 const BUILDING_SIDE = { grill: "north", cannery: "north" } as const;
 
 /**
- * A built grill or cannery: the building, its hopper's pile, its machine at work and its drop
- * plate. It runs by itself whenever its hopper has input.
+ * A built grill or cannery: the building, a pile per ingredient in its hopper, its machine at
+ * work and its drop plate. It runs by itself whenever its hopper has every ingredient.
  */
 function Building({ game, clock, building }: SceneProps & { building: ProductionId }) {
     const place = MAP[building];
-    const { input } = PRODUCTIONS[building];
+    const { input, extra } = PRODUCTIONS[building];
     const hopper = hopperInventoryId(building);
     const group = useRef<Group>(null);
     const pop = useRef(createPop());
@@ -62,7 +66,6 @@ function Building({ game, clock, building }: SceneProps & { building: Production
         getCount(game.store.getState(), hopper, resource),
     );
     const limit = useStore(game.store, (s) => getLimit(s, hopper, input));
-    const pile = HOPPER_PILES[building];
     return (
         <>
             <group position={[place.center.x, 0, place.center.z]}>
@@ -73,13 +76,19 @@ function Building({ game, clock, building }: SceneProps & { building: Production
                         castShadow
                         receiveShadow
                     />
-                    <ResourceStack
-                        resource={input}
-                        capacity={pile.shown}
-                        fullAt={limit}
-                        layout={pile.layout}
-                        count={() => stack(input)}
-                    />
+                    {getIngredients(building).map((resource) => {
+                        const pile = hopperPile(building, resource);
+                        return (
+                            <ResourceStack
+                                key={resource}
+                                resource={resource}
+                                capacity={pile.shown}
+                                fullAt={limit}
+                                layout={pile.layout}
+                                count={() => stack(resource)}
+                            />
+                        );
+                    })}
                     {building === "grill" ? (
                         <GrillWorks game={game} clock={clock} />
                     ) : (
@@ -95,6 +104,7 @@ function Building({ game, clock, building }: SceneProps & { building: Production
                 buildingSide={BUILDING_SIDE[building]}
                 color={MARKER_COLORS.work}
                 badge={input}
+                secondBadge={extra}
                 isActive={() => getProductionRuntime(game, building).playerOnPlate}
             />
         </>

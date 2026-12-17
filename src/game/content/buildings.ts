@@ -86,7 +86,10 @@ export interface BoothDef {
 
 /** Shared numbers for every counter. */
 export const BOOTH_TYPE = {
+    /** One sale by a salesperson... */
     transactionSeconds: 0.5,
+    /** ...and by the player, who is quicker: serving in person pays off. */
+    playerTransactionSeconds: 0.3,
 } as const;
 
 /** Buildings put up through a purchase paid in materials (logs, metal) as well as money. */
@@ -95,16 +98,19 @@ export const CONSTRUCTION_IDS: readonly ConstructionId[] = ["lumber_yard", "gril
 
 /**
  * A machine that turns one good into another by itself, one unit after another, whenever its
- * hopper has input (and the storage has its extra ingredient and room for what it makes). The
- * player drops its input on its plate, its suppliers (hunters, miners) unload into the hopper;
+ * hopper has every ingredient and the storage has room for what it makes. The player drops the
+ * ingredients on its plate, its suppliers (hunters, miners, fishermen) unload into the hopper;
  * what it makes goes into the storage (its own section, beside it), where salespeople fetch it.
  */
 export interface ProductionDef {
     /** What goes in: brought to its hopper by the player and the workers that supply it. */
     readonly input: ResourceId;
-    /** Most units of `input` the hopper holds. */
+    /** Most units of each ingredient the hopper holds. */
     readonly hopper: number;
-    /** A second ingredient taken from the storage for each unit made (fish for a can), if any. */
+    /**
+     * A second ingredient for each unit made (fish for a can), if any: it is brought to the
+     * hopper too, where it has its own crate.
+     */
     readonly extra: ResourceId | null;
     readonly output: ResourceId;
     /** Seconds to make one unit. */
@@ -112,8 +118,8 @@ export interface ProductionDef {
 }
 
 /**
- * The grill cooks raw meat into steaks; the cannery cans fish from the basket in metal. Both are
- * built at map level 2 (purchases.ts).
+ * The grill cooks raw meat into steaks; the cannery cans the fish brought to it in the metal
+ * brought to it. Both are built at map level 2 (purchases.ts).
  */
 export const PRODUCTIONS = {
     grill: { input: "meat", hopper: 40, extra: null, output: "steak", seconds: 0.8 },

@@ -1,18 +1,15 @@
-import { useEffect, useState } from "react";
-import { currentTrail } from "@/game/features/aurora";
-import { BALANCE } from "@/game/content/balance";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
 import { useStore } from "zustand";
 import { useTranslation } from "@/game/core/i18n/i18n";
 import { CashIcon } from "@/game/core/ui/CashIcon";
 import { getMoney, getUncollectedCash } from "@/game/features/economy";
 import { getRemainingCost, getRemainingMaterials } from "@/game/features/purchases";
-import { getCount, getFreeSpaceFor } from "@/game/features/inventory";
+import { getCount, getLimit } from "@/game/features/inventory";
 import { getFishingBusinessProgress } from "@/game/features/progression";
 import { MARKET_INVENTORY } from "@/game/features/marketplace";
 import { STORAGE_INVENTORY } from "@/game/features/storage";
 import { getMapLevel } from "@/game/features/terrain";
-import { PURCHASE_IDS, PURCHASES, type PurchaseId } from "@/game/content/purchases";
+import { PURCHASE_IDS, PURCHASES } from "@/game/content/purchases";
 import type { Game } from "@/game/state/game";
 import type { GameState } from "@/game/state/gameState";
 import { Fish, Star } from "./HudIcons";
@@ -55,14 +52,13 @@ export function LevelMeter({ game, open }: { game: Game; open: () => void }) {
     );
 }
 
-/** Match the guide when a player goes back for more stock or cash. */
+/**
+ * What the quest chip asks for: the tutorial's step, or what leads to it when the player has to
+ * go back for more stock or cash. Nothing between the tutorial's two parts or after it.
+ */
 function objective(state: GameState) {
     const step = state.tutorial.step;
-    if (step === "done") {
-        if (getRemainingCost(state, "salesperson_1") > 0) return "seller";
-        if (getRemainingCost(state, "market_2") > 0) return "expand";
-    }
-    if (step === "finished") return null;
+    if (step === "done" || step === "finished") return null;
     if (step === "sell_fish" || step === "hire_fisherman") {
         if (step === "hire_fisherman") {
             const cost = getRemainingCost(state, "fisherman_1");
@@ -77,80 +73,39 @@ function objective(state: GameState) {
     return step;
 }
 
-const goalPurchase: Partial<Record<NonNullable<ReturnType<typeof objective>>, PurchaseId>> = {
-    hire_fisherman: "fisherman_1",
-    done: "house_level_2",
-    seller: "salesperson_1",
-    expand: "market_2",
-};
+const YARD = "lumber_yard";
+const YARD_LOGS = PURCHASES[YARD].materials?.amount ?? 0;
 
-const buildings = {
-    chop_logs: "lumber_yard",
-    deliver_logs: "lumber_yard",
-    build_yard: "lumber_yard",
-    build_grill: "grill",
-    build_cannery: "cannery",
-} as const;
-
+/** The tutorial's quest chip: the first fisherman, then at map level 2 the lumber yard. */
 export function Quest({ game }: { game: Game }) {
     const goal = useStore(game.store, objective);
-    const site = goal && goal in buildings ? buildings[goal as keyof typeof buildings] : undefined;
-    const purchase = site ?? (goal && goalPurchase[goal]);
+    const building = goal === "chop_logs" || goal === "deliver_logs" || goal === "build_yard";
+    const purchase = building ? YARD : goal === "hire_fisherman" ? "fisherman_1" : null;
     const price = useStore(game.store, (s) => (purchase ? getRemainingCost(s, purchase) : 0));
-    const missing = useStore(game.store, (s) => (site ? getRemainingMaterials(s, site) : 0));
-    const material = site === "cannery" ? "metal" : "log";
-    const carried = useStore(game.store, (s) => getCount(s, "player", material));
+    const missing = useStore(game.store, (s) => (building ? getRemainingMaterials(s, YARD) : 0));
+    const carried = useStore(game.store, (s) => getCount(s, "player", "log"));
+    const bag = useStore(game.store, (s) => getLimit(s, "player", "log"));
     const ready = useStore(
         game.store,
         (s) => !!purchase && getMoney(s) < price && getMoney(s) + getUncollectedCash(s) >= price,
     );
     const { t } = useTranslation();
-    if (goal === "complete") return <TrailQuest game={game} />;
     if (!goal) return null;
-    const total = site ? (PURCHASES[site].materials?.amount ?? 0) : 0;
-    const delivered = total - missing;
-    const gathered = Math.min(total, delivered + carried);
-    const drop =
-        carried >= Math.min(missing, BALANCE.player.carryPerGood) ||
-        (site === "lumber_yard" && goal === "deliver_logs" && carried > 0);
-    const action = missing
-        ? site === "cannery"
-            ? drop
-                ? "dropOre"
-                : "ore"
-            : site === "grill"
-              ? drop
-                  ? "drop"
-                  : "wood"
-              : drop
-                ? "deliver_logs"
-                : "chop_logs"
-        : ready
-          ? "collect_cash"
-          : goal;
-    const item = missing
-        ? material
-        : goal === "hunt_meat"
-          ? "meat"
-          : goal === "cook_meat"
-            ? "steak"
-            : goal === "build_cannery"
-              ? "can"
-              : null;
+    const delivered = YARD_LOGS - missing;
+    const gathered = Math.min(YARD_LOGS, delivered + carried);
+    const drop = carried >= Math.min(missing, bag) || (goal === "deliver_logs" && carried > 0);
+    const action = missing ? (drop ? "deliver_logs" : "chop_logs") : ready ? "collect_cash" : goal;
     return (
         <div className="quest" key={action} aria-live="polite">
             <div className="quest-medal">
-                {item ? (
-                    <ResourceIcon resource={item} />
+                {missing ? (
+                    <ResourceIcon resource="log" />
                 ) : action === "collect_cash" || action === "earn" ? (
                     <CashIcon />
-                ) : goal === "catch_fish" ||
-                  goal === "sell_fish" ||
-                  goal === "restock" ||
-                  goal === "hire_fisherman" ? (
-                    <Fish />
-                ) : (
+                ) : building ? (
                     <Star />
+                ) : (
+                    <Fish />
                 )}
             </div>
             <div>
@@ -159,7 +114,7 @@ export function Quest({ game }: { game: Game }) {
                     {missing > 0 && (
                         <span>
                             {" "}
-                            · {gathered}/{total}
+                            · {gathered}/{YARD_LOGS}
                         </span>
                     )}
                     {price > 0 && <span> · ${price}</span>}
@@ -167,34 +122,10 @@ export function Quest({ game }: { game: Game }) {
                 {t(`hud.${action}`)}
                 {missing > 0 && (
                     <div className="quest-progress">
-                        <i style={{ width: (100 * gathered) / total + "%" }} />
-                        <b style={{ width: (100 * delivered) / total + "%" }} />
+                        <i style={{ width: (100 * gathered) / YARD_LOGS + "%" }} />
+                        <b style={{ width: (100 * delivered) / YARD_LOGS + "%" }} />
                     </div>
                 )}
-            </div>
-        </div>
-    );
-}
-
-function TrailQuest({ game }: { game: Game }) {
-    const { t } = useTranslation();
-    const [lap, update] = useState(() => ({ ...game.world.aurora }));
-    useEffect(
-        () => game.events.on("auroraCharged", () => update({ ...game.world.aurora })),
-        [game],
-    );
-    const { resource, goal } = currentTrail(game);
-    const full = useStore(game.store, (s) => getFreeSpaceFor(s, "player", resource) === 0);
-    return (
-        <div key={lap.trail} className="quest" aria-live="polite">
-            <div className="quest-medal">
-                <ResourceIcon resource={resource} />
-            </div>
-            <div>
-                <div className="quest-caption">
-                    {t("hud.trail", { n: lap.trail + 1 })} · +${BALANCE.aurora.trailPrize}
-                </div>
-                {full ? t("hud.full") : t(`hud.trail_${resource}`)} {lap.collected}/{goal}
             </div>
         </div>
     );

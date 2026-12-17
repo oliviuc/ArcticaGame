@@ -5,7 +5,7 @@ import { PURCHASES } from "@/game/content/purchases";
 import { earnMoney } from "@/game/features/economy";
 import { setMoveIntent } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
-import { addResource, getCount } from "@/game/features/inventory";
+import { addResource, getCount, getFreeSpaceFor } from "@/game/features/inventory";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { getWorkerEntity, hireWorker, isWorkerHired } from "@/game/features/staff";
 import { hasWoodYard } from "@/game/features/storage";
@@ -297,5 +297,35 @@ describe("the map growing", () => {
         placePlayer(game, { x: pad.x + shift.x, z: pad.z + shift.z });
         advanceSeconds(game, 3);
         expect(isWorkerHired(game.store.getState(), "salesperson_1")).toBe(true);
+    });
+
+    it("sells backpacks one after another on one plate, each making the bag bigger", () => {
+        const game = gameAfterFirstSale(0);
+        const state = () => game.store.getState();
+        const room = () => getFreeSpaceFor(state(), "player", "log");
+        expect(room()).toBe(BALANCE.player.carryPerGood);
+        expect(isPurchaseAvailable(state(), "backpack_1")).toBe(false);
+        game.store.setState({ purchases: { paid: { fisherman_1: PURCHASES.fisherman_1.cost } } });
+        expect(isPurchaseAvailable(state(), "backpack_1")).toBe(true);
+        expect(isPurchaseAvailable(state(), "backpack_2")).toBe(false);
+
+        // A full bag stays full of what it held; the room is new.
+        addResource(game, "player", "fish", BALANCE.player.carryPerGood);
+        earnMoney(game, PURCHASES.backpack_1.cost + PURCHASES.backpack_2.cost);
+        placePlayer(game, PURCHASES.backpack_1.position);
+        advanceSeconds(game, 4);
+        expect(room()).toBe(15);
+        expect(getFreeSpaceFor(state(), "player", "fish")).toBe(5);
+        // The next one needs a new stay on the plate.
+        expect(getPaid(state(), "backpack_2")).toBe(0);
+        placePlayer(game, AWAY);
+        advanceSeconds(game, 0.2);
+        placePlayer(game, PURCHASES.backpack_2.position);
+        advanceSeconds(game, 4);
+        expect(room()).toBe(20);
+        // The biggest waits for the bigger map.
+        expect(isPurchaseAvailable(state(), "backpack_3")).toBe(false);
+        reachLevel2(game);
+        expect(isPurchaseAvailable(state(), "backpack_3")).toBe(true);
     });
 });

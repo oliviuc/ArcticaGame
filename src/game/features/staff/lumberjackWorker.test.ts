@@ -72,10 +72,13 @@ describe("lumberjack", () => {
         advanceSeconds(game, BALANCE.forest.chopSeconds - STEP_SECONDS);
         expect(felled).toHaveLength(0);
         advanceSeconds(game, STEP_SECONDS);
-        expect(felled).toEqual([tree]);
-        expect(
-            getCount(game.store.getState(), "player", "log") + logsIn(game, "worker:lumberjack_1"),
-        ).toBe(BALANCE.forest.logsPerTree);
+        // The player's swing takes every tree in reach; the shared one falls once, to them.
+        expect(felled.filter((t) => t === tree)).toEqual([tree]);
+        expect(new Set(felled).size).toBe(felled.length);
+        expect(logsIn(game, "worker:lumberjack_1")).toBe(0);
+        expect(game.world.gathering.droppedLogs).toHaveLength(
+            felled.length * BALANCE.forest.logsPerTree,
+        );
     });
 
     it("chops trees out in the forest and brings the logs to the log crib", () => {

@@ -11,6 +11,7 @@ import {
     BOOTHS,
     MARKET_LEVELS,
     marketWidth,
+    type BoothId,
     type MarketLevel,
 } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
@@ -27,7 +28,7 @@ import {
     type HallMeshes,
     type Parts,
 } from "./marketHallParts";
-import { addBunting, addFlags, addRoof, addStringLights } from "./marketHallRoof";
+import { addBunting, addFlags, addRoof, addStringLights, type HallBulb } from "./marketHallRoof";
 import { HALL, HALL_COLORS as C, HALL_STYLES } from "./marketHallStyle";
 import { STOCK_BOARD, stockBoardDrop } from "./marketSign";
 import { bayCenterX, logBayCount, SHELF } from "./marketShelves";
@@ -57,6 +58,10 @@ export interface HallGeometry {
     };
     /** Soft halos facing the camera round the lanterns and the ice sculpture. */
     readonly halos: BufferGeometry | null;
+    /** The string lights' bulbs, west to east (drawn one by one, so they twinkle and chase). */
+    readonly bulbs: readonly HallBulb[];
+    /** Where each open counter's bell stands (drawn apart, so it can jump and ring). */
+    readonly bells: readonly HallBell[];
     /** The hall's highest point (`hallTop`). */
     readonly top: number;
     dispose(): void;
@@ -92,7 +97,26 @@ function addRegister(parts: Parts, hall: Hall, x: number, top: number): void {
     parts.glow.push(placePart(screen, C.screen, x, top + 0.425, 0.13, -0.35));
 }
 
-/** Each open counter: wood with a painted stripe and board seams, a till and a little bell. */
+/** A counter's service bell: whose it is and where it stands, in the hall's space. */
+export interface HallBell {
+    readonly booth: BoothId;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
+/** Where the bell of each of the hall's open counters stands, on its top. */
+function bellsOf(hall: Hall): HallBell[] {
+    const top = HALL.counter.height + 0.07;
+    return BOOTH_IDS.filter((booth) => BOOTHS[booth].marketLevel <= hall.market).map((booth) => ({
+        booth,
+        x: hallX(hall, BOOTHS[booth].position.x - MAP.market.westX) - 0.9,
+        y: top,
+        z: 0.12,
+    }));
+}
+
+/** Each open counter: wood with a painted stripe and board seams and a till (its bell: `bellsOf`). */
 function addCounters(parts: Parts, hall: Hall): void {
     const { width, depth, height } = HALL.counter;
     const top = height + 0.07;
@@ -114,13 +138,20 @@ function addCounters(parts: Parts, hall: Hall): void {
             parts.wood.push(placePart(board, C.counterTrim, x + seam, (height - 0.28) / 2, front));
         }
         addRegister(parts, hall, x + 0.75, top);
-        const bell = trimmed(parts, hall.style, C.bell);
-        const dome = new SphereGeometry(0.09, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-        bell.list.push(
-            placePart(dome, bell.color, x - 0.9, top, 0.12),
-            placePart(new SphereGeometry(0.025, 6, 4), bell.color, x - 0.9, top + 0.1, 0.12),
-        );
     }
+}
+
+/**
+ * A service bell, bigger than life so its jump reads from the camera: a dome on a base with a
+ * knob on top, its origin under its base.
+ */
+export function createBellGeometry(): BufferGeometry {
+    const dome = new SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    return mergeParts([
+        placePart(new CylinderGeometry(0.2, 0.21, 0.04, 10), C.iron, 0, 0.02, 0),
+        placePart(dome, C.bell, 0, 0.04, 0),
+        placePart(new SphereGeometry(0.045, 6, 4), C.gold, 0, 0.23, 0),
+    ]);
 }
 
 /** Ice chunks along a stand's front edge: x as a share of its half width, and radius. */
@@ -380,7 +411,7 @@ export function createHallGeometry(market: MarketLevel, sellsLogs: boolean): Hal
     addWalls(base, hall);
     addRoof(base, hall);
     addSignPosts(base, hall);
-    if (style.stringLights) addStringLights(base, hall);
+    const bulbs = style.stringLights ? addStringLights(base, hall) : [];
     if (style.bunting) addBunting(base, hall);
     if (style.flags) addFlags(base, hall);
     const haloParts: BufferGeometry[] = [];
@@ -390,6 +421,8 @@ export function createHallGeometry(market: MarketLevel, sellsLogs: boolean): Hal
         tower: style.tower ? createTower() : null,
         vane: style.tower ? createVane() : null,
         halos: haloParts.length ? mergeParts(haloParts) : null,
+        bulbs,
+        bells: bellsOf(hall),
     };
     const towerFoot = [hall.half - TOWER_INSET, hall.ridgeY - 0.3, hall.roof.front.topZ] as const;
     return {

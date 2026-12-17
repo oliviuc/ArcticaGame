@@ -8,6 +8,7 @@ import { dashCooldown } from "@/game/features/aurora";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
+import { SaleBuzz } from "@/game/features/customers/ui/SaleBuzz";
 import { MoneyCounter } from "@/game/features/economy/ui/MoneyCounter";
 import {
     getPlayerCatchProgress,
@@ -15,8 +16,10 @@ import {
     getPlayerReelStart,
     reel,
 } from "@/game/features/gathering";
+import { TimberCombo } from "@/game/features/gathering/ui/TimberCombo";
 import { dash } from "@/game/features/player";
 import { CarriedResources } from "@/game/features/player/ui/CarriedResources";
+import { HurtFlash } from "@/game/features/player/ui/HurtFlash";
 import { Joystick } from "@/game/features/player/ui/Joystick";
 import { useKeyboardMovement } from "@/game/features/player/ui/useKeyboardMovement";
 import { LevelCompleteToast } from "@/game/features/progression/ui/LevelCompleteToast";
@@ -133,6 +136,8 @@ export function Hud({
         <>
             <Joystick game={game} />
             <VillageRewards game={game} paused={paused} ref={rewards} />
+            <TimberCombo game={game} />
+            <SaleBuzz game={game} paused={paused} />
             <div className="hud">
                 <div className="hud__row">
                     <div className="hud__stack">
@@ -156,12 +161,10 @@ export function Hud({
             </div>
             {fishing && (
                 <div ref={meter} className={level === 2 ? "reel-meter forest-reel" : "reel-meter"}>
-                    <span>{t("hud.timing", { bonus: BALANCE.skill.bullseyeBonus })}</span>
+                    <span>{t("hud.timing")}</span>
                     <span>{t("hud.wait")}</span>
                     <div className="reel-track">
-                        <i style={{ width: width * 100 + "%" }}>
-                            <em style={{ width: BALANCE.skill.bullseyeShare * 100 + "%" }} />
-                        </i>
+                        <i style={{ width: width * 100 + "%" }} />
                     </div>
                 </div>
             )}
@@ -186,6 +189,7 @@ export function Hud({
             </button>
             <LevelCompleteToast game={game} />
             <AreaUnlockedBanner game={game} />
+            <HurtFlash game={game} />
         </>
     );
 }

@@ -1,5 +1,6 @@
 import type { Vector3 } from "three";
-import type { ProductionId } from "@/game/content/buildings";
+import { PRODUCTIONS, type ProductionId } from "@/game/content/buildings";
+import type { ResourceId } from "@/game/content/resources";
 import { MAP } from "@/game/content/map";
 import type { StackLayout } from "@/game/core/render/stacks/stackLayout";
 import { CANNERY_SHAPE } from "./canneryGeometry";
@@ -47,7 +48,29 @@ export const HOPPER_PILES: Readonly<Record<ProductionId, PileDisplay>> = {
     },
 };
 
-/** The logs brought to the grill's plot and the metal to the cannery's, where its hopper goes. */
+/** The cannery's fish, head to tail on the ice in the crate against its front. */
+const FISH_CRATE_PILE: PileDisplay = {
+    layout: {
+        columns: 1,
+        rows: 2,
+        spacingX: 0,
+        spacingZ: 0.3,
+        size: 0.74,
+        alternate: true,
+        yawJitter: 0.05,
+        origin: [CANNERY_SHAPE.crate.x, CANNERY_SHAPE.crate.floor, CANNERY_SHAPE.crate.z],
+    },
+    shown: 12,
+};
+
+/** Where a building's hopper keeps one of its ingredients. */
+export function hopperPile(building: ProductionId, resource: ResourceId): PileDisplay {
+    return building === "cannery" && resource === PRODUCTIONS.cannery.extra
+        ? FISH_CRATE_PILE
+        : HOPPER_PILES[building];
+}
+
+/** The logs brought to each plot, piled where its hopper goes. */
 export const SITE_PILES: Readonly<Record<ProductionId, StackLayout>> = {
     grill: {
         columns: 4,
@@ -60,13 +83,14 @@ export const SITE_PILES: Readonly<Record<ProductionId, StackLayout>> = {
         yawJitter: 0.03,
     },
     cannery: {
-        columns: 1,
-        rows: 3,
-        spacingX: 0,
-        spacingZ: 0.36,
-        origin: [CANNERY_SHAPE.bin.x, 0, 0],
-        yaw: -Math.PI / 2,
-        yawJitter: 0.04,
+        columns: 4,
+        rows: 1,
+        spacingX: 0.4,
+        spacingZ: 0,
+        origin: [CANNERY_SHAPE.bin.x + 0.6, 0, 0],
+        yaw: Math.PI / 2,
+        stagger: "x",
+        yawJitter: 0.03,
     },
 };
 

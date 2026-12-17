@@ -10,17 +10,22 @@ export const CASH_PILE_VISUAL = {
     dollarsPerBundle: 5,
     /** Piles are drawn with bigger, thicker bundles than the ones carried or flown. */
     bundleScale: 1.3,
-    /** 2 x 3 bundles per layer, bills slightly askew. */
+    /** 2 x 4 bundles per layer, bills slightly askew: a big fat stack. */
     layout: {
         columns: 2,
-        rows: 3,
+        rows: 4,
         spacingX: 1.22,
         spacingZ: 0.6,
         origin: [0, 0, 0],
-        yawJitter: 0.12,
+        yawJitter: 0.16,
     } satisfies StackLayout,
-    /** Layers before the pile stops growing (12 x 6 = 72 bundles, i.e. $360 and up). */
+    /** Layers before the pile stops growing (12 x 8 = 96 bundles, i.e. $480 and up). */
     maxLayers: 12,
+    /**
+     * Money landing on the pile makes the whole stack jump: it stretches up by `stretch` and
+     * settles over `seconds`.
+     */
+    bounce: { stretch: 0.16, seconds: 0.32 },
     /** Piles sit flat on the ground; skipping their shadows saves a draw call each. */
     castShadow: false,
     /** The amount label's bottom edge sits here, just above a full pile. */
@@ -48,23 +53,44 @@ export function pileTopFor(amount: number): number {
 
 /** Flying bills: seconds in the air, arc height (m) and how often payments throw one. */
 export const CASH_FX = {
-    poolSize: 40,
+    poolSize: 72,
     /**
-     * A sale throws one bill per drawn bundle (at most `maxBills`) from the counter, a
-     * cascade `staggerSeconds` apart, scattered up to `scatter` m sideways.
+     * A sale throws one bill per drawn bundle (at most `maxBills`) out of the register of the
+     * counter that sold, in a fan: a cascade `staggerSeconds` apart, each a little higher
+     * (`arcStep`) and slower (`secondsStep`) than the one before, landing up to `scatter` m
+     * apart on the pile.
      */
     deposit: {
-        seconds: 0.4,
-        arc: 1.2,
-        startHeight: 1.3,
-        staggerSeconds: 0.07,
-        maxBills: 4,
-        scatter: 0.5,
+        seconds: 0.42,
+        secondsStep: 0.035,
+        arc: 1.3,
+        arcStep: 0.28,
+        startHeight: 1.35,
+        staggerSeconds: 0.05,
+        maxBills: 7,
+        scatter: 0.7,
         /** Bills land at least this high, so the first one lands on the ground, not in it. */
         minLandingHeight: 0.05,
     },
-    /** Bills shrink by this share as they reach the player, like being pocketed. */
-    collect: { seconds: 0.3, arc: 0.9, shrink: 0.35 },
+    /**
+     * A VIP's payment is a shower: `bills` more burst up from over their head, far higher, and
+     * rain down on the pile one after another.
+     */
+    vipShower: {
+        bills: 16,
+        startHeight: 2.3,
+        seconds: 0.75,
+        secondsSpread: 0.5,
+        arc: 2.6,
+        arcSpread: 1.6,
+        staggerSeconds: 0.04,
+        scatter: 1.3,
+    },
+    /**
+     * Bills shrink by this share as they reach the player, like being pocketed. From a pile
+     * still holding `thickFrom` or more, two leave at once, `spread` m apart: a thick stream.
+     */
+    collect: { seconds: 0.3, arc: 0.9, shrink: 0.35, thickFrom: 60, spread: 0.5 },
     payment: { seconds: 0.3, arc: 1.1, minIntervalMs: 90, landingHeight: 0.1 },
     /** Where bills reach a character (chest height). */
     characterHeight: 1.2,

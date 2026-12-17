@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import {
     BOOTH_IDS,
@@ -12,6 +13,7 @@ import {
 import { MAP } from "@/game/content/map";
 import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
 import { useTranslation } from "@/game/core/i18n/i18n";
+import { recordFrom } from "@/game/core/records";
 import { GroundPad } from "@/game/core/render/ground/GroundPad";
 import { MARKER_COLORS } from "@/game/core/render/ground/groundMarkers";
 import { SquashGroup } from "@/game/core/render/motion/SquashGroup";
@@ -26,9 +28,10 @@ import {
     MARKET_INVENTORY,
 } from "@/game/features/marketplace";
 import { getMapLevel, moveWithMarket } from "@/game/features/terrain";
-import type { SceneProps } from "@/game/state/game";
+import type { Game, SceneProps } from "@/game/state/game";
 import { getShelfDisplay, SHELF_GOODS, shelfGoods } from "./marketShelves";
-import { MarketHall } from "./MarketHall";
+import { MarketHall, type HallBuzz } from "./MarketHall";
+import { MarketPartyFx } from "./MarketPartyFx";
 import { MarketUpgradeFx } from "./MarketUpgradeFx";
 
 /** One good on the shelves: every unit in stock, landing when its delivery does. */
@@ -77,6 +80,46 @@ function OperatorPad({ game, booth }: Pick<SceneProps, "game"> & { booth: BoothI
     );
 }
 
+/** How the hall's jump at a sale fades (seconds), and how much harder a VIP's sale kicks. */
+const SALE_KICK = { seconds: 0.3, vip: 1.7 } as const;
+
+/**
+ * The trade as the hall shows it (`HallBuzz`): every sale kicks the hall and rings its counter's
+ * bell, and rush hour sets its lights chasing.
+ */
+function useHallBuzz(game: Game): HallBuzz {
+    const [buzz] = useState((): HallBuzz => ({
+        kick: 0,
+        rung: recordFrom(BOOTH_IDS, () => Infinity),
+        rush: false,
+    }));
+    useEffect(() => {
+        const offSale = game.events.on("saleCompleted", ({ booth, vip }) => {
+            buzz.kick = vip ? SALE_KICK.vip : 1;
+            buzz.rung[booth] = 0;
+        });
+        const offRush = game.events.on("rushStarted", () => {
+            buzz.rush = true;
+        });
+        const offCalm = game.events.on("rushEnded", () => {
+            buzz.rush = false;
+        });
+        return () => {
+            offSale();
+            offRush();
+            offCalm();
+        };
+    }, [game, buzz]);
+    useFrame((_, delta) => fadeHallBuzz(buzz, delta));
+    return buzz;
+}
+
+/** Lets the last sale's kick die away and ages the bells' rings. */
+function fadeHallBuzz(buzz: HallBuzz, delta: number): void {
+    buzz.kick = Math.max(0, buzz.kick - delta / SALE_KICK.seconds);
+    for (const booth of BOOTH_IDS) buzz.rung[booth] += delta;
+}
+
 /** The halls on show: the current one, and the one it replaced while that squashes away. */
 interface Halls {
     readonly shown: MarketLevel;
@@ -112,6 +155,7 @@ export function Market({ game, clock }: SceneProps) {
         capacity: (resource: ResourceId) =>
             getLimit(game.store.getState(), MARKET_INVENTORY, resource),
     };
+    const buzz = useHallBuzz(game);
     const origin = marketOrigin(level);
     const half = marketWidth(market) / 2;
     const center = { x: origin.x + half, z: origin.z };
@@ -142,6 +186,7 @@ export function Market({ game, clock }: SceneProps) {
                         stock={stock}
                         label={label}
                         celebrate={halls.celebrate}
+                        buzz={buzz}
                     >
                         {RESOURCE_IDS.map((resource) => (
                             <ShelfGoods
@@ -160,6 +205,7 @@ export function Market({ game, clock }: SceneProps) {
                 </group>
             </SquashGroup>
             <MarketUpgradeFx game={game} clock={clock} />
+            <MarketPartyFx game={game} clock={clock} />
         </>
     );
 }

@@ -6,8 +6,9 @@ import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
  * The cannery: a toy can factory, built in code in the village's chunky style. Metal dropped
  * into its bin rides a running belt under a big red press that slams it into a can, steam
  * bursting out, a lamp flashing and a gear turning on its side; the can rolls off on to the
- * pallet (the storage's cans). Drawn round its block's middle (`MAP.cannery.center`), x along
- * it, the bin at its west end and the pallet at its east end; +z is south (the camera's side).
+ * pallet (the storage's cans). The fish it cans wait on ice in a wooden crate against its front.
+ * Drawn round its block's middle (`MAP.cannery.center`), x along it, the bin at its west end and
+ * the pallet at its east end; +z is south (the camera's side).
  */
 const CANNERY = MAP.cannery;
 
@@ -24,13 +25,22 @@ export const CANNERY_SHAPE = {
         lampY: 3.12,
     },
     /** The gear turning on the south face while it works (its own mesh). */
-    gear: { x: -0.85, y: 0.48, z: 0.67, radius: 0.32, teeth: 10 },
+    gear: { x: 0.95, y: 0.48, z: 0.67, radius: 0.32, teeth: 10 },
     bin: {
         x: CANNERY.hopper.x - CANNERY.center.x,
         width: 1.3,
         depth: 1.45,
         height: 0.72,
         floor: 0.14,
+    },
+    /** The fish crate against the south face: slatted wood with a rim of ice. */
+    crate: {
+        x: CANNERY.fishCrate.x - CANNERY.center.x,
+        z: CANNERY.fishCrate.z - CANNERY.center.z,
+        width: CANNERY.fishCrate.halfWidth * 2,
+        depth: CANNERY.fishCrate.halfDepth * 2,
+        height: 0.6,
+        floor: 0.16,
     },
     pallet: { x: CANNERY.output.x - CANNERY.center.x, size: 1.55, top: CANNERY.outputTop },
     colors: {
@@ -48,6 +58,9 @@ export const CANNERY_SHAPE = {
         palletDark: "#946c3e",
         gear: "#ffbf2e",
         bolt: "#fff3c4",
+        crate: "#c98f55",
+        crateDark: "#8d5c33",
+        ice: "#cfefff",
     },
 } as const;
 
@@ -150,6 +163,46 @@ function binParts(): BufferGeometry[] {
     return parts;
 }
 
+/** The fish crate: a floor of ice, slatted wooden sides on corner posts and a rim. */
+function crateParts(): BufferGeometry[] {
+    const { crate, colors: c } = CANNERY_SHAPE;
+    const halfW = crate.width / 2;
+    const halfD = crate.depth / 2;
+    const parts = [
+        box(crate.width, crate.floor, crate.depth, c.ice, crate.x, crate.floor / 2, crate.z),
+    ];
+    for (const [dx, dz, sx, sz] of [
+        [0, halfD - 0.04, crate.width, 0.08],
+        [0, -halfD + 0.04, crate.width, 0.08],
+        [halfW - 0.04, 0, 0.08, crate.depth],
+        [-halfW + 0.04, 0, 0.08, crate.depth],
+    ] as const) {
+        // Two slats a side with a gap between them, so the fish show through.
+        for (const y of [0.17, 0.43]) {
+            parts.push(box(sx, 0.2, sz, c.crate, crate.x + dx, y, crate.z + dz));
+        }
+        parts.push(
+            box(sx + 0.05, 0.07, sz + 0.05, c.crateDark, crate.x + dx, crate.height, crate.z + dz),
+        );
+    }
+    for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+            parts.push(
+                box(
+                    0.12,
+                    crate.height + 0.06,
+                    0.12,
+                    c.crateDark,
+                    crate.x + sx * (halfW - 0.03),
+                    (crate.height + 0.06) / 2,
+                    crate.z + sz * (halfD - 0.03),
+                ),
+            );
+        }
+    }
+    return parts;
+}
+
 function palletParts(): BufferGeometry[] {
     const { pallet, colors: c } = CANNERY_SHAPE;
     const parts = [];
@@ -164,7 +217,7 @@ function palletParts(): BufferGeometry[] {
 }
 
 export function createCanneryGeometry(): BufferGeometry {
-    return mergeParts([...bodyParts(), ...binParts(), ...palletParts()]);
+    return mergeParts([...bodyParts(), ...binParts(), ...crateParts(), ...palletParts()]);
 }
 
 /** The press's moving head (its own mesh): a fat red block with a stamping plate and its rod. */

@@ -6,9 +6,12 @@ import { PLAYER_INVENTORY } from "@/game/features/player";
 import { getForestTrees } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 
-const { dropDistance, dropSpread, dropLifetime, pickupRadius } = BALANCE.forest;
+const { dropDistance, dropSpread, dropLifetime, dropSettle, pickupRadius, pickupInterval } =
+    BALANCE.forest;
+/** Fixed steps may sum to just below an exact time. */
+const EPSILON = 1e-9;
 
-/** Fan overflow towards the cutter, clear of the stump and the falling crown. */
+/** Fan the logs out towards the cutter, clear of the stump and the falling crown. */
 export function dropLogs(game: Game, tree: number, from: Point, count: number): void {
     const trunk = getForestTrees(game)[tree];
     if (!trunk) return;
@@ -25,21 +28,30 @@ export function dropLogs(game: Game, tree: number, from: Point, count: number): 
     }
 }
 
-/** Oldest first. Expire before collection and compact in place, keeping any that don't fit. */
+/**
+ * Loose logs fly into the player's bag: the oldest one within `pickupRadius` that has lain
+ * `dropSettle` seconds and fits, one every `pickupInterval`. Expired ones go first; the list is
+ * compacted in place, keeping any that stay.
+ */
 export function stepDroppedLogs(game: Game): void {
     const { gathering, player, time } = game.world;
     const logs = gathering.droppedLogs;
     if (!logs.length) return;
-    let free = getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "log");
+    let ready =
+        time >= gathering.pickupAt - EPSILON &&
+        getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "log") > 0;
     let kept = 0;
     for (const log of logs) {
-        if (time - log.at >= dropLifetime - 1e-9) continue;
+        const age = time - log.at;
+        if (age >= dropLifetime - EPSILON) continue;
         if (
-            free > 0 &&
+            ready &&
+            age >= dropSettle - EPSILON &&
             isWithin(player.x, player.z, log, pickupRadius) &&
             addResource(game, PLAYER_INVENTORY, "log", 1).ok
         ) {
-            free--;
+            ready = false;
+            gathering.pickupAt = time + pickupInterval;
             recordHarvest(game, PLAYER_INVENTORY, "log", 1);
             game.events.emit("logPickedUp", { x: log.x, z: log.z });
         } else {

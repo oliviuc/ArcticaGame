@@ -6,6 +6,7 @@ import { QUARRY } from "@/game/content/wilds";
 import { addResource, getCount, getLimit, removeResource } from "@/game/features/inventory";
 import { getRocks } from "@/game/features/mining";
 import { createGame } from "@/game/root/createGame";
+import { WORKER_TYPES } from "@/game/content/workers";
 import { advanceSeconds, AWAY, placePlayer, reachCannery, reachGrill } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
@@ -102,16 +103,50 @@ describe("machines", () => {
         expect(count(game, "building:grill", "meat")).toBe(0);
     });
 
-    it("the cannery cans the storage's fish with its bin's metal by itself", () => {
+    it("the cannery cans its crate's fish with its bin's metal by itself", () => {
         const game = createGame();
         reachCannery(game);
         placePlayer(game, AWAY);
         addResource(game, "building:cannery", "metal", 8);
-        addResource(game, "storage", "fish", 5);
+        addResource(game, "building:cannery", "fish", 5);
         advanceSeconds(game, 8 * PRODUCTIONS.cannery.seconds + 1);
         expect(count(game, "storage", "can")).toBe(5);
         expect(count(game, "building:cannery", "metal")).toBe(3);
+        expect(count(game, "building:cannery", "fish")).toBe(0);
+    });
+});
+
+describe("fisherman at the cannery", () => {
+    it("takes a full bag to the fish crate while it runs low, else to the basket", () => {
+        const game = createGame();
+        reachCannery(game);
+        placePlayer(game, AWAY);
+        hireWorker(game, "fisherman_2");
+        // No metal: nothing is canned, so the crate only fills.
+        advanceSeconds(game, 60);
+        const bag = WORKER_TYPES.fisherman.capacity;
+        expect(count(game, "building:cannery", "fish")).toBeGreaterThanOrEqual(bag);
         expect(count(game, "storage", "fish")).toBe(0);
+        // Bag after bag until it holds more than they top it up at; then the basket gets them.
+        advanceSeconds(game, 240);
+        const crate = count(game, "building:cannery", "fish");
+        expect(crate).toBeGreaterThan(WORKER_TYPES.fisherman.feedCanneryBelow);
+        expect(crate).toBeLessThanOrEqual(PRODUCTIONS.cannery.hopper);
+        expect(count(game, "storage", "fish")).toBeGreaterThan(0);
+        advanceSeconds(game, 60);
+        expect(count(game, "building:cannery", "fish")).toBe(crate);
+    });
+
+    it("keeps to the basket before the cannery stands", () => {
+        const game = createGame();
+        reachGrill(game);
+        placePlayer(game, AWAY);
+        hireWorker(game, "fisherman_2");
+        advanceSeconds(game, 60);
+        expect(count(game, "building:cannery", "fish")).toBe(0);
+        expect(count(game, "storage", "fish")).toBeGreaterThanOrEqual(
+            WORKER_TYPES.fisherman.capacity,
+        );
     });
 });
 

@@ -4,7 +4,9 @@ import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { MeshStandardMaterial, Object3D, type InstancedMesh } from "three";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
+import { MAP } from "@/game/content/map";
 import { WORKER_IDS, WORKERS } from "@/game/content/workers";
+import { hitStop } from "@/game/core/loop/hitStop";
 import { hashNoise } from "@/game/core/random/hashNoise";
 import { shakeCamera } from "@/game/core/render/camera/cameraShake";
 import { ImpactFlashes, type SpawnFlash } from "@/game/core/render/effects/ImpactFlashes";
@@ -38,6 +40,17 @@ const { hitSeconds } = BALANCE.mining;
 const MINERS = WORKER_IDS.filter((id) => WORKERS[id].type === "miner");
 /** One cluster of ore shows per metal a rock holds (as many as `metalPerRock`). */
 const CLUSTERS = ORE_MODEL.clusters.length;
+
+/**
+ * The rocks' first appearance, once the cannery is built: after `delay` each springs up over
+ * `seconds`, `ripple` seconds later per metre from the cannery.
+ */
+const REVEAL = { delay: 0.5, seconds: 0.7, ripple: 0.035 } as const;
+const revealDistance = (rock: { x: number; z: number }) =>
+    Math.hypot(rock.x - MAP.cannery.center.x, rock.z - MAP.cannery.center.z);
+
+/** How the player's own pickaxe blows feel: the game's hold (seconds) and the camera's knock. */
+const IMPACT = { hold: 0.035, shake: 0.09, lastHold: 0.07, lastShake: 0.22 } as const;
 
 /** How a rock answers a hit, and how its ore goes and comes back (seconds). */
 const REACTION = {
@@ -133,6 +146,9 @@ export function OreRocks({ game, clock }: SceneProps) {
         [look],
     );
     const regrownAt = useMemo(() => new Float64Array(MAX_ROCKS).fill(-Infinity), []);
+    // The rocks come with the cannery: built during play they burst out of the snow one after
+    // another, the quarry's first; in a loaded game they just stand there.
+    const revealedAt = useMemo(() => (game.world.time < 1 ? -Infinity : game.world.time), [game]);
     const pose = useMemo(() => new Object3D(), []);
     const view = useMemo(() => createViewCuller(), []);
 
@@ -140,8 +156,12 @@ export function OreRocks({ game, clock }: SceneProps) {
         const offRegrow = game.events.on("rockRegrown", ({ rock }) => {
             regrownAt[rock] = game.world.time;
         });
+        // The player's own blows land with weight: a short hold and a knock of the camera on
+        // each, a bigger one as the last of the ore comes off. Miners' never do.
         const offHit = game.events.on("rockHit", ({ inventory, left }) => {
-            if (inventory === PLAYER_INVENTORY && left === 0) shakeCamera(0.16);
+            if (inventory !== PLAYER_INVENTORY) return;
+            hitStop(left === 0 ? IMPACT.lastHold : IMPACT.hold);
+            shakeCamera(left === 0 ? IMPACT.lastShake : IMPACT.shake);
         });
         return () => {
             offRegrow();
@@ -166,15 +186,20 @@ export function OreRocks({ game, clock }: SceneProps) {
             const shaking = sinceHit < REACTION.shakeSeconds;
             const fade = shaking ? 1 - sinceHit / REACTION.shakeSeconds : 0;
             const yaw = yawOf(i);
+            const appear = popScale(
+                (now - revealedAt - REVEAL.delay - REVEAL.ripple * revealDistance(rock)) /
+                    REVEAL.seconds,
+            );
+            if (appear <= 0) continue;
             // Never hit yet, `sinceHit` is infinite: no jolt (sin(Infinity) is NaN).
             const jolt = shaking ? Math.sin(sinceHit * 70) * REACTION.shake * fade : 0;
             pose.position.set(rock.x + jolt, 0, rock.z - jolt * 0.5);
             pose.rotation.set(0, yaw, 0);
             const squash = 1 - 0.1 * fade * fade;
             pose.scale.set(
-                rock.radius * (2 - squash),
-                rock.radius * squash,
-                rock.radius * (2 - squash),
+                rock.radius * (2 - squash) * appear,
+                rock.radius * squash * appear,
+                rock.radius * (2 - squash) * appear,
             );
             pose.updateMatrix();
             rocks.setMatrixAt(shownRocks++, pose.matrix);
@@ -189,7 +214,7 @@ export function OreRocks({ game, clock }: SceneProps) {
                 let lift = 0;
                 let spin = 0;
                 if (c < metal) {
-                    size = back;
+                    size = back * appear;
                     size *=
                         1 + ORE_GLOW.breathe * Math.sin(now * ORE_GLOW.breatheRate + c * 2.1 + i);
                 } else if (c === metal && sinceHit < REACTION.leaveSeconds) {

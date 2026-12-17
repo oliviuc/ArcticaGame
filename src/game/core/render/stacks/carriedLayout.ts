@@ -8,9 +8,16 @@ export function carryLayout(resource: ResourceId, layout: StackLayout): StackLay
     return { ...layout, columns: 1, spacingX: 0, rows: 1, spacingZ: 0 };
 }
 
+/**
+ * Most units of one good shown on a back, unless its visual says otherwise (`towerShown`): a
+ * bigger bag (the player's backpack upgrades) packs more into the same tower instead of
+ * growing out of the view.
+ */
+const MOST_SHOWN = 12;
+
 /** Most units of `resource` shown on a back that holds up to `capacity` of it. */
 export function shownCapacity(resource: ResourceId, capacity: number): number {
-    return Math.min(capacity, RESOURCE_VISUALS[resource].towerShown ?? capacity);
+    return Math.min(capacity, RESOURCE_VISUALS[resource].towerShown ?? MOST_SHOWN);
 }
 
 /** How many units show for `count` of `resource` carried (a big load grows in proportion). */

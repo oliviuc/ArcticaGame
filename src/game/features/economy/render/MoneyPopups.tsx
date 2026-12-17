@@ -12,9 +12,16 @@ import { CashIcon } from "@/game/core/ui/CashIcon";
 import { getMapLevel } from "@/game/features/terrain";
 import type { SceneProps } from "@/game/state/game";
 
-const POOL_SIZE = 8;
+const POOL_SIZE = 10;
 const LIFETIME = 1.1;
 const RISE = 1.4;
+/**
+ * A sale's popup grows with what it paid: `base` px for a small one, up to `growth` times that
+ * from `bigSale` dollars on. It springs out to `overshoot` times its size as it appears.
+ */
+const SALE_SIZE = { base: 18, growth: 1.9, bigSale: 60, overshoot: 1.45, popMs: 260 } as const;
+/** What marks a popup as tipped (a sale in a streak) or a VIP's. */
+const SALE_MARK = { tip: "🔥", vip: "👑" } as const;
 /** Share of the lifetime after which a popup fades out. */
 const FADE_FROM = 0.7;
 /** Start heights: above a booth's stock label, or above a pad's price card. */
@@ -24,6 +31,7 @@ const START_HEIGHT = { cash: 4.1, done: 3.2, pickup: 3.7 } as const;
 const POPUP_Z: LabelZRange = [40, 31];
 
 type PopupKind = keyof typeof START_HEIGHT;
+type PopupLook = "plain" | "tip" | "vip";
 
 interface Popup {
     active: boolean;
@@ -32,6 +40,9 @@ interface Popup {
     z: number;
     kind: PopupKind;
     text: string;
+    /** Font size relative to a plain popup. */
+    size: number;
+    look: PopupLook;
     dirty: boolean;
 }
 
@@ -53,7 +64,19 @@ function updatePopups(
             popup.dirty = false;
             text.textContent = popup.text;
             label.classList.toggle("is-done", popup.kind === "done");
+            label.classList.toggle("is-tip", popup.look === "tip");
+            label.classList.toggle("is-vip", popup.look === "vip");
+            label.style.fontSize = `${Math.round(SALE_SIZE.base * popup.size)}px`;
             label.style.opacity = "1";
+            // Bigger sales spring out harder.
+            label.animate(
+                [
+                    { scale: String(0.4) },
+                    { scale: String(1 + (SALE_SIZE.overshoot - 1) * popup.size), offset: 0.45 },
+                    { scale: "1" },
+                ],
+                { duration: SALE_SIZE.popMs, easing: "ease-out" },
+            );
         }
         if (!popup.active) continue;
         popup.age += delta;
@@ -68,8 +91,9 @@ function updatePopups(
 }
 
 /**
- * "+10" (with the cash icon) rising from a booth after a sale (the money itself drops onto
- * the booth's cash pile), "✓" on a finished pad. A fixed pool of labels.
+ * "+10" (with the cash icon) springing out of a booth after a sale, bigger the more it paid, in
+ * gold with a flame when the streak tipped and with a crown for a VIP (the money itself drops
+ * onto the booth's cash pile), "✓" on a finished pad. A fixed pool of labels.
  */
 export function MoneyPopups({ game }: SceneProps) {
     const popups = useMemo<Popup[]>(
@@ -81,6 +105,8 @@ export function MoneyPopups({ game }: SceneProps) {
                 z: 0,
                 kind: "cash",
                 text: "",
+                size: 1,
+                look: "plain",
                 dirty: false,
             })),
         [],
@@ -90,14 +116,25 @@ export function MoneyPopups({ game }: SceneProps) {
     const texts = useRef<(HTMLSpanElement | null)[]>([]);
 
     useEffect(() => {
-        const show = (x: number, z: number, kind: PopupKind, text: string) => {
+        const show = (
+            x: number,
+            z: number,
+            kind: PopupKind,
+            text: string,
+            size = 1,
+            look: PopupLook = "plain",
+        ) => {
             const popup = popups.find((p) => !p.active) ?? popups[0];
             if (!popup) return;
-            Object.assign(popup, { active: true, age: 0, x, z, kind, text, dirty: true });
+            Object.assign(popup, { active: true, age: 0, x, z, kind, text, size, look });
+            popup.dirty = true;
         };
-        const offSale = game.events.on("saleCompleted", ({ booth, money }) => {
+        const offSale = game.events.on("saleCompleted", ({ booth, money, tip, vip }) => {
             const { x, z } = boothPosition(getMapLevel(game.store.getState()), booth);
-            show(x, z, "cash", `+${formatNumber(money)}`);
+            const look: PopupLook = vip ? "vip" : tip > 0 ? "tip" : "plain";
+            const mark = look === "plain" ? "" : SALE_MARK[look] + " ";
+            const size = 1 + (SALE_SIZE.growth - 1) * Math.min(money / SALE_SIZE.bigSale, 1);
+            show(x, z, "cash", `${mark}+${formatNumber(money)}`, size, look);
         });
         let collected = 0;
         const offPickup = game.events.on("cashCollected", ({ amount, remaining }) => {

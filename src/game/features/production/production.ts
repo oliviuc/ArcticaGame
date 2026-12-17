@@ -14,7 +14,7 @@ import {
     hopperInventoryId,
     removeEach,
     setLimits,
-    stepTransferStream,
+    stepTransferAnyStream,
     type CapacityFailure,
 } from "@/game/features/inventory";
 import {
@@ -41,20 +41,29 @@ export function getProductionPlace(building: ProductionId): ProductionPlace {
     return PLACES[building];
 }
 
+/** What a building is fed: its input, and its extra ingredient if it has one. */
+export function getIngredients(building: ProductionId): readonly ResourceId[] {
+    return INGREDIENTS[building].resources;
+}
+
 /**
  * What each building takes for one unit (constant, so starting one never allocates): its input
- * from its hopper, and its extra ingredient, if any, from the storage.
+ * and its extra ingredient, if any, both from its hopper.
  */
 const INGREDIENTS = recordFrom(PRODUCTION_IDS, (building) => {
     const { input, extra } = PRODUCTIONS[building];
-    const inventories: InventoryId[] = [hopperInventoryId(building)];
-    const resources: ResourceId[] = [input];
-    if (extra) {
-        inventories.push(STORAGE_INVENTORY);
-        resources.push(extra);
-    }
+    const resources: ResourceId[] = extra ? [input, extra] : [input];
+    const inventories: InventoryId[] = resources.map(() => hopperInventoryId(building));
     return { inventories, resources };
 });
+
+/** What a standing building's hopper holds: `hopper` of each ingredient. */
+function hopperLimits(building: ProductionId): { [R in ResourceId]?: number } {
+    const limits: { [R in ResourceId]?: number } = {};
+    for (const resource of INGREDIENTS[building].resources)
+        limits[resource] = PRODUCTIONS[building].hopper;
+    return limits;
+}
 
 function createRuntime(): ProductionRuntime {
     return {
@@ -70,10 +79,12 @@ export function createProductionWorld(): ProductionWorld {
     return recordFrom(PRODUCTION_IDS, createRuntime);
 }
 
-/** A building's hopper: nothing fits until it is built, then up to its `hopper` of its input. */
+/**
+ * A building's hopper: nothing fits until it is built, then up to its `hopper` of each
+ * ingredient.
+ */
 export function createHopperInventory(building: ProductionId, built: boolean): Inventory {
-    const { input, hopper } = PRODUCTIONS[building];
-    return createLimitedInventory(built ? { [input]: hopper } : {});
+    return createLimitedInventory(built ? hopperLimits(building) : {});
 }
 
 /** The building stands (its hopper takes its input). */
@@ -82,8 +93,12 @@ export function isProductionBuilt(state: GameState, building: ProductionId): boo
 }
 
 function addBuildingObstacle(game: Game, building: ProductionId): void {
-    const { center, halfWidth, halfDepth } = PLACES[building];
-    addObstacle(game, boxAround(center.x, center.z, halfWidth, halfDepth));
+    const place = PLACES[building];
+    addObstacle(game, boxAround(place.center.x, place.center.z, place.halfWidth, place.halfDepth));
+    if ("fishCrate" in place) {
+        const { x, z, halfWidth, halfDepth } = place.fishCrate;
+        addObstacle(game, boxAround(x, z, halfWidth, halfDepth));
+    }
 }
 
 /** Called once at game creation: the buildings a save has built are solid. */
@@ -95,16 +110,15 @@ export function addProductionObstacles(game: Game): void {
 }
 
 /**
- * The building's construction is complete: it stands (solid), its hopper takes its input and
- * the storage keeps what it makes, beside it.
+ * The building's construction is complete: it stands (solid), its hopper takes its ingredients
+ * and the storage keeps what it makes, beside it.
  */
 export function buildProduction(
     game: Game,
     building: ProductionId,
 ): Result<CapacityFailure | "already_built"> {
     if (isProductionBuilt(game.store.getState(), building)) return fail("already_built");
-    const { input, hopper } = PRODUCTIONS[building];
-    const sized = setLimits(game, hopperInventoryId(building), { [input]: hopper });
+    const sized = setLimits(game, hopperInventoryId(building), hopperLimits(building));
     if (!sized.ok) return sized;
     const opened = openStorageSection(game, building);
     if (!opened.ok) return opened;
@@ -127,13 +141,13 @@ export function getSupplierSlot(building: ProductionId, index: number): Point {
 
 /** Whether the building can take on another unit right now (it has all it needs and room). */
 export function canStartUnit(state: GameState, building: ProductionId): boolean {
-    const { input, extra, output } = PRODUCTIONS[building];
-    if (getCount(state, hopperInventoryId(building), input) === 0) return false;
-    if (extra && getCount(state, STORAGE_INVENTORY, extra) === 0) return false;
-    return getFreeSpaceFor(state, STORAGE_INVENTORY, output) > 0;
+    const hopper = hopperInventoryId(building);
+    for (const resource of INGREDIENTS[building].resources)
+        if (getCount(state, hopper, resource) === 0) return false;
+    return getFreeSpaceFor(state, STORAGE_INVENTORY, PRODUCTIONS[building].output) > 0;
 }
 
-/** The player's drop plate: unloads their input into the hopper. */
+/** The player's drop plate: unloads the ingredients they carry into the hopper, one by one. */
 function stepWorkPlate(game: Game, building: ProductionId, runtime: ProductionRuntime, dt: number) {
     const place = PLACES[building];
     if (!isPlayerWithin(game, place.dropPad, place.padRadius)) {
@@ -145,14 +159,14 @@ function stepWorkPlate(game: Game, building: ProductionId, runtime: ProductionRu
     runtime.dwell += dt;
     runtime.playerOnPlate = runtime.dwell >= BALANCE.padStartDelay;
     if (!runtime.playerOnPlate) return;
-    const result = stepTransferStream(
+    const result = stepTransferAnyStream(
         game,
         runtime.transferTimer,
         dt,
         BALANCE.transfers.interval,
         PLAYER_INVENTORY,
         hopperInventoryId(building),
-        PRODUCTIONS[building].input,
+        INGREDIENTS[building].resources,
     );
     runtime.transferTimer = result.timer;
     markPlayerBusy(game, "working");
@@ -188,10 +202,10 @@ function startUnit(game: Game, building: ProductionId, runtime: ProductionRuntim
 }
 
 /**
- * The grill and the cannery work by themselves: whenever a building's hopper has its input (and
- * the storage its extra ingredient, and room for what it makes), it takes a unit onto the
- * machine and makes it, one after another; what it makes goes into the storage beside it. The
- * player feeds a hopper from its drop plate, hunters and miners from beside it.
+ * The grill and the cannery work by themselves: whenever a building's hopper has every
+ * ingredient (and the storage room for what it makes), it takes a unit onto the machine and
+ * makes it, one after another; what it makes goes into the storage beside it. The player feeds
+ * a hopper from its drop plate; hunters, miners and fishermen from beside it.
  */
 export function productionSystem(game: Game, dt: number): void {
     const state = game.store.getState();

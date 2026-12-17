@@ -7,6 +7,7 @@ import type { ResourceId } from "@/game/content/resources";
 import type { WorkerId } from "@/game/content/workers";
 import type { InventoryId } from "./gameState";
 import type { Mover, RouteWalker } from "@/game/core/movement/mover";
+import type { Rng } from "@/game/core/random/rng";
 
 /**
  * Mutable per-step simulation data: positions, timers, queues, worker state machines.
@@ -79,6 +80,12 @@ export interface ForestWorld {
     felledList: number[];
     /** Goes up by one whenever a tree falls or grows back (renderers redraw the forest). */
     version: number;
+    /** 1 for each standing golden pine, by tree index (`BALANCE.forest.golden`). */
+    golden: Uint8Array;
+    /** The map level `golden` was rolled for (0: not yet); the next step rolls it afresh. */
+    goldenLevel: number;
+    /** The golden pines' own seeded dice, so rolling them never shifts the game's other luck. */
+    luck: Rng;
 }
 
 export type PlayerActivity =
@@ -153,6 +160,16 @@ export interface GatheringWorld {
     choppingTree: number;
     /** Independent progress for each tree, indexed like the forest. */
     chops: TreeChop[];
+    /**
+     * 0..1 through the player's current swing: every tree in reach is cut in time with it, so
+     * each blow lands on all of them at once.
+     */
+    swingPhase: number;
+    /** Simulation time from which the next loose log can fly into the player's bag. */
+    pickupAt: number;
+    /** Trees in the player's TIMBER chain (0: none running) and when it runs out. */
+    timberChain: number;
+    timberUntil: number;
 }
 
 /** The fish basket's drop pad (fish), the log crib's drop pad (logs), or a good's take pad. */
@@ -195,7 +212,10 @@ export type GathererPhase =
     | "walkingToStorage"
     | "depositing"
     | "walkingToChair"
-    | "sitting";
+    | "sitting"
+    /** Taking a bag of fish to the cannery's crate while it runs low, and emptying it there. */
+    | "walkingToHopper"
+    | "unloading";
 
 export type SellerPhase =
     | "walkingToBooth"
@@ -303,6 +323,10 @@ export interface CustomerEntity extends RouteWalker {
      * order however long it takes, even while the counter is left to fetch it.
      */
     promised: boolean;
+    /** A VIP: orders big and pays a multiple (`BALANCE.customers.vip`). At most one is about. */
+    vip: boolean;
+    /** Simulation time of the last sale to them (they hop for joy as they leave); -Infinity before. */
+    servedAt: number;
 }
 
 export interface CustomersWorld {
@@ -319,6 +343,19 @@ export interface CustomersWorld {
     waitingLine: number[];
     /** Seconds into the booth's current transaction; 0 when none is running. */
     serveTimers: Record<BoothId, number>;
+    /**
+     * The player's sale streak: sales in a row at a counter they operate themselves, each within
+     * `BALANCE.customers.streak.graceSeconds` of the last. Not saved.
+     */
+    streak: number;
+    /** Simulation time of the streak's last sale. */
+    streakAt: number;
+    /** Tips the streak has paid so far. */
+    streakTips: number;
+    /** The streak's sales that count towards its next rush hour (those outside one). */
+    rushSales: number;
+    /** Simulation time rush hour ends at; 0 while there is none. */
+    rushUntil: number;
 }
 
 export interface PurchasesWorld {
@@ -357,9 +394,18 @@ export interface HuntingWorld {
     heading: Float64Array;
     /** 1 while a bear goes for the player. */
     chasing: Uint8Array;
-    /** Seconds into each bear's bite wind-up, and when it last bit. */
+    /** Seconds into each bear's bite wind-up (reared up), and when it last pounced. */
     bite: Float64Array;
     bitAt: Float64Array;
+    /** Simulation time until which each bear stands catching its breath after a pounce. */
+    restUntil: Float64Array;
+    /**
+     * The player's last knockout: pieces of its meat still to be announced as landing in their
+     * bag (`meatLanded`), of how many, and when the next one does.
+     */
+    meatPops: number;
+    meatPopOf: number;
+    meatPopAt: number;
     /** The player's swing: seconds into it, and the bear it is aimed at (-1: none in reach). */
     playerSwing: number;
     playerBear: number;

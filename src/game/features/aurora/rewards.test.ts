@@ -70,13 +70,12 @@ describe("skill chains", () => {
         const game = createGame();
         placePlayer(game, GATHER_SPOTS.dock_1.position);
         advanceSeconds(game, 0.66);
-        const { width } = BALANCE.player.reel;
-        const edge = getPlayerCatchProgress(game, 0.4);
-        game.world.gathering.reelStart = edge - (width * (1 - BALANCE.skill.bullseyeShare)) / 2;
+        // The zone starts between this step and the next: only the marker as drawn is in it.
+        game.world.gathering.reelStart = getPlayerCatchProgress(game, 0.4);
         reel(game, 0.75);
-        expect(getMoney(game.store.getState())).toBe(BALANCE.skill.bullseyeBonus);
+        expect(getCount(game.store.getState(), "player", "fish")).toBe(BALANCE.player.reel.double);
     });
-    it("scores the centre of the timing zone, increases the tip, and resets on a miss", () => {
+    it("pays a growing tip for pulls in a row and resets on a miss", () => {
         const game = createGame();
         placePlayer(game, GATHER_SPOTS.dock_1.position);
         advanceSeconds(game, STEP_SECONDS);
@@ -85,7 +84,7 @@ describe("skill chains", () => {
             while (getPlayerCatchProgress(game) < target) advanceSeconds(game, STEP_SECONDS);
             reel(game);
         }
-        expect(getMoney(game.store.getState())).toBe(2 * BALANCE.skill.bullseyeBonus + 1);
+        expect(getMoney(game.store.getState())).toBe(1);
         expect(game.world.aurora.chain).toBe(2);
         reel(game);
         expect(game.world.aurora.chainUntil).toBe(0);
@@ -102,7 +101,10 @@ describe("skill chains", () => {
         dash(game);
         advanceSeconds(game, STEP_SECONDS);
         expect(isTreeStanding(game, 0)).toBe(false);
-        expect(getCount(game.store.getState(), "player", "log")).toBe(BALANCE.forest.logsPerTree);
+        // The logs of every tree in reach burst out onto the snow, to fly into the bag from there.
+        expect(game.world.gathering.droppedLogs.length).toBeGreaterThanOrEqual(
+            BALANCE.forest.logsPerTree,
+        );
         expect(dashCooldown(game)).toBe(BALANCE.skill.impactCooldown);
         expect(dash(game)).toBe(false);
         advanceSeconds(game, BALANCE.skill.impactCooldown);
@@ -112,7 +114,7 @@ describe("skill chains", () => {
 
     it.each([0, 9, 10])("chips only what fits when starting with %i metal", (start) => {
         const game = createGame();
-        reachGrill(game);
+        reachCannery(game);
         const index = getRocks(game).findIndex((p) => p.z < -25);
         const rock = getRocks(game)[index]!;
         if (start) addResource(game, "player", "metal", start);

@@ -125,12 +125,18 @@ describe("customers", () => {
         expect(game.store.getState().economy.totalEarned).toBe(0);
 
         placeAtBooth(game, "booth_1");
+        let owed = 0;
+        game.events.on("saleCompleted", ({ quantity, vip, tip }) => {
+            owed += quantity * 5 * (vip ? BALANCE.customers.vip.payMultiplier : 1) + tip;
+        });
         advanceSeconds(game, 10);
         const state = game.store.getState();
         const sold = 20 - fishIn(game, MARKET_INVENTORY);
         expect(sold).toBeGreaterThan(0);
-        // Payments wait on the booth's cash pile; the wallet only grows when collected.
-        expect(getPileCash(state, "market")).toBe(sold * 5);
+        // Payments (the price, a VIP's multiple and the streak's tips) wait on the booth's cash
+        // pile; the wallet only grows when collected.
+        expect(getPileCash(state, "market")).toBe(owed);
+        expect(owed).toBeGreaterThanOrEqual(sold * 5);
         expect(state.economy.money).toBe(0);
     });
 
@@ -332,9 +338,13 @@ describe("customers", () => {
 
         addResource(game, "player", "log", 2);
         placeAtBooth(game, "booth_1");
+        let paid = 0;
+        game.events.on("saleCompleted", ({ customerSlot, money }) => {
+            if (customerSlot === front.slot) paid += money;
+        });
         advanceSeconds(game, 2);
         expect(getCount(game.store.getState(), MARKET_INVENTORY, "log")).toBe(0);
         expect(front.phase).toBe("leaving");
-        expect(game.store.getState().economy.cash.market).toBe(2 * 3);
+        expect(paid).toBe(2 * 3);
     });
 });
