@@ -1,5 +1,5 @@
 /** Seconds to catch a fish. */
-const CATCH_SECONDS = 1.5;
+const CATCH_SECONDS = 2.25;
 
 /**
  * Global tuning numbers that don't belong to one building, worker or purchase.
@@ -9,27 +9,6 @@ export const BALANCE = {
     skill: {
         chainSeconds: 3.25,
         maxBonus: 5,
-        impactCooldown: 0.68,
-        dashDamage: 2,
-    },
-    orders: {
-        reach: 2.55,
-        deliveriesPerFeast: 3,
-        feastBonus: 60,
-        requests: [
-            { resource: "fish", amount: 4, price: 36 },
-            { resource: "log", amount: 5, price: 32 },
-            { resource: "steak", amount: 3, price: 65 },
-            { resource: "can", amount: 3, price: 90 },
-        ],
-    },
-    aurora: {
-        capacity: 12,
-        duration: 14,
-        reward: 25,
-        trailPrize: 100,
-        speed: 1.25,
-        points: { fish: 1, log: 1, meat: 2, metal: 2 },
     },
     simulation: {
         stepsPerSecond: 20,
@@ -39,7 +18,6 @@ export const BALANCE = {
     },
     player: {
         walkSpeed: 5,
-        dash: { speed: 15, seconds: 0.35, cooldown: 1.65 },
         /**
          * Time one pull per cast. Each cast's timing zone (`width` of the catch) lands at random
          * between `earliest` and `latest` (fractions of the catch). Consecutive perfect pulls land
@@ -94,8 +72,12 @@ export const BALANCE = {
         fillSeconds: 1.6,
     },
     customers: {
-        orderMin: 1,
-        orderMax: 3,
+        /**
+         * What one customer asks for: a mix of up to `maxGoods` different goods on sale (one,
+         * two or three by `goodsWeights`, so small orders are the most common), 1..`maxEach` of
+         * each.
+         */
+        order: { maxGoods: 3, maxEach: 3, goodsWeights: [3, 2, 1] },
         maxQueue: 5,
         /** At the front of a counter nobody operates, a customer gives up and leaves after this long. */
         patienceSeconds: 5,
@@ -113,40 +95,46 @@ export const BALANCE = {
         /** How often each good is asked for, relative to the others on sale (0: never sold). */
         orderShares: { fish: 2, log: 1, meat: 0, steak: 2, metal: 0, can: 2 },
         /**
-         * Serving in person is a game: every sale (one customer's transaction, whatever it
-         * holds) at a counter the player operates within `graceSeconds` of their last one adds
-         * to their streak, and each pays a tip on top of the price, $1 more for every
+         * Selling is a game: every sale (one customer's transaction, whatever it holds) at any
+         * operated counter, the player's or a cashier's, within `graceSeconds` of the last one
+         * adds to the market's streak, and each pays a tip on top of the price, $1 more for every
          * `salesPerTip` sales in the streak, up to `maxTip`. Every `rushEvery` sales of one
          * streak made outside rush hour ring one in (`rush`).
          */
         streak: { graceSeconds: 2.5, salesPerTip: 3, maxTip: 3, rushEvery: 12 },
         /**
-         * Now and then (`chance` of each newcomer once the first sale is made, one at a time) a
-         * VIP comes: they order `orderMin`..`orderMax` and pay `payMultiplier` times the price.
+         * VIPs are part of the market from the start (nothing to buy): once the first sale is
+         * made, `chance` of each newcomer is one, one at a time. They want as many different goods
+         * as are on sale (up to `order.maxGoods`), `minEach`..`order.maxEach` of each, and pay
+         * `payMultiplier` times the price, but only give the market `timeLimit` seconds from
+         * setting off: whatever is still unserved by then, they walk out.
          */
-        vip: { chance: 0.05, orderMin: 4, orderMax: 6, payMultiplier: 2 },
+        vip: { chance: 0.12, minEach: 2, payMultiplier: 3, timeLimit: 40 },
         /**
          * Rush hour, for `seconds`: customers arrive `spawnFactor` of the market's interval apart
          * and walk `walkFactor` as fast, and the streak's tips are multiplied by `tipFactor`.
          */
         rush: { seconds: 12, spawnFactor: 0.4, walkFactor: 1.35, tipFactor: 2 },
     },
+    /**
+     * Goods on the snow: every log the player fells, and the meat and metal that a full bag
+     * has no room for. They land `distance` beyond the edge of what broke (fanned `spread`
+     * radians apart) and lie `lifetime` seconds. They fly into the player's bag from within
+     * `pickupRadius` once they have lain `settle` seconds (the burst and the bounce), one every
+     * `pickupInterval`, oldest first.
+     */
+    groundLoot: {
+        lifetime: 30,
+        settle: 0.4,
+        pickupRadius: 4.5,
+        pickupInterval: 0.1,
+        distance: 1.15,
+        spread: 0.44,
+    },
     /** Chopping the forest's trees (map level 2). */
     forest: {
         /** Felling one tree: `chopHits` axe blows, evenly spread over this. */
-        chopSeconds: 0.6,
-        /** Loose logs lie on the snow this long before they fade. */
-        dropLifetime: 30,
-        /**
-         * Loose logs fly into the player's bag from within `pickupRadius` once they have lain
-         * `dropSettle` seconds (the burst out of the trunk and the bounce), one every
-         * `pickupInterval`, oldest first.
-         */
-        pickupRadius: 4.5,
-        pickupInterval: 0.1,
-        dropSettle: 0.4,
-        dropDistance: 1.15,
-        dropSpread: 0.44,
+        chopSeconds: 0.9,
         logsPerTree: 2,
         /** Axe blows that fell a tree, for the player and lumberjacks alike. */
         chopHits: 3,
@@ -187,8 +175,8 @@ export const BALANCE = {
     hunting: {
         /** One heavy swing of the club, ending in a hit. */
         hitSeconds: 0.5,
-        /** A bear's health: hits that knock it out. */
-        bearHealth: 2,
+        /** A bear's health: hits that knock it out (2.5 s of clubbing). */
+        bearHealth: 5,
         meatPerBear: 4,
         /** Gap from the swinger's edge to a bear's edge that the club bridges. */
         reach: 1.3,
@@ -209,9 +197,6 @@ export const BALANCE = {
          * much), once every `seconds`, slowing almost to a stop to sniff about twice a loop.
          */
         roam: { size: 7.2, seconds: 22 },
-        /** A hit bear is knocked back this far and stands dazed this long. */
-        knockback: 1.1,
-        dazeSeconds: 0.55,
         /**
          * A bear goes for the player once they are within `aggroRadius` of it and within
          * `leash` of its trail centre; it gives up when they leave or faint.
@@ -247,7 +232,7 @@ export const BALANCE = {
      * nearest rock in reach chips one metal off it, while the bag has room.
      */
     mining: {
-        hitSeconds: 0.32,
+        hitSeconds: 0.48,
         metalPerRock: 3,
         /** Gap from the miner's edge to a rock's edge that the pickaxe bridges. */
         reach: 1.3,

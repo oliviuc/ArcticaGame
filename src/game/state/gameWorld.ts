@@ -17,7 +17,8 @@ import type { Rng } from "@/game/core/random/rng";
 export interface GameWorld {
     /** Simulation clock in seconds. Stops while the page is hidden. */
     time: number;
-    aurora: AuroraWorld;
+    skillChain: SkillChainWorld;
+    groundLoot: GroundLootWorld;
     terrain: TerrainWorld;
     player: PlayerWorld;
     economy: EconomyWorld;
@@ -32,16 +33,10 @@ export interface GameWorld {
     production: ProductionWorld;
 }
 
-export interface AuroraWorld {
+/** Perfect reels in a row, and when the run lapses. */
+export interface SkillChainWorld {
     chain: number;
     chainUntil: number;
-    impactAt: number;
-    order: number;
-    deliveries: number;
-    charge: number;
-    until: number;
-    trail: number;
-    collected: number;
 }
 
 /** Axis-aligned rectangle on the ground plane. */
@@ -95,8 +90,6 @@ export interface PlayerWorld extends Mover {
     /** Movement input, each axis -1..1 (set by the input layer). */
     intentX: number;
     intentZ: number;
-    dashHeading: number;
-    dashAt: number;
     /** What the player is doing this step; drives animation. */
     activity: PlayerActivity;
     /** A shove in progress (something landed where they stood): its velocity and time left. */
@@ -133,17 +126,29 @@ export interface TreeChop {
     at: number;
 }
 
-/** One unclaimed log. Its final location is fixed as soon as its tree falls. */
-export interface DroppedLog {
-    readonly tree: number;
+/** Goods that can lie loose on the snow: what trees, bears and rocks break into. */
+export type LootResource = "log" | "meat" | "metal";
+
+/** One unclaimed piece. Where it lands is fixed as soon as it is dropped. */
+export interface GroundItem {
+    readonly resource: LootResource;
+    /** Where it burst out of (the trunk, bear or rock), and how high. */
+    readonly fromX: number;
+    readonly fromZ: number;
+    readonly fromY: number;
     readonly x: number;
     readonly z: number;
     readonly at: number;
     readonly heading: number;
 }
 
+export interface GroundLootWorld {
+    items: GroundItem[];
+    /** Simulation time from which the next loose piece can fly into the player's bag. */
+    pickupAt: number;
+}
+
 export interface GatheringWorld {
-    droppedLogs: DroppedLog[];
     /** The free spot the player is standing at, if any. */
     playerSpot: GatherSpotId | null;
     /** Seconds towards the player's next catch. */
@@ -165,8 +170,6 @@ export interface GatheringWorld {
      * each blow lands on all of them at once.
      */
     swingPhase: number;
-    /** Simulation time from which the next loose log can fly into the player's bag. */
-    pickupAt: number;
     /** Trees in the player's TIMBER chain (0: none running) and when it runs out. */
     timberChain: number;
     timberUntil: number;
@@ -311,11 +314,10 @@ export interface CustomerEntity extends RouteWalker {
     booth: BoothId;
     /** Position in the booth's queue (0 = being served next), or in the waiting line. */
     queueIndex: number;
-    /** What they came to buy, and how many. */
-    resource: ResourceId;
-    order: number;
-    /** Units still wanted. */
-    remaining: number;
+    /** What they came to buy: how many of each good (0 for goods they don't want). */
+    readonly order: Record<ResourceId, number>;
+    /** Units of each good still wanted. */
+    readonly remaining: Record<ResourceId, number>;
     /** Seconds spent at the front of a counter nobody operates (they give up after a while). */
     waited: number;
     /**
@@ -325,6 +327,8 @@ export interface CustomerEntity extends RouteWalker {
     promised: boolean;
     /** A VIP: orders big and pays a multiple (`BALANCE.customers.vip`). At most one is about. */
     vip: boolean;
+    /** Simulation time a VIP walks out by if not fully served; Infinity for everyone else. */
+    leaveBy: number;
     /** Simulation time of the last sale to them (they hop for joy as they leave); -Infinity before. */
     servedAt: number;
 }
@@ -344,8 +348,8 @@ export interface CustomersWorld {
     /** Seconds into the booth's current transaction; 0 when none is running. */
     serveTimers: Record<BoothId, number>;
     /**
-     * The player's sale streak: sales in a row at a counter they operate themselves, each within
-     * `BALANCE.customers.streak.graceSeconds` of the last. Not saved.
+     * The market's sale streak: sales in a row at any operated counter (the player's or a
+     * cashier's), each within `BALANCE.customers.streak.graceSeconds` of the last. Not saved.
      */
     streak: number;
     /** Simulation time of the streak's last sale. */
@@ -382,7 +386,7 @@ export interface HuntingWorld {
     health: Uint8Array;
     /** Simulation time each knocked-out bear comes back. */
     respawnAt: Float64Array;
-    /** Simulation time each bear was last hit (it reels and stands dazed a moment). */
+    /** Simulation time each bear was last hit (it flinches, for the show). */
     hitAt: Float64Array;
     /** Each bear's own roaming clock (it runs while the bear walks its loop). */
     roam: Float64Array;

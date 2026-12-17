@@ -77,7 +77,9 @@ export function AxeImpacts({ game, clock }: SceneProps) {
     const rewardLogs = useCallback(
         (reward: (amount: number) => void) => {
             // The player's logs all come in off the snow, one by one.
-            return game.events.on("logPickedUp", () => reward(1));
+            return game.events.on("lootPickedUp", ({ resource }) => {
+                if (resource === "log") reward(1);
+            });
         },
         [game],
     );

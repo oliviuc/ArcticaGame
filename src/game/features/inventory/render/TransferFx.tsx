@@ -1,6 +1,5 @@
 "use client";
 
-import { boardPosition } from "@/game/features/aurora";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { InstancedMesh, Matrix4, Vector3 } from "three";
@@ -232,17 +231,6 @@ function ResourceFlights({
             if (!resolveAnchor(from, resource, flight.from, getCount(state, from, resource) + 1))
                 flight.active = false;
         });
-        const offOrder = game.events.on("orderFilled", ({ resource: ordered, amount }) => {
-            if (ordered !== resource) return;
-            const left = getCount(game.store.getState(), "player", resource);
-            for (let i = 0; i < amount; i++) {
-                const flight = launchFlight(flights, 0.36 + i * 0.055, 1.28 + i * 0.22);
-                if (!flight) return;
-                aimAtPoint(flight).set(boardPosition.x, 1.35, boardPosition.z);
-                if (!resolveAnchor("player", resource, flight.from, left + amount - i))
-                    flight.active = false;
-            }
-        });
         const offGather = game.events.on("resourceGathered", (event) => {
             if (event.resource !== resource) return;
             burst(event.amount, event.inventory, (out) => resolveSource(event.spot, out));
@@ -264,8 +252,9 @@ function ResourceFlights({
         });
         let lastPickup = -1;
         let pickup = 0;
-        const offPickup = game.events.on("logPickedUp", ({ x, z }) => {
-            if (resource !== "log") return;
+        const offPickup = game.events.on("lootPickedUp", (loot) => {
+            if (loot.resource !== resource) return;
+            const { x, z } = loot;
             pickup = lastPickup === game.world.time ? pickup + 1 : 0;
             lastPickup = game.world.time;
             const flight = launchFlight(flights, 0.32 + pickup * 0.045, 1.65 + pickup * 0.18);
@@ -296,7 +285,7 @@ function ResourceFlights({
             if (resource === "meat") burst(amount, inventory, (out) => out.set(x, BEAR_HEIGHT, z));
         });
         const offRock = game.events.on("rockHit", ({ inventory, x, z, amount }) => {
-            if (resource !== "metal") return;
+            if (resource !== "metal" || amount === 0) return;
             if (amount > 1) return burst(amount, inventory, (out) => out.set(x, ORE_HEIGHT, z));
             const { seconds, arc } = TRANSFER_FX.chip;
             const flight = launchFlight(flights, seconds, arc);
@@ -333,7 +322,6 @@ function ResourceFlights({
             offSale();
             offPickup();
             offTransfer();
-            offOrder();
             offGather();
             offFelled();
         };

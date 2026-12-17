@@ -1,14 +1,9 @@
-import { recordHarvest, skillHit } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
+import { dropLoot } from "@/game/features/groundLoot";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
-import {
-    isDashing,
-    isPlayerFainted,
-    markPlayerWorkingAt,
-    PLAYER_INVENTORY,
-} from "@/game/features/player";
+import { isPlayerFainted, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
 import { getOreRocks, oreUnlocked, type Clearing } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
@@ -97,10 +92,14 @@ export interface PickaxeResult {
     /** Seconds into the swing after this step. */
     swing: number;
     /** A rock is in reach but the bag has no room for its metal. */
+    full: boolean;
+    /** Full, and a worker: they don't swing (the player swings on, and what won't fit drops). */
     blocked: boolean;
 }
 
-const pickResult: PickaxeResult = { target: -1, swing: 0, blocked: false };
+const pickResult: PickaxeResult = { target: -1, swing: 0, full: false, blocked: false };
+/** Metal that doesn't fit bursts out of the rock from about this high. */
+const METAL_DROP_HEIGHT = 0.7;
 
 /**
  * One step of the floating pickaxe, for the player or a miner (`inventory`) standing at `from`
@@ -117,32 +116,32 @@ export function stepPickaxe(
 ): Readonly<PickaxeResult> {
     const target = findRockInReach(game, from, radius);
     pickResult.target = target;
+    pickResult.full = false;
     pickResult.blocked = false;
     pickResult.swing = 0;
     if (target < 0) return pickResult;
     const free = getFreeSpaceFor(game.store.getState(), inventory, "metal");
-    if (free === 0) {
+    pickResult.full = free === 0;
+    if (pickResult.full && inventory !== PLAYER_INVENTORY) {
         pickResult.blocked = true;
         return pickResult;
     }
     const world = game.world.mining;
-    const impact =
-        inventory === PLAYER_INVENTORY &&
-        isDashing(game) &&
-        (world.hitAt[target] ?? -Infinity) <= game.world.player.dashAt;
     let time = swing + dt;
-    if (impact || time >= hitSeconds) {
-        time = impact ? 0 : time - hitSeconds;
+    if (time >= hitSeconds) {
+        time -= hitSeconds;
         const available = world.metal[target] ?? 0;
-        const amount = Math.min(free, available, impact ? metalPerRock : 1);
-        if (!addResource(game, inventory, "metal", amount).ok) return pickResult;
-        const left = available - amount;
+        const chipped = Math.min(available, 1);
+        const amount = Math.min(free, chipped);
+        if (amount > 0 && !addResource(game, inventory, "metal", amount).ok) return pickResult;
+        const rock = getRocks(game)[target];
+        // A full bag: the chip drops on the snow beside the rock.
+        if (rock)
+            dropLoot(game, "metal", chipped - amount, rock, METAL_DROP_HEIGHT, rock.radius, from);
+        const left = available - chipped;
         world.metal[target] = left;
         world.hitAt[target] = game.world.time;
         if (left === 0) world.regrowAt[target] = game.world.time + regrowSeconds;
-        const rock = getRocks(game)[target];
-        if (impact) skillHit(game, "metal");
-        recordHarvest(game, inventory, "metal", amount);
         game.events.emit("rockHit", {
             rock: target,
             amount,
@@ -185,11 +184,11 @@ export function miningSystem(game: Game, dt: number): void {
     const radius = BALANCE.player.radius;
     const result = stepPickaxe(game, PLAYER_INVENTORY, player, radius, world.playerSwing, dt);
     world.playerSwing = result.swing;
-    world.playerRock = result.blocked ? -1 : result.target;
-    if (result.blocked && !world.playerBlockedFull) {
+    world.playerRock = result.target;
+    if (result.full && !world.playerBlockedFull) {
         game.events.emit("inventoryFull", { inventory: PLAYER_INVENTORY });
     }
-    world.playerBlockedFull = result.blocked;
+    world.playerBlockedFull = result.full;
     const rock = rocks[world.playerRock];
     if (rock) {
         scratch.x = rock.x;
@@ -208,7 +207,7 @@ export function getPlayerPickaxeSwing(game: Game): number {
     return game.world.mining.playerSwing / hitSeconds;
 }
 
-/** The player stands by a rock with ore but carries all the metal they can. */
+/** The player mines a rock with all the metal they can carry: its chips drop on the snow. */
 export function isPlayerMiningBlocked(game: Game): boolean {
     return game.world.mining.playerBlockedFull;
 }

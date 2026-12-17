@@ -1,4 +1,3 @@
-import { OrderBoard } from "./OrderBoard";
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
@@ -9,7 +8,7 @@ import { CashFx } from "@/game/features/economy/render/CashFx";
 import { CashPiles } from "@/game/features/economy/render/CashPiles";
 import { MoneyPopups } from "@/game/features/economy/render/MoneyPopups";
 import { AxeImpacts } from "@/game/features/gathering/render/AxeImpacts";
-import { DroppedLogs } from "@/game/features/gathering/render/DroppedLogs";
+import { GroundLoot } from "@/game/features/groundLoot/render/GroundLoot";
 import { FishingSpots } from "@/game/features/gathering/render/FishingSpots";
 import { ChoppingAxes } from "@/game/features/gathering/render/ChoppingAxes";
 import { TreeRings } from "@/game/features/gathering/render/TreeRings";
@@ -55,7 +54,7 @@ function ForestGathering({ game, clock }: GameSceneProps) {
             <TreeRings game={game} clock={clock} />
             <ChoppingAxes game={game} clock={clock} />
             <AxeImpacts game={game} clock={clock} />
-            <DroppedLogs game={game} clock={clock} />
+            <GroundLoot game={game} clock={clock} />
             {wilds && <Bears game={game} clock={clock} />}
             {ore && <OreRocks game={game} clock={clock} />}
         </>
@@ -77,7 +76,6 @@ export function GameScene({ game, clock }: GameSceneProps) {
     return (
         <>
             <Terrain game={game} clock={clock} />
-            <OrderBoard game={game} />
             <FishingSpots game={game} clock={clock} />
             <ForestGathering game={game} clock={clock} />
             <StorageYard game={game} clock={clock} />

@@ -169,7 +169,7 @@ test("sales pile up as cash that the player walks over to collect", async ({ pag
     const errors: string[] = [];
     await startNewGame(page, errors);
 
-    await standAt(page, ...DOCK_1, 16);
+    await standAt(page, ...DOCK_1, 24);
     await expect(page.getByTestId("carry-fish")).toHaveText(/10\/10\s*MAX/);
     await expect.poll(() => tutorialStep(page)).toBe("sell_fish");
 
@@ -339,7 +339,7 @@ test("level 2 brings out one axe beside a tree, fells it into a log burst and le
     await standAt(page, -4.875, -23, 0.25);
     await expect.poll(visibleAxe).toBe(false);
     const loose = () =>
-        page.evaluate(() => window.__arcticGame!.game.world.gathering.droppedLogs.length);
+        page.evaluate(() => window.__arcticGame!.game.world.groundLoot.items.length);
     // Beside the pines east of the north path the axe comes out; three blows fell a tree, whose
     // logs burst onto the snow and then fly into the bag one after another.
     await standAt(page, -1.5, -26.55, 0.3);
@@ -367,7 +367,7 @@ test("level 2 brings out one axe beside a tree, fells it into a log burst and le
     await expect(page.getByTestId("carry-log")).toHaveAttribute("data-count", "0");
     await page.evaluate(() => {
         const handle = window.__arcticGame!;
-        const log = handle.game.world.gathering.droppedLogs[0];
+        const log = handle.game.world.groundLoot.items[0];
         if (!log) throw new Error("expected a loose log");
         handle.placePlayer(log.x, log.z);
         handle.advance(0.05);
@@ -501,29 +501,47 @@ test("restart asks first, then starts a brand-new game", async ({ page }) => {
     expect(errors).toEqual([]);
 });
 
-test("dash to the dock and reel a double with the action button", async ({ page }) => {
+test("reel a double in the green, and a tap anywhere on the screen reels", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
-    // Watch the first cast before dashing. A browser round trip after the button
-    // lights up can take longer than a full cast on software WebGL.
+    await expect(page.locator(".reel-meter")).toHaveCount(0);
+    // Pull in the same frame the meter lights up: a browser round trip after it lights up can
+    // take longer than a full cast on software WebGL. Space is the keyboard's tap.
     const pull = page.waitForFunction(() => {
-        const button = document.querySelector<HTMLButtonElement>(".action.ready");
-        if (!button || button.getAttribute("aria-label") !== "Reel") return false;
-        button.click();
+        if (!document.querySelector(".reel-meter.ready")) return false;
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
         return true;
     });
-    await page.keyboard.press("Space");
+    await standAt(page, ...DOCK_1, 0);
     await pull;
-    await expect(page.getByRole("button", { name: "Reel" })).toBeVisible();
     await expect(page.getByTestId("carry-fish")).toHaveAttribute("data-count", "2");
     await expect(page.locator(".catch-feedback")).toContainText("Perfect!");
+    // A real tap in the middle of the screen pulls too (a miss this early in the cast), and
+    // neither brings the joystick up under the finger nor nudges the player off the dock.
+    await page.evaluate(() => {
+        const h = window.__arcticGame!;
+        (window as unknown as { pulls: number }).pulls = 0;
+        h.game.events.on("reelResult", () => (window as unknown as { pulls: number }).pulls++);
+    });
+    const box = await page.locator(".joystick-zone").boundingBox();
+    if (!box) throw new Error("no play area");
+    await expect(page.locator(".joystick.is-hidden-at-rest")).toHaveCount(1);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2 + 3);
+    await expect(page.locator(".joystick.is-active")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator(".reel-meter")).toHaveCount(1);
+    await expect
+        .poll(() => page.evaluate(() => (window as unknown as { pulls: number }).pulls))
+        .toBe(1);
     await page.keyboard.down("ArrowRight");
-    await expect(page.getByRole("button", { name: "Dash" })).toBeVisible();
+    await expect(page.locator(".reel-meter")).toHaveCount(0);
     await page.keyboard.up("ArrowRight");
     expect(errors).toEqual([]);
 });
 
-test("the forest opens in stages and the village map pauses a trail", async ({ page }) => {
+test("the forest opens in stages and the village map pauses the game", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
     await page.evaluate(() => {
@@ -568,8 +586,6 @@ test("the forest opens in stages and the village map pauses a trail", async ({ p
     const map = page.getByRole("dialog", { name: "Village map" });
     await expect(map).toBeVisible();
     await expect(map.locator("li.built")).toHaveCount(5);
-    // The trail shows here only.
-    await expect(map.locator(".map-trail")).toContainText("Trail 1");
     const t = await simTime(page);
     await waitForSmoothFrames(page);
     expect(await simTime(page)).toBe(t);
@@ -622,41 +638,7 @@ test("each worker drops onto the pad where they were hired", async ({ page }) =>
     expect(errors).toEqual([]);
 });
 
-test("delivering by touch and keyboard rotates orders and triggers a feast", async ({ page }) => {
-    const errors: string[] = [];
-    await page.setViewportSize({ width: 320, height: 640 });
-    await startNewGame(page, errors);
-    await page.evaluate(() => {
-        const h = window.__arcticGame!;
-        h.reach("level2");
-        h.give("fish", 4);
-        h.give("log", 5);
-    });
-    // The bigger map mounts and compiles its shaders before the HUD's next frame.
-    await waitForSmoothFrames(page);
-    await standAt(page, -0.2, 10.55, 5);
-    const prompt = page.locator(".order-prompt");
-    const button = prompt.getByRole("button");
-    await expect(prompt).toContainText("+$36");
-    await expect(page.getByTestId("money")).toHaveAttribute("data-value", "0");
-    await button.click();
-    await expect(prompt).toContainText("+$32");
-    await page.keyboard.press("e");
-    await expect(prompt).toContainText("+$96");
-    await expect(button).toBeDisabled();
-    await page.evaluate(() => window.__arcticGame!.give("fish", 4));
-    await button.click();
-    await expect(page.getByTestId("money")).toHaveAttribute("data-value", "164");
-    expect(
-        await page.evaluate(() => {
-            const { aurora, time } = window.__arcticGame!.game.world;
-            return aurora.deliveries === 3 && aurora.until > time;
-        }),
-    ).toBe(true);
-    expect(errors).toEqual([]);
-});
-
-test("a bear rears up and bites a player who stays put, and two blows knock it out", async ({
+test("a bear rears up and bites a player who stays put, and five blows knock it out", async ({
     page,
 }) => {
     const errors: string[] = [];
@@ -686,7 +668,7 @@ test("a bear rears up and bites a player who stays put, and two blows knock it o
     expect(fight.rearing).toBeGreaterThan(0);
     expect(fight.bites).toBeGreaterThan(0);
     expect(fight.healthAfterBite).toBeLessThanOrEqual(7);
-    expect(fight.hits).toBe(2);
+    expect(fight.hits).toBe(5);
     expect(fight.knockedOut).toBe(true);
     await expect(page.getByTestId("carry-meat")).toHaveAttribute("data-count", "4");
     await expect(page.getByTestId("hurt-flash")).toHaveCount(1);

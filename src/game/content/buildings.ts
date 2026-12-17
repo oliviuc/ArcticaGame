@@ -122,8 +122,8 @@ export interface ProductionDef {
  * brought to it. Both are built at map level 2 (purchases.ts).
  */
 export const PRODUCTIONS = {
-    grill: { input: "meat", hopper: 40, extra: null, output: "steak", seconds: 0.8 },
-    cannery: { input: "metal", hopper: 40, extra: "fish", output: "can", seconds: 0.9 },
+    grill: { input: "meat", hopper: 40, extra: null, output: "steak", seconds: 1.2 },
+    cannery: { input: "metal", hopper: 40, extra: "fish", output: "can", seconds: 1.35 },
 } as const satisfies Record<string, ProductionDef>;
 
 export type ProductionId = keyof typeof PRODUCTIONS;

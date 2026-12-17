@@ -7,11 +7,10 @@ import {
     bearPositionAt,
     getBearPosition,
     getBears,
-    getPlayerHuntTarget,
     isBearAbout,
     isPlayerHuntBlocked,
 } from "@/game/features/hunting";
-import { addResource, getCount } from "@/game/features/inventory";
+import { addResource, getCount, removeResource } from "@/game/features/inventory";
 import { getPlayerActivity, getPlayerHealth, isPlayerFainted } from "@/game/features/player";
 import { createGame } from "@/game/root/createGame";
 import {
@@ -30,7 +29,6 @@ const {
     meatPerBear,
     respawnSeconds,
     roam,
-    dazeSeconds,
     biteDamage,
     bearRadius,
     biteReach,
@@ -53,15 +51,22 @@ function besideBear(game: Game, bear = 0): void {
     placePlayer(game, { x: at.x + 0.9, z: at.z });
 }
 
-/**
- * Stands the player west of bear 0 with `gap` metres between their edges, their bag full of
- * meat so the club stays down.
- */
+/** Stands the player west of bear 0 with `gap` metres between their edges. */
 function standOff(game: Game, gap: number): void {
     const at = getBearPosition(game, 0, { x: 0, z: 0 });
     placePlayer(game, { x: at.x - bearRadius - BALANCE.player.radius - gap, z: at.z });
-    const room = BALANCE.player.carryPerGood - meat(game);
-    if (room > 0) addResource(game, "player", "meat", room);
+}
+
+/**
+ * Advances whole steps with the player's club held down (a step is shorter than a swing), so
+ * only the bears act: the player swings at any bear in reach, bag full or not.
+ */
+function advanceUnarmed(game: Game, seconds: number, each?: () => void): void {
+    for (let i = Math.round(seconds / STEP_SECONDS); i > 0; i--) {
+        each?.();
+        game.world.hunting.playerSwing = 0;
+        advanceSeconds(game, STEP_SECONDS);
+    }
 }
 
 const meat = (game: Game) => getCount(game.store.getState(), "player", "meat");
@@ -130,7 +135,7 @@ describe("hunting", () => {
         game.events.on("bearKnockedOut", (e) => knockouts.push(e.amount));
         game.events.on("bearBit", (e) => bites.push(e.bear));
         game.events.on("meatLanded", (e) => landed.push(e.index));
-        // Follow the bear: it is knocked back and stops, dazed, after each hit.
+        // Stay beside the bear: blows don't push it away.
         for (let i = 0; i < 100 && knockouts.length === 0; i++) {
             besideBear(game);
             advanceSeconds(game, STEP_SECONDS);
@@ -139,10 +144,12 @@ describe("hunting", () => {
         expect(knockouts).toEqual([meatPerBear]);
         expect(meat(game)).toBe(meatPerBear);
         expect(isBearAbout(game, 0)).toBe(false);
-        // Two heavy blows, each landing before the bear can finish rearing up.
-        expect(bearHealth).toBe(2);
-        expect(hitSeconds).toBeLessThan(biteSeconds);
-        expect(bites).toEqual([]);
+        // Five blows (2.5 s of clubbing): long enough for the bear to bite back, never enough
+        // bites to knock the player out.
+        expect(bearHealth * hitSeconds).toBeCloseTo(2.5);
+        expect(bites.length).toBeGreaterThan(0);
+        expect(bites.length * biteDamage).toBeLessThan(HEALTH.max);
+        expect(isPlayerFainted(game)).toBe(false);
         // The meat is in the bag at once; its pieces are announced one by one as they land.
         expect(landed).toEqual([]);
         advanceSeconds(game, meatFlight.first + meatFlight.apart * meatPerBear);
@@ -160,10 +167,10 @@ describe("hunting", () => {
         expect(biteReach).toBeGreaterThan(BALANCE.hunting.reach);
         advanceSeconds(game, STEP_SECONDS);
         standOff(game, biteReach - 0.1);
-        advanceSeconds(game, biteSeconds - 0.1);
+        advanceUnarmed(game, biteSeconds - 0.1);
         expect(events).toEqual(["rearing"]);
         expect(getPlayerHealth(game)).toBe(HEALTH.max);
-        advanceSeconds(game, 0.2);
+        advanceUnarmed(game, 0.2);
         expect(events).toEqual(["rearing", "bit"]);
         expect(getPlayerHealth(game)).toBe(HEALTH.max - biteDamage);
         // A few bites, not many, knock the player out.
@@ -178,41 +185,45 @@ describe("hunting", () => {
         game.events.on("playerHurt", () => hurt++);
         advanceSeconds(game, STEP_SECONDS);
         standOff(game, biteReach - 0.1);
-        advanceSeconds(game, biteSeconds - 0.1);
+        advanceUnarmed(game, biteSeconds - 0.1);
         // Reared up it is rooted to the spot: stepping back out of its pounce is enough.
         const reared = getBearPosition(game, 0, { x: 0, z: 0 });
         standOff(game, biteLand + 0.2);
-        advanceSeconds(game, 0.2);
+        advanceUnarmed(game, 0.2);
         expect(missed).toEqual([0]);
         expect(hurt).toBe(0);
         expect(getPlayerHealth(game)).toBe(HEALTH.max);
         // It pounced all the same, and stays where it landed while it gets its breath back.
         const landedAt = getBearPosition(game, 0, { x: 0, z: 0 });
         expect(landedAt.x).toBeLessThan(reared.x - 1);
-        advanceSeconds(game, missSeconds - 0.3);
+        advanceUnarmed(game, missSeconds - 0.3);
         expect(getBearPosition(game, 0, { x: 0, z: 0 })).toEqual(landedAt);
         expect(missed).toEqual([0]);
     });
 
-    it("stops a hit bear in its tracks for a moment", () => {
+    it("stands its ground when hit, and a pounce it rears up for still comes", () => {
         const game = withGrill();
-        const before = { x: 0, z: 0 };
-        let hit = false;
-        game.events.on("bearHit", () => {
-            hit = true;
-        });
-        for (let i = 0; i < 40 && !hit; i++) {
+        const events: string[] = [];
+        game.events.on("bearHit", (e) => e.bear === 0 && events.push("hit"));
+        game.events.on("bearRearing", (e) => e.bear === 0 && events.push("rearing"));
+        game.events.on("bearBit", (e) => e.bear === 0 && events.push("bit"));
+        advanceSeconds(game, STEP_SECONDS);
+        besideBear(game);
+        advanceSeconds(game, STEP_SECONDS);
+        const start = getBearPosition(game, 0, { x: 0, z: 0 });
+        for (let i = 0; i < 100 && !events.includes("bit"); i++) {
             besideBear(game);
             advanceSeconds(game, STEP_SECONDS);
+            if (events.includes("hit") && !events.includes("bit")) {
+                // Not an inch back for the blow.
+                const at = getBearPosition(game, 0, { x: 0, z: 0 });
+                expect(Math.hypot(at.x - start.x, at.z - start.z)).toBeLessThan(1e-6);
+            }
         }
-        expect(hit).toBe(true);
-        getBearPosition(game, 0, before);
-        placePlayer(game, { x: 0, z: 0 }); // walk off: no more hits
-        advanceSeconds(game, dazeSeconds - 0.1);
-        const after = getBearPosition(game, 0, { x: 0, z: 0 });
-        expect(after).toEqual(before);
-        advanceSeconds(game, 0.5);
-        expect(getBearPosition(game, 0, { x: 0, z: 0 })).not.toEqual(before);
+        // Clubbed while it reared up, and it bit all the same.
+        expect(events.indexOf("rearing")).toBeLessThan(events.indexOf("hit"));
+        expect(events.indexOf("hit")).toBeLessThan(events.indexOf("bit"));
+        expect(getPlayerHealth(game)).toBe(HEALTH.max - biteDamage);
     });
 
     it("brings a knocked-out bear back to its trail after a while", () => {
@@ -232,27 +243,35 @@ describe("hunting", () => {
         expect(returned).toEqual([0]);
     });
 
-    it("doesn't swing with a bag full of meat, and says so once", () => {
+    it("clubs on with a bag full of meat, dropping the meat on the snow, and says so once", () => {
         const game = withGrill();
-        addResource(game, "player", "meat", BALANCE.player.carryPerGood);
+        const capacity = BALANCE.player.carryPerGood;
+        addResource(game, "player", "meat", capacity);
         let full = 0;
-        let hit = 0;
+        const knockouts: number[] = [];
         game.events.on("inventoryFull", () => full++);
-        game.events.on("bearHit", () => hit++);
-        for (let i = 0; i < 40; i++) {
+        game.events.on("bearKnockedOut", (e) => knockouts.push(e.amount));
+        for (let i = 0; i < 100 && knockouts.length === 0; i++) {
             besideBear(game);
             advanceSeconds(game, STEP_SECONDS);
         }
-        expect(hit).toBe(0);
+        expect(knockouts).toEqual([0]);
         expect(full).toBe(1);
+        // The FULL tag shows while they club on.
         expect(isPlayerHuntBlocked(game)).toBe(true);
-        expect(getPlayerHuntTarget(game)).toBe(-1);
+        const loose = game.world.groundLoot.items;
+        expect(loose.map((item) => item.resource)).toEqual(Array(meatPerBear).fill("meat"));
+        expect(meat(game)).toBe(capacity);
+        // Room in the bag: the meat flies in off the snow, one piece at a time.
+        removeResource(game, "player", "meat", meatPerBear);
+        advanceSeconds(game, BALANCE.groundLoot.settle + 1);
+        expect(meat(game)).toBe(capacity);
+        expect(loose).toHaveLength(0);
     });
 
     it("goes for a player who comes near in the woods, and bites them till they faint", () => {
         const game = withGrill();
-        // A full bag: the club stays down, so nothing stops the bites.
-        addResource(game, "player", "meat", BALANCE.player.carryPerGood);
+        // The club held down: nothing stops the bites.
         const bites: number[] = [];
         const hurt: number[] = [];
         game.events.on("bearBit", (e) => bites.push(e.bear));
@@ -260,8 +279,7 @@ describe("hunting", () => {
         let fainted = 0;
         game.events.on("playerFainted", () => fainted++);
         for (let i = 0; i < 1200 && !isPlayerFainted(game); i++) {
-            besideBear(game);
-            advanceSeconds(game, STEP_SECONDS);
+            advanceUnarmed(game, STEP_SECONDS, () => besideBear(game));
         }
         expect(isPlayerFainted(game)).toBe(true);
         expect(fainted).toBe(1);
@@ -280,8 +298,7 @@ describe("hunting", () => {
         const woke: unknown[] = [];
         game.events.on("playerRespawned", (e) => woke.push(e));
         for (let i = 0; i < 1200 && !isPlayerFainted(game); i++) {
-            besideBear(game);
-            advanceSeconds(game, STEP_SECONDS);
+            advanceUnarmed(game, STEP_SECONDS, () => besideBear(game));
         }
         const bitesWhileOut: number[] = [];
         game.events.on("bearBit", (e) => bitesWhileOut.push(e.bear));
@@ -299,14 +316,12 @@ describe("hunting", () => {
 
     it("heals the player a while after the last bite", () => {
         const game = withGrill();
-        addResource(game, "player", "meat", BALANCE.player.carryPerGood);
         let bitten = false;
         game.events.on("bearBit", () => {
             bitten = true;
         });
         for (let i = 0; i < 400 && !bitten; i++) {
-            besideBear(game);
-            advanceSeconds(game, STEP_SECONDS);
+            advanceUnarmed(game, STEP_SECONDS, () => besideBear(game));
         }
         expect(getPlayerHealth(game)).toBe(HEALTH.max - biteDamage);
         placePlayer(game, AWAY);
@@ -327,7 +342,7 @@ describe("hunting", () => {
         // Out past its reach, walking away (bears are slower than the player).
         expect(BALANCE.hunting.chaseSpeed).toBeLessThan(BALANCE.player.walkSpeed);
         placePlayer(game, AWAY);
-        advanceSeconds(game, dazeSeconds + 0.1);
+        advanceSeconds(game, 0.65);
         expect(game.world.hunting.chasing[0]).toBe(0);
         for (let i = 0; i < 100; i++) {
             advanceSeconds(game, 0.1);

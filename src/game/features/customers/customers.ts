@@ -92,12 +92,12 @@ function createCustomer(slot: number): CustomerEntity {
         phase: "inactive",
         booth: "booth_1",
         queueIndex: 0,
-        resource: "fish",
-        order: 0,
-        remaining: 0,
+        order: recordFrom(RESOURCE_IDS, () => 0),
+        remaining: recordFrom(RESOURCE_IDS, () => 0),
         waited: 0,
         promised: false,
         vip: false,
+        leaveBy: Number.POSITIVE_INFINITY,
         servedAt: Number.NEGATIVE_INFINITY,
     };
 }
@@ -140,7 +140,7 @@ export function getSaleStreak(game: Game): number {
     return game.world.customers.streak;
 }
 
-/** How many more sales in the player's streak ring in rush hour. */
+/** How many more sales in the market's streak ring in rush hour. */
 export function getSalesToRush(game: Game): number {
     return BALANCE.customers.streak.rushEvery - game.world.customers.rushSales;
 }
@@ -174,40 +174,87 @@ function isOrderable(state: GameState, resource: ResourceId): boolean {
     return acceptsResource(state, MARKET_INVENTORY, resource);
 }
 
-/** What the next customer wants: one of the orderable goods, by their `orderShares`. */
-function chooseOrder(game: Game): ResourceId {
+/** Units of every good a customer asked for, or still wants. */
+export function countUnits(goods: Readonly<Record<ResourceId, number>>): number {
+    let total = 0;
+    for (const resource of RESOURCE_IDS) total += goods[resource];
+    return total;
+}
+
+/** How many of `weights` (index 0: one, 1: two, ...) comes up, by weight. */
+function rollCount(game: Game, weights: readonly number[]): number {
+    let total = 0;
+    for (const weight of weights) total += weight;
+    let roll = game.rng.next() * total;
+    for (let i = 0; i < weights.length; i++) {
+        roll -= weights[i] ?? 0;
+        if (roll < 0) return i + 1;
+    }
+    return 1;
+}
+
+/** One more good on sale that isn't in the order yet, by `orderShares`; null if none is left. */
+function pickNewGood(game: Game, order: Record<ResourceId, number>): ResourceId | null {
     const state = game.store.getState();
     const shares = BALANCE.customers.orderShares;
     let total = 0;
     for (const resource of RESOURCE_IDS) {
-        if (isOrderable(state, resource)) total += shares[resource];
+        if (order[resource] === 0 && isOrderable(state, resource)) total += shares[resource];
     }
     let roll = game.rng.next() * total;
     for (const resource of RESOURCE_IDS) {
-        if (!isOrderable(state, resource)) continue;
+        if (order[resource] > 0 || !isOrderable(state, resource) || shares[resource] <= 0) continue;
         roll -= shares[resource];
         if (roll < 0) return resource;
     }
-    return "fish";
+    return null;
+}
+
+/**
+ * Fills in what a newcomer wants: a mix of goods on sale, a few of each
+ * (`BALANCE.customers.order`). A VIP wants every good on sale, up to the limit, and more of each.
+ */
+function rollOrder(game: Game, customer: CustomerEntity): void {
+    const { order: rules, vip } = BALANCE.customers;
+    for (const resource of RESOURCE_IDS) customer.order[resource] = 0;
+    const goods = customer.vip ? rules.maxGoods : rollCount(game, rules.goodsWeights);
+    const least = customer.vip ? vip.minEach : 1;
+    for (let i = 0; i < goods; i++) {
+        const resource = pickNewGood(game, customer.order);
+        if (!resource) break;
+        customer.order[resource] = game.rng.int(least, rules.maxEach);
+    }
+    // Nothing on sale yet: fish, the market's first good.
+    if (countUnits(customer.order) === 0) customer.order.fish = game.rng.int(least, rules.maxEach);
+    for (const resource of RESOURCE_IDS) customer.remaining[resource] = customer.order[resource];
+}
+
+/** The first good the customer still wants that the market has in stock, or null. */
+function nextGoodInStock(state: GameState, customer: CustomerEntity): ResourceId | null {
+    for (const resource of RESOURCE_IDS) {
+        if (customer.remaining[resource] > 0 && getCount(state, MARKET_INVENTORY, resource) > 0)
+            return resource;
+    }
+    return null;
 }
 
 /**
  * Built booth with room in line; prefers short queues and booths someone operates, and shuns
- * them all while the market is out of what the customer wants. Customers come whether or not
+ * them all while the market has none of what the customer wants. Customers come whether or not
  * anyone is at the market.
  */
-function chooseBooth(game: Game, resource: ResourceId): BoothId | null {
+function chooseBooth(game: Game, customer: CustomerEntity): BoothId | null {
     const { queues } = game.world.customers;
     const state = game.store.getState();
     let best: BoothId | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
-    const stock = getCount(state, MARKET_INVENTORY, resource);
+    const inStock = nextGoodInStock(state, customer) !== null;
     for (const booth of BOOTH_IDS) {
         if (!isBoothBuilt(state, booth)) continue;
         const length = queues[booth].length;
         if (length >= BALANCE.customers.maxQueue) continue;
         const { emptyBoothPenalty, choiceJitter } = BALANCE.customers;
-        const unavailable = !isBoothOpen(game, booth) || stock <= 0;
+        const unavailable = !isBoothOpen(game, booth) || !inStock;
         const score =
             length + (unavailable ? emptyBoothPenalty : 0) + game.rng.next() * choiceJitter;
         if (score < bestScore) {
@@ -277,19 +324,20 @@ function trySpawn(game: Game): boolean {
     const world = game.world.customers;
     const customer = findFreeSlot(world);
     if (!customer) return false;
-    const resource = chooseOrder(game);
     const line = world.waitingLine;
-    const booth = line.length === 0 ? chooseBooth(game, resource) : null;
     const capacity = linePlacesNow(game.store.getState()).length;
-    if (!booth && line.length >= capacity) return false;
-    const { orderMin, orderMax, vip } = BALANCE.customers;
-    customer.serial = world.nextSerial++;
-    customer.resource = resource;
+    if (line.length > 0 && line.length >= capacity) return false;
     customer.vip = rollVip(game);
-    customer.order = customer.vip
-        ? game.rng.int(vip.orderMin, vip.orderMax)
-        : game.rng.int(orderMin, orderMax);
-    customer.remaining = customer.order;
+    rollOrder(game, customer);
+    const booth = line.length === 0 ? chooseBooth(game, customer) : null;
+    if (!booth && line.length >= capacity) {
+        customer.vip = false;
+        return false;
+    }
+    customer.serial = world.nextSerial++;
+    customer.leaveBy = customer.vip
+        ? game.world.time + BALANCE.customers.vip.timeLimit
+        : Number.POSITIVE_INFINITY;
     customer.waited = 0;
     customer.promised = false;
     customer.servedAt = Number.NEGATIVE_INFINITY;
@@ -305,7 +353,11 @@ function trySpawn(game: Game): boolean {
         walkToLinePlace(game, customer, line.length);
         line.push(customer.slot);
     }
-    if (customer.vip) game.events.emit("vipArrived", { customerSlot: customer.slot });
+    if (customer.vip)
+        game.events.emit("vipArrived", {
+            customerSlot: customer.slot,
+            seconds: BALANCE.customers.vip.timeLimit,
+        });
     return true;
 }
 
@@ -320,7 +372,7 @@ function stepWaitingLine(game: Game): void {
     for (;;) {
         const first = world.slots[line[0] ?? -1];
         if (!first) return;
-        const booth = chooseBooth(game, first.resource);
+        const booth = chooseBooth(game, first);
         if (!booth) return;
         line.shift();
         // Along the line's stretch to under the counter, round the corner first if still short.
@@ -363,6 +415,7 @@ function moveCustomer(customer: CustomerEntity, speed: number, dt: number): void
             if (followRoute(customer, speed, dt)) {
                 customer.phase = "inactive";
                 customer.vip = false;
+                customer.leaveBy = Number.POSITIVE_INFINITY;
             }
             return;
         case "inactive":
@@ -370,17 +423,21 @@ function moveCustomer(customer: CustomerEntity, speed: number, dt: number): void
     }
 }
 
-function leaveQueue(game: Game, booth: BoothId): void {
+/** The way back down the road from the waiting line, out of sight. */
+const ROAD_OUT: readonly Point[] = [entrance];
+
+/** The customer at `index` in a booth's queue leaves the market; those behind step up. */
+function leaveQueue(game: Game, booth: BoothId, index = 0): void {
     const world = game.world.customers;
     const level = getMapLevel(game.store.getState());
     const queue = world.queues[booth];
-    const slot = queue.shift();
+    const slot = queue.splice(index, 1)[0];
     const customer = slot === undefined ? undefined : world.slots[slot];
     if (customer) {
         customer.phase = "leaving";
         setRoute(customer, EXIT_ROUTES[level][booth], exit.x, exit.z);
     }
-    for (let i = 0; i < queue.length; i++) {
+    for (let i = index; i < queue.length; i++) {
         const next = world.slots[queue[i] ?? -1];
         if (!next) continue;
         next.queueIndex = i;
@@ -445,8 +502,8 @@ export function getServeSeconds(game: Game, booth: BoothId): number {
 }
 
 /**
- * A sale the player made in person: it adds to their streak, which pays a tip and, every so many
- * sales, rings in rush hour. Returns the tip.
+ * A sale at any operated counter (the player's or a cashier's): it adds to the market's streak,
+ * which pays a tip and, every so many sales, rings in rush hour. Returns the tip.
  */
 function extendStreak(game: Game): number {
     const world = game.world.customers;
@@ -481,6 +538,56 @@ function stepStreak(game: Game): void {
     }
 }
 
+/**
+ * A VIP still not fully served by their deadline walks out, from wherever they are: the waiting
+ * line, the way in or a queue (a sale running for them is dropped).
+ */
+function stepVipDeadline(game: Game): void {
+    const vip = findVip(game);
+    if (!vip || vip.phase === "leaving" || game.world.time < vip.leaveBy) return;
+    const world = game.world.customers;
+    if (vip.phase === "waiting") {
+        const index = world.waitingLine.indexOf(vip.slot);
+        if (index >= 0) world.waitingLine.splice(index, 1);
+        for (let i = Math.max(index, 0); i < world.waitingLine.length; i++) {
+            const next = world.slots[world.waitingLine[i] ?? -1];
+            if (next) walkToLinePlace(game, next, i);
+        }
+        vip.phase = "leaving";
+        setRoute(vip, ROAD_OUT, entrance.x, entrance.z);
+    } else {
+        const queue = world.queues[vip.booth];
+        const index = queue.indexOf(vip.slot);
+        if (index === 0) world.serveTimers[vip.booth] = 0;
+        if (index >= 0) leaveQueue(game, vip.booth, index);
+    }
+    game.events.emit("vipLeft", { customerSlot: vip.slot });
+}
+
+/** Seconds until the VIP about walks out (0 once they have), or null while there is none. */
+export function getVipSecondsLeft(game: Game): number | null {
+    const vip = findVip(game);
+    if (!vip || vip.phase === "leaving") return null;
+    return Math.max(0, vip.leaveBy - game.world.time);
+}
+
+/** The customer waiting at the front of a booth's counter, or null. */
+export function getFrontCustomer(game: Game, booth: BoothId): CustomerEntity | null {
+    const world = game.world.customers;
+    const front = world.slots[world.queues[booth][0] ?? -1];
+    return front !== undefined && front.phase === "queued" && isAtTarget(front) ? front : null;
+}
+
+/**
+ * Whether the counter can't sell the customer at its front anything: they still want goods,
+ * and the market's storage has none of any of them.
+ */
+export function isFrontCustomerStuck(game: Game, booth: BoothId): boolean {
+    const front = getFrontCustomer(game, booth);
+    if (!front || countUnits(front.remaining) === 0) return false;
+    return nextGoodInStock(game.store.getState(), front) === null;
+}
+
 /** True while a transaction is running at the booth (salespeople finish it before leaving). */
 export function isBoothServing(game: Game, booth: BoothId): boolean {
     return game.world.customers.serveTimers[booth] > 0;
@@ -508,9 +615,10 @@ function stepServing(game: Game, dt: number): void {
         }
         const operated = isBoothOperated(game, booth);
         if (operated) front.promised = true;
-        // Every counter sells from the market's one storage, the shelves behind them.
-        const stock = getCount(game.store.getState(), MARKET_INVENTORY, front.resource);
-        if (!operated || stock <= 0) {
+        // Every counter sells from the market's one storage, the shelves behind them: one good of
+        // the order per transaction, the next the shelves have.
+        const resource = nextGoodInStock(state, front);
+        if (!operated || !resource) {
             world.serveTimers[booth] = 0;
             if (!operated && !front.promised) {
                 front.waited += dt;
@@ -521,28 +629,29 @@ function stepServing(game: Game, dt: number): void {
         world.serveTimers[booth] += dt;
         if (world.serveTimers[booth] < getServeSeconds(game, booth)) continue;
         world.serveTimers[booth] = 0;
-        const quantity = Math.min(front.remaining, stock);
-        if (!removeResource(game, MARKET_INVENTORY, front.resource, quantity).ok) continue;
-        const price = quantity * RESOURCES[front.resource].sellPrice;
-        const byPlayer = getBoothRuntime(game, booth).playerOperating;
-        const tip = byPlayer ? extendStreak(game) : 0;
+        const stock = getCount(game.store.getState(), MARKET_INVENTORY, resource);
+        const quantity = Math.min(front.remaining[resource], stock);
+        if (!removeResource(game, MARKET_INVENTORY, resource, quantity).ok) continue;
+        const price = quantity * RESOURCES[resource].sellPrice;
+        // Every sale counts towards the market's streak and tips, cashier's or player's.
+        const tip = extendStreak(game);
         const money = price * (front.vip ? BALANCE.customers.vip.payMultiplier : 1) + tip;
         // The payment lands on the booth's cash pile; the player collects it from there.
         depositCash(game, BOOTHS[booth].cashPile, money);
-        front.remaining -= quantity;
+        front.remaining[resource] -= quantity;
         front.servedAt = game.world.time;
         game.events.emit("saleCompleted", {
             booth,
             from: MARKET_INVENTORY,
             customerSlot: front.slot,
-            resource: front.resource,
+            resource,
             quantity,
             money,
             tip,
-            streak: byPlayer ? world.streak : 0,
+            streak: world.streak,
             vip: front.vip,
         });
-        if (front.remaining === 0) leaveQueue(game, booth);
+        if (countUnits(front.remaining) === 0) leaveQueue(game, booth);
     }
 }
 
@@ -561,6 +670,7 @@ export function customersSystem(game: Game, dt: number): void {
         const foot = takeStride(customer, BALANCE.strideLength);
         if (foot) game.events.emit("personStepped", { foot, x: customer.x, z: customer.z });
     }
+    stepVipDeadline(game);
     stepServing(game, dt);
 }
 

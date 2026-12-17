@@ -10,8 +10,8 @@ import {
 } from "@/game/core/render/characters/AnimatedCharacter";
 import { GROUND_MARKER } from "@/game/core/render/ground/groundMarkers";
 import type { CharacterModelId } from "@/game/core/render/models/models";
+import { BALANCE } from "@/game/content/balance";
 import { RESOURCE_IDS } from "@/game/content/resources";
-import { useLiveText } from "@/game/core/render/labels/useLiveText";
 import { showInstances } from "@/game/core/render/instancing/instances";
 import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
@@ -45,15 +45,17 @@ const BUBBLE_Y = 2.35;
 const JOY_EMOTES = ["❤️", "😊", "🤩", "👍"] as const;
 
 function OrderBubble({ game, customer }: Pick<SceneProps, "game"> & { customer: CustomerEntity }) {
-    const text = useLiveText(() => customer.remaining, String);
-    // The slot is reused by customers wanting other things: show only the current one's icon.
-    const icons = useRef<(HTMLSpanElement | null)[]>([]);
+    // The slot is reused by customers wanting other things: each good's line shows only while
+    // they still want some of it, with how many.
+    const goods = useRef<(HTMLSpanElement | null)[]>([]);
+    const counts = useRef<(HTMLSpanElement | null)[]>([]);
+    const shown = useRef<number[]>(RESOURCE_IDS.map(() => -1));
     const bubble = useRef<HTMLDivElement>(null);
-    const shown = useRef<string | null>(null);
-    const mood = useRef({ happy: false, vip: false });
+    const timer = useRef<HTMLSpanElement>(null);
+    const mood = useRef({ happy: false, vip: false, seconds: -1 });
     useFrame(() => {
         // Served their whole order, the bubble turns into a happy face for a moment; a VIP's
-        // is gold with a crown.
+        // is gold with a crown and their countdown.
         const happy = showsJoy(customer, game.world.time);
         const vip = customer.vip && customer.phase !== "inactive";
         if (bubble.current && (happy !== mood.current.happy || vip !== mood.current.vip)) {
@@ -62,11 +64,25 @@ function OrderBubble({ game, customer }: Pick<SceneProps, "game"> & { customer: 
             bubble.current.classList.toggle("is-happy", happy);
             bubble.current.classList.toggle("is-vip", vip);
         }
-        if (shown.current === customer.resource) return;
-        shown.current = customer.resource;
+        if (vip && bubble.current && timer.current) {
+            const left = Math.max(0, customer.leaveBy - game.world.time);
+            const seconds = Math.ceil(left);
+            const limit = BALANCE.customers.vip.timeLimit;
+            bubble.current.style.setProperty("--vip-left", String(left / limit));
+            if (seconds !== mood.current.seconds) {
+                mood.current.seconds = seconds;
+                timer.current.textContent = seconds + "s";
+                bubble.current.classList.toggle("is-hurry", left <= limit / 4);
+            }
+        }
         RESOURCE_IDS.forEach((resource, i) => {
-            const icon = icons.current[i];
-            if (icon) icon.hidden = resource !== customer.resource;
+            const left = customer.remaining[resource];
+            if (shown.current[i] === left) return;
+            shown.current[i] = left;
+            const good = goods.current[i];
+            const count = counts.current[i];
+            if (good) good.hidden = left === 0;
+            if (count) count.textContent = String(left);
         });
     });
     return (
@@ -86,15 +102,21 @@ function OrderBubble({ game, customer }: Pick<SceneProps, "game"> & { customer: 
                 {RESOURCE_IDS.map((resource, i) => (
                     <span
                         key={resource}
-                        className="order-bubble__icon"
-                        ref={(icon) => {
-                            icons.current[i] = icon;
+                        className="order-bubble__good"
+                        hidden
+                        ref={(good) => {
+                            goods.current[i] = good;
                         }}
                     >
                         <ResourceIcon resource={resource} />
+                        <span
+                            ref={(count) => {
+                                counts.current[i] = count;
+                            }}
+                        />
                     </span>
                 ))}
-                <span ref={text} />
+                <span className="order-bubble__timer" ref={timer} />
             </div>
         </WorldLabel>
     );

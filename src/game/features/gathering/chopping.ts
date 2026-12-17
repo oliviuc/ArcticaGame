@@ -1,16 +1,10 @@
-import { recordHarvest, skillHit } from "@/game/features/aurora";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
-import { dropLogs, stepDroppedLogs } from "./droppedLogs";
 import { distanceSq, type Point } from "@/game/core/math/vec2";
 import { earnMoney } from "@/game/features/economy";
+import { dropLoot } from "@/game/features/groundLoot";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
-import {
-    isDashing,
-    isPlayerFainted,
-    markPlayerWorkingAt,
-    PLAYER_INVENTORY,
-} from "@/game/features/player";
+import { isPlayerFainted, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
 import {
     distanceFromSettlement,
     fellTree,
@@ -27,6 +21,14 @@ import type { TreeChop } from "@/game/state/gameWorld";
 const { chopSeconds, chopHits, logsPerTree, chopReach, timber, golden } = BALANCE.forest;
 /** Fixed steps may sum to just below an exact hit boundary. */
 const EPSILON = 1e-9;
+/** Logs burst out of the trunk this high up. */
+const TRUNK_HEIGHT = 1.3;
+
+/** Fan `count` logs out of a felled trunk towards the cutter, clear of the stump and the crown. */
+function dropLogs(game: Game, tree: number, from: Point, count: number): void {
+    const trunk = getForestTrees(game)[tree];
+    if (trunk) dropLoot(game, "log", count, trunk, TRUNK_HEIGHT, 0, from);
+}
 
 /** A slot per trunk, so every chopper's tree keeps its own progress. */
 export function createTreeChops(): TreeChop[] {
@@ -101,7 +103,6 @@ function fellIntoBag(game: Game, tree: number, inventory: InventoryId, from: Poi
     if (amount > 0 && !addResource(game, inventory, "log", amount).ok) return;
     fellTree(game, tree);
     if (amount < logsPerTree) dropLogs(game, tree, from, logsPerTree - amount);
-    recordHarvest(game, inventory, "log", amount);
     game.events.emit("treeFelled", {
         tree,
         inventory,
@@ -114,7 +115,7 @@ function fellIntoBag(game: Game, tree: number, inventory: InventoryId, from: Poi
 
 /**
  * The player's tree comes down: all its logs burst out onto the snow, from where they fly into
- * the bag (`stepDroppedLogs`). A golden pine bursts into many more and pays its cash, and every
+ * the bag (`groundLootSystem`). A golden pine bursts into many more and pays its cash, and every
  * tree adds to the TIMBER chain.
  */
 function fellOntoSnow(game: Game, tree: number, from: Point): void {
@@ -190,19 +191,15 @@ export function stepAxe(game: Game, inventory: InventoryId, from: Point, dt: num
 /**
  * One step of the player's axe: a wide swing that cuts every standing tree in reach at once, all
  * in time with one swing (a tree that comes into reach mid-swing takes the blow it ends in), so
- * a row comes down in a wave. Their TIMBER chain speeds the axe up; a dash fells everything in
- * reach outright. Returns the nearest tree in reach (even one felled this step), or -1.
+ * a row comes down in a wave. Their TIMBER chain speeds the axe up. Returns the nearest tree in reach (even one felled this step), or -1.
  */
 function stepPlayerAxe(game: Game, dt: number): number {
     const { player, gathering } = game.world;
     const trees = getForestTrees(game);
-    const impact =
-        isDashing(game) && getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "log") > 0;
-    const rate = impact ? 1 : (dt / chopSeconds) * getTimberSpeed(game);
+    const rate = (dt / chopSeconds) * getTimberSpeed(game);
     const start = gathering.swingPhase / chopHits;
     let nearest = -1;
     let nearestGap = Infinity;
-    let felled = 0;
     for (let i = 0; i < trees.length; i++) {
         const tree = trees[i];
         if (!tree) continue;
@@ -214,22 +211,18 @@ function stepPlayerAxe(game: Game, dt: number): number {
         }
         if (!advanceCut(game, i, PLAYER_INVENTORY, player, rate, start)) continue;
         fellOntoSnow(game, i, player);
-        felled++;
     }
-    if (nearest < 0 || impact) {
+    if (nearest < 0) {
         gathering.swingPhase = 0;
     } else {
         const phase = gathering.swingPhase + rate * chopHits;
         gathering.swingPhase = Math.max(0, phase - Math.floor(phase + EPSILON));
     }
-    // One reward per dash step, however many trees it takes down.
-    if (impact && felled > 0) skillHit(game, "log");
     return nearest;
 }
 
 export function playerChoppingSystem(game: Game, dt: number): void {
     const { player, gathering } = game.world;
-    stepDroppedLogs(game);
     stepTimberChain(game);
     gathering.inForest = isInForest(game, player);
     // Knocked out by a bear, the player's axe stays away.

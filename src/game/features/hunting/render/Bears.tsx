@@ -38,15 +38,18 @@ import {
     createClubGeometry,
 } from "./huntingModels";
 
-const { hitSeconds, dazeSeconds, bearHealth, biteSeconds, bearScale, missSeconds } =
-    BALANCE.hunting;
+const { hitSeconds, bearHealth, biteSeconds, bearScale, missSeconds } = BALANCE.hunting;
 const HUNTERS = WORKER_IDS.filter((id) => WORKERS[id].type === "hunter");
 
 /** How a hit bear reacts, and how one comes back (seconds, metres, radians). */
 const REACTION = {
     flashSeconds: 0.1,
     flash: new Color(2.8, 2.8, 2.8),
-    /** A blow lifts it off its paws, flattens it and leaves it reeling. */
+    /**
+     * A blow lifts it off its paws, flattens it and leaves it reeling for `flinchSeconds` (only
+     * a show: it doesn't stop the bear, and one rearing up to pounce just keeps going).
+     */
+    flinchSeconds: 0.45,
     hopSeconds: 0.34,
     hopHeight: 0.42,
     squash: 0.3,
@@ -307,7 +310,7 @@ export function Bears({ game, clock }: SceneProps) {
                 const moved = Math.hypot(x - prevX, z - prevZ);
 
                 const sinceHit = now - (world.hitAt[i] ?? -Infinity);
-                const dazed = sinceHit < dazeSeconds;
+                const dazed = sinceHit < REACTION.flinchSeconds && (world.bite[i] ?? 0) === 0;
                 const sincePounce = now - slot.pounceAt;
                 const pouncing = sincePounce < POUNCE.seconds;
                 if (!dazed && !pouncing) {
@@ -361,7 +364,10 @@ export function Bears({ game, clock }: SceneProps) {
                 if (dazed) {
                     const wobble = Math.exp(-sinceHit * 7) * Math.cos(sinceHit * 26);
                     squashY = 1 - REACTION.squash * wobble;
-                    roll = Math.sin(sinceHit * 21) * REACTION.reel * (1 - sinceHit / dazeSeconds);
+                    roll =
+                        Math.sin(sinceHit * 21) *
+                        REACTION.reel *
+                        (1 - sinceHit / REACTION.flinchSeconds);
                     droop = Math.min(1, sinceHit * 6);
                 }
                 if (sinceHit < REACTION.flashSeconds) color = REACTION.flash;

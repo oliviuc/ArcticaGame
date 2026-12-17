@@ -53,7 +53,7 @@ export function pileTopFor(amount: number): number {
 
 /** Flying bills: seconds in the air, arc height (m) and how often payments throw one. */
 export const CASH_FX = {
-    poolSize: 72,
+    poolSize: 120,
     /**
      * A sale throws one bill per drawn bundle (at most `maxBills`) out of the register of the
      * counter that sold, in a fan: a cascade `staggerSeconds` apart, each a little higher
@@ -87,14 +87,35 @@ export const CASH_FX = {
         scatter: 1.3,
     },
     /**
-     * Bills shrink by this share as they reach the player, like being pocketed. From a pile
-     * still holding `thickFrom` or more, two leave at once, `spread` m apart: a thick stream.
+     * Collecting: each bill pops up out of the pile, swelling to `pop` times its size, and
+     * floats there a moment, fluttering like paper, `hover` m up and up to `burst` m out (the
+     * first `rise` share of the flight); then the player pulls it in, faster and faster, and it
+     * shrinks by `shrink` as it is pocketed. From a pile still holding `thickFrom` or more, two
+     * leave at once, `spread` m apart: a thick stream.
      */
-    collect: { seconds: 0.3, arc: 0.9, shrink: 0.35, thickFrom: 60, spread: 0.5 },
-    payment: { seconds: 0.3, arc: 1.1, minIntervalMs: 90, landingHeight: 0.1 },
+    collect: {
+        seconds: 0.62,
+        rise: 0.4,
+        hover: [0.8, 1.35],
+        burst: [0.35, 0.8],
+        pop: 1.25,
+        shrink: 0.6,
+        thickFrom: 60,
+        spread: 0.5,
+    },
+    payment: { seconds: 0.42, arc: 1.2, minIntervalMs: 90, landingHeight: 0.1 },
     /** Where bills reach a character (chest height). */
     characterHeight: 1.2,
     /** Turns per flight around Y (radians), and the peak forward tilt mid-air. */
     spin: 7,
     tilt: 0.6,
+    /** Paper flutter: rocking `angle` radians `rate` times a second, drifting `drift` m aside. */
+    flutter: { angle: 0.55, rate: 3.2, drift: 0.14 },
+    /**
+     * A gold sparkle trail: `glints` behind each bill, `gap` of its flight apart, `size` m. A
+     * bill pocketed or landed bursts into `burst.glints` glints flying `burst.reach` m out over
+     * `burst.seconds` (`burst.pool` bursts at once).
+     */
+    trail: { glints: 2, gap: 0.07, size: 0.17 },
+    burst: { glints: 6, reach: 0.55, seconds: 0.32, size: 0.2, pool: 14 },
 } as const;

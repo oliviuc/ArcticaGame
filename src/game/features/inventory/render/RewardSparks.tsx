@@ -49,7 +49,7 @@ export function RewardSparks({
             }
             return burst;
         };
-        const pickup = game.events.on("logPickedUp", ({ x, z }) => {
+        const pickup = game.events.on("lootPickedUp", ({ x, z }) => {
             claim(0, 1)?.position.set(x, 0.3, z);
         });
         const caught = game.events.on("resourceGathered", ({ spot, inventory, amount }) => {

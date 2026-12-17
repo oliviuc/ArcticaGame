@@ -40,9 +40,8 @@ function GoodsOnBacks({
     const scratch = useMemo(() => createTransformScratch(), []);
     const body = useMemo(() => createBody(), []);
     const bodyScratch = useMemo(() => createBodyScratch(), []);
-    // Every customer's order, and the one VIP's bigger one.
-    const { orderMax, vip } = BALANCE.customers;
-    const capacity = game.world.customers.slots.length * orderMax + vip.orderMax;
+    // At most `maxEach` of one good in any customer's order.
+    const capacity = game.world.customers.slots.length * BALANCE.customers.order.maxEach;
 
     useFrame(() => {
         const mesh = ref.current;
@@ -50,7 +49,7 @@ function GoodsOnBacks({
         const now = game.world.time + clock.alpha * STEP_SECONDS;
         let count = 0;
         for (const customer of game.world.customers.slots) {
-            if (customer.phase === "inactive" || customer.resource !== resource) continue;
+            if (customer.phase === "inactive" || customer.order[resource] === 0) continue;
             const haul = hauls[customer.slot];
             if (!haul) continue;
             const carried = carriedUnits(game, customer, haul);
@@ -61,7 +60,8 @@ function GoodsOnBacks({
             const up = body.size * body.stretch * visual.scale;
             const t = landingPop(haul, now);
             for (let i = 0; i < carried && count < capacity; i++) {
-                const yaw = backSlot(body, resource, i, scratch.position);
+                if (haul.units[i] !== resource) continue;
+                const yaw = backSlot(body, haul.units, i, scratch.position);
                 // The newest unit lands with a squash, a stretch and a settle.
                 const pop = i === carried - 1 ? Math.cos(t * Math.PI * 2.7) * (1 - t) ** 2 : 0;
                 scratch.euler.set(

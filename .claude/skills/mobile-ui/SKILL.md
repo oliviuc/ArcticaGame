@@ -10,5 +10,6 @@ description: Mobile layout, input and page-lifecycle requirements for Arctic Typ
 - **The page never scrolls or zooms.** Keep the global gesture lock in `globals.css`. Scrollable panels opt in locally.
 - One input layer on **Pointer Events**, so touch and mouse share code. Touch is the design target.
 - Touch targets ≥ 48px, thumb-reachable, no hover-only actions.
+- **One finger at a time** (rule `05-controls.md`): drag to move; any other tap happens only while standing still. Never two simultaneous touches.
 - When the page is hidden: pause the simulation and stop rendering. Handle WebGL context loss.
 - Don't assume desktop GPU memory; stay within the texture budget (`docs/PERFORMANCE.md`).

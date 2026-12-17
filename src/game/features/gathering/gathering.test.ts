@@ -101,7 +101,7 @@ describe("active fishing", () => {
         advanceSeconds(game, 0.7);
         reel(game);
         expect(fishIn(game, "player")).toBe(0);
-        advanceSeconds(game, 0.5);
+        advanceSeconds(game, BALANCE.player.fishingInterval - 1 + 0.05); // the cast runs out
         expect(fishIn(game, "player")).toBe(1);
         for (let pull = 0; pull < 4; pull++) {
             waitForReelZone(game);

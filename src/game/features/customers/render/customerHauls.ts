@@ -7,7 +7,7 @@ import { createSquashMove, squashWidth, type SquashMove } from "@/game/core/rend
 import { BACK_STACK, RESOURCE_VISUALS } from "@/game/core/render/stacks/resourceVisuals";
 import { stackPosition } from "@/game/core/render/stacks/stackLayout";
 import { saleFlightSeconds } from "@/game/core/render/stacks/useStackCount";
-import { isCustomerAtMarket } from "@/game/features/customers";
+import { countUnits, isCustomerAtMarket } from "@/game/features/customers";
 import { moveInPlace, moveWithMarket } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { CustomerEntity } from "@/game/state/gameWorld";
@@ -19,6 +19,8 @@ import type { CustomerEntity } from "@/game/state/gameWorld";
 export interface CustomerHaul {
     /** The customer (`CustomerEntity.serial`) these landings belong to. */
     serial: number;
+    /** Every unit bought, in the order they were handed over: their order on the back. */
+    readonly units: ResourceId[];
     /** World times at which bought units still in the air land, in order. */
     readonly landings: number[];
     /** When the latest unit landed on their back. */
@@ -65,6 +67,7 @@ export function createBodyScratch(): BodyScratch {
 
 function resetHaul(haul: CustomerHaul, serial: number): void {
     haul.serial = serial;
+    haul.units.length = 0;
     haul.landings.length = 0;
     haul.lastLanding = -Infinity;
 }
@@ -78,6 +81,7 @@ export function useCustomerHauls(game: Game): CustomerHauls {
         () =>
             game.world.customers.slots.map((): CustomerHaul => ({
                 serial: -1,
+                units: [],
                 landings: [],
                 lastLanding: -Infinity,
             })),
@@ -85,12 +89,15 @@ export function useCustomerHauls(game: Game): CustomerHauls {
     );
     useLayoutEffect(
         () =>
-            game.events.on("saleCompleted", ({ customerSlot, quantity }) => {
+            game.events.on("saleCompleted", ({ customerSlot, resource, quantity }) => {
                 const haul = hauls[customerSlot];
                 const customer = game.world.customers.slots[customerSlot];
                 if (!haul || !customer) return;
                 if (haul.serial !== customer.serial) resetHaul(haul, customer.serial);
-                for (let i = 0; i < quantity; i++) haul.landings.push(saleLandingTime(game, i));
+                for (let i = 0; i < quantity; i++) {
+                    haul.units.push(resource);
+                    haul.landings.push(saleLandingTime(game, i));
+                }
             }),
         [game, hauls],
     );
@@ -102,10 +109,13 @@ export function saleLandingTime(game: Game, index: number): number {
     return game.world.time + saleFlightSeconds(index);
 }
 
-/** How many bought units show on the customer's back: those whose flight has landed. */
+/**
+ * How many bought units show on the customer's back: those whose flight has landed, the first
+ * that many of `haul.units`.
+ */
 export function carriedUnits(game: Game, customer: CustomerEntity, haul: CustomerHaul): number {
-    const bought = customer.order - customer.remaining;
-    if (haul.serial !== customer.serial) return bought;
+    if (haul.serial !== customer.serial) return 0;
+    const bought = haul.units.length;
     const now = game.world.time;
     let kept = 0;
     for (const at of haul.landings) {
@@ -117,14 +127,10 @@ export function carriedUnits(game: Game, customer: CustomerEntity, haul: Custome
 }
 
 /** The back slot of the unit landing at `landsAt`: after every unit landing before it. */
-export function slotLandingAt(
-    customer: CustomerEntity,
-    haul: CustomerHaul,
-    landsAt: number,
-): number {
+export function slotLandingAt(haul: CustomerHaul, landsAt: number): number {
     let later = 0;
     for (const at of haul.landings) if (at >= landsAt) later++;
-    return Math.max(0, customer.order - customer.remaining - later);
+    return Math.max(0, haul.units.length - later);
 }
 
 /** Their size as a unit lands on their back: they buckle under it and spring back. */
@@ -137,7 +143,11 @@ function catchSquash(haul: CustomerHaul, now: number): number {
 
 /** Whether the customer has everything they came for (they leave happy). */
 export function isHappy(customer: CustomerEntity): boolean {
-    return customer.phase === "leaving" && customer.remaining === 0 && customer.order > 0;
+    return (
+        customer.phase === "leaving" &&
+        countUnits(customer.remaining) === 0 &&
+        countUnits(customer.order) > 0
+    );
 }
 
 /** True for a moment after a customer was served their whole order: their bubble shows it. */
@@ -202,19 +212,27 @@ export function landingPop(haul: CustomerHaul, now: number): number {
     return Math.min(Math.max((now - haul.lastLanding) / HAUL_FX.popSeconds, 0), 1);
 }
 
+/** How tall a good's unit stands in a back stack. */
+function unitThickness(resource: ResourceId): number {
+    const visual = RESOURCE_VISUALS[resource];
+    return visual.thickness * visual.scale;
+}
+
 /**
- * Where unit `index` of `resource` sits on a customer's back, in the world (the centre of a
- * fish, the base of other goods). Returns the unit's yaw relative to the customer.
+ * Where unit `index` of `units` (a customer's haul, mixed goods in the order handed over) sits on
+ * their back, in the world (the centre of a fish, the base of other goods), on top of every unit
+ * before it. Returns the unit's yaw relative to the customer.
  */
 export function backSlot(
     body: CustomerBody,
-    resource: ResourceId,
+    units: readonly ResourceId[],
     index: number,
     out: Vector3,
 ): number {
-    const visual = RESOURCE_VISUALS[resource];
-    const thickness = visual.thickness * visual.scale;
-    const yaw = stackPosition(out, BACK_STACK, index, thickness);
+    const resource = units[index] ?? "fish";
+    const thickness = unitThickness(resource);
+    const yaw = stackPosition(out, BACK_STACK, index, 0);
+    for (let i = 0; i < index; i++) out.y += unitThickness(units[i] ?? "fish");
     if (resource === "fish") out.y += thickness / 2;
     const wide = squashWidth(body.size);
     const x = out.x * wide;

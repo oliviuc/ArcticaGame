@@ -1,4 +1,4 @@
-import { breakChain, recordHarvest, skillHit } from "@/game/features/aurora";
+import { breakChain, skillHit } from "@/game/features/skillChain";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { WORKER_IDS, WORKERS, type WorkerId } from "@/game/content/workers";
@@ -30,7 +30,6 @@ for (const worker of WORKER_IDS) {
 
 export function createGatheringWorld(): GatheringWorld {
     return {
-        droppedLogs: [],
         playerSpot: null,
         playerProgress: 0,
         reelStart: -1,
@@ -41,7 +40,6 @@ export function createGatheringWorld(): GatheringWorld {
         choppingTree: -1,
         chops: createTreeChops(),
         swingPhase: 0,
-        pickupAt: 0,
         timberChain: 0,
         timberUntil: 0,
     };
@@ -104,7 +102,6 @@ export function stepGathering(
         const caught = Math.min(amount, free);
         if (addResource(game, inventory, resource, caught).ok) {
             stepResult.gathered = true;
-            if (resource === "fish") recordHarvest(game, inventory, "fish", caught);
             game.events.emit("resourceGathered", { spot, inventory, resource, amount: caught });
         }
         next -= interval;
@@ -147,11 +144,10 @@ export function reel(game: Game, alpha = 0): void {
     const size = streak >= rule.streakForTriple ? rule.triple : rule.double;
     const caught = Math.min(size, getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "fish"));
     if (caught <= 0 || !addResource(game, PLAYER_INVENTORY, "fish", caught).ok) return;
-    skillHit(game, "reel");
+    skillHit(game);
     state.playerProgress = 0;
     state.reelStart = rollReelStart(game);
     state.perfectStreak = streak;
-    recordHarvest(game, PLAYER_INVENTORY, "fish", caught);
     game.events.emit("resourceGathered", {
         spot,
         inventory: PLAYER_INVENTORY,

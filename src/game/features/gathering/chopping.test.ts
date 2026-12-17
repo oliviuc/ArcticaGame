@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "@/game/content/balance";
 import { addResource, getCount, removeResource } from "@/game/features/inventory";
 import { getMoney } from "@/game/features/economy";
-import { damagePlayer, dash, getPlayerActivity, setMoveIntent } from "@/game/features/player";
+import { damagePlayer, getPlayerActivity, setMoveIntent } from "@/game/features/player";
 import {
     findNearestStandingTree,
     getForestTrees,
@@ -24,8 +24,8 @@ import {
     stepAxe,
 } from "@/game/features/gathering";
 
-const { chopSeconds, chopHits, logsPerTree, regrowSeconds, dropSettle, pickupInterval, timber } =
-    BALANCE.forest;
+const { chopSeconds, chopHits, logsPerTree, regrowSeconds, timber } = BALANCE.forest;
+const { settle: dropSettle, pickupInterval } = BALANCE.groundLoot;
 const { golden } = BALANCE.forest;
 const RADIUS = BALANCE.player.radius;
 /** Long enough for `count` loose logs beside the player to settle and fly into the bag. */
@@ -115,10 +115,10 @@ describe("chopping", () => {
         );
         // Their logs burst out onto the snow and fly into the bag from there.
         expect(logs(game)).toBe(0);
-        expect(game.world.gathering.droppedLogs).toHaveLength(3 * logsPerTree);
+        expect(game.world.groundLoot.items).toHaveLength(3 * logsPerTree);
         advanceSeconds(game, collectSeconds(3 * logsPerTree));
         expect(logs(game)).toBe(3 * logsPerTree);
-        expect(game.world.gathering.droppedLogs).toHaveLength(0);
+        expect(game.world.groundLoot.items).toHaveLength(0);
     });
 
     it("lands the swing's blow on a tree that comes into reach halfway through it", () => {
@@ -156,7 +156,7 @@ describe("chopping", () => {
         const picked: unknown[] = [];
         game.events.on("treeChopHit", (event) => hits.push(event.hit));
         game.events.on("treeFelled", (event) => felled.push(event));
-        game.events.on("logPickedUp", (event) => picked.push(event));
+        game.events.on("lootPickedUp", (event) => picked.push(event));
 
         advanceSeconds(game, chopSeconds - 0.1);
         expect(getPlayerActivity(game)).toBe("chopping");
@@ -178,7 +178,7 @@ describe("chopping", () => {
         ]);
         // The logs lie where they burst out until they have settled, then fly in one by one.
         expect(logs(game)).toBe(0);
-        expect(game.world.gathering.droppedLogs).toHaveLength(logsPerTree);
+        expect(game.world.groundLoot.items).toHaveLength(logsPerTree);
         advanceSeconds(game, dropSettle - 0.1);
         expect(logs(game)).toBe(0);
         advanceSeconds(game, 0.05);
@@ -186,19 +186,6 @@ describe("chopping", () => {
         advanceSeconds(game, pickupInterval);
         expect(logs(game)).toBe(logsPerTree);
         expect(picked).toHaveLength(logsPerTree);
-    });
-
-    it("fells everything in reach outright with a dash, for one skill hit", () => {
-        const { game } = besideTree(3);
-        const felled: number[] = [];
-        const skill: string[] = [];
-        game.events.on("treeFelled", (e) => felled.push(e.tree));
-        game.events.on("skillHit", (e) => skill.push(e.kind));
-        setMoveIntent(game, -1, 0);
-        dash(game);
-        advanceSeconds(game, 0.05);
-        expect(felled).toHaveLength(3);
-        expect(skill).toEqual(["log"]);
     });
 
     it("builds a TIMBER chain that speeds the axe up, pays at milestones and runs out", () => {
@@ -242,7 +229,7 @@ describe("chopping", () => {
         expect(felled).toEqual([true]);
         expect(isTreeGolden(game, tree)).toBe(false);
         expect(getMoney(game.store.getState())).toBe(money + golden.cash);
-        expect(game.world.gathering.droppedLogs).toHaveLength(golden.logs);
+        expect(game.world.groundLoot.items).toHaveLength(golden.logs);
         advanceSeconds(game, collectSeconds(golden.logs));
         expect(logs(game)).toBe(golden.logs);
     });
@@ -339,7 +326,7 @@ describe("chopping", () => {
         advanceSeconds(game, chopSeconds + collectSeconds(logsPerTree));
         expect(logs(game)).toBe(BALANCE.player.carryPerGood);
         expect(isTreeStanding(game, tree)).toBe(false);
-        expect(game.world.gathering.droppedLogs).toHaveLength(1);
+        expect(game.world.groundLoot.items).toHaveLength(1);
     });
 
     it("keeps room for logs however many fish the player carries", () => {
@@ -348,7 +335,7 @@ describe("chopping", () => {
         advanceSeconds(game, chopSeconds + collectSeconds(logsPerTree));
         expect(isTreeStanding(game, tree)).toBe(false);
         expect(logs(game)).toBe(logsPerTree);
-        expect(game.world.gathering.droppedLogs).toHaveLength(0);
+        expect(game.world.groundLoot.items).toHaveLength(0);
         expect(getCount(game.store.getState(), "player", "fish")).toBe(BALANCE.player.carryPerGood);
     });
 
@@ -356,11 +343,11 @@ describe("chopping", () => {
         const { game, tree, at } = besideTree();
         const capacity = BALANCE.player.carryPerGood;
         const picked: unknown[] = [];
-        game.events.on("logPickedUp", (e) => picked.push(e));
+        game.events.on("lootPickedUp", (e) => picked.push(e));
         addResource(game, "player", "log", capacity);
         advanceSeconds(game, chopSeconds + collectSeconds(logsPerTree));
         expect(isTreeStanding(game, tree)).toBe(false);
-        const dropped = game.world.gathering.droppedLogs;
+        const dropped = game.world.groundLoot.items;
         expect(dropped).toHaveLength(logsPerTree);
         expect(picked).toHaveLength(0);
         expect(logs(game)).toBe(capacity);
@@ -372,7 +359,7 @@ describe("chopping", () => {
         expect(dropped).toHaveLength(logsPerTree);
 
         // A few metres off is near enough: one flies in, and the bag is full again.
-        placePlayer(game, { x: at.x + BALANCE.forest.pickupRadius - 1.5, z: at.z });
+        placePlayer(game, { x: at.x + BALANCE.groundLoot.pickupRadius - 1.5, z: at.z });
         advanceSeconds(game, 0.5);
         expect(logs(game)).toBe(capacity);
         expect(picked).toHaveLength(1);
@@ -385,11 +372,11 @@ describe("chopping", () => {
         advanceSeconds(game, chopSeconds);
         placePlayer(game, AWAY);
         advanceSeconds(game, 29.95);
-        expect(game.world.gathering.droppedLogs).toHaveLength(2);
+        expect(game.world.groundLoot.items).toHaveLength(2);
         removeResource(game, "player", "log", 2);
         placePlayer(game, at);
         advanceSeconds(game, 0.05);
-        expect(game.world.gathering.droppedLogs).toHaveLength(0);
+        expect(game.world.groundLoot.items).toHaveLength(0);
         expect(logs(game)).toBe(BALANCE.player.carryPerGood - 2);
     });
 });

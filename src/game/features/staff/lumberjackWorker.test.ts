@@ -76,7 +76,7 @@ describe("lumberjack", () => {
         expect(felled.filter((t) => t === tree)).toEqual([tree]);
         expect(new Set(felled).size).toBe(felled.length);
         expect(logsIn(game, "worker:lumberjack_1")).toBe(0);
-        expect(game.world.gathering.droppedLogs).toHaveLength(
+        expect(game.world.groundLoot.items).toHaveLength(
             felled.length * BALANCE.forest.logsPerTree,
         );
     });

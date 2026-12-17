@@ -7,6 +7,7 @@ import type { ResourceId } from "@/game/content/resources";
 import type { WorkerId } from "@/game/content/workers";
 import type { Foot } from "@/game/core/movement/mover";
 import type { InventoryId } from "./gameState";
+import type { LootResource } from "./gameWorld";
 
 /**
  * Things the simulation announces for feedback (effects, sound, tutorial hooks).
@@ -27,20 +28,8 @@ export interface GameEvents {
     };
     /** The player's foot lands while walking (sound and snow effects). */
     playerStepped: { foot: Foot };
-    auroraCharged: { burst: boolean; prize: number };
-    skillHit: {
-        kind: "reel" | "log" | "metal" | "bear";
-        chain: number;
-        bonus: number;
-    };
-    orderFilled: {
-        deliveries: number;
-        price: number;
-        feast: boolean;
-        resource: ResourceId;
-        amount: number;
-    };
-    playerDashed: { heading: number };
+    /** A perfect reel extends the player's chain; `bonus` money was paid for it. */
+    skillHit: { chain: number; bonus: number };
     reelResult: { streak: number; caught: number };
     /** An employee's or customer's foot lands while walking (a much quieter step sound, heard only nearby). */
     personStepped: { foot: Foot; x: number; z: number };
@@ -65,8 +54,10 @@ export interface GameEvents {
     };
     /** The player's sale streak ran out after `streak` sales that paid `tips` in all. */
     saleStreakEnded: { streak: number; tips: number };
-    /** A VIP customer set off up the road. Feedback only. */
-    vipArrived: { customerSlot: number };
+    /** A VIP customer set off up the road, giving the market `seconds` to serve them. */
+    vipArrived: { customerSlot: number; seconds: number };
+    /** The VIP ran out of time before being fully served and walked out. */
+    vipLeft: { customerSlot: number };
     /** Rush hour began (or was renewed): customers pour in for `seconds`. */
     rushStarted: { seconds: number };
     rushEnded: Record<string, never>;
@@ -110,8 +101,8 @@ export interface GameEvents {
         fromX: number;
         fromZ: number;
     };
-    /** A loose log flew from this point on the snow into the player's bag. */
-    logPickedUp: { x: number; z: number };
+    /** A loose piece of `resource` flew from this point on the snow into the player's bag. */
+    lootPickedUp: { resource: LootResource; x: number; z: number };
     /**
      * The player felled a tree within the TIMBER chain's window: it is `chain` trees long now,
      * and `bonus` money went into the wallet (0 except at a milestone).

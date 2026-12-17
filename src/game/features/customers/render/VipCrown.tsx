@@ -4,10 +4,14 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
     AdditiveBlending,
+    CanvasTexture,
+    Color,
     ConeGeometry,
     CylinderGeometry,
+    DoubleSide,
     Object3D,
     SphereGeometry,
+    type MeshBasicMaterial,
     type Group,
     type InstancedMesh,
     type Mesh,
@@ -17,6 +21,7 @@ import { showInstances } from "@/game/core/render/instancing/instances";
 import { createGlowTexture } from "@/game/core/render/lighting/glowTexture";
 import { createGlint } from "@/game/core/render/models/glint";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
+import { BALANCE } from "@/game/content/balance";
 import { findVip } from "@/game/features/customers";
 import type { SceneProps } from "@/game/state/game";
 import {
@@ -47,6 +52,31 @@ const AURA_STOPS = [
     [1, "rgba(255, 170, 30, 0)"],
 ] as const;
 
+/**
+ * A tall shaft of gold light standing on them, so they are spotted from across the map. It turns,
+ * breathes and fades upwards; it flushes red and flickers in their last `hurry` of time.
+ */
+const BEAM = { height: 7, radius: 0.55, opacity: 0.5, spin: 0.8, hurry: 0.25 } as const;
+const CALM = new Color("#ffe27a");
+const HURRY = new Color("#ff3d5a");
+
+/** A vertical fade (bottom opaque, top clear) for the beam, painted once. */
+function createBeamTexture(): CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+        const fade = ctx.createLinearGradient(0, 64, 0, 0);
+        fade.addColorStop(0, "rgba(255,255,255,0.95)");
+        fade.addColorStop(0.35, "rgba(255,255,255,0.45)");
+        fade.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, 0, 4, 64);
+    }
+    return new CanvasTexture(canvas);
+}
+
 /** Glints circling them, twinkling one after another. */
 const GLINTS = { count: 6, orbit: 0.7, size: 0.26, speed: 1.4, from: 0.5, to: 2.1 } as const;
 
@@ -68,22 +98,28 @@ function createCrown() {
 }
 
 /**
- * What marks the VIP out in the crowd (there is never more than one): a spinning gold crown over
- * their head, a golden glow on the snow under them and glints circling them. Hidden, and free,
- * while no VIP is about.
+ * What marks the VIP out in the crowd (there is never more than one): a tall shaft of gold light
+ * seen from afar, a spinning gold crown over their head, a golden glow on the snow under them and
+ * glints circling them. Beam and glow turn red as their time runs out. Hidden, and free, while no
+ * VIP is about.
  */
 export function VipCrown({ game, clock, hauls }: SceneProps & { hauls: CustomerHauls }) {
     const crown = useMemo(() => createCrown(), []);
     const glow = useMemo(() => createGlowTexture(AURA_STOPS), []);
     const glint = useMemo(() => createGlint(), []);
+    const beamFade = useMemo(() => createBeamTexture(), []);
     useEffect(
         () => () => {
             crown.dispose();
             glow.dispose();
             glint.dispose();
+            beamFade.dispose();
         },
-        [crown, glow, glint],
+        [crown, glow, glint, beamFade],
     );
+    const beam = useRef<Mesh>(null);
+    const beamMaterial = useRef<MeshBasicMaterial>(null);
+    const auraMaterial = useRef<MeshBasicMaterial>(null);
     const root = useRef<Group>(null);
     const crownMesh = useRef<Mesh>(null);
     const aura = useRef<Mesh>(null);
@@ -107,10 +143,26 @@ export function VipCrown({ game, clock, hauls }: SceneProps & { hauls: CustomerH
             crownMesh.current.rotation.y = time * CROWN.spin;
             crownMesh.current.scale.setScalar(body.size);
         }
+        const left = vip ? (vip.leaveBy - game.world.time) / BALANCE.customers.vip.timeLimit : 1;
+        const hurry = left < BEAM.hurry;
+        const tint = hurry ? HURRY : CALM;
         if (aura.current)
             aura.current.scale.setScalar(
-                AURA.radius * body.size * (1 + Math.sin(time * 4) * AURA.pulse),
+                AURA.radius *
+                    body.size *
+                    (1 + Math.sin(time * (hurry ? 11 : 4)) * AURA.pulse * (hurry ? 2 : 1)),
             );
+        auraMaterial.current?.color.copy(tint);
+        if (beam.current) {
+            beam.current.rotation.y = time * BEAM.spin;
+            beam.current.scale.set(body.size, body.size, body.size);
+        }
+        if (beamMaterial.current) {
+            beamMaterial.current.color.copy(tint);
+            beamMaterial.current.opacity =
+                BEAM.opacity *
+                (hurry ? 0.6 + 0.4 * Math.sin(time * 14) : 0.85 + 0.15 * Math.sin(time * 3));
+        }
         const stars = glints.current;
         if (!stars) return;
         for (let i = 0; i < GLINTS.count; i++) {
@@ -134,6 +186,21 @@ export function VipCrown({ game, clock, hauls }: SceneProps & { hauls: CustomerH
 
     return (
         <group ref={root} visible={false}>
+            <mesh ref={beam} position-y={BEAM.height / 2} name="VIP beam">
+                <cylinderGeometry
+                    args={[BEAM.radius * 0.7, BEAM.radius, BEAM.height, 16, 1, true]}
+                />
+                <meshBasicMaterial
+                    ref={beamMaterial}
+                    map={beamFade}
+                    transparent
+                    opacity={BEAM.opacity}
+                    blending={AdditiveBlending}
+                    depthWrite={false}
+                    side={DoubleSide}
+                    toneMapped={false}
+                />
+            </mesh>
             <mesh ref={crownMesh} geometry={crown}>
                 <meshStandardMaterial
                     vertexColors
@@ -152,6 +219,7 @@ export function VipCrown({ game, clock, hauls }: SceneProps & { hauls: CustomerH
             >
                 <planeGeometry args={[2, 2]} />
                 <meshBasicMaterial
+                    ref={auraMaterial}
                     map={glow}
                     transparent
                     opacity={AURA.opacity}

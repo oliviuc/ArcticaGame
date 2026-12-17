@@ -1,4 +1,5 @@
-import { createAuroraWorld } from "@/game/features/aurora";
+import { createSkillChainWorld } from "@/game/features/skillChain";
+import { createGroundLootWorld, groundLootSystem } from "@/game/features/groundLoot";
 import { createStore } from "zustand/vanilla";
 import { CONSTRUCTION_IDS, PRODUCTION_IDS } from "@/game/content/buildings";
 import { WORKER_IDS, workerCapacity } from "@/game/content/workers";
@@ -84,6 +85,7 @@ export const SYSTEMS: readonly GameSystem[] = [
     playerChoppingSystem,
     miningSystem,
     huntingSystem,
+    groundLootSystem,
     storageSystem,
     marketplaceSystem,
     cashCollectionSystem,
@@ -138,7 +140,8 @@ export function createNewGameState(): GameState {
 function createWorld(atDocks: boolean): GameWorld {
     return {
         time: 0,
-        aurora: createAuroraWorld(),
+        skillChain: createSkillChainWorld(),
+        groundLoot: createGroundLootWorld(),
         terrain: createTerrainWorld(),
         player: createPlayerWorld(atDocks),
         economy: createEconomyWorld(),

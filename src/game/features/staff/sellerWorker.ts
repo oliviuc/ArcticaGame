@@ -11,7 +11,7 @@ import { getMapLevelDef, type MapLevel } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { followRoute, NO_ROUTE, setRoute } from "@/game/core/movement/mover";
 import { recordFrom } from "@/game/core/records";
-import { isBoothServing } from "@/game/features/customers";
+import { getFrontCustomer, isBoothServing, isFrontCustomerStuck } from "@/game/features/customers";
 import {
     acceptsResource,
     getCount,
@@ -31,12 +31,7 @@ import {
 import { getMapLevel } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { GameState, InventoryId } from "@/game/state/gameState";
-import type {
-    SellerEntity,
-    SellerPhase,
-    StorageSection,
-    WorkerEntity,
-} from "@/game/state/gameWorld";
+import type { SellerEntity, StorageSection } from "@/game/state/gameWorld";
 import { sendToStorage, startAtStorage, startPhase } from "./workerRoutines";
 
 type SectionRoutes = Readonly<Record<StorageSection, readonly Point[]>>;
@@ -91,14 +86,6 @@ function switchRoutes(level: MapLevel): Readonly<Record<StorageSection, SectionR
 }
 const BETWEEN_SECTIONS = { 1: switchRoutes(1), 2: switchRoutes(2) } as const;
 
-/** Phases out on a run to the storage and back, when the counter is left to the others. */
-const AWAY_PHASES: readonly SellerPhase[] = [
-    "walkingToStorage",
-    "collecting",
-    "waitingAtStorage",
-    "walkingToBooth",
-];
-
 /** Heads back to the counter: in at the hall's lane, round the square from the storage. */
 export function sendToBooth(game: Game, entity: SellerEntity, def: SellerWorkerDef): void {
     const level = getMapLevel(game.store.getState());
@@ -116,28 +103,6 @@ function canUnload(state: GameState, carrier: InventoryId): boolean {
             getFreeSpaceFor(state, MARKET_INVENTORY, resource) > 0
         )
             return true;
-    }
-    return false;
-}
-
-/** Some good the market sells has run down to `threshold` and the storage has more of it. */
-function isRunningLow(state: GameState, threshold: number): boolean {
-    for (const resource of RESOURCE_IDS) {
-        if (!acceptsResource(state, MARKET_INVENTORY, resource)) continue;
-        if (getCount(state, MARKET_INVENTORY, resource) > threshold) continue;
-        if (getCount(state, STORAGE_INVENTORY, resource) > 0) return true;
-    }
-    return false;
-}
-
-/**
- * The market has room for a whole bag of a good the storage holds at least `minimum` of, worth a
- * run while someone else keeps selling.
- */
-function hasRoomForLoad(state: GameState, load: number, minimum: number): boolean {
-    for (const resource of RESOURCE_IDS) {
-        if (getFreeSpaceFor(state, MARKET_INVENTORY, resource) < load) continue;
-        if (getCount(state, STORAGE_INVENTORY, resource) >= minimum) return true;
     }
     return false;
 }
@@ -182,34 +147,21 @@ export function isSellerOutOfStock(state: GameState): boolean {
     return true;
 }
 
-/** How the other salespeople are doing: is one out on a run, is one behind a counter. */
-function colleagues(game: Game, self: SellerEntity): { away: boolean; selling: boolean } {
-    let away = false;
-    let selling = false;
-    const { workers } = game.world.staff;
-    for (let i = 0; i < workers.length; i++) {
-        const other: WorkerEntity | undefined = workers[i];
-        if (!other || other === self || other.kind !== "seller" || other.phase === "arriving")
-            continue;
-        if (AWAY_PHASES.includes(other.phase)) away = true;
-        else selling = true;
-    }
-    return { away, selling };
-}
-
 /**
- * Whether to leave the counter for the storage, once no sale is running: never while a colleague
- * is already out fetching (someone stays to sell). Otherwise when a good runs low, or, with a
- * colleague left selling, to top the market's shelves up with a whole bag.
+ * What to fetch for the customer at the counter, once nothing is left on the market's shelves
+ * of anything they want (no sale running): the first good they still want that the storage has,
+ * or null to keep standing at the counter. Cashiers never leave just to top the shelves up.
  */
-function shouldFetch(game: Game, entity: SellerEntity, def: SellerWorkerDef): boolean {
-    if (isBoothServing(game, def.booth)) return false;
+function goodForStuckCustomer(game: Game, def: SellerWorkerDef): ResourceId | null {
+    if (isBoothServing(game, def.booth) || !isFrontCustomerStuck(game, def.booth)) return null;
+    const front = getFrontCustomer(game, def.booth);
+    if (!front) return null;
     const state = game.store.getState();
-    const type = WORKER_TYPES[def.type];
-    const { away, selling } = colleagues(game, entity);
-    if (away) return false;
-    if (isRunningLow(state, type.restockThreshold)) return true;
-    return selling && hasRoomForLoad(state, type.capacity, type.topUpMinimum);
+    for (const resource of RESOURCE_IDS) {
+        if (front.remaining[resource] > 0 && getCount(state, STORAGE_INVENTORY, resource) > 0)
+            return resource;
+    }
+    return null;
 }
 
 /**
@@ -236,9 +188,10 @@ function sendToFetch(
 }
 
 /**
- * Salesperson cycle: sell at the counter until it is time to fetch more (`shouldFetch`), finish
- * the current customer, fetch goods from storage (what the market is shortest of first, from the
- * fish basket or the log crib, wherever it lies; then whatever else lies there), put them on the
+ * Salesperson cycle: sell at the counter; only when the customer in front can't be sold anything
+ * (the market's storage has none of what they want) fetch it from storage (that good first, from
+ * the fish basket or the log crib, wherever it lies; then whatever else the market is short of
+ * that lies there), put them on the
  * market's shelves from behind the counter, repeat. If storage is empty they keep selling what's
  * left and wait at the counter (or at storage when both are empty, moving to the other part of it
  * when what the market needs turns up there).
@@ -279,8 +232,9 @@ export function stepSeller(
         case "selling": {
             if (canUnload(state, inventory)) {
                 startPhase(entity, "restocking");
-            } else if (shouldFetch(game, entity, def)) {
-                sendToFetch(game, entity, def, goodToFetch(state, inventory));
+            } else {
+                const needed = goodForStuckCustomer(game, def);
+                if (needed) sendToFetch(game, entity, def, needed);
             }
             break;
         }

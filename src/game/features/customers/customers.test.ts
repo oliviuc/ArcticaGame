@@ -14,6 +14,7 @@ import {
     fishIn,
     placeAtBooth,
     placePlayer,
+    reachCannery,
     reachLevel2,
 } from "@/game/root/simulate";
 import type { Game } from "@/game/state/game";
@@ -27,6 +28,17 @@ import {
     upgradeMarket,
 } from "@/game/features/marketplace";
 import { getLinePlaces } from "./waitingLine";
+import { RESOURCE_IDS, type ResourceId } from "@/game/content/resources";
+import type { CustomerEntity } from "@/game/state/gameWorld";
+
+/** Makes the customer an ordinary one (no VIP deadline) wanting `goods`. */
+function setOrder(customer: CustomerEntity, goods: Partial<Record<ResourceId, number>>): void {
+    customer.vip = false;
+    customer.leaveBy = Number.POSITIVE_INFINITY;
+    for (const resource of RESOURCE_IDS) {
+        customer.order[resource] = customer.remaining[resource] = goods[resource] ?? 0;
+    }
+}
 
 function operatingGame() {
     const game = createGame({ seed: 7 });
@@ -290,10 +302,10 @@ describe("customers", () => {
         const front = game.world.customers.slots[game.world.customers.queues.booth_1[0] ?? -1];
         expect(front).toBeDefined();
         if (!front) return;
-        front.order = front.remaining = 3;
+        setOrder(front, { fish: 3 });
         addResource(game, MARKET_INVENTORY, "fish", 1);
         advanceSeconds(game, 1.2);
-        expect(front.remaining).toBe(2);
+        expect(front.remaining.fish).toBe(2);
         expect(front.phase).toBe("queued");
         expect(getPileCash(game.store.getState(), "market")).toBe(5);
     });
@@ -304,7 +316,9 @@ describe("customers", () => {
             for (let i = 0; i < 40; i++) {
                 advanceSeconds(game, 1.5);
                 for (const customer of game.world.customers.slots) {
-                    if (customer.phase !== "inactive") seen.add(customer.resource);
+                    if (customer.phase === "inactive") continue;
+                    for (const resource of RESOURCE_IDS)
+                        if (customer.order[resource] > 0) seen.add(resource);
                 }
                 // Serve nobody, but keep the line moving.
                 game.world.customers.queues.booth_1.length = 0;
@@ -326,8 +340,7 @@ describe("customers", () => {
         advanceSeconds(game, 0.1);
         const front = game.world.customers.slots[game.world.customers.queues.booth_1[0] ?? -1];
         if (!front) throw new Error("no customer");
-        front.resource = "log";
-        front.order = front.remaining = 2;
+        setOrder(front, { log: 2 });
         advanceSeconds(game, 25); // they reach the counter: the player sees them
         expect(front.phase).toBe("queued");
         expect(fishIn(game, MARKET_INVENTORY)).toBe(20); // fish isn't what they want
@@ -346,5 +359,51 @@ describe("customers", () => {
         expect(getCount(game.store.getState(), MARKET_INVENTORY, "log")).toBe(0);
         expect(front.phase).toBe("leaving");
         expect(paid).toBe(2 * 3);
+    });
+
+    it("want a small mix: up to 3 different goods on sale, 1 to 3 of each", () => {
+        const game = createGame({ seed: 5 });
+        reachCannery(game);
+        const { maxGoods, maxEach } = BALANCE.customers.order;
+        const sizes = new Set<number>();
+        for (let i = 0; i < 60; i++) {
+            advanceSeconds(game, 1.5);
+            for (const customer of game.world.customers.slots) {
+                if (customer.phase === "inactive") continue;
+                const wanted = RESOURCE_IDS.filter((resource) => customer.order[resource] > 0);
+                expect(wanted.length).toBeGreaterThanOrEqual(1);
+                expect(wanted.length).toBeLessThanOrEqual(maxGoods);
+                for (const resource of wanted) {
+                    expect(customer.order[resource]).toBeLessThanOrEqual(maxEach);
+                    expect(["fish", "log", "steak", "can"]).toContain(resource);
+                }
+                sizes.add(wanted.length);
+            }
+            game.world.customers.queues.booth_1.length = 0;
+            game.world.customers.queues.booth_2.length = 0;
+            game.world.customers.waitingLine.length = 0;
+            for (const customer of game.world.customers.slots) customer.phase = "inactive";
+        }
+        // Mostly singles and pairs, now and then three goods.
+        expect([...sizes].sort()).toEqual([1, 2, 3]);
+    });
+
+    it("are served one good of their mix per transaction, each paid for", () => {
+        const game = createGame({ seed: 7 });
+        reachLevel2(game);
+        placeAtBooth(game, "booth_1");
+        advanceSeconds(game, 0.1);
+        const front = game.world.customers.slots[game.world.customers.queues.booth_1[0] ?? -1];
+        if (!front) throw new Error("no customer");
+        setOrder(front, { fish: 2, log: 1 });
+        addResource(game, MARKET_INVENTORY, "fish", 5);
+        addResource(game, MARKET_INVENTORY, "log", 5);
+        const sold: string[] = [];
+        game.events.on("saleCompleted", ({ customerSlot, resource, quantity }) => {
+            if (customerSlot === front.slot) sold.push(`${quantity} ${resource}`);
+        });
+        advanceSeconds(game, 30);
+        expect(sold).toEqual(["2 fish", "1 log"]);
+        expect(front.phase).toBe("leaving");
     });
 });

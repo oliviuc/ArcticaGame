@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
-import { addResource, getCount } from "@/game/features/inventory";
+import { addResource, getCount, getFreeSpaceFor, removeResource } from "@/game/features/inventory";
+import { hireWorker } from "@/game/features/staff";
 import {
     getPlayerMiningRock,
     getRockMetal,
@@ -8,6 +9,7 @@ import {
     getRocks,
     hasOre,
     isPlayerMiningBlocked,
+    stepPickaxe,
 } from "@/game/features/mining";
 import { constrainToTerrain } from "@/game/features/terrain";
 import { setMoveIntent } from "@/game/features/player";
@@ -107,12 +109,41 @@ describe("mining", () => {
         expect(regrown).toEqual([rock]);
     });
 
-    it("doesn't swing with a bag full of metal", () => {
+    it("mines on with a bag full of metal, the chips dropping beside the rock", () => {
         const { game, rock } = besideRock();
-        addResource(game, "player", "metal", BALANCE.player.carryPerGood);
-        advanceSeconds(game, hitSeconds * 3);
-        expect(getRockMetal(game, rock)).toBe(metalPerRock);
+        const capacity = BALANCE.player.carryPerGood;
+        addResource(game, "player", "metal", capacity);
+        advanceSeconds(game, hitSeconds + STEP_SECONDS);
         expect(isPlayerMiningBlocked(game)).toBe(true);
+        expect(getPlayerMiningRock(game)).toBe(rock);
+        advanceSeconds(game, hitSeconds * (metalPerRock - 1));
+        expect(getRockMetal(game, rock)).toBe(0);
+        expect(metal(game)).toBe(capacity);
+        const loose = game.world.groundLoot.items;
+        expect(loose.map((item) => item.resource)).toEqual(Array(metalPerRock).fill("metal"));
+        const at = getRocks(game)[rock];
+        for (const item of loose) {
+            const away = Math.hypot(item.x - (at?.x ?? 0), item.z - (at?.z ?? 0));
+            expect(away).toBeGreaterThan(at?.radius ?? 0);
+        }
+        removeResource(game, "player", "metal", metalPerRock);
+        advanceSeconds(game, BALANCE.groundLoot.settle + 1);
+        expect(metal(game)).toBe(capacity);
+        expect(loose).toHaveLength(0);
+    });
+
+    it("keeps a miner with a full bag from swinging: only the player mines on", () => {
+        const { game, rock } = besideRock();
+        hireWorker(game, "miner_1");
+        const bag = "worker:miner_1";
+        addResource(game, bag, "metal", getFreeSpaceFor(game.store.getState(), bag, "metal"));
+        const at = getRocks(game)[rock];
+        if (!at) throw new Error("no rock");
+        const from = { x: at.x + at.radius + 0.5, z: at.z };
+        const result = stepPickaxe(game, bag, from, 0.3, 0, hitSeconds);
+        expect(result.blocked).toBe(true);
+        expect(getRockMetal(game, rock)).toBe(metalPerRock);
+        expect(game.world.groundLoot.items).toHaveLength(0);
     });
 
     it("is solid: the player walks round a rock, not through it", () => {

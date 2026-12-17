@@ -1,12 +1,11 @@
-import { recordHarvest, skillHit } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import { BEARS, type BearDef } from "@/game/content/wilds";
 import type { Point } from "@/game/core/math/vec2";
+import { dropLoot } from "@/game/features/groundLoot";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import {
     damagePlayer,
-    isDashing,
     isPlayerFainted,
     markPlayerWorkingAt,
     PLAYER_INVENTORY,
@@ -30,8 +29,6 @@ const {
     fenceRadius,
     respawnSeconds,
     roam,
-    knockback,
-    dazeSeconds,
     aggroRadius,
     leash,
     chaseSpeed,
@@ -135,10 +132,12 @@ export interface SwingResult {
     /** Seconds into the swing after this step. */
     swing: number;
     /** A target is in reach but the bag has no room for what it gives. */
+    full: boolean;
+    /** Full, and a worker: they don't swing (the player swings on, and what won't fit drops). */
     blocked: boolean;
 }
 
-const swingResult: SwingResult = { target: -1, swing: 0, blocked: false };
+const swingResult: SwingResult = { target: -1, swing: 0, full: false, blocked: false };
 
 /** The nearest bear about whose edge is within the club's reach of `from`'s edge, or -1. */
 export function findBearInReach(game: Game, from: Point, radius: number): number {
@@ -197,11 +196,19 @@ function walkTowards(world: HuntingWorld, bear: number, x: number, z: number, st
     world.heading[bear] = Math.atan2(dx, dz);
 }
 
-/** A bear is knocked out: its meat (what fits) goes into `inventory`; it comes back later. */
+/** Meat that doesn't fit bursts out of the bear from about this high. */
+const MEAT_DROP_HEIGHT = 0.9;
+
+/**
+ * A bear is knocked out: its meat goes into `inventory`, and what doesn't fit drops on the snow;
+ * it comes back later.
+ */
 function knockOut(game: Game, bear: number, inventory: InventoryId, from: Point): void {
     const world = game.world.hunting;
     const amount = Math.min(meatPerBear, getFreeSpaceFor(game.store.getState(), inventory, "meat"));
     if (amount > 0) addResource(game, inventory, "meat", amount);
+    const where = getBearPosition(game, bear, { x: 0, z: 0 });
+    dropLoot(game, "meat", meatPerBear - amount, where, MEAT_DROP_HEIGHT, bodyRadius, from);
     world.health[bear] = 0;
     world.chasing[bear] = 0;
     world.bite[bear] = 0;
@@ -211,7 +218,6 @@ function knockOut(game: Game, bear: number, inventory: InventoryId, from: Point)
         world.meatPopAt = game.world.time + meatFlight.first;
     }
     getBearPosition(game, bear, scratch);
-    recordHarvest(game, inventory, "meat", amount);
     game.events.emit("bearKnockedOut", {
         bear,
         inventory,
@@ -224,8 +230,9 @@ function knockOut(game: Game, bear: number, inventory: InventoryId, from: Point)
 }
 
 /**
- * A club blow from `from`: the bear is knocked back, out of any pounce it was rearing up for,
- * and, hit by the player, goes for them.
+ * A club blow from `from`: the bear flinches but stands its ground, and a pounce it is rearing
+ * up for still comes (clubbing a bear is a race against its bite); hit by the player, it goes
+ * for them.
  */
 function hitBear(
     game: Game,
@@ -236,16 +243,11 @@ function hitBear(
 ): void {
     const world = game.world.hunting;
     world.hitAt[bear] = game.world.time;
-    world.bite[bear] = 0;
     world.health[bear] = Math.max(0, (world.health[bear] ?? 1) - damage);
     if (inventory === PLAYER_INVENTORY) world.chasing[bear] = 1;
     const x = world.x[bear] ?? from.x;
     const z = world.z[bear] ?? from.z;
-    const away = Math.hypot(x - from.x, z - from.z) || 1;
-    world.x[bear] = x + ((x - from.x) / away) * knockback;
-    world.z[bear] = z + ((z - from.z) / away) * knockback;
     world.heading[bear] = Math.atan2(from.x - x, from.z - z);
-    keepInWoods(game, bear);
     game.events.emit("bearHit", { bear, inventory, fromX: from.x, fromZ: from.z });
     if (world.health[bear] === 0) knockOut(game, bear, inventory, from);
 }
@@ -265,22 +267,19 @@ export function stepClub(
 ): Readonly<SwingResult> {
     const target = findBearInReach(game, from, radius);
     swingResult.target = target;
+    swingResult.full = false;
     swingResult.blocked = false;
     swingResult.swing = 0;
     if (target < 0) return swingResult;
-    if (getFreeSpaceFor(game.store.getState(), inventory, "meat") === 0) {
+    swingResult.full = getFreeSpaceFor(game.store.getState(), inventory, "meat") === 0;
+    if (swingResult.full && inventory !== PLAYER_INVENTORY) {
         swingResult.blocked = true;
         return swingResult;
     }
     let time = swing + dt;
-    const impact =
-        inventory === PLAYER_INVENTORY &&
-        isDashing(game) &&
-        (game.world.hunting.hitAt[target] ?? -Infinity) <= game.world.player.dashAt;
-    if (impact || time >= hitSeconds) {
-        time = impact ? 0 : time - hitSeconds;
-        hitBear(game, target, inventory, from, impact ? BALANCE.skill.dashDamage : 1);
-        if (impact) skillHit(game, "bear");
+    if (time >= hitSeconds) {
+        time -= hitSeconds;
+        hitBear(game, target, inventory, from, 1);
     }
     swingResult.swing = time;
     return swingResult;
@@ -368,8 +367,7 @@ function place(world: HuntingWorld, bear: number, def: BearDef): void {
 
 /**
  * Bears roam their loops; one the player comes near in the woods goes for them, rearing up and
- * pouncing until they leave or faint; a hit one is knocked back and stands dazed a moment, one
- * that just pounced catches its breath; knocked-out ones come back once their time is up.
+ * pouncing until they leave or faint (blows don't stop it), one that just pounced catches its breath; knocked-out ones come back once their time is up.
  */
 function stepBears(game: Game, world: HuntingWorld, dt: number): void {
     const now = game.world.time;
@@ -391,7 +389,6 @@ function stepBears(game: Game, world: HuntingWorld, dt: number): void {
             game.events.emit("bearReturned", { bear: i });
             continue;
         }
-        if (now - (world.hitAt[i] ?? Number.NEGATIVE_INFINITY) < dazeSeconds) continue;
         if (now < (world.restUntil[i] ?? 0)) continue;
         world.chasing[i] = wantsPlayer(game, world, i, def) ? 1 : 0;
         if (world.chasing[i] === 1) chase(game, world, i, dt);
@@ -428,12 +425,11 @@ export function huntingSystem(game: Game, dt: number): void {
     const player = game.world.player;
     const result = stepClub(game, PLAYER_INVENTORY, player, PLAYER_RADIUS, world.playerSwing, dt);
     world.playerSwing = result.swing;
-    world.playerBear = result.blocked ? -1 : result.target;
-    const blocked = result.blocked;
-    if (blocked && !world.playerBlockedFull) {
+    world.playerBear = result.target;
+    if (result.full && !world.playerBlockedFull) {
         game.events.emit("inventoryFull", { inventory: PLAYER_INVENTORY });
     }
-    world.playerBlockedFull = blocked;
+    world.playerBlockedFull = result.full;
     if (world.playerBear >= 0) {
         markPlayerWorkingAt(game, "hunting", getBearPosition(game, world.playerBear, scratch));
     }
@@ -449,7 +445,7 @@ export function getPlayerClubSwing(game: Game): number {
     return game.world.hunting.playerSwing / hitSeconds;
 }
 
-/** The player stands by a bear but carries all the meat they can. */
+/** The player clubs a bear with all the meat they can carry: its meat will drop on the snow. */
 export function isPlayerHuntBlocked(game: Game): boolean {
     return game.world.hunting.playerBlockedFull;
 }

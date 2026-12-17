@@ -1,4 +1,4 @@
-import { breakChain, rushing, dashCooldown } from "@/game/features/aurora";
+import { breakChain } from "@/game/features/skillChain";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
@@ -42,8 +42,6 @@ export function createPlayerWorld(atDocks = true): PlayerWorld {
         ...createMover(x, z, atDocks ? Math.atan2(dock.x - x, dock.z - z) : Math.PI),
         intentX: 0,
         intentZ: 0,
-        dashAt: Number.NEGATIVE_INFINITY,
-        dashHeading: 0,
         activity: "idle",
         pushX: 0,
         pushZ: 0,
@@ -88,7 +86,6 @@ export function damagePlayer(game: Game, amount: number, from: Point): void {
     });
     if (player.health > 0) return;
     breakChain(game);
-    player.dashAt = Number.NEGATIVE_INFINITY;
     player.faintedUntil = game.world.time + HEALTH.faintSeconds;
     player.pushLeft = 0;
     game.events.emit("playerFainted", { x: player.x, z: player.z });
@@ -153,24 +150,6 @@ function stepPush(player: PlayerWorld, dt: number): boolean {
     return true;
 }
 
-/** Start a short glide in the input direction, or straight ahead from a standstill. */
-export function dash(game: Game): boolean {
-    const p = game.world.player;
-    if (isPlayerFainted(game) || game.world.time - p.dashAt < dashCooldown(game)) return false;
-    p.dashAt = game.world.time;
-    p.dashHeading =
-        Math.hypot(p.intentX, p.intentZ) >= BALANCE.player.moveDeadzone
-            ? Math.atan2(p.intentX, p.intentZ)
-            : p.heading;
-    game.events.emit("playerDashed", { heading: p.dashHeading });
-    return true;
-}
-
-/** Only the moving portion of the dash carries an impact. */
-export function isDashing(game: Game) {
-    return game.world.time - game.world.player.dashAt <= BALANCE.player.dash.seconds + 1e-8;
-}
-
 /** First system each step: moves the player and resets their activity. */
 export function playerMovementSystem(game: Game, dt: number): void {
     const player = game.world.player;
@@ -180,20 +159,6 @@ export function playerMovementSystem(game: Game, dt: number): void {
         return;
     }
     const pushed = stepPush(player, dt);
-    const { speed } = BALANCE.player.dash;
-    if (isDashing(game)) {
-        player.activity = "walking";
-        player.heading = player.dashHeading;
-        // Keep every collision check as close together as on a normal walk.
-        const steps = Math.ceil(speed / BALANCE.player.walkSpeed);
-        const distance = (speed * dt) / steps;
-        for (let i = 0; i < steps; i++) {
-            player.x += Math.sin(player.heading) * distance;
-            player.z += Math.cos(player.heading) * distance;
-            constrainToTerrain(game, player, BALANCE.player.radius);
-        }
-        return;
-    }
     const { intentX, intentZ } = player;
     const magnitude = Math.hypot(intentX, intentZ);
     if (magnitude < BALANCE.player.moveDeadzone) {
@@ -203,8 +168,7 @@ export function playerMovementSystem(game: Game, dt: number): void {
         if (pushed) constrainToTerrain(game, player, BALANCE.player.radius);
         return;
     }
-    const distance =
-        BALANCE.player.walkSpeed * magnitude * dt * (rushing(game) ? BALANCE.aurora.speed : 1);
+    const distance = BALANCE.player.walkSpeed * magnitude * dt;
     player.x += (intentX / magnitude) * distance;
     player.z += (intentZ / magnitude) * distance;
     player.heading = Math.atan2(intentX, intentZ);

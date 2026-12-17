@@ -1,5 +1,6 @@
 export {
     countActiveCustomers,
+    countUnits,
     createCustomersWorld,
     customersSystem,
     findVip,
@@ -7,10 +8,13 @@ export {
     getSalesToRush,
     getSaleStreak,
     getServeProgress,
+    getFrontCustomer,
     getServeSeconds,
+    getVipSecondsLeft,
     isRushHour,
     isCustomerAtMarket,
     isBoothServing,
+    isFrontCustomerStuck,
     moveCustomersWithMarket,
     streakTip,
 } from "./customers";

@@ -99,7 +99,6 @@ const SOUNDS = {
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
     powder: { src: "/audio/powder.mp3", volume: 0.45, minIntervalMs: 110, pitchJitter: 0.05 },
     chime: { src: "/audio/chime.mp3", volume: 0.24, minIntervalMs: 75, maxVoices: 3 },
-    feast: { src: "/audio/feast.mp3", volume: 0.36, maxVoices: 1 },
     impact: {
         src: "/audio/club-impact.mp3",
         volume: 0.54,
@@ -310,31 +309,11 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             player.play(popFor(isPlayer(from) || isPlayer(to)));
             if (resource === "log" && isPlayer(from)) vibrate(7);
         }),
-        game.events.on("logPickedUp", () => {
+        game.events.on("lootPickedUp", () => {
             if (game.world.time === lastPickup) return;
             lastPickup = game.world.time;
             player.play("pop");
             vibrate(15);
-        }),
-        game.events.on("auroraCharged", ({ prize, burst }) => {
-            if (prize > 0) {
-                player.play("levelComplete", { rate: burst ? 1.22 : 1.08, volume: 0.7 });
-                vibrate([18, 40, 28]);
-            }
-        }),
-        game.events.on("skillHit", ({ kind, chain }) => {
-            if (kind === "reel") return;
-            const semitones = CHAIN_NOTES[Math.min(chain, CHAIN_NOTES.length) - 1] ?? 0;
-            player.play("chime", { rate: 2 ** (semitones / 12) });
-            vibrate(24);
-        }),
-        game.events.on("orderFilled", ({ feast }) => {
-            player.play(feast ? "feast" : "purchase");
-            vibrate([20, 28, 32]);
-        }),
-        game.events.on("playerDashed", () => {
-            player.play("powder");
-            vibrate(16);
         }),
         game.events.on("reelResult", ({ streak }) => {
             if (!streak) {

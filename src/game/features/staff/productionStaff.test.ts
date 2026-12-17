@@ -157,13 +157,16 @@ describe("salesperson at level 2", () => {
         placePlayer(game, AWAY);
         addResource(game, "storage", "steak", 30);
         addResource(game, "storage", "can", 30);
+        // Customers ask for a mix: whatever they want is somewhere in the storage.
+        addResource(game, "storage", "fish", 30);
+        addResource(game, "storage", "log", 30);
         hireWorker(game, "salesperson_1");
         const house = MAP_LEVELS[2].house;
         const plaza = MAP_LEVELS[2].plaza;
         const loadedAt = new Set<string>();
         let throughHouse = false;
         let acrossSquare = false;
-        watch(game, 90, () => {
+        watch(game, 240, () => {
             const worker = getWorkerEntity(game, "salesperson_1");
             if (!worker) return;
             if (

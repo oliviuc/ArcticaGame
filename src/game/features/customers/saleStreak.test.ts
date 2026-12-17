@@ -20,6 +20,7 @@ import {
     getSalesToRush,
     getSaleStreak,
     getServeSeconds,
+    getVipSecondsLeft,
     isRushHour,
     streakTip,
 } from "@/game/features/customers";
@@ -112,16 +113,16 @@ describe("serving in person", () => {
         expect(sales[before]?.tip).toBe(0);
     });
 
-    it("never counts or tips a salesperson's sales", () => {
+    it("counts and tips a cashier's sales too", () => {
         const game = createGame({ seed: 7 });
         setBoothStaffed(game, "booth_1");
         setSellerPresent(game, "booth_1", true);
         const sales = recordSales(game);
         sell(game, 30);
         expect(sales.length).toBeGreaterThan(5);
-        expect(sales.every((sale) => sale.streak === 0 && sale.tip === 0)).toBe(true);
-        expect(getSaleStreak(game)).toBe(0);
-        expect(isRushHour(game)).toBe(false);
+        expect(Math.max(...sales.map((sale) => sale.streak))).toBeGreaterThan(STREAK.salesPerTip);
+        expect(sales.some((sale) => sale.tip > 0)).toBe(true);
+        expect(getSaleStreak(game)).toBeGreaterThan(0);
     });
 });
 
@@ -212,15 +213,18 @@ describe("VIP customers", () => {
         expect(vips).toBe(0);
     });
 
-    it("come one at a time, order big and pay a multiple", () => {
+    it("come one at a time, order big and pay a multiple when served in time", () => {
         const game = createGame({ seed: 7 });
         placeAtBooth(game, "booth_1");
         const sales = recordSales(game);
         const orders: number[] = [];
-        game.events.on("vipArrived", ({ customerSlot }) => {
+        let left = 0;
+        game.events.on("vipLeft", () => left++);
+        game.events.on("vipArrived", ({ customerSlot, seconds }) => {
             const vip = game.world.customers.slots[customerSlot];
-            if (vip) orders.push(vip.order);
+            if (vip) orders.push(vip.order.fish);
             expect(findVip(game)).toBe(vip);
+            expect(seconds).toBe(VIP.timeLimit);
         });
         sell(game, 400, () => {
             const about = game.world.customers.slots.filter(
@@ -229,16 +233,51 @@ describe("VIP customers", () => {
             expect(about.length).toBeLessThanOrEqual(1);
         });
         expect(orders.length).toBeGreaterThan(3);
+        // Level 1 sells only fish: a VIP's order is just more of it.
         for (const order of orders) {
-            expect(order).toBeGreaterThanOrEqual(VIP.orderMin);
-            expect(order).toBeLessThanOrEqual(VIP.orderMax);
+            expect(order).toBeGreaterThanOrEqual(VIP.minEach);
+            expect(order).toBeLessThanOrEqual(BALANCE.customers.order.maxEach);
         }
+        // The player serves at once, so no VIP runs out of time.
+        expect(left).toBe(0);
         const vipSales = sales.filter((sale) => sale.vip);
         expect(vipSales.length).toBeGreaterThan(3);
         for (const sale of vipSales) {
             expect(sale.money - sale.tip).toBe(sale.quantity * 5 * VIP.payMultiplier);
         }
-        // A rare treat, not the rule.
-        expect(vipSales.length).toBeLessThan(sales.length * 0.2);
+        // A treat, not the rule.
+        expect(vipSales.length).toBeLessThan(sales.length * 0.25);
+    });
+
+    it("walk out once their time is up, unserved, from wherever they are", () => {
+        const game = createGame({ seed: 7 });
+        placeAtBooth(game, "booth_1");
+        let sold = false;
+        game.events.on("saleCompleted", () => (sold = true));
+        for (let i = 0; i < 1000 && !sold; i++) sell(game, 0.05); // a first sale: VIPs may come
+        placePlayer(game, AWAY); // and nobody serves anyone any more
+        let left = 0;
+        game.events.on("vipLeft", () => left++);
+        let vipSales = 0;
+        game.events.on("saleCompleted", ({ vip }) => {
+            if (vip) vipSales++;
+        });
+        let vip = findVip(game);
+        for (let i = 0; i < 4000 && !vip; i++) {
+            advanceSeconds(game, 0.05);
+            vip = findVip(game);
+        }
+        if (!vip) throw new Error("no VIP came");
+        const deadline = vip.leaveBy;
+        expect(deadline - game.world.time).toBeCloseTo(VIP.timeLimit, 1);
+        expect(getVipSecondsLeft(game)).toBeGreaterThan(0);
+        advanceSeconds(game, deadline - game.world.time - 0.2);
+        expect(left).toBe(0);
+        expect(vip.phase).not.toBe("leaving");
+        advanceSeconds(game, 0.3);
+        expect(left).toBe(1);
+        expect(vip.phase).toBe("leaving");
+        expect(getVipSecondsLeft(game)).toBeNull();
+        expect(vipSales).toBe(0);
     });
 });

@@ -38,25 +38,3 @@ export function Star() {
         </svg>
     );
 }
-
-export function Bolt() {
-    return (
-        <svg viewBox="0 0 64 64" aria-hidden>
-            <path
-                d="M32 5H55L39 26H55L19 60L26 36H11Z"
-                stroke="#175692"
-                strokeLinejoin="round"
-                strokeWidth="6"
-                fill="#ff9600"
-            />
-            <path
-                d="M32 3H55L39 24H55L19 58L26 34H11Z"
-                stroke="#fff599"
-                strokeWidth="2.5"
-                strokeLinejoin="round"
-                fill="#ffd212"
-            />
-            <path d="M32 5H49L21 25Z" fill="#fff494" />
-        </svg>
-    );
-}

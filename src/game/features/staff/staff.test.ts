@@ -4,7 +4,7 @@ import { MAP } from "@/game/content/map";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { purchasePosition } from "@/game/content/purchases";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
-import { WORKER_TYPES, WORKERS } from "@/game/content/workers";
+import { WORKERS } from "@/game/content/workers";
 import { addResource, getCount } from "@/game/features/inventory";
 import { getBoothPoints, upgradeMarket } from "@/game/features/marketplace";
 import { createGame } from "@/game/root/createGame";
@@ -61,9 +61,9 @@ describe("fisherman", () => {
     it("walks out, fishes until full, and delivers to storage", () => {
         const game = createGame();
         hireWorker(game, "fisherman_1");
-        advanceSeconds(game, 40);
-        expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(10);
         advanceSeconds(game, 60);
+        expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(10);
+        advanceSeconds(game, 90);
         expect(fishIn(game, "storage")).toBeGreaterThanOrEqual(30);
     });
 
@@ -289,33 +289,28 @@ describe("salesperson", () => {
         expect(game.store.getState().economy.totalEarned).toBeGreaterThan(0);
     });
 
-    it("takes turns topping the market's storage up while a colleague keeps selling", () => {
+    it("only leaves to restock when the customer at the counter can't be sold anything", () => {
         const game = createGame({ seed: 4 });
         upgradeMarket(game, 2);
-        addResource(game, "market", "fish", 60);
+        addResource(game, "market", "fish", 12);
         addResource(game, "storage", "fish", 80);
         hireWorker(game, "salesperson_1");
-        hireWorker(game, "salesperson_2");
-        const { restockThreshold } = WORKER_TYPES.salesperson;
-        const away = new Set(["walkingToStorage", "collecting", "waitingAtStorage"]);
-        let bothAway = false;
-        let firstRunAt: number | null = null;
-        let lowest = Number.POSITIVE_INFINITY;
-        for (let i = 0; i < 1200; i++) {
+        let runs = 0;
+        let lastPhase = "";
+        let sales = 0;
+        game.events.on("saleCompleted", () => sales++);
+        for (let i = 0; i < 2400; i++) {
             advanceSeconds(game, 0.05);
-            const phases = (["salesperson_1", "salesperson_2"] as const).map(
-                (id) => getWorkerEntity(game, id)?.phase ?? "",
-            );
-            if (phases.every((phase) => away.has(phase))) bothAway = true;
-            const stock = fishIn(game, "market");
-            if (firstRunAt === null && phases.includes("walkingToStorage")) firstRunAt = stock;
-            lowest = Math.min(lowest, stock);
+            const phase = getWorkerEntity(game, "salesperson_1")?.phase ?? "";
+            if (phase === "walkingToStorage" && lastPhase !== "walkingToStorage") {
+                runs++;
+                // Never a top-up run: the shelves were out of fish.
+                expect(fishIn(game, "market")).toBe(0);
+            }
+            lastPhase = phase;
         }
-        // The first run starts while the market still has plenty (a top-up, not a restock), so
-        // its storage never runs dry while the central storage has fish.
-        expect(firstRunAt).toBeGreaterThan(restockThreshold);
-        expect(lowest).toBeGreaterThan(restockThreshold);
-        expect(bothAway).toBe(false);
+        expect(runs).toBeGreaterThan(0);
+        expect(sales).toBeGreaterThan(10);
         expect(fishIn(game, "storage")).toBeLessThan(80);
     });
 

@@ -28,13 +28,6 @@ export interface GathererTypeDef {
 export interface SellerTypeDef {
     readonly kind: "seller";
     readonly capacity: number;
-    /** Leave to restock once the market's storage holds this many of a good or fewer. */
-    readonly restockThreshold: number;
-    /**
-     * While another salesperson stays selling, one also leaves to top the market's storage up
-     * once it has room for a full bag of a good the central storage holds at least this many of.
-     */
-    readonly topUpMinimum: number;
     readonly walkSpeed: number;
 }
 
@@ -73,7 +66,7 @@ export interface MinerTypeDef {
 export const WORKER_TYPES = {
     fisherman: {
         kind: "gatherer",
-        gatherInterval: 2,
+        gatherInterval: 3,
         catchAmount: 1,
         capacity: 10,
         walkSpeed: 3.2,
@@ -82,8 +75,6 @@ export const WORKER_TYPES = {
     salesperson: {
         kind: "seller",
         capacity: 20,
-        restockThreshold: 3,
-        topUpMinimum: 10,
         walkSpeed: 3.4,
     },
     /** Same axe as the player, carrying five trees’ logs. */

@@ -6,7 +6,7 @@ import { formatNumber, useTranslation } from "@/game/core/i18n/i18n";
 import { getSalesToRush } from "@/game/features/customers";
 import type { Game } from "@/game/state/game";
 
-const { streak: STREAK, rush: RUSH } = BALANCE.customers;
+const { streak: STREAK, rush: RUSH, vip: VIP } = BALANCE.customers;
 
 /** A streak shows from its second sale on: one sale is not a run yet. */
 const SHOWN_FROM = 2;
@@ -21,7 +21,7 @@ interface StreakView {
 /** A line that pops up and floats away (`key` restarts it). */
 interface Toast {
     readonly id: number;
-    readonly kind: "vipComing" | "vipServed" | "streakOver";
+    readonly kind: "vipComing" | "vipServed" | "vipLeft" | "streakOver";
     readonly amount: number;
     readonly count: number;
 }
@@ -65,8 +65,11 @@ export function SaleBuzz({ game, paused }: { game: Game; paused: boolean }) {
             setStreak(null);
             if (tips > 0) setToast({ id: next++, kind: "streakOver", amount: tips, count });
         });
-        const offVip = game.events.on("vipArrived", () => {
-            setToast({ id: next++, kind: "vipComing", amount: 0, count: 0 });
+        const offVip = game.events.on("vipArrived", ({ seconds }) => {
+            setToast({ id: next++, kind: "vipComing", amount: 0, count: seconds });
+        });
+        const offVipLeft = game.events.on("vipLeft", () => {
+            setToast({ id: next++, kind: "vipLeft", amount: 0, count: 0 });
         });
         const offRush = game.events.on("rushStarted", ({ seconds }) => {
             setRush({ id: next++, seconds });
@@ -76,6 +79,7 @@ export function SaleBuzz({ game, paused }: { game: Game; paused: boolean }) {
             offSale();
             offEnd();
             offVip();
+            offVipLeft();
             offRush();
             offCalm();
         };
@@ -151,7 +155,11 @@ export function SaleBuzz({ game, paused }: { game: Game; paused: boolean }) {
                         </>
                     ) : (
                         <>
-                            👑 {t(`hud.${toast.kind}`)}
+                            {toast.kind === "vipLeft" ? "😤" : "👑"}{" "}
+                            {t(`hud.${toast.kind}`, {
+                                seconds: toast.count,
+                                factor: VIP.payMultiplier,
+                            })}
                             {toast.amount > 0 && <b> +${formatNumber(toast.amount)}</b>}
                         </>
                     )}

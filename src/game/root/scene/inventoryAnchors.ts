@@ -209,7 +209,7 @@ export function createCustomerResolver(
         const haul = hauls[slot];
         if (!customer || !haul || customer.phase === "inactive") return false;
         placeCustomerBody(game, customer, haul, clock.alpha, body, scratch);
-        backSlot(body, resource, slotLandingAt(customer, haul, landsAt), out);
+        backSlot(body, haul.units, slotLandingAt(haul, landsAt), out);
         return true;
     };
 }

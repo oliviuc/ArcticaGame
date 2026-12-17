@@ -7,10 +7,10 @@ vi.mock("@/game/core/audio/soundPlayer", () => ({
     createSoundPlayer: () => ({ play, setMuted: vi.fn(), dispose: vi.fn() }),
 }));
 
-it("uses the same rising pop for loose logs, storage deposits and cash", () => {
+it("uses the same rising pop for loose goods, storage deposits and cash", () => {
     const game = createGame();
     const audio = connectGameSounds(game, { muted: false });
-    game.events.emit("logPickedUp", { x: 0, z: 0 });
+    game.events.emit("lootPickedUp", { resource: "log", x: 0, z: 0 });
     game.events.emit("resourceTransferred", {
         from: "player",
         to: "storage",
@@ -42,31 +42,6 @@ it.each(["fisherman_1", "salesperson_1", "lumberjack_1", "hunter_1", "miner_1"] 
         ]);
     },
 );
-
-it("raises the skill chime to a capped octave and plays a distinct feast cue", () => {
-    play.mockClear();
-    const game = createGame();
-    const audio = connectGameSounds(game, { muted: false });
-    for (const chain of [1, 2, 6, 7])
-        game.events.emit("skillHit", { kind: "log", chain, bonus: 4 });
-    game.events.emit("orderFilled", {
-        resource: "fish",
-        amount: 4,
-        price: 96,
-        deliveries: 3,
-        feast: true,
-    });
-    audio.dispose();
-    expect(play.mock.calls.map(([sound]) => sound)).toEqual([
-        "chime",
-        "chime",
-        "chime",
-        "chime",
-        "feast",
-    ]);
-    const rates = play.mock.calls.slice(0, 4).map(([, options]) => options.rate);
-    expect(rates).toEqual([1, 2 ** (2 / 12), 2, 2]);
-});
 
 it("thuds deeper for a knockout than for a blow, and pops higher for each piece of meat", () => {
     play.mockClear();

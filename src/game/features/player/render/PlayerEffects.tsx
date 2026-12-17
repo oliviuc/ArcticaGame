@@ -1,4 +1,3 @@
-import { rushing } from "@/game/features/aurora";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
@@ -10,7 +9,7 @@ import {
     type InstancedMesh,
     type Group,
 } from "three";
-import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
+import { STEP_SECONDS } from "@/game/content/balance";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 import { showInstances } from "@/game/core/render/instancing/instances";
 import { shakeCamera } from "@/game/core/render/camera/cameraShake";
@@ -65,15 +64,8 @@ export function WinterHat() {
 }
 
 const flakes = 76;
-const spectrum = [
-    new Color("#27ffdd"),
-    new Color("#ff66ae"),
-    new Color("#f5ff84"),
-    new Color("#7b76ff"),
-];
 const powder = new Color("#ffffff");
 const ice = new Color("#52dfff");
-const gold = new Color("#ffbe14");
 
 function makeTrail() {
     return {
@@ -85,14 +77,11 @@ function makeTrail() {
             dx: 0,
             dz: 0,
             at: -Infinity,
-            boost: false,
-            aurora: false,
-            fountain: false,
         })),
     };
 }
 
-/** A pool of little snowballs kicked out behind the boots and fanned out during a dash. */
+/** A pool of little snowballs kicked out behind the boots. */
 export function SnowTrail({ game, clock }: SceneProps) {
     const ring = useRef<Group>(null);
     const mesh = useRef<InstancedMesh>(null);
@@ -100,68 +89,27 @@ export function SnowTrail({ game, clock }: SceneProps) {
     const p = game.world.player;
     useEffect(() => {
         const trail = pool.current;
-        const step = game.events.on("playerStepped", ({ foot }) =>
-            burst(false, foot === "left" ? 1 : -1),
-        );
-        const dash = game.events.on("playerDashed", () => {
-            burst(true, 0);
-            shakeCamera(0.29);
-        });
+        const step = game.events.on("playerStepped", ({ foot }) => burst(foot === "left" ? 1 : -1));
         const reel = game.events.on("reelResult", ({ caught }) => {
             if (caught) shakeCamera(0.33);
         });
-        const charge = game.events.on("auroraCharged", ({ prize }) => {
-            if (!prize) return;
-            shakeCamera(0.4);
-            fountain(48, true);
-        });
-        const hit = game.events.on("skillHit", ({ kind }) => {
-            if (kind !== "reel") fountain(15, false);
-        });
-        function fountain(count: number, aurora: boolean) {
-            for (let i = 0; i < count; i++) {
-                const puff = trail.puffs[trail.index];
-                trail.index = (trail.index + 1) % flakes;
-                if (!puff) continue;
-                const a = i * 2.4;
-                const r = 1.3 + (1.5 * (i % 9)) / 8;
-                puff.at = game.world.time;
-                puff.x = p.x;
-                puff.z = p.z;
-                puff.fountain = true;
-                puff.aurora = aurora;
-                puff.boost = false;
-                puff.dx = Math.sin(a) * r;
-                puff.dz = Math.cos(a) * r;
-            }
-        }
-        function burst(boost: boolean, side: number) {
-            const lit = rushing(game);
-            const count = boost ? (lit ? 54 : 38) : lit ? 9 : 4;
-            const angle = boost ? p.dashHeading : p.heading;
-            for (let i = 0; i < count; i++) {
+        function burst(side: number) {
+            const angle = p.heading;
+            for (let i = 0; i < 4; i++) {
                 const puff = trail.puffs[trail.index];
                 trail.index = (trail.index + 1) % flakes;
                 if (!puff) continue;
                 const spread = Math.sin(i * 23 + trail.index);
-                const along = boost ? i / count : 0;
-                puff.at = game.world.time + along * BALANCE.player.dash.seconds;
+                puff.at = game.world.time;
                 puff.x = p.x + 0.23 * side * Math.cos(angle);
                 puff.z = p.z - 0.23 * side * Math.sin(angle);
-                puff.dx = Math.cos(angle) * spread * (boost ? 1.45 : 0.44) - Math.sin(angle) * 0.65;
-                puff.dz =
-                    -Math.sin(angle) * spread * (boost ? 1.45 : 0.44) - Math.cos(angle) * 0.65;
-                puff.boost = boost;
-                puff.fountain = false;
-                puff.aurora = lit;
+                puff.dx = Math.cos(angle) * spread * 0.44 - Math.sin(angle) * 0.65;
+                puff.dz = -Math.sin(angle) * spread * 0.44 - Math.cos(angle) * 0.65;
             }
         }
         return () => {
             step();
-            dash();
             reel();
-            charge();
-            hit();
         };
     }, [game, p]);
 
@@ -171,25 +119,13 @@ export function SnowTrail({ game, clock }: SceneProps) {
             z = lerp(p.prevZ, p.z, clock.alpha);
         ring.current.position.set(x, 0.106, z);
         const now = game.world.time + (clock.alpha - 1) * STEP_SECONDS;
-        ring.current.scale.setScalar(
-            rushing(game) ? 1.15 + 0.09 * Math.sin(now * 11) : 1 + 0.036 * Math.sin(now * 4),
-        );
+        ring.current.scale.setScalar(1 + 0.036 * Math.sin(now * 4));
         const { dummy, puffs } = pool.current;
         let n = 0;
         for (let i = 0; i < puffs.length; i++) {
             const puff = puffs[i];
             if (!puff) continue;
-            const t =
-                (now - puff.at) /
-                (puff.fountain
-                    ? puff.aurora
-                        ? 0.95
-                        : 0.54
-                    : puff.aurora
-                      ? 0.58
-                      : puff.boost
-                        ? 0.45
-                        : 0.29);
+            const t = (now - puff.at) / 0.29;
             // Sample the actual route, even if the player slides along a wall.
             if (t < 0) {
                 puff.x = x;
@@ -197,40 +133,17 @@ export function SnowTrail({ game, clock }: SceneProps) {
                 continue;
             }
             if (t >= 1) continue;
-            const size =
-                (1 - t * t) *
-                (puff.fountain ? 0.165 : puff.aurora ? 0.195 : puff.boost ? 0.18 : 0.105);
+            const size = (1 - t * t) * 0.105;
             dummy.position.set(
                 puff.x + puff.dx * t,
-                0.16 +
-                    4 *
-                        t *
-                        (1 - t) *
-                        (puff.fountain
-                            ? (puff.aurora ? 1.7 : 0.65) + (i % 5) * 0.45
-                            : puff.boost
-                              ? 0.68
-                              : 0.22),
+                0.16 + 4 * t * (1 - t) * 0.22,
                 puff.z + puff.dz * t,
             );
             dummy.rotation.set(i, t * 4, i);
-            dummy.scale.set(
-                size,
-                puff.fountain ? size * 1.65 : size,
-                puff.fountain ? size * 0.32 : size * (puff.boost ? 1.7 : 1),
-            );
+            dummy.scale.setScalar(size);
             dummy.updateMatrix();
             mesh.current.setMatrixAt(n, dummy.matrix);
-            mesh.current.setColorAt(
-                n++,
-                puff.aurora
-                    ? (spectrum[i % 4] ?? gold)
-                    : puff.fountain || (puff.boost && i % 5 === 0)
-                      ? gold
-                      : i % 3 === 0
-                        ? ice
-                        : powder,
-            );
+            mesh.current.setColorAt(n++, i % 3 === 0 ? ice : powder);
         }
         showInstances(mesh.current, n);
         if (n && mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
