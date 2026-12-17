@@ -18,7 +18,7 @@ import { isPerfReadoutRequested, PerfReadout } from "./PerfReadout";
 import { TIER_COUNT, TOP_TIER_INDEX, tierAt } from "./qualityTiers";
 import { SceneLighting } from "./SceneLighting";
 
-const SKY = "#98d7ff";
+const SKY = "#888ed1";
 
 /** The one per-frame hook that advances the simulation. Runs before every renderer. */
 function SimulationDriver({ runtime, hud }: Pick<GameCanvasProps, "runtime" | "hud">) {

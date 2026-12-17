@@ -90,16 +90,18 @@ const SOUNDS = {
         maxVoices: 2,
     },
     levelComplete: { src: "/audio/level-complete.mp3", volume: 0.6, maxVoices: 1 },
-    /** Each club blow on a bear: a cartoon bonk. The blows on one bear climb in pitch. */
-    bonk: {
-        src: "/audio/bonk.mp3",
-        volume: 0.42,
+    powder: { src: "/audio/powder.mp3", volume: 0.45, minIntervalMs: 110, pitchJitter: 0.05 },
+    chime: { src: "/audio/chime.mp3", volume: 0.24, minIntervalMs: 75, maxVoices: 3 },
+    feast: { src: "/audio/feast.mp3", volume: 0.36, maxVoices: 1 },
+    impact: {
+        src: "/audio/club-impact.mp3",
+        volume: 0.54,
         minIntervalMs: 90,
         pitchJitter: 0.06,
         maxVoices: 2,
         streak: { step: 0.08, max: 0.16, resetMs: 700 },
     },
-    /** A bear is knocked out: a puff, a squeal and sparkles. */
+    /** Breaking an ore deposit. */
     poof: {
         src: "/audio/poof.mp3",
         volume: 0.4,
@@ -198,6 +200,9 @@ const UI_FEEDBACK = {
     { sound: keyof typeof SOUNDS; rate: number; vibrateMs: number }
 >;
 
+// Pentatonic climb, with the highest note held for long streaks.
+const CHAIN_NOTES = [0, 2, 4, 7, 9, 12] as const;
+
 export type UiFeedbackId = keyof typeof UI_FEEDBACK;
 
 export interface GameSounds {
@@ -260,8 +265,18 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
                 vibrate([18, 40, 28]);
             }
         }),
+        game.events.on("skillHit", ({ kind, chain }) => {
+            if (kind === "reel") return;
+            const semitones = CHAIN_NOTES[Math.min(chain, CHAIN_NOTES.length) - 1] ?? 0;
+            player.play("chime", { rate: 2 ** (semitones / 12) });
+            vibrate(24);
+        }),
+        game.events.on("orderFilled", ({ feast }) => {
+            player.play(feast ? "feast" : "purchase");
+            vibrate([20, 28, 32]);
+        }),
         game.events.on("playerDashed", () => {
-            player.play("poof", { rate: 1.32, volume: 0.8 });
+            player.play("powder");
             vibrate(16);
         }),
         game.events.on("reelResult", ({ streak }) => {
@@ -312,13 +327,13 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
         }),
         game.events.on("bearHit", ({ inventory, fromX, fromZ }) => {
             const volume = closenessToPlayer(game, fromX, fromZ, TUNING.workRange);
-            if (volume > 0) player.play("bonk", { volume });
+            if (volume > 0) player.play("impact", { volume });
             if (isPlayer(inventory)) vibrate(TUNING.hitVibrateMs);
         }),
         game.events.on("bearKnockedOut", ({ inventory, x, z }) => {
             const volume = closenessToPlayer(game, x, z, TUNING.workRange);
             if (volume <= 0) return;
-            player.play("poof", { volume });
+            player.play("powder", { volume, rate: 0.77 });
             player.play(popFor(isPlayer(inventory)), { volume });
             if (isPlayer(inventory)) vibrate([...TUNING.knockoutVibrateMs]);
         }),

@@ -6,6 +6,25 @@ const CATCH_SECONDS = 1.5;
  * Everything here is in seconds, metres, metres/second or money.
  */
 export const BALANCE = {
+    skill: {
+        chainSeconds: 3.25,
+        maxBonus: 5,
+        bullseyeBonus: 4,
+        bullseyeShare: 0.38,
+        impactCooldown: 0.68,
+        dashDamage: 3,
+    },
+    orders: {
+        reach: 2.55,
+        deliveriesPerFeast: 3,
+        feastBonus: 60,
+        requests: [
+            { resource: "fish", amount: 4, price: 36 },
+            { resource: "log", amount: 5, price: 32 },
+            { resource: "steak", amount: 3, price: 65 },
+            { resource: "can", amount: 3, price: 90 },
+        ],
+    },
     aurora: {
         capacity: 12,
         duration: 14,

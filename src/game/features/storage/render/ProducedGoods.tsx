@@ -75,7 +75,7 @@ const SIGN = {
 const SIGN_SHAPE = { width: SIGN.width, height: SIGN.height, depth: SIGN.depth, postX: SIGN.postX };
 
 /** Where each section's building stands, as seen from its take plate. */
-const BUILDING_SIDE = { grill: "north", cannery: "south" } as const;
+const BUILDING_SIDE = { grill: "north", cannery: "north" } as const;
 const PLATE_SIZE = MAP.grill.padRadius * 2;
 
 function createSignPosts({ y, z: signZ, tilt }: { y: number; z: number; tilt: number }) {

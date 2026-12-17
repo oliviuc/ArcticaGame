@@ -28,6 +28,18 @@ export interface GameEvents {
     /** The player's foot lands while walking (sound and snow effects). */
     playerStepped: { foot: Foot };
     auroraCharged: { burst: boolean; prize: number };
+    skillHit: {
+        kind: "reel" | "bullseye" | "log" | "metal" | "bear";
+        chain: number;
+        bonus: number;
+    };
+    orderFilled: {
+        deliveries: number;
+        price: number;
+        feast: boolean;
+        resource: ResourceId;
+        amount: number;
+    };
     playerDashed: { heading: number };
     reelResult: { streak: number; caught: number };
     /** An employee's or customer's foot lands while walking (a much quieter step sound, heard only nearby). */
@@ -97,10 +109,11 @@ export interface GameEvents {
     playerRespawned: { x: number; z: number };
     /**
      * A pickaxe swung from (`fromX`, `fromZ`) hit an ore rock (an index at the current map level,
-     * standing at `x`, `z`) and chipped one metal into `inventory`; `left` is the metal still in
+     * standing at `x`, `z`) and chipped metal into `inventory`; `left` is the metal still in
      * it (0: mined out).
      */
     rockHit: {
+        amount: number;
         rock: number;
         inventory: InventoryId;
         left: number;

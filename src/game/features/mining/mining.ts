@@ -1,9 +1,14 @@
-import { recordHarvest } from "@/game/features/aurora";
+import { recordHarvest, skillHit } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import type { Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
-import { isPlayerFainted, markPlayerWorkingAt, PLAYER_INVENTORY } from "@/game/features/player";
+import {
+    isDashing,
+    isPlayerFainted,
+    markPlayerWorkingAt,
+    PLAYER_INVENTORY,
+} from "@/game/features/player";
 import { forestWildsUnlocked, getOreRocks, type Clearing } from "@/game/features/terrain";
 import type { Game } from "@/game/state/game";
 import type { InventoryId } from "@/game/state/gameState";
@@ -115,23 +120,32 @@ export function stepPickaxe(
     pickResult.blocked = false;
     pickResult.swing = 0;
     if (target < 0) return pickResult;
-    if (getFreeSpaceFor(game.store.getState(), inventory, "metal") === 0) {
+    const free = getFreeSpaceFor(game.store.getState(), inventory, "metal");
+    if (free === 0) {
         pickResult.blocked = true;
         return pickResult;
     }
+    const world = game.world.mining;
+    const impact =
+        inventory === PLAYER_INVENTORY &&
+        isDashing(game) &&
+        (world.hitAt[target] ?? -Infinity) <= game.world.player.dashAt;
     let time = swing + dt;
-    if (time >= hitSeconds) {
-        time -= hitSeconds;
-        const world = game.world.mining;
-        const left = Math.max(0, (world.metal[target] ?? 1) - 1);
-        if (!addResource(game, inventory, "metal", 1).ok) return pickResult;
+    if (impact || time >= hitSeconds) {
+        time = impact ? 0 : time - hitSeconds;
+        const available = world.metal[target] ?? 0;
+        const amount = Math.min(free, available, impact ? metalPerRock : 1);
+        if (!addResource(game, inventory, "metal", amount).ok) return pickResult;
+        const left = available - amount;
         world.metal[target] = left;
         world.hitAt[target] = game.world.time;
         if (left === 0) world.regrowAt[target] = game.world.time + regrowSeconds;
         const rock = getRocks(game)[target];
-        recordHarvest(game, inventory, "metal", 1);
+        if (impact) skillHit(game, "metal");
+        recordHarvest(game, inventory, "metal", amount);
         game.events.emit("rockHit", {
             rock: target,
+            amount,
             inventory,
             left,
             x: rock?.x ?? from.x,

@@ -32,6 +32,11 @@ export interface GameWorld {
 }
 
 export interface AuroraWorld {
+    chain: number;
+    chainUntil: number;
+    impactAt: number;
+    order: number;
+    deliveries: number;
     charge: number;
     until: number;
     trail: number;

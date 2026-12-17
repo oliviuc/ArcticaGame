@@ -3,6 +3,15 @@ import type { Messages } from "./en";
 /** Russian text. Same keys as `en`; informal "ты", as is usual in casual games. */
 export const ru: Messages = {
     hud: {
+        orders: "Заказы",
+        deliver: "Отдать",
+        delivered: "Заказ готов!",
+        feast: "Пир · Сияние!",
+        bullseye: "В яблочко",
+        chain: "Серия",
+        impact: "Рывок",
+        orderTip:
+            "Принеси товар к доске у костра. Каждый третий заказ даёт ещё ${{bonus}} и включает Сияние.",
         map: "Карта посёлка",
         you: "Вы",
         next: "Впереди",
@@ -17,7 +26,9 @@ export const ru: Messages = {
         dropOre: "Доставь металл",
         rush: "Сияние",
         boost: "Бег и рывки быстрее",
-        tips: "Собирай ресурсы вручную. Получи $25, бегай на 25% быстрее и делай рывки вдвое чаще {{seconds}} с.",
+        fishingTip:
+            "Тяни на зелёном, чтобы поймать больше рыбы. Золотая полоска даёт ещё ${{bonus}}. Если не успел, стой на месте — рыба поймается сама.",
+        tips: "Рывок бьёт деревья, руду и медведей. Серии ударов приносят деньги. Собирай вручную и получай ${{reward}} и ускорение на {{seconds}} с.",
         boat: "Первый рыбак",
         boatInfo: "Автоулов и улучшение дома",
         cabin: "Домик",
@@ -44,7 +55,7 @@ export const ru: Messages = {
         dash: "Рывок",
         space: "Пробел",
         reel: "Тяни",
-        timing: "Тяни на зелёном!",
+        timing: "Тяни на зелёном · Золото +${{bonus}}",
         wait: "Автоулов…",
         perfect: "Отлично!",
         miss: "Мимо!",
@@ -80,7 +91,7 @@ export const ru: Messages = {
     },
     areaUnlocked: {
         title: "Новая территория!",
-        subtitle: "Дом построен. Лес открыт!",
+        subtitle: "Рывком срубай деревья и собирай брёвна!",
     },
     levelComplete: {
         title: "Рыбный бизнес открыт!",

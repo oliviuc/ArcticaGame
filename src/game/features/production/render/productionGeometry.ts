@@ -28,7 +28,67 @@ export function createFootprintGeometry(building: ProductionId): BufferGeometry 
     return mergeParts(parts);
 }
 
-/** Each building's body, by id. */
+/** Open timber stalls. The shallow canopy leaves the cooking and pressing animations in view. */
+function stall(building: ProductionId) {
+    const grill = building === "grill";
+    const height = grill ? 2.43 : 3.16;
+    const paint = grill ? "#b9302b" : "#1d7880";
+    const trim = "#ffebc8";
+    const wood = "#6a3b2d";
+    const width = MAP[building].halfWidth * 2;
+    const pieces: BufferGeometry[] = [];
+    function plank(
+        w: number,
+        h: number,
+        d: number,
+        color: string,
+        x: number,
+        y: number,
+        z: number,
+        angle = 0,
+    ) {
+        const part = placePart(new BoxGeometry(w, h, d), color, x, y, z, angle);
+        pieces.push(part);
+        return part;
+    }
+    plank(width, 0.28, 0.16, wood, 0, height - 0.07, -0.97);
+    for (const side of [-1, 1]) {
+        const x = (width / 2 - 0.18) * side;
+        plank(0.21, height, 0.23, wood, x, height / 2, -0.91);
+        plank(0.34, 0.33, 0.36, "#49435a", x, 0.17, -0.91);
+        plank(0.12, 0.13, 1.24, wood, x, height - 0.14, -0.85);
+        plank(0.12, 0.11, 0.87, wood, x, height - 0.47, -0.62, -0.79);
+    }
+    const stripe = (width + 0.35) / 13;
+    for (let i = -6; i <= 6; i++) {
+        const x = i * stripe;
+        const color = i % 2 === 0 ? paint : trim;
+        plank(stripe, 0.11, 1.28, color, x, height + 0.19, -0.88, 0.36);
+        plank(stripe, 0.22, 0.1, color, x, height - 0.12, -0.292);
+        if (i % 2 === 0) {
+            const bulb = plank(0.121, 0.135, 0.12, "#ffd456", x, height - 0.28, -0.31);
+            const colors = bulb.getAttribute("color");
+            for (let j = 0; j < colors.count; j++) colors.setXYZ(j, 6, 2.3, 0.26);
+        }
+    }
+    plank(width + 0.39, 0.16, 0.63, "#f3faff", 0, height + 0.45, -1.19, 0.36);
+    for (let i = 0; i < 7; i++) {
+        const d = 0.18 + 0.16 * Math.cos(i * 35) ** 2;
+        plank(
+            stripe * 1.9,
+            0.12,
+            d,
+            "#f3faff",
+            (i - 3) * stripe * 1.9,
+            height + 0.327 - d * 0.18,
+            -0.92 + d * 0.46,
+            0.36,
+        );
+    }
+    return pieces;
+}
+
 export function createBuildingGeometry(building: ProductionId): BufferGeometry {
-    return building === "grill" ? createGrillGeometry() : createCanneryGeometry();
+    const machine = building === "grill" ? createGrillGeometry() : createCanneryGeometry();
+    return mergeParts([machine, ...stall(building)]);
 }

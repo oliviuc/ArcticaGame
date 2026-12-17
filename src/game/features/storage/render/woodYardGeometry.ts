@@ -186,11 +186,11 @@ function addFrame(parts: BufferGeometry[]): void {
     }
     for (const side of [-1, 1]) {
         const x = side * postX;
-        const footing = new RoundedBoxGeometry(0.56, 0.42, 0.56, 2, 0.1);
+        const footing = new RoundedBoxGeometry(0.56, 0.42, 0.56, 1, 0.1);
         parts.push(placePart(footing, colors.stone, x, 0.21, postZ));
-        const stone = new RoundedBoxGeometry(0.3, 0.24, 0.3, 2, 0.08);
+        const stone = new RoundedBoxGeometry(0.3, 0.24, 0.3, 1, 0.08);
         parts.push(placePart(stone, colors.stoneAlt, x + side * 0.3, 0.12, postZ + 0.22));
-        const snow = new RoundedBoxGeometry(0.34, 0.1, 0.2, 2, 0.045);
+        const snow = new RoundedBoxGeometry(0.34, 0.1, 0.2, 1, 0.045);
         parts.push(placePart(snow, colors.snow, x + side * 0.12, 0.44, postZ + 0.16));
         // The brace from the post up to the front beam.
         const brace = new BoxGeometry(0.14, 1, 0.14);
@@ -304,7 +304,7 @@ function addSignPosts(parts: BufferGeometry[]): void {
     for (const side of [-1, 1]) {
         const timber = new CylinderGeometry(radius, radius * 1.15, top - foot, 7);
         parts.push(placePart(timber, colors.post, side * postX, (top + foot) / 2, postZ));
-        const cap = new RoundedBoxGeometry(0.28, 0.1, 0.28, 2, 0.045);
+        const cap = new RoundedBoxGeometry(0.28, 0.1, 0.28, 1, 0.045);
         parts.push(placePart(cap, colors.snow, side * postX, top + 0.03, postZ));
     }
 }

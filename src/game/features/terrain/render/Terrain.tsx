@@ -17,6 +17,9 @@ import type { SceneProps } from "@/game/state/game";
 import { getMapLevel } from "@/game/features/terrain/terrain";
 import { getGateFrames } from "@/game/features/terrain/mapShapes";
 import { Bushes } from "./Bushes";
+import { StreetLight } from "./StreetLight";
+import { Campfire } from "@/game/core/render/fire/Campfire";
+import { Cottages } from "./Cottages";
 import { Snowfall, WinterLights } from "./WinterLights";
 import { Fence } from "@/game/features/terrain/render/fence/Fence";
 import { Forest } from "@/game/features/terrain/render/forest/Forest";
@@ -32,7 +35,7 @@ import { RevealFlights } from "@/game/features/terrain/render/reveal/RevealFligh
 import { RevealProps } from "@/game/features/terrain/render/reveal/RevealProps";
 import { applyRevealFade } from "@/game/features/terrain/render/reveal/revealMaterial";
 import { Plaza } from "@/game/features/terrain/render/plaza/Plaza";
-import { BOUNDARY_WALLS, DECOR, DECOR_BY_LEVEL, WALL_ROCKS } from "./sceneryLayout";
+import { BOUNDARY_WALLS, DECOR_BY_LEVEL, DECOR_CHUNKS, WALL_ROCKS } from "./sceneryLayout";
 import { useMapReveal } from "@/game/features/terrain/render/reveal/useMapReveal";
 
 /** Snow trodden into paths through the forest. */
@@ -207,9 +210,22 @@ export function Terrain({ game, clock: render }: SceneProps) {
         <group>
             <Ground level={level} from={from} />
             <Pond />
+            {from === null &&
+                (level === 1 ? (
+                    <group position={[9.4, 0.02, -3]}>
+                        <Campfire />
+                    </group>
+                ) : (
+                    <group position={[11.45, 0.02, -3.54]}>
+                        <Campfire />
+                    </group>
+                ))}
+            {level === 2 && <Cottages reveal={clock} />}
             <Snowfall />
             {from !== null && <WinterLights level={from} leaving />}
             <WinterLights level={level} leaving={false} />
+            <StreetLight level={level} leaving={false} />
+            {from !== null && <StreetLight level={from} leaving />}
             <House level={level} reveal={clock} />
             <Fence level={level} reveal={clock} />
             <Bushes level={level} reveal={clock} />
@@ -232,10 +248,12 @@ export function Terrain({ game, clock: render }: SceneProps) {
                     {BOUNDARY_WALLS[level].map((pieces, i) => (
                         <MergedProps key={`${level}-${i}`} pieces={pieces} />
                     ))}
-                    <MergedProps key={`decor-${level}`} pieces={DECOR_BY_LEVEL[level]} />
+                    {DECOR_CHUNKS[level].map((pieces, i) => (
+                        <MergedProps key={`decor-${level}-${i}`} pieces={pieces} seeThrough />
+                    ))}
                 </>
             )}
-            <MergedProps pieces={DECOR} />
+
             {plaza && <Plaza key={level} game={game} clock={render} plaza={plaza} />}
         </group>
     );

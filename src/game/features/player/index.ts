@@ -2,6 +2,7 @@ export {
     createPlayerWorld,
     damagePlayer,
     dash,
+    isDashing,
     facePlayerTowards,
     getPlayerActivity,
     getPlayerHealth,

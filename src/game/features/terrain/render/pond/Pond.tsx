@@ -7,7 +7,7 @@ import {
     BufferGeometry,
     Color,
     ExtrudeGeometry,
-    Matrix4,
+    MeshBasicMaterial,
     Object3D,
     PlaneGeometry,
     Shape,
@@ -15,7 +15,7 @@ import {
 } from "three";
 import { MAP } from "@/game/content/map";
 import { createConvexPolygon, signedDistance } from "@/game/core/math/convexPolygon";
-import { getPropMesh, useProps } from "@/game/core/render/models/models";
+import { getFishMesh } from "@/game/core/render/models/fishModel";
 import { boundInstances } from "@/game/core/render/instancing/instances";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import {
@@ -214,26 +214,46 @@ function Floes() {
     );
 }
 
-const fishScratch = {
-    dummy: new Object3D(),
-    matrix: new Matrix4(),
-    /** Lays the fish model on its side and flattens it into a shadow. */
-    flatten: new Matrix4()
-        .makeScale(1.3, 0.05, 1.3)
-        .multiply(new Matrix4().makeRotationX(-Math.PI / 2)),
-};
-
-/** Dark fish shapes circling just under the surface (cosmetic, render clock only). */
+/** Swim upright. A wave passes down the spine and grows towards the fork of the tail. */
 function SwimmingFish() {
-    const { nodes } = useProps();
-    const fish = getPropMesh(nodes, "fish");
+    const fish = getFishMesh();
+    const dummy = useMemo(() => new Object3D(), []);
+    const swim = useMemo(() => {
+        const time = { value: 0 };
+        const material = new MeshBasicMaterial({
+            color: POND_COLORS.fishShadow,
+            transparent: true,
+            opacity: 0.66,
+            depthWrite: false,
+        });
+        material.onBeforeCompile = (shader) => {
+            shader.uniforms.swimTime = time;
+            shader.vertexShader =
+                "uniform float swimTime;\n" +
+                shader.vertexShader.replace(
+                    "#include <begin_vertex>",
+                    `
+                #include <begin_vertex>
+                float bend = max(0., .24 - position.x);
+                transformed.y += .19 * bend*bend * sin(swimTime*7.2 + position.x*5. + float(gl_InstanceID)*1.7);
+            `,
+                );
+        };
+        return {
+            material,
+            update(t: number) {
+                time.value = t;
+            },
+        };
+    }, []);
+    useEffect(() => () => swim.material.dispose(), [swim]);
     const mesh = useRef<InstancedMesh>(null);
 
     useFrame(({ clock }) => {
         const m = mesh.current;
         if (!m) return;
         const t = clock.elapsedTime;
-        const { dummy, matrix, flatten } = fishScratch;
+        swim.update(t);
         for (let i = 0; i < POND_FISH.length; i++) {
             const loop = POND_FISH[i];
             if (!loop) continue;
@@ -245,12 +265,11 @@ function SwimmingFish() {
                 MAP.pond.waterY + 0.02,
                 loop.z + Math.sin(angle) * loop.radiusZ,
             );
-            // The model's head points along -x; wiggle the tail a little.
-            dummy.rotation.set(0, Math.atan2(vz, -vx) + Math.sin(t * 7 + i) * 0.12, 0);
-            dummy.scale.setScalar(1);
+            dummy.rotation.set(Math.PI / 2, Math.atan2(-vz, vx), 0, "YXZ");
+            const scale = 0.84 + i * 0.092;
+            dummy.scale.set(scale, scale, 0.037);
             dummy.updateMatrix();
-            matrix.multiplyMatrices(dummy.matrix, flatten).multiply(fish.matrix);
-            m.setMatrixAt(i, matrix);
+            m.setMatrixAt(i, dummy.matrix);
         }
         m.instanceMatrix.needsUpdate = true;
     });
@@ -258,16 +277,9 @@ function SwimmingFish() {
     return (
         <instancedMesh
             ref={mesh}
-            args={[fish.geometry, undefined, POND_FISH.length]}
+            args={[fish.geometry, swim.material, POND_FISH.length]}
             frustumCulled={false}
-        >
-            <meshBasicMaterial
-                color={POND_COLORS.fishShadow}
-                transparent
-                opacity={0.55}
-                depthWrite={false}
-            />
-        </instancedMesh>
+        />
     );
 }
 

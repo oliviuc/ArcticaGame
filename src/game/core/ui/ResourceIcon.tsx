@@ -7,28 +7,26 @@ export function Fish() {
         <svg viewBox="0 0 76 60" aria-hidden className="quest-fish">
             <defs>
                 <linearGradient id={scales} x2="0" y2="1">
-                    <stop stopColor="#ff6927" />
-                    <stop offset=".55" stopColor="#ffac21" />
-                    <stop offset="1" stopColor="#ffdf66" />
+                    <stop stopColor="#164459" />
+                    <stop offset=".38" stopColor="#63b1b0" />
+                    <stop offset=".65" stopColor="#f8905b" />
+                    <stop offset="1" stopColor="#ffe8ab" />
                 </linearGradient>
             </defs>
-            <g strokeLinejoin="round" strokeLinecap="round" stroke="#a83614" strokeWidth="2.5">
+            <g strokeLinejoin="round" strokeLinecap="round" stroke="#193e4c" strokeWidth="2.4">
                 <path
-                    fill="#ff6920"
-                    d="M25 30Q15 16 4 17Q1 24 8 33Q2 40 5 49Q17 48 26 36M28 22Q25 14 19 10Q34 4 47 16M37 46 25 53 26 43"
+                    fill="#c16c45"
+                    d="M26 30Q14 24 3 15L8 31L3 47L25 35M30 22L25 8L45 17M30 41L23 50L39 44"
                 />
-                <path fill={`url(#${scales})`} d="M17 32Q43 -2 68 23Q78 34 67 43Q44 59 17 32Z" />
-                <path fill="#fff1bf" stroke="none" d="M23 36Q51 43 70 32Q72 42 57 46Q40 50 23 36" />
-                <path fill="#ff6a22" d="M43 35Q37 33 31 38L40 43Q45 43 43 35" />
-                <circle cx="57" cy="27" r="8" stroke="none" fill="#fff" />
-                <circle cx="59" cy="27" r="5.7" stroke="none" fill="#112b50" />
-                <circle cx="60" cy="25" r="2" fill="#fff" stroke="none" />
-                <path d="M64 37Q67 39 71 35" fill="none" />
+                <path fill={`url(#${scales})`} d="M17 29Q45 3 72 28L73 33Q52 54 17 34Z" />
+                <path fill="#ffe7bd" stroke="none" d="M22 34Q48 44 71 32Q49 52 22 34" />
+                <path fill="#df6b3a" d="M51 34L37 41L41 34Z" strokeWidth="1.4" />
+                <path d="M55 21Q49 31 56 37M65 33L72 31" fill="none" strokeWidth="1.6" />
+                <circle cx="61" cy="27" r="3.8" fill="#142e3b" stroke="#ffe09a" strokeWidth="1.7" />
                 <path
-                    d="M32 23Q40 18 48 18M26 28 27 27"
-                    stroke="#ffed86"
-                    strokeWidth="3.6"
-                    fill="none"
+                    d="M30 26h.1M39 22h.1M36 29h.1M45 27h.1M47 21h.1"
+                    stroke="#fff1cb"
+                    strokeWidth="2.8"
                 />
             </g>
         </svg>

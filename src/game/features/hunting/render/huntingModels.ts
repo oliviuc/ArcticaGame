@@ -1,118 +1,125 @@
 import {
-    CircleGeometry,
-    TorusGeometry,
+    BufferGeometry,
+    Color,
+    Float32BufferAttribute,
     ConeGeometry,
     CylinderGeometry,
     SphereGeometry,
-    type BufferGeometry,
 } from "three";
 import { mergeParts, placePart } from "@/game/core/render/models/paintGeometry";
 
-/**
- * A big round polar bear and a hunter's club, built in code (no pack in use has either):
- * chunky, creamy and toy-like, so it reads against the snow from the camera.
- */
-export const BEAR_MODEL = {
-    colors: {
-        fur: "#fff3d6",
-        shade: "#ead3a6",
-        muzzle: "#fffaf0",
-        nose: "#1d1a24",
-        eye: "#141019",
-        shine: "#ffffff",
-        innerEar: "#c99a86",
-        pad: "#5c4a52",
-        cheek: "#ffb3a0",
-        claw: "#3a3036",
-    },
-    /** The height of the middle of its back, where hits land. */
-    hitY: 0.85,
-    /** Where its health bar floats. */
-    barY: 2.05,
-} as const;
+export const BEAR_MODEL = { hitY: 1.03, barY: 2.02 } as const;
+const FUR = "#fffae7";
+const SHADE = "#decfb0";
+const SKIN = "#292331";
 
-/** A round, chunky polar bear facing +z, standing on the origin, about 1.8 m nose to tail. */
-export function createBearGeometry(): BufferGeometry {
-    const c = BEAR_MODEL.colors;
-    const body = new SphereGeometry(0.62, 12, 8);
-    body.scale(0.95, 0.82, 1.3);
-    const belly = new SphereGeometry(0.5, 10, 6);
-    belly.scale(0.92, 0.6, 1.15);
-    const hump = new SphereGeometry(0.4, 8, 6);
-    hump.scale(1, 0.75, 1.1);
-    const head = new SphereGeometry(0.445, 12, 8);
-    head.scale(1, 0.9, 0.94);
-    const muzzle = new SphereGeometry(0.21, 8, 6);
-    muzzle.scale(1, 0.78, 1.15);
-    const parts = [
-        placePart(body, c.fur, 0, 0.86, -0.1),
-        placePart(belly, c.shade, 0, 0.6, -0.05),
-        placePart(hump, c.fur, 0, 1.18, 0.12),
-        placePart(head, c.fur, 0, 1.1, 0.78),
-        // A striped knitted scarf stands out between the firs and against bright snow.
-        placePart(
-            new TorusGeometry(0.465, 0.11, 6, 14).scale(1, 1.05, 1),
-            "#e82439",
-            0,
-            0.987,
-            0.457,
-            -0.2,
-            0,
-            0,
-        ),
-        placePart(new TorusGeometry(0.478, 0.083, 5, 14), "#ffb114", 0, 0.99, 0.33, -0.2, 0, 0),
-        placePart(
-            new SphereGeometry(0.15, 7, 4).scale(0.75, 0.72, 2.3),
-            "#e82439",
-            0.54,
-            1,
-            0.17,
-            0.3,
-            -0.2,
-            0.15,
-        ),
-        placePart(new SphereGeometry(0.1, 6, 4), "#ffce38", 0.61, 1.1, -0.14),
-        // The muzzle, with a big shiny black nose on the end and rosy cheeks either side.
-        placePart(muzzle, c.muzzle, 0, 1.0, 1.1),
-        placePart(new SphereGeometry(0.085, 6, 4), c.nose, 0, 1.06, 1.33),
-        placePart(new SphereGeometry(0.03, 5, 4), c.shine, 0.025, 1.1, 1.4),
-        placePart(new SphereGeometry(0.075, 6, 4), c.cheek, -0.26, 0.98, 0.98),
-        placePart(new SphereGeometry(0.075, 6, 4), c.cheek, 0.26, 0.98, 0.98),
-        // Beady eyes with a glint, and round ears.
-        placePart(new SphereGeometry(0.06, 6, 4), c.eye, -0.17, 1.22, 1.08),
-        placePart(new SphereGeometry(0.06, 6, 4), c.eye, 0.17, 1.22, 1.08),
-        placePart(new SphereGeometry(0.022, 4, 3), c.shine, -0.155, 1.25, 1.13),
-        placePart(new SphereGeometry(0.022, 4, 3), c.shine, 0.185, 1.25, 1.13),
-        placePart(new SphereGeometry(0.16, 6, 4), c.fur, -0.31, 1.45, 0.68),
-        placePart(new SphereGeometry(0.16, 6, 4), c.fur, 0.31, 1.45, 0.68),
-        placePart(new CircleGeometry(0.09, 8), c.innerEar, -0.31, 1.46, 0.825),
-        placePart(new CircleGeometry(0.09, 8), c.innerEar, 0.31, 1.46, 0.825),
-        // A stubby tail.
-        placePart(new SphereGeometry(0.11, 6, 4), c.fur, 0, 1.0, -0.88),
-    ];
-    // Four stout legs (open tubes: the body and the paws cap them), claws peeking out in front.
-    for (const x of [-0.34, 0.34]) {
-        for (const z of [-0.48, 0.42]) {
-            parts.push(
-                placePart(new CylinderGeometry(0.17, 0.15, 0.52, 7, 1, true), c.fur, x, 0.26, z),
-            );
-            parts.push(placePart(new SphereGeometry(0.17, 7, 4), c.fur, x, 0.06, z + 0.05));
-            // Claws on the front paws only (the back ones hide under it).
-            if (z < 0) continue;
-            for (const claw of [-0.07, 0, 0.07]) {
-                parts.push(
-                    placePart(
-                        new ConeGeometry(0.025, 0.08, 4),
-                        c.claw,
-                        x + claw,
-                        0.05,
-                        z + 0.21,
-                        Math.PI / 2,
-                    ),
-                );
-            }
+// Rings run from rump to snout. The long neck and narrow skull keep the polar
+// bear silhouette legible from the high camera, even with its head lowered.
+type Section = readonly [z: number, middle: number, halfWidth: number, halfHeight: number];
+function coat(sections: readonly Section[]) {
+    const positions: number[] = [],
+        colors: number[] = [],
+        triangles: number[] = [];
+    const sides = 12;
+    const base = new Color(SHADE),
+        top = new Color(FUR),
+        c = new Color();
+    for (const [z, middle, w, h] of sections) {
+        for (let j = 0; j < sides; j++) {
+            const a = (j * 2 * Math.PI) / sides;
+            const v = positions.length / 3;
+            positions.push(Math.cos(a) * w, middle + Math.sin(a) * h, z);
+            c.lerpColors(base, top, Math.min(1, 0.85 + 0.72 * Math.sin(a)));
+            colors.push(c.r, c.g, c.b);
+            if (v < sides) continue;
+            const next = j === sides - 1 ? v - j : v + 1;
+            triangles.push(v - sides, next - sides, v, next - sides, next, v);
         }
     }
+    const end = (sections.length - 1) * sides;
+    for (let i = 1; i < sides - 1; i++) triangles.push(0, i + 1, i, end, end + i, end + i + 1);
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    g.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    g.setIndex(triangles);
+    g.computeVertexNormals();
+    return g;
+}
+
+function oval(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color = FUR,
+    tilt = 0,
+) {
+    return placePart(new SphereGeometry(1, 9, 6).scale(w, h, d), color, x, y, z, tilt);
+}
+export function createBearGeometry() {
+    return mergeParts([
+        coat([
+            [-1.03, 0.94, 0.14, 0.22],
+            [-0.95, 0.91, 0.35, 0.4],
+            [-0.73, 0.92, 0.49, 0.535],
+            [-0.45, 0.91, 0.52, 0.54],
+            [-0.12, 0.93, 0.49, 0.49],
+            [0.18, 0.97, 0.458, 0.51],
+            [0.39, 1, 0.42, 0.48],
+            [0.58, 1.02, 0.36, 0.39],
+            [0.74, 1.02, 0.25, 0.29],
+        ]),
+        oval(0, 0.96, -1.01, 0.1, 0.14, 0.12, SHADE),
+    ]);
+}
+
+/** Articulated from the base of the neck, with small rounded ears set low on the skull. */
+export function createBearHead() {
+    const parts = [
+        coat([
+            [-0.2, 0, 0.33, 0.35],
+            [0.07, 0.016, 0.35, 0.37],
+            [0.26, 0.015, 0.3, 0.32],
+            [0.42, 0.012, 0.28, 0.29],
+            [0.56, 0.02, 0.29, 0.27],
+            [0.68, -0.022, 0.245, 0.22],
+            [0.78, -0.09, 0.182, 0.156],
+            [0.97, -0.132, 0.137, 0.119],
+        ]),
+        oval(0, -0.214, 0.86, 0.134, 0.074, 0.19, SHADE),
+        oval(0, -0.13, 1.002, 0.127, 0.089, 0.079, SKIN),
+    ];
+    for (const side of [-1, 1])
+        parts.push(
+            oval(0.225 * side, 0.201, 0.425, 0.093, 0.106, 0.068),
+            oval(0.236 * side, 0.214, 0.467, 0.06, 0.067, 0.03, "#968071"),
+            oval(0.201 * side, 0.062, 0.695, 0.036, 0.035, 0.038, SKIN),
+            oval(0.18 * side, 0.122, 0.665, 0.064, 0.031, 0.069),
+        );
+    return mergeParts(parts);
+}
+
+/** Pivot at the shoulder or hip. The lower leg tapers into a long plantigrade paw. */
+export function createBearLeg() {
+    const parts = [
+        oval(0, -0.15, 0, 0.22, 0.395, 0.29),
+        placePart(new CylinderGeometry(0.173, 0.121, 0.49, 9), FUR, 0, -0.546, -0.045, 0.14),
+        oval(0, -0.741, 0.023, 0.156, 0.108, 0.243, SHADE),
+        oval(0, -0.708, 0.059, 0.16, 0.105, 0.204),
+    ];
+    for (const dx of [-0.084, -0.028, 0.028, 0.084])
+        parts.push(
+            placePart(
+                new ConeGeometry(0.019, 0.066, 4),
+                SKIN,
+                dx,
+                -0.795,
+                0.245 - Math.abs(dx) * 0.31,
+                Math.PI / 2,
+            ),
+        );
     return mergeParts(parts);
 }
 

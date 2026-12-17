@@ -5,6 +5,15 @@
  */
 export const en = {
     hud: {
+        orders: "Town orders",
+        deliver: "Deliver",
+        delivered: "Order filled!",
+        feast: "Feast · Aurora rush!",
+        bullseye: "Bullseye",
+        chain: "Combo",
+        impact: "Dash hit",
+        orderTip:
+            "Take these goods to the board by the fire. Every third order adds ${{bonus}} and starts Aurora Rush.",
         map: "Village map",
         you: "You",
         next: "Next stop",
@@ -19,7 +28,9 @@ export const en = {
         dropOre: "Deliver the metal",
         rush: "Aurora rush",
         boost: "Faster runs & dashes",
-        tips: "Gather by hand to earn $25, run 25% faster and dash twice as often for {{seconds}}s.",
+        fishingTip:
+            "Reel in the green band for extra fish. Aim for gold to earn ${{bonus}} more. Missed the timing? Keep still for the automatic catch.",
+        tips: "Dash into trees, ore or bears for a heavy hit. Chain hits for cash. Gather by hand for ${{reward}} and {{seconds}}s of faster runs and dashes.",
         boat: "First fisherman",
         boatInfo: "Auto fishing and cabin upgrades",
         cabin: "Cabin",
@@ -46,7 +57,7 @@ export const en = {
         dash: "Dash",
         space: "Space",
         reel: "Reel",
-        timing: "Reel in the green!",
+        timing: "Reel in green · Gold +${{bonus}}",
         wait: "Auto catch…",
         perfect: "Perfect!",
         miss: "Missed!",
@@ -88,7 +99,7 @@ export const en = {
     },
     areaUnlocked: {
         title: "New area unlocked!",
-        subtitle: "Your cabin is built. The forest is open!",
+        subtitle: "Dash through trees to gather logs!",
     },
     levelComplete: {
         title: "Fishing Business Established!",

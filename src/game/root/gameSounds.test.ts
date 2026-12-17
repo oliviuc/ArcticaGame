@@ -42,3 +42,28 @@ it.each(["fisherman_1", "salesperson_1", "lumberjack_1", "hunter_1", "miner_1"] 
         ]);
     },
 );
+
+it("raises the skill chime to a capped octave and plays a distinct feast cue", () => {
+    play.mockClear();
+    const game = createGame();
+    const audio = connectGameSounds(game, { muted: false });
+    for (const chain of [1, 2, 6, 7])
+        game.events.emit("skillHit", { kind: "bullseye", chain, bonus: 4 });
+    game.events.emit("orderFilled", {
+        resource: "fish",
+        amount: 4,
+        price: 96,
+        deliveries: 3,
+        feast: true,
+    });
+    audio.dispose();
+    expect(play.mock.calls.map(([sound]) => sound)).toEqual([
+        "chime",
+        "chime",
+        "chime",
+        "chime",
+        "feast",
+    ]);
+    const rates = play.mock.calls.slice(0, 4).map(([, options]) => options.rate);
+    expect(rates).toEqual([1, 2 ** (2 / 12), 2, 2]);
+});

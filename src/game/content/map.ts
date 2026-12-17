@@ -182,66 +182,64 @@ export const MAP = {
      * the basket, salespeople load past the table.
      */
     grill: {
-        center: { x: 13.6, z: -12.2 },
+        center: { x: 13.6, z: -8.6 },
         halfWidth: 3.25,
         halfDepth: 1,
         /** The side its plates are on: +z (south, towards the camera) or -z. */
         front: "south",
-        hopper: { x: 16, z: -12.2 },
-        output: { x: 11.2, z: -12.2 },
+        hopper: { x: 16, z: -8.6 },
+        output: { x: 11.2, z: -8.6 },
         /** Height of the steak table's top, where the steaks lie. */
         outputTop: 1,
-        dropPad: { x: 16, z: -9.9 },
-        takePad: { x: 11.2, z: -9.9 },
+        dropPad: { x: 16, z: -6.3 },
+        takePad: { x: 11.2, z: -6.3 },
         padRadius: 0.95,
         supplierSlots: [
-            { x: 17.5, z: -12.8 },
-            { x: 17.5, z: -12.2 },
-            { x: 17.5, z: -11.6 },
+            { x: 17.5, z: -9.2 },
+            { x: 17.5, z: -8.6 },
+            { x: 17.5, z: -8 },
         ],
         sellerSlots: [
-            { x: 9.7, z: -12.8 },
-            { x: 9.7, z: -12.2 },
-            { x: 9.7, z: -11.6 },
+            { x: 9.7, z: -9.2 },
+            { x: 9.7, z: -8.6 },
+            { x: 9.7, z: -8 },
         ],
         /** Salespeople's way from the steak table to the market hall's back corner (east of the house). */
         marketWay: [
-            { x: 7.4, z: -7.4 },
+            { x: 7.4, z: -6.2 },
             { x: 7.6, z: -1.4 },
         ],
-        buildPad: { x: 13.6, z: -9.6 },
+        buildPad: { x: 13.6, z: -6 },
     },
 
-    /**
-     * The cannery (map level 2), just north of the fish basket so the fish hop straight in: a
-     * can factory that runs by itself, with the metal hopper at its west end and the can pallet
-     * (the storage's cans) at its east end, one solid block facing north, onto the west path,
-     * where its plates lie (drop the metal carried; take cans). Miners unload past the hopper,
-     * salespeople load past the pallet.
-     */
+    /** The cannery faces the west road, beside the gate to the quarry. */
     cannery: {
-        center: { x: -11.6, z: -1.6 },
+        center: { x: -26.7, z: -5.75 },
         halfWidth: 3.3,
         halfDepth: 1,
-        front: "north",
-        hopper: { x: -14.05, z: -1.6 },
-        output: { x: -9.15, z: -1.6 },
-        /** Height of the can pallet's top, where the cans lie. */
+        front: "south",
+        hopper: { x: -29.15, z: -5.75 },
+        output: { x: -24.25, z: -5.75 },
         outputTop: 0.2,
-        dropPad: { x: -14, z: -3.9 },
-        takePad: { x: -9.15, z: -3.9 },
+        dropPad: { x: -29.15, z: -3.45 },
+        takePad: { x: -24.25, z: -3.45 },
         padRadius: 0.95,
         supplierSlots: [
-            { x: -15.5, z: -2.2 },
-            { x: -15.5, z: -1.6 },
-            { x: -15.5, z: -1 },
+            { x: -30.6, z: -5.15 },
+            { x: -30.6, z: -5.75 },
+            { x: -30.6, z: -6.35 },
         ],
         sellerSlots: [
-            { x: -7.7, z: -2.2 },
-            { x: -7.7, z: -1.6 },
-            { x: -7.7, z: -1 },
+            { x: -22.8, z: -5.15 },
+            { x: -22.8, z: -5.75 },
+            { x: -22.8, z: -6.35 },
         ],
-        buildPad: { x: -11, z: -4.6 },
+        marketWay: [
+            { x: -20, z: -4.1 },
+            { x: -12.5, z: -4.1 },
+            { x: -6.2, z: -2.9 },
+        ],
+        buildPad: { x: -26.7, z: -3.15 },
     },
 
     /**

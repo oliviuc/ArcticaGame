@@ -1,3 +1,4 @@
+import { COTTAGES } from "@/game/content/neighborhood";
 import { MAP } from "@/game/content/map";
 import type { MapLevel } from "@/game/content/mapLevels";
 import {
@@ -62,6 +63,8 @@ export function distanceFromSettlement(level: MapLevel, x: number, z: number): n
 export function boxAround(x: number, z: number, halfWidth: number, halfDepth: number): Box {
     return { minX: x - halfWidth, maxX: x + halfWidth, minZ: z - halfDepth, maxZ: z + halfDepth };
 }
+
+const homes = COTTAGES.map(({ x, z, width, depth }) => boxAround(x, z, width / 2, depth / 2));
 
 /** Buildings that exist from the start (the house is per level). The market adds its hall and counters. */
 export function createTerrainWorld(): TerrainWorld {
@@ -236,6 +239,7 @@ export function constrainToTerrain(game: Game, mover: Mover, radius: number): vo
     const level = getMapLevel(game.store.getState());
     const { house, trees, rocks } = MAP_SHAPES[level];
     pushOutOfBox(mover, radius, house);
+    if (level === 2) for (const home of homes) pushOutOfBox(mover, radius, home);
     for (const box of game.world.terrain.obstacles) pushOutOfBox(mover, radius, box);
     pushCircleOut(POND, mover, radius);
     pushOutOfTrees(mover, radius, trees, game.world.terrain.forest.felled);

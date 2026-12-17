@@ -23,7 +23,7 @@ import { HOPPER_PILES, SITE_PILES } from "./productionLayout";
 
 const PLATE_SIZE = 1.9;
 /** The side of its drop plate each building stands on. */
-const BUILDING_SIDE = { grill: "north", cannery: "south" } as const;
+const BUILDING_SIDE = { grill: "north", cannery: "north" } as const;
 
 /**
  * A built grill or cannery: the building, its hopper's pile, its machine at work and its drop

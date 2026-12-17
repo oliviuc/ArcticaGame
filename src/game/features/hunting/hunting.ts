@@ -1,4 +1,4 @@
-import { recordHarvest } from "@/game/features/aurora";
+import { recordHarvest, skillHit } from "@/game/features/aurora";
 import { BALANCE } from "@/game/content/balance";
 import { MAP_LEVEL_IDS } from "@/game/content/mapLevels";
 import { BEARS, type BearDef } from "@/game/content/wilds";
@@ -6,6 +6,7 @@ import type { Point } from "@/game/core/math/vec2";
 import { addResource, getFreeSpaceFor } from "@/game/features/inventory";
 import {
     damagePlayer,
+    isDashing,
     isPlayerFainted,
     markPlayerWorkingAt,
     PLAYER_INVENTORY,
@@ -197,11 +198,17 @@ function knockOut(game: Game, bear: number, inventory: InventoryId): void {
 }
 
 /** A club blow from `from`: the bear reels back and, hit by the player, goes for them. */
-function hitBear(game: Game, bear: number, inventory: InventoryId, from: Point): void {
+function hitBear(
+    game: Game,
+    bear: number,
+    inventory: InventoryId,
+    from: Point,
+    damage: number,
+): void {
     const world = game.world.hunting;
     world.hitAt[bear] = game.world.time;
     world.bite[bear] = 0;
-    world.health[bear] = Math.max(0, (world.health[bear] ?? 1) - 1);
+    world.health[bear] = Math.max(0, (world.health[bear] ?? 1) - damage);
     if (inventory === PLAYER_INVENTORY) world.chasing[bear] = 1;
     const x = world.x[bear] ?? from.x;
     const z = world.z[bear] ?? from.z;
@@ -237,9 +244,14 @@ export function stepClub(
         return swingResult;
     }
     let time = swing + dt;
-    if (time >= hitSeconds) {
-        time -= hitSeconds;
-        hitBear(game, target, inventory, from);
+    const impact =
+        inventory === PLAYER_INVENTORY &&
+        isDashing(game) &&
+        (game.world.hunting.hitAt[target] ?? -Infinity) <= game.world.player.dashAt;
+    if (impact || time >= hitSeconds) {
+        time = impact ? 0 : time - hitSeconds;
+        hitBear(game, target, inventory, from, impact ? BALANCE.skill.dashDamage : 1);
+        if (impact) skillHit(game, "bear");
     }
     swingResult.swing = time;
     return swingResult;

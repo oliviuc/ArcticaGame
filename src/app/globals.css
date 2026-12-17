@@ -2025,3 +2025,179 @@ body {
         margin: 0;
     }
 }
+
+/* The gold centre is a smaller bonus inside the forgiving green catch window. */
+.reel-track i {
+    display: grid;
+    place-items: center;
+}
+.reel-track em {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(#fff6b0, #ffb31d 65%, #ff9814);
+    box-shadow: 0 0 9px #ffde5b;
+}
+
+.skill-chain,
+.order-prize,
+.order-prompt {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    z-index: 63;
+    white-space: nowrap;
+    pointer-events: none;
+    color: #fff9e9;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(#2e4465, #142344);
+    border: 2px solid #ffdf97;
+    border-radius: 18px;
+    box-shadow:
+        0 3px #533149,
+        0 7px 16px #0c1b413d;
+}
+.skill-chain,
+.order-prize {
+    top: 62%;
+    padding: 5px 15px 9px;
+    overflow: hidden;
+    font-size: clamp(14px, 2vw, 19px);
+    animation: chain-in 0.24s var(--spring);
+}
+.skill-chain b,
+.order-prize b,
+.order-goods b {
+    color: #ffdc65;
+    margin-left: 5px;
+}
+.skill-chain strong {
+    color: #74ffdf;
+}
+.skill-chain::after {
+    position: absolute;
+    content: "";
+    inset: auto 0 0 0;
+    height: 4px;
+    background: linear-gradient(90deg, #ffbd36, #fff19c);
+    transform: scaleX(var(--time, 1));
+    transform-origin: left;
+}
+@keyframes chain-in {
+    from {
+        scale: 0.62;
+        opacity: 0;
+    }
+}
+.order-prize {
+    top: 32%;
+    animation: rush-up 1.45s both;
+}
+.order-prompt {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    bottom: calc(99px + env(safe-area-inset-bottom));
+    padding: 8px 10px 7px 15px;
+    animation: chain-in 0.26s var(--spring);
+}
+.order-prompt small {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ffdf97;
+}
+.order-prompt button {
+    min-height: 48px;
+    padding-inline: 14px;
+    color: #093a3c;
+    background: linear-gradient(#adffb1, #42de9e);
+    border-radius: 12px;
+    box-shadow:
+        inset 0 2px #e3ffd1,
+        0 3px #1c795f;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.order-prompt button:disabled {
+    box-shadow: none;
+    background: #40516e;
+    color: #b9ccdf;
+    cursor: default;
+}
+.order-prompt button:active:enabled {
+    translate: 0 2px;
+}
+.order-prompt kbd {
+    display: inline-block;
+    font: inherit;
+    font-size: 12px;
+    margin-left: 3px;
+    padding: 0 4px;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+}
+.order-goods {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+    font-weight: 900;
+    color: white;
+}
+.order-goods.ready {
+    color: #84ffb8;
+}
+.order-goods .resource-icon {
+    font-size: 23px;
+}
+.world-label .order-goods,
+.map-order .order-goods {
+    background: #392535ed;
+    border: 2px solid #ffdd90;
+    padding: 1px 9px 1px 5px;
+    border-radius: 12px;
+    box-shadow: 0 2px 4px #250f2144;
+    font-size: 13px;
+}
+.world-label .order-goods::after {
+    position: absolute;
+    content: "";
+    left: calc(50% - 5px);
+    top: 100%;
+    border: 5px solid transparent;
+    border-top-color: #ffdd90;
+}
+.map-order {
+    margin-top: 10px;
+    text-align: center;
+}
+.map-order .order-goods {
+    margin-bottom: -6px;
+    position: relative;
+}
+.map-order p {
+    background: #664053;
+}
+@media (max-width: 680px) and (min-height: 531px) {
+    .order-prompt {
+        bottom: calc(166px + env(safe-area-inset-bottom));
+        font-size: 14px;
+    }
+}
+@media (max-height: 530px) {
+    .order-prompt {
+        bottom: calc(54px + env(safe-area-inset-bottom));
+        font-size: 14px;
+        padding-block: 4px;
+    }
+    .order-prize {
+        top: 38%;
+    }
+}
+@media (pointer: coarse) {
+    .order-prompt kbd {
+        display: none;
+    }
+}

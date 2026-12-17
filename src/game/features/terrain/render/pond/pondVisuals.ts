@@ -6,8 +6,8 @@ import { hashNoise } from "@/game/core/random/hashNoise";
 export const POND_WALL_BOTTOM_Y = -0.55;
 
 export const POND_COLORS = {
-    shallow: "#38ffe4",
-    deep: "#0662cf",
+    shallow: "#66e6da",
+    deep: "#084d89",
     /** Gradient from shallow to deep over this many metres from the shore. */
     shallowWidth: 4.8,
     wallTop: "#ffffff",
@@ -21,7 +21,7 @@ export const POND_COLORS = {
     floe: "#eef9ff",
     /** The floes' clear blue sides. */
     floeSide: "#56d7f8",
-    fishShadow: "#0d5a9c",
+    fishShadow: "#123960",
 } as const;
 
 /** Deterministic noise so the shore is identical on every load. */

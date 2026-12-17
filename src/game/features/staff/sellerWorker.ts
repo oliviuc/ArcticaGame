@@ -43,17 +43,17 @@ type SectionRoutes = Readonly<Record<StorageSection, readonly Point[]>>;
 
 /**
  * Each part of the storage's way out to the market hall's back corner (storage-to-market order):
- * round the level's village square, if it has one (the cannery's can pallet, just north of the
- * fish basket, goes the basket's way); the grill's steak table comes down east of the house.
+ * round the level's village square, if it has one; the cannery follows the west road,
+ * the grill's steak table comes down east of the house.
  */
 function sectionWays(level: MapLevel): SectionRoutes {
     const { plaza } = getMapLevelDef(level);
     const basket = plaza ? [plaza.passBasket] : [];
     return {
         shelter: basket,
-        yard: plaza ? plaza.passNorth : [],
+        yard: plaza ? [{ x: -5, z: -9.4 }, ...plaza.passNorth] : [],
         grill: MAP.grill.marketWay,
-        cannery: basket,
+        cannery: [...MAP.cannery.marketWay, ...basket],
     };
 }
 
@@ -79,17 +79,13 @@ const FROM_MARKET: { readonly [L in MapLevel]: SectionRoutes } = {
     2: marketRoutes(2, false),
 };
 
-/**
- * The ways from one part of the storage to another: straight between those west of the house,
- * round by the ways out to the market to or from the grill's steak table, east of it.
- */
+/** Take each supplier's street to the junction in front of the cabin, then the
+ * connecting street in reverse. This also keeps the log run clear of the boathouse. */
 function switchRoutes(level: MapLevel): Readonly<Record<StorageSection, SectionRoutes>> {
     const ways = sectionWays(level);
     return recordFrom(STORAGE_SECTION_IDS, (from) =>
         recordFrom(STORAGE_SECTION_IDS, (to) =>
-            from !== to && (from === "grill" || to === "grill")
-                ? [...ways[from], ...[...ways[to]].reverse()]
-                : [],
+            from === to ? [] : [...ways[from], ...[...ways[to]].reverse()],
         ),
     );
 }

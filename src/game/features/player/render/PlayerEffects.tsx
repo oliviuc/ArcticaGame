@@ -113,7 +113,13 @@ export function SnowTrail({ game, clock }: SceneProps) {
         const charge = game.events.on("auroraCharged", ({ prize }) => {
             if (!prize) return;
             shakeCamera(0.4);
-            for (let i = 0; i < 48; i++) {
+            fountain(48, true);
+        });
+        const hit = game.events.on("skillHit", ({ kind }) => {
+            if (kind !== "reel") fountain(15, false);
+        });
+        function fountain(count: number, aurora: boolean) {
+            for (let i = 0; i < count; i++) {
                 const puff = trail.puffs[trail.index];
                 trail.index = (trail.index + 1) % flakes;
                 if (!puff) continue;
@@ -122,11 +128,13 @@ export function SnowTrail({ game, clock }: SceneProps) {
                 puff.at = game.world.time;
                 puff.x = p.x;
                 puff.z = p.z;
-                puff.aurora = puff.fountain = true;
+                puff.fountain = true;
+                puff.aurora = aurora;
+                puff.boost = false;
                 puff.dx = Math.sin(a) * r;
                 puff.dz = Math.cos(a) * r;
             }
-        });
+        }
         function burst(boost: boolean, side: number) {
             const lit = rushing(game);
             const count = boost ? (lit ? 54 : 38) : lit ? 9 : 4;
@@ -153,6 +161,7 @@ export function SnowTrail({ game, clock }: SceneProps) {
             dash();
             reel();
             charge();
+            hit();
         };
     }, [game, p]);
 
@@ -172,7 +181,15 @@ export function SnowTrail({ game, clock }: SceneProps) {
             if (!puff) continue;
             const t =
                 (now - puff.at) /
-                (puff.fountain ? 0.95 : puff.aurora ? 0.58 : puff.boost ? 0.45 : 0.29);
+                (puff.fountain
+                    ? puff.aurora
+                        ? 0.95
+                        : 0.54
+                    : puff.aurora
+                      ? 0.58
+                      : puff.boost
+                        ? 0.45
+                        : 0.29);
             // Sample the actual route, even if the player slides along a wall.
             if (t < 0) {
                 puff.x = x;
@@ -189,7 +206,11 @@ export function SnowTrail({ game, clock }: SceneProps) {
                     4 *
                         t *
                         (1 - t) *
-                        (puff.fountain ? 1.7 + (i % 5) * 0.45 : puff.boost ? 0.68 : 0.22),
+                        (puff.fountain
+                            ? (puff.aurora ? 1.7 : 0.65) + (i % 5) * 0.45
+                            : puff.boost
+                              ? 0.68
+                              : 0.22),
                 puff.z + puff.dz * t,
             );
             dummy.rotation.set(i, t * 4, i);
@@ -204,7 +225,7 @@ export function SnowTrail({ game, clock }: SceneProps) {
                 n++,
                 puff.aurora
                     ? (spectrum[i % 4] ?? gold)
-                    : puff.boost && i % 5 === 0
+                    : puff.fountain || (puff.boost && i % 5 === 0)
                       ? gold
                       : i % 3 === 0
                         ? ice

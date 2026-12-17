@@ -73,6 +73,7 @@ export function Plaza({ game, clock, plaza }: SceneProps & { plaza: PlazaDef }) 
                 />
                 <mesh geometry={geometry.glow} material={materials.glow} />
                 <mesh geometry={geometry.halos} material={materials.halos} renderOrder={2} />
+                <pointLight position={[0, 1.42, 0]} distance={6} color="#ff8e38" intensity={10} />
                 <Campfire />
             </group>
         </group>

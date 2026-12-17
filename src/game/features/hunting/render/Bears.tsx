@@ -25,7 +25,14 @@ import {
     getPlayerHuntTarget,
     MAX_BEARS,
 } from "@/game/features/hunting";
-import { BEAR_MODEL, CLUB_MODEL, createBearGeometry, createClubGeometry } from "./huntingModels";
+import {
+    BEAR_MODEL,
+    CLUB_MODEL,
+    createBearGeometry,
+    createBearHead,
+    createBearLeg,
+    createClubGeometry,
+} from "./huntingModels";
 
 const { hitSeconds, dazeSeconds, bearHealth, biteSeconds } = BALANCE.hunting;
 const HUNTERS = WORKER_IDS.filter((id) => WORKERS[id].type === "hunter");
@@ -35,21 +42,21 @@ const REACTION = {
     flashSeconds: 0.07,
     flash: new Color(2.6, 2.6, 2.6),
     hopSeconds: 0.26,
-    hopHeight: 0.28,
+    hopHeight: 0.065,
     knockSeconds: 0.5,
     returnSeconds: 0.55,
-    /** Waddling: bob height, side-to-side roll and waddles per metre walked. */
-    bob: 0.108,
-    roll: 0.13,
-    strideRate: 2.35,
+    /** Body roll and footfalls per metre of travel. */
+    bob: 0.024,
+    roll: 0.043,
+    strideRate: 1.37,
     /** How fast a bear turns to face where it goes (1/s). */
     turnRate: 9,
     /** A bite: lunging forward this far and back over `lungeSeconds`. */
     lunge: 0.55,
     lungeSeconds: 0.32,
     /** Winding up a bite it glows angrier and angrier, and rears up a little. */
-    angry: new Color(1.9, 0.45, 0.4),
-    rear: 0.22,
+    angry: new Color(1.34, 0.79, 0.64),
+    rear: 0.12,
 } as const;
 const PLAIN = new Color(1, 1, 1);
 const TURN = Math.PI * 2;
@@ -64,7 +71,7 @@ function turnBetween(from: number, to: number): number {
     return ((((to - from + Math.PI) % TURN) + TURN) % TURN) - Math.PI;
 }
 
-/** Each bear as the renderer sees it: its facing, its waddle and its last knockout and return. */
+/** Each bear as the renderer sees it: its facing, its gait and its last knockout and return. */
 interface BearFx {
     yaw: number;
     stride: number;
@@ -75,19 +82,18 @@ interface BearFx {
     returnAt: number;
 }
 
-/**
- * The polar bears of the forest (map level 2): waddling round their spots, turning on the
- * player who comes near, glowing redder and rearing up as they wind up a bite and lunging in,
- * hopping and flashing white at every club hit, wobbling while dazed, spinning away in a poof
- * when knocked out and popping back in when they return. A health bar over each one that is
- * hurt or fighting, the clubs that hit them (the player's and the hunters'), the flash of each
- * hit and the player's running "+meat" tally come with them.
- */
+/** The body, head and four paws share a root transform per animal. Only
+ * bears in view are posed and drawn, in three batches including hit tints. */
 export function Bears({ game, clock }: SceneProps) {
     const mesh = useRef<InstancedMesh>(null);
+    const heads = useRef<InstancedMesh>(null);
+    const legs = useRef<InstancedMesh>(null);
+    const joint = useMemo(() => new Object3D(), []);
     const look = useMemo(
         () => ({
             bear: createBearGeometry(),
+            head: createBearHead(),
+            leg: createBearLeg(),
             club: createClubGeometry(),
             material: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
             clubMaterial: new MeshStandardMaterial({
@@ -101,6 +107,8 @@ export function Bears({ game, clock }: SceneProps) {
     useEffect(
         () => () => {
             look.bear.dispose();
+            look.head.dispose();
+            look.leg.dispose();
             look.club.dispose();
             look.material.dispose();
             look.clubMaterial.dispose();
@@ -149,7 +157,9 @@ export function Bears({ game, clock }: SceneProps) {
 
     useFrame(({ camera }, delta) => {
         const bears = mesh.current;
-        if (!bears) return;
+        const head = heads.current,
+            leg = legs.current;
+        if (!bears || !head || !leg) return;
         const dt = Math.min(delta, 0.1);
         view.update(camera);
         const defs = getBears(game);
@@ -162,17 +172,19 @@ export function Bears({ game, clock }: SceneProps) {
             let scale = 1;
             let squashY = 1;
             let lift = 0;
+            let walking = 0;
             let roll = 0;
             let pitch = 0;
             let yaw = slot.yaw;
             let color = PLAIN;
             if (world.health[i] === 0) {
-                // Knocked out: a hop, a spin and gone.
+                // Sink into the snow without spinning.
                 const t = (now - slot.knockAt) / REACTION.knockSeconds;
                 if (t >= 1) continue;
                 pose.position.set(slot.knockX, 0, slot.knockZ);
-                yaw = slot.knockYaw + t * t * 16;
-                lift = Math.sin(Math.PI * t) * 0.9;
+                yaw = slot.knockYaw;
+                roll = t * 0.78;
+                lift = -t * 0.18;
                 scale = leaveScale(t);
                 color = t < 0.15 ? REACTION.flash : PLAIN;
             } else {
@@ -186,11 +198,12 @@ export function Bears({ game, clock }: SceneProps) {
                 slot.yaw += turnBetween(slot.yaw, heading) * Math.min(1, dt * REACTION.turnRate);
                 yaw = slot.yaw;
                 const moved = Math.hypot(x - prevX, z - prevZ);
-                slot.stride += (moved / STEP_SECONDS) * dt * REACTION.strideRate;
-                const walking = Math.min(1, moved / STEP_SECONDS / 1.2);
+
                 const sinceHit = now - (world.hitAt[i] ?? -Infinity);
                 const dazed = sinceHit < dazeSeconds;
                 if (!dazed) {
+                    walking = Math.min(1, moved / STEP_SECONDS / 0.75);
+                    slot.stride += Math.min(moved / STEP_SECONDS, 3) * dt * REACTION.strideRate;
                     lift = Math.abs(Math.sin(slot.stride * Math.PI)) * REACTION.bob * walking;
                     roll = Math.sin(slot.stride * Math.PI) * REACTION.roll * walking;
                 }
@@ -216,8 +229,8 @@ export function Bears({ game, clock }: SceneProps) {
                 }
                 if (dazed) {
                     const wobble = Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 30);
-                    squashY = 1 - 0.28 * wobble;
-                    roll = Math.sin(sinceHit * 22) * 0.18 * (1 - sinceHit / dazeSeconds);
+                    squashY = 1 - 0.076 * wobble;
+                    roll = Math.sin(sinceHit * 22) * 0.07 * (1 - sinceHit / dazeSeconds);
                 }
                 if (sinceHit < REACTION.flashSeconds) color = REACTION.flash;
                 scale = popScale((now - slot.returnAt) / REACTION.returnSeconds);
@@ -231,9 +244,43 @@ export function Bears({ game, clock }: SceneProps) {
             pose.updateMatrix();
             bears.setMatrixAt(count, pose.matrix);
             bears.setColorAt(count, color);
+            const phase = slot.stride * Math.PI;
+            const sniff = (1 - walking) * (0.5 + 0.5 * Math.sin(now * 1.88 + i));
+            joint.position.set(0, 1.04, 0.46);
+            joint.rotation.set(
+                0.03 + 0.25 * sniff + 0.042 * Math.sin(phase * 2) * walking,
+                0.11 * Math.sin(now * 1.5 + i) + roll,
+                0,
+            );
+            joint.scale.setScalar(1);
+            joint.updateMatrix();
+            head.setMatrixAt(count, joint.matrix.premultiply(pose.matrix));
+            head.setColorAt(count, color);
+            for (let k = 0; k < 4; k++) {
+                const front = k < 2;
+                const sign = k % 2 === 0 ? 1 : -1;
+                // The hind paw leads the front paw on its side by a quarter stride.
+                const step = phase + (front ? 0 : Math.PI / 2);
+                const swing = Math.sin(step) * sign * walking;
+                const up = Math.max(0, Math.cos(step) * sign) * walking;
+                joint.position.set(
+                    sign * 0.29,
+                    0.85 + up * 0.092,
+                    (front ? 0.41 : -0.64) + swing * 0.075,
+                );
+                joint.rotation.set(-swing * 0.34, 0.09 * sign, 0);
+                joint.scale.set(front ? 0.94 : 1.09, 1, front ? 0.92 : 1.08);
+                joint.updateMatrix();
+                leg.setMatrixAt(count * 4 + k, joint.matrix.premultiply(pose.matrix));
+                leg.setColorAt(count * 4 + k, color);
+            }
             count++;
         }
         if (bears.instanceColor) bears.instanceColor.needsUpdate = true;
+        if (head.instanceColor) head.instanceColor.needsUpdate = true;
+        if (leg.instanceColor) leg.instanceColor.needsUpdate = true;
+        showInstances(head, count);
+        showInstances(leg, count * 4);
         showInstances(bears, count);
     });
 
@@ -313,6 +360,20 @@ export function Bears({ game, clock }: SceneProps) {
                 name="Bears"
                 ref={mesh}
                 args={[look.bear, look.material, MAX_BEARS]}
+                frustumCulled={false}
+                castShadow
+                customDepthMaterial={SHADOW_MATERIALS.tinted}
+            />
+            <instancedMesh
+                ref={heads}
+                args={[look.head, look.material, MAX_BEARS]}
+                frustumCulled={false}
+                castShadow
+                customDepthMaterial={SHADOW_MATERIALS.tinted}
+            />
+            <instancedMesh
+                ref={legs}
+                args={[look.leg, look.material, MAX_BEARS * 4]}
                 frustumCulled={false}
                 castShadow
                 customDepthMaterial={SHADOW_MATERIALS.tinted}

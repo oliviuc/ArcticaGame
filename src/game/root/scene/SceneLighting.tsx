@@ -35,15 +35,17 @@ export function SceneLighting({ sun, tier }: SceneLightingProps) {
 
     return (
         <>
-            <hemisphereLight args={["#9bcdff", "#a5a1ff", 1.85]} />
+            <hemisphereLight args={["#779efa", "#ecafba", 1.34]} />
+            <directionalLight position={[-5, 3, -8]} intensity={1.06} color="#94bfff" />
             <directionalLight
                 ref={sun}
-                color="#fff1df"
-                intensity={2.8}
+                color="#ffdec8"
+                intensity={1.52}
                 position={SUN_OFFSET}
                 castShadow={castShadow}
                 shadow-bias={-0.0006}
-                shadow-normalBias={0.02}
+                shadow-normalBias={0.025}
+                shadow-radius={2.35}
                 shadow-camera-near={1}
                 shadow-camera-far={70}
             />

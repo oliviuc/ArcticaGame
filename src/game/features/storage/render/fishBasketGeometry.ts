@@ -160,7 +160,7 @@ function addSignPosts(parts: BufferGeometry[]): void {
                 placePart(lashing, STOCK_SIGN_COLORS.rope, x, topY - drop, postZ, Math.PI / 2),
             );
         }
-        const cap = new RoundedBoxGeometry(0.28, 0.1, 0.28, 2, 0.045);
+        const cap = new RoundedBoxGeometry(0.28, 0.1, 0.28, 1, 0.045);
         parts.push(placePart(cap, BASKET_COLORS.snow, x, postHeight + 0.03, postZ));
     }
 }
@@ -176,7 +176,7 @@ function addSnow(parts: BufferGeometry[]): void {
         [5.1, 0.48],
     ];
     for (const [angle, size] of drifts) {
-        const lump = new RoundedBoxGeometry(size, 0.16, size * 0.7, 2, 0.07);
+        const lump = new RoundedBoxGeometry(size, 0.16, size * 0.7, 1, 0.07);
         const r = bottomRadius + 0.06;
         parts.push(
             placePart(

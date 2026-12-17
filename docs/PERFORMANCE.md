@@ -200,3 +200,17 @@ The six checks passed in Chromium at 390 × 844 with the unchanged budgets. The 
 ### Grill unlock and worker arrivals (2026-12-16)
 
 All six checks passed. The lumber camp went from 184 draw calls and 435k triangles to 177 calls and 417k triangles. The camera no longer draws bears before the grill is built. Worker arrival effects exist only while their animation plays and reuse the goods models already in the game.
+
+### Village streets, orders and wildlife (2026-12-17)
+
+All six checks passed in Chromium with the existing budgets. The first version of the new streets drew 450,501 triangles in the lumber camp, just over budget. Dividing scenery into four groups after the reveal lets the renderer cull distant props and shadows. Small timber caps, sign trims and snowy stones also use fewer bevel segments. Cottage walls share a mesh, chimney smoke shares a batch and a 768 × 768 texture lights the snow. Bear bodies, heads and paws use three instanced batches with view culling.
+
+| Scene               | Draw calls before → after | Triangles before → after | Script at 4× slowdown | Allocation per frame |
+| ------------------- | ------------------------: | -----------------------: | --------------------: | -------------------: |
+| Level 1 arrival     |                 106 → 107 |              249k → 248k |                1.9 ms |                50 KB |
+| Level 1 market      |                 133 → 135 |              327k → 322k |                2.1 ms |                93 KB |
+| Level 2 lumber camp |                 180 → 187 |              419k → 433k |                2.6 ms |                97 KB |
+| Level 2 market      |                 140 → 142 |              421k → 419k |                2.4 ms |                94 KB |
+| Level 2 forest      |                  99 → 112 |              245k → 288k |                2.1 ms |                75 KB |
+
+The walking run recorded 385 frames, zero late frames and 0.05% speed jitter. The level 2 market camera and purchase pads follow the relocated hall.

@@ -14,7 +14,6 @@ import {
     type MeshBasicMaterial,
     type MeshStandardMaterial,
 } from "three";
-import { BALANCE } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
 import { WORKER_TYPES } from "@/game/content/workers";
@@ -36,6 +35,7 @@ import {
 } from "@/game/features/gathering";
 import { getGathererCatchProgress } from "@/game/features/staff";
 import type { Game, SceneProps } from "@/game/state/game";
+import { DockFrame } from "./DockFrame";
 import { ALL_DOCKS, DOCK_PIECES, dockPose } from "./dockLayout";
 
 const RIPPLE_SECONDS = 0.6;
@@ -50,8 +50,7 @@ const ICE_RING = { inner: 0.55, outer: 0.8, color: "#f4fbff", fadedOpacity: 0.3 
  */
 function getSpotCatchProgress(game: Game, spot: GatherSpotId, alpha: number): number | null {
     if (getPlayerFishingSpot(game) === spot) {
-        const progress = getPlayerCatchProgress(game);
-        return progressBetweenSteps(progress, BALANCE.player.fishingInterval, alpha);
+        return getPlayerCatchProgress(game, alpha);
     }
     const owner = getSpotOwner(spot);
     const progress = owner ? getGathererCatchProgress(game, owner) : null;
@@ -258,6 +257,7 @@ export function FishingSpots({ game, clock }: SceneProps) {
     const pier = useStore(game.store, (s) => isGatherSpotFree(s, "pier"));
     return (
         <group>
+            <DockFrame pier={pier} />
             <MergedProps pieces={pier ? ALL_DOCKS : DOCK_PIECES} />
             {GATHER_SPOT_IDS.map((id) =>
                 id === "pier" && !pier ? null : (

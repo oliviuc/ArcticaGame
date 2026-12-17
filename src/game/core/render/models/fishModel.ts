@@ -12,23 +12,24 @@ import { mergeParts, placePart } from "./paintGeometry";
 
 /** Tail to nose. The deep shoulders taper to a narrow wrist so the fork reads from above. */
 const PROFILE = [
-    [-0.38, 0.075, 0.045],
+    [-0.38, 0.059, 0.045],
     [-0.22, 0.16, 0.095],
-    [-0.03, 0.245, 0.146],
-    [0.21, 0.27, 0.16],
-    [0.42, 0.236, 0.145],
-    [0.57, 0.155, 0.105],
+    [-0.03, 0.204, 0.146],
+    [0.21, 0.225, 0.16],
+    [0.42, 0.195, 0.145],
+    [0.57, 0.122, 0.105],
     [0.65, 0.055, 0.047],
 ] as const;
+// Arctic char in breeding colour, dark olive back to copper belly.
 const FLANK = [
-    "#ed3819",
-    "#ff6821",
-    "#ffb520",
-    "#fff1ac",
-    "#fffadd",
-    "#fff1ac",
-    "#ffb520",
-    "#ff6821",
+    "#21404c",
+    "#497781",
+    "#e18b63",
+    "#ffb677",
+    "#fff4d9",
+    "#ffb677",
+    "#e18b63",
+    "#497781",
 ];
 export const FISH_THICKNESS = 0.32;
 
@@ -76,7 +77,7 @@ function fin(points: number[], color: string, x = 0, y = 0, z = 0) {
 function createFishGeometry() {
     const parts: BufferGeometry[] = [body()];
     for (const side of [-1, 1]) {
-        // Split vermilion tail with gold tips.
+        // Split tail with pale tips.
         parts.push(
             fin(
                 [
@@ -93,7 +94,7 @@ function createFishGeometry() {
                     0,
                     -side * 0.058,
                 ],
-                "#ff421b",
+                "#924f41",
             ),
         );
         parts.push(
@@ -112,7 +113,7 @@ function createFishGeometry() {
                     side * 0.127,
                     -side * 0.022,
                 ],
-                "#ffbc23",
+                "#dc9268",
             ),
         );
         const disc = (x: number, y: number, z: number, radius: number, color: string, n = 10) =>
@@ -127,16 +128,16 @@ function createFishGeometry() {
                     side > 0 ? 0 : Math.PI,
                 ),
             );
-        disc(0.415, 0.053, 0.163, 0.104, "#fffdea");
-        disc(0.428, 0.056, 0.167, 0.078, "#172944");
-        disc(0.449, 0.084, 0.171, 0.026, "#ffffff", 6);
-        disc(-0.104, 0.064, 0.132, 0.034, "#fff595", 6);
-        disc(0.014, 0.14, 0.134, 0.025, "#fff595", 5);
-        disc(-0.216, 0.007, 0.105, 0.023, "#fff595", 5);
+        disc(0.415, 0.053, 0.163, 0.052, "#efc573");
+        disc(0.428, 0.056, 0.167, 0.036, "#101c29");
+        disc(0.434, 0.068, 0.171, 0.011, "#ffffff", 6);
+        disc(-0.104, 0.064, 0.132, 0.019, "#ffcf9b", 6);
+        disc(0.014, 0.114, 0.134, 0.016, "#ffcf9b", 5);
+        disc(-0.216, 0.007, 0.105, 0.016, "#ffcf9b", 5);
         parts.push(
             fin(
                 [0.24, -0.035, 0, 0.014, -0.069, 0, 0.026, -0.194, 0, 0.14, -0.088, side * 0.044],
-                "#ff521c",
+                "#cf704d",
                 0,
                 0,
                 side * 0.148,
@@ -144,15 +145,12 @@ function createFishGeometry() {
         );
     }
     parts.push(
-        fin(
-            [-0.15, 0.207, 0, 0.012, 0.38, 0, 0.185, 0.223, 0.052, 0.185, 0.223, -0.052],
-            "#ff5621",
-        ),
+        fin([-0.15, 0.17, 0, 0.012, 0.315, 0, 0.185, 0.19, 0.052, 0.185, 0.19, -0.052], "#435967"),
     );
     parts.push(
         fin(
             [-0.04, -0.185, 0, -0.175, -0.29, 0, -0.17, -0.109, 0.04, -0.17, -0.109, -0.04],
-            "#ff7017",
+            "#cc6643",
         ),
     );
     // Lay the fish on its side. Stacks rotate about world Y, flights tip up to face the camera.
@@ -164,7 +162,7 @@ let fish: PropMesh | null = null;
 export function getFishMesh(): PropMesh {
     fish ??= {
         geometry: createFishGeometry(),
-        material: new MeshStandardMaterial({ vertexColors: true, roughness: 0.74 }),
+        material: new MeshStandardMaterial({ vertexColors: true, roughness: 0.44 }),
         matrix: new Matrix4(),
     };
     return fish;

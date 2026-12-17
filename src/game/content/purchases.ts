@@ -167,27 +167,27 @@ const PURCHASE_DATA = {
     /* Hunters are hired on one plate in front of the grill, each next one once the one before is. */
     hunter_1: {
         cost: 200,
-        position: { x: 15.2, z: -7.4 },
+        position: { x: 16.4, z: -3.6 },
         radius: 1,
         requires: [{ purchase: "grill" }],
         effect: { kind: "hire", worker: "hunter_1" },
     },
     hunter_2: {
         cost: 300,
-        position: { x: 15.2, z: -7.4 },
+        position: { x: 16.4, z: -3.6 },
         radius: 1,
         requires: [{ purchase: "hunter_1" }],
         effect: { kind: "hire", worker: "hunter_2" },
     },
     hunter_3: {
         cost: 450,
-        position: { x: 15.2, z: -7.4 },
+        position: { x: 16.4, z: -3.6 },
         radius: 1,
         requires: [{ purchase: "hunter_2" }],
         effect: { kind: "hire", worker: "hunter_3" },
     },
     /**
-     * The cannery, built on its plot north of the fish basket (MAP.cannery) once the grill
+     * The cannery, built beside the west gate (MAP.cannery) once the grill
      * stands: metal mined from the ore rocks and some money.
      */
     cannery: {
@@ -198,24 +198,24 @@ const PURCHASE_DATA = {
         requires: [{ purchase: "grill" }],
         effect: { kind: "construct", building: "cannery" },
     },
-    /* Miners are hired on one plate north of the west path, each next one once the one before is. */
+    /* Miners are hired on one plate south of the factory, each next one once the one before is. */
     miner_1: {
         cost: 200,
-        position: { x: -8.2, z: -6.6 },
+        position: { x: -26.7, z: -0.6 },
         radius: 1,
         requires: [{ purchase: "cannery" }],
         effect: { kind: "hire", worker: "miner_1" },
     },
     miner_2: {
         cost: 300,
-        position: { x: -8.2, z: -6.6 },
+        position: { x: -26.7, z: -0.6 },
         radius: 1,
         requires: [{ purchase: "miner_1" }],
         effect: { kind: "hire", worker: "miner_2" },
     },
     miner_3: {
         cost: 450,
-        position: { x: -8.2, z: -6.6 },
+        position: { x: -26.7, z: -0.6 },
         radius: 1,
         requires: [{ purchase: "miner_2" }],
         effect: { kind: "hire", worker: "miner_3" },

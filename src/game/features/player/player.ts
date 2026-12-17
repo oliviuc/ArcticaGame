@@ -1,4 +1,4 @@
-import { rushing, dashCooldown } from "@/game/features/aurora";
+import { breakChain, rushing, dashCooldown } from "@/game/features/aurora";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { MAP } from "@/game/content/map";
@@ -63,6 +63,7 @@ export function damagePlayer(game: Game, amount: number, from: Point): void {
         fromZ: from.z,
     });
     if (player.health > 0) return;
+    breakChain(game);
     player.dashAt = Number.NEGATIVE_INFINITY;
     player.faintedUntil = game.world.time + HEALTH.faintSeconds;
     player.pushLeft = 0;
@@ -141,6 +142,11 @@ export function dash(game: Game): boolean {
     return true;
 }
 
+/** Only the moving portion of the dash carries an impact. */
+export function isDashing(game: Game) {
+    return game.world.time - game.world.player.dashAt <= BALANCE.player.dash.seconds + 1e-8;
+}
+
 /** First system each step: moves the player and resets their activity. */
 export function playerMovementSystem(game: Game, dt: number): void {
     const player = game.world.player;
@@ -150,8 +156,8 @@ export function playerMovementSystem(game: Game, dt: number): void {
         return;
     }
     const pushed = stepPush(player, dt);
-    const { speed, seconds } = BALANCE.player.dash;
-    if (game.world.time - player.dashAt <= seconds + 1e-8) {
+    const { speed } = BALANCE.player.dash;
+    if (isDashing(game)) {
         player.activity = "walking";
         player.heading = player.dashHeading;
         // Keep every collision check as close together as on a normal walk.

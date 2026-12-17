@@ -1,5 +1,5 @@
-import { recordHarvest } from "@/game/features/aurora";
-import { BALANCE } from "@/game/content/balance";
+import { breakChain, recordHarvest, skillHit } from "@/game/features/aurora";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
 import { WORKER_IDS, WORKERS, type WorkerId } from "@/game/content/workers";
 import {
@@ -126,15 +126,16 @@ function rollReelStart(game: Game): number {
 }
 
 /** One try per cast. A mistimed pull leaves the normal automatic catch intact. */
-export function reel(game: Game): void {
+export function reel(game: Game, alpha = 0): void {
     const spot = getPlayerFishingSpot(game);
     const state = game.world.gathering;
     if (!spot || state.reelAttempted) return;
-    const progress = getPlayerCatchProgress(game);
+    const progress = getPlayerCatchProgress(game, alpha);
     const rule = BALANCE.player.reel;
     if (progress < state.reelStart || progress >= state.reelStart + rule.width) {
         state.reelAttempted = true;
         state.perfectStreak = 0;
+        breakChain(game);
         game.events.emit("reelResult", { streak: 0, caught: 0 });
         return;
     }
@@ -142,6 +143,9 @@ export function reel(game: Game): void {
     const size = streak >= rule.streakForTriple ? rule.triple : rule.double;
     const caught = Math.min(size, getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "fish"));
     if (caught <= 0 || !addResource(game, PLAYER_INVENTORY, "fish", caught).ok) return;
+    const center = state.reelStart + rule.width / 2;
+    const gold = Math.abs(progress - center) <= (rule.width * BALANCE.skill.bullseyeShare) / 2;
+    skillHit(game, gold ? "bullseye" : "reel");
     state.playerProgress = 0;
     state.reelStart = rollReelStart(game);
     state.perfectStreak = streak;
@@ -212,7 +216,10 @@ export function getPlayerReelStart(game: Game): number {
     return game.world.gathering.reelStart;
 }
 
-/** 0..1 progress of the player's current catch, for the progress ring. */
-export function getPlayerCatchProgress(game: Game): number {
-    return game.world.gathering.playerProgress / BALANCE.player.fishingInterval;
+/** Use the same fraction of a step for the meter and the pull, including on slow frames. */
+export function getPlayerCatchProgress(game: Game, alpha = 0): number {
+    return (
+        (game.world.gathering.playerProgress + Math.min(1, Math.max(0, alpha)) * STEP_SECONDS) /
+        BALANCE.player.fishingInterval
+    );
 }

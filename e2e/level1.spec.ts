@@ -1,3 +1,5 @@
+import { MAP } from "../src/game/content/map";
+import { purchasePosition } from "../src/game/content/purchases";
 import { expect, test, type Page } from "@playwright/test";
 
 /** Opens a brand-new game and waits until the scene has loaded. */
@@ -456,16 +458,17 @@ test("restart asks first, then starts a brand-new game", async ({ page }) => {
 test("dash to the dock and reel a double with the action button", async ({ page }) => {
     const errors: string[] = [];
     await startNewGame(page, errors);
-    await page.keyboard.press("Space");
-    const action = page.getByRole("button", { name: "Reel" });
-    await expect(action).toBeVisible();
-    // Press when the button lights up, in the same frame even on software WebGL.
-    await page.waitForFunction(() => {
+    // Watch the first cast before dashing. A browser round trip after the button
+    // lights up can take longer than a full cast on software WebGL.
+    const pull = page.waitForFunction(() => {
         const button = document.querySelector<HTMLButtonElement>(".action.ready");
-        if (!button) return false;
+        if (!button || button.getAttribute("aria-label") !== "Reel") return false;
         button.click();
         return true;
     });
+    await page.keyboard.press("Space");
+    await pull;
+    await expect(page.getByRole("button", { name: "Reel" })).toBeVisible();
     await expect(page.getByTestId("carry-fish")).toHaveAttribute("data-count", "2");
     await expect(page.locator(".catch-feedback")).toContainText("Perfect!");
     await page.keyboard.down("ArrowRight");
@@ -502,12 +505,12 @@ test("the forest opens in stages and the village map pauses a trail", async ({ p
     expect(await wilds()).toEqual([false, false]);
     await deliver("log", 10, -18.2, -9.4);
     expect(await wilds()).toEqual([false, false]);
-    await deliver("log", 10, 13.6, -9.6);
+    await deliver("log", 10, MAP.grill.buildPad.x, MAP.grill.buildPad.z);
     expect(await wilds()).toEqual([false, false]);
-    await deliver("log", 2, 13.6, -9.6);
+    await deliver("log", 2, MAP.grill.buildPad.x, MAP.grill.buildPad.z);
     await expect.poll(wilds).toEqual([true, true]);
     await expect(page.getByTestId("area-banner")).toContainText("Wildlife and ore unlocked!");
-    await deliver("metal", 10, -11, -4.6);
+    await deliver("metal", 10, MAP.cannery.buildPad.x, MAP.cannery.buildPad.z);
     await expect(page.locator(".quest")).toContainText("Trail 1");
     await page.setViewportSize({ width: 320, height: 640 });
     await page.getByRole("button", { name: "Village map" }).click();
@@ -533,15 +536,14 @@ test("each worker drops onto the pad where they were hired", async ({ page }) =>
         h.grantMoney(3000);
         h.advance(5);
     });
+    // The simulation jumps through the reveal. Give the renderer time to mount
+    // the new map and compile its shaders before timing a worker's arrival.
+    await waitForSmoothFrames(page);
 
-    const hires = [
-        ["fisherman_2", -21.8, -0.9],
-        ["salesperson_1", 8.6, 7.7],
-        ["lumberjack_1", -15.9, -5.9],
-        ["hunter_1", 15.2, -7.4],
-        ["miner_1", -8.2, -6.6],
-    ] as const;
-    for (const hire of hires) {
+    const hires = ["fisherman_2", "salesperson_1", "lumberjack_1", "hunter_1", "miner_1"] as const;
+    for (const worker of hires) {
+        const { x, z } = purchasePosition(2, worker);
+        const hire = [worker, x, z] as const;
         const arrival = await page.evaluate(([worker, x, z]) => {
             const h = window.__arcticGame!;
             h.placePlayer(x, z);
@@ -564,5 +566,37 @@ test("each worker drops onto the pad where they were hired", async ({ page }) =>
         await page.evaluate(() => window.__arcticGame!.advance(5));
         await expect.poll(hasCelebration).toBe(false);
     }
+    expect(errors).toEqual([]);
+});
+
+test("delivering by touch and keyboard rotates orders and triggers a feast", async ({ page }) => {
+    const errors: string[] = [];
+    await page.setViewportSize({ width: 320, height: 640 });
+    await startNewGame(page, errors);
+    await page.evaluate(() => {
+        const h = window.__arcticGame!;
+        h.reach("level2");
+        h.give("fish", 4);
+        h.give("log", 5);
+    });
+    await standAt(page, -0.2, 10.55, 5);
+    const prompt = page.locator(".order-prompt");
+    const button = prompt.getByRole("button");
+    await expect(prompt).toContainText("+$36");
+    await expect(page.getByTestId("money")).toHaveAttribute("data-value", "0");
+    await button.click();
+    await expect(prompt).toContainText("+$32");
+    await page.keyboard.press("e");
+    await expect(prompt).toContainText("+$96");
+    await expect(button).toBeDisabled();
+    await page.evaluate(() => window.__arcticGame!.give("fish", 4));
+    await button.click();
+    await expect(page.getByTestId("money")).toHaveAttribute("data-value", "164");
+    expect(
+        await page.evaluate(() => {
+            const { aurora, time } = window.__arcticGame!.game.world;
+            return aurora.deliveries === 3 && aurora.until > time;
+        }),
+    ).toBe(true);
     expect(errors).toEqual([]);
 });

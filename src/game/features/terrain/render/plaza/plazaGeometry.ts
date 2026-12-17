@@ -58,7 +58,7 @@ function addStoneRing(
     const length = ((Math.PI * 2 * radius) / count) * 0.9;
     for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2;
-        const stone = new RoundedBoxGeometry(length, height, depth, 2, Math.min(0.06, height / 3));
+        const stone = new RoundedBoxGeometry(length, height, depth, 1, Math.min(0.06, height / 3));
         parts.push(
             placePart(
                 stone,
@@ -124,7 +124,7 @@ function addBench(
         const color = i % 2 === 0 ? COLORS.woodAlt : COLORS.wood;
         parts.push(placePart(plank, color, back + facing * 0.09, 0.68 + i * 0.25, 0));
     }
-    const snow = new RoundedBoxGeometry(0.16, 0.09, length - 0.3, 2, 0.04);
+    const snow = new RoundedBoxGeometry(0.16, 0.09, length - 0.3, 1, 0.04);
     parts.push(placePart(snow, COLORS.snow, back + facing * 0.08, 1.07, 0));
 }
 
@@ -159,7 +159,7 @@ function addNoticeBoard(parts: BufferGeometry[], z: number, halfWidth: number): 
         }
     });
     board.push(placePart(new BoxGeometry(width + 0.3, 0.09, 0.5), COLORS.woodDark, 0, 1.8, 0));
-    const snow = new RoundedBoxGeometry(width + 0.36, 0.14, 0.56, 2, 0.06);
+    const snow = new RoundedBoxGeometry(width + 0.36, 0.14, 0.56, 1, 0.06);
     board.push(placePart(snow, COLORS.snow, 0, 1.9, 0));
     const merged = mergeParts(board);
     merged.rotateX(-0.3);
@@ -175,9 +175,9 @@ function addPlanter(
     halfWidth: number,
     halfDepth: number,
 ): void {
-    const box = new RoundedBoxGeometry(halfWidth * 2, 0.36, halfDepth * 2, 2, 0.07);
+    const box = new RoundedBoxGeometry(halfWidth * 2, 0.36, halfDepth * 2, 1, 0.07);
     parts.push(placePart(box, COLORS.stoneAlt, x, 0.18, z));
-    const rim = new RoundedBoxGeometry(halfWidth * 2 + 0.08, 0.09, halfDepth * 2 + 0.08, 2, 0.04);
+    const rim = new RoundedBoxGeometry(halfWidth * 2 + 0.08, 0.09, halfDepth * 2 + 0.08, 1, 0.04);
     parts.push(placePart(rim, COLORS.stone, x, 0.37, z));
     for (let i = 0; i < 3; i++) {
         const offset = (i - 1) * halfWidth * 0.62;

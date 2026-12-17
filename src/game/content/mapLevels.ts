@@ -168,8 +168,8 @@ export const MAP_LEVELS = {
             edgeMargin: 1,
         },
         goods: ["fish", "log"],
-        // The market moves to the south-east corner, leaving the middle to the village square.
-        marketShift: { x: 14.5, z: -4 },
+        // The market moves to the east side of the village square.
+        marketShift: { x: 12.6, z: -2.5 },
         plaza: {
             center: { x: -0.2, z: 6.3 },
             radius: 4.3,

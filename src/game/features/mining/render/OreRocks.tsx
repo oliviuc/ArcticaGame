@@ -275,8 +275,8 @@ export function OreRocks({ game, clock }: SceneProps) {
     );
     const rewardMetal = useCallback(
         (reward: (amount: number) => void) =>
-            game.events.on("rockHit", ({ inventory }) => {
-                if (inventory === PLAYER_INVENTORY) reward(1);
+            game.events.on("rockHit", ({ inventory, amount }) => {
+                if (inventory === PLAYER_INVENTORY) reward(amount);
             }),
         [game],
     );

@@ -15,21 +15,22 @@ export const ORE_ROCK_RADIUS = 0.76;
 
 /** Routes are for staff only. Wildlife walks among the trees, without reserved clearings. */
 export const HUNTER_ROUTES = {
-    east: { center: { x: 32, z: -0.5 }, fromGrill: [] },
+    // Follow the apron south to the east road, clear of the cottage at the bend.
+    east: { center: { x: 32, z: -0.5 }, fromGrill: [{ x: 18.25, z: -1.35 }] },
     north: {
         center: { x: -4.9, z: -26 },
         fromGrill: [
-            { x: 17.6, z: -14 },
-            { x: 8, z: -14.6 },
-            { x: 4.6, z: -17.6 },
+            { x: 18, z: -11.4 },
+            { x: 5, z: -10.9 },
+            { x: -3.8, z: -11.4 },
         ],
     },
     /** In front of the grill, past the house and along the west path. */
     west: {
         center: { x: -39, z: -0.5 },
         fromGrill: [
-            { x: 17.3, z: -10.6 },
-            { x: 9.6, z: -8.8 },
+            { x: 17.6, z: -6.6 },
+            { x: 9.6, z: -6.4 },
             { x: 5.6, z: -5.4 },
             { x: 5.2, z: -1.2 },
             { x: -2.2, z: -1.6 },
@@ -90,10 +91,7 @@ export const BEARS: Record<MapLevel, readonly BearDef[]> = {
 export const QUARRY = {
     center: { x: -39.4, z: -9.4 },
     radius: 5,
-    way: [
-        { x: -17.2, z: -3.6 },
-        { x: -24.2, z: -3.2 },
-    ],
+    way: [{ x: -30.8, z: -2.3 }],
     entry: { x: -38.8, z: -4.6 },
 } as const;
 

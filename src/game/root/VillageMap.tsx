@@ -1,4 +1,6 @@
+import { COTTAGES } from "@/game/content/neighborhood";
 import { useEffect, useRef } from "react";
+import { OrderDetails } from "./VillageRewards";
 import { BALANCE } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { MAP_LEVELS, atMarket } from "@/game/content/mapLevels";
@@ -78,7 +80,7 @@ function Chart({ game }: { game: Game }) {
                 strokeLinejoin="round"
                 d={
                     level === 2
-                        ? "M-32 0H-25L-18 -5H-6L-5 -19M-6 -5V0H26M-5 0L-10 3M-5 0L-1 6H17M0 6V18M-14 -6V-14M13 0V-12"
+                        ? "M-32 0H-25L-18 -5H-6L-5 -19M-6 -5V0H26M-5 0L-10 3M-5 0L-1 6H17M0 6V18M-14 -6V-14M17 0V-11H-5M-27 -2V-6M-6 16H0"
                         : "M-11 3L-6 2L1 3V10M1 3V-2M1 9L0 18"
                 }
             />
@@ -132,6 +134,10 @@ function Chart({ game }: { game: Game }) {
                 strokeWidth=".8"
             />
             <path fill="#fff" d="M-16 9q-3 -4 -6 -1l-2 -1v4l2 -1q3 3 6 -1" />
+            {level === 2 &&
+                COTTAGES.map(({ x, z }) => (
+                    <use key={x} href="#map-house" transform={`translate(${x},${z}) scale(.54)`} />
+                ))}
             <use href="#map-house" x={house.center.x} y={house.center.z} />
             <g transform={`translate(${market.x},${market.z})`}>
                 <rect x="-4" y="-2" width="8" height="5" fill="#9d6038" />
@@ -238,9 +244,24 @@ export function VillageMap({ game, close }: { game: Game; close: () => void }) {
                             <span>●</span> {t("hud.you")} <b>★</b> {t("hud.next")}
                         </div>
                         <p>
-                            <strong>✦ {t("hud.rush")} </strong>
-                            {t("hud.tips", { seconds: BALANCE.aurora.duration })}
+                            {state.terrain.level === 1 ? (
+                                t("hud.fishingTip", { bonus: BALANCE.skill.bullseyeBonus })
+                            ) : (
+                                <>
+                                    <strong>✦ {t("hud.rush")} </strong>
+                                    {t("hud.tips", {
+                                        seconds: BALANCE.aurora.duration,
+                                        reward: BALANCE.aurora.reward,
+                                    })}
+                                </>
+                            )}
                         </p>
+                        {state.terrain.level === 2 && (
+                            <div className="map-order">
+                                <OrderDetails game={game} />
+                                <p>{t("hud.orderTip", { bonus: BALANCE.orders.feastBonus })}</p>
+                            </div>
+                        )}
                     </div>
                     <ol>
                         {stops.map(([id, key, resource]) => {

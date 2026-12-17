@@ -1,5 +1,6 @@
 "use client";
 
+import { VillageRewards, type RewardFrame } from "./VillageRewards";
 import { useStore } from "zustand";
 import { getMapLevel } from "@/game/features/terrain";
 import { AuroraMeter, type RushFrame } from "./AuroraMeter";
@@ -28,8 +29,8 @@ export interface HudFrame {
     update(alpha: number): void;
 }
 
-function act(game: Game) {
-    if (getPlayerFishingSpot(game)) reel(game);
+function act(game: Game, alpha: number) {
+    if (getPlayerFishingSpot(game)) reel(game, alpha);
     else dash(game);
 }
 
@@ -47,10 +48,12 @@ export function Hud({
     paused: boolean;
 }) {
     const level = useStore(game.store, getMapLevel);
+    const rewards = useRef<RewardFrame>(null);
     const rush = useRef<RushFrame>(null);
     useKeyboardMovement(game, paused);
     const { t } = useTranslation();
     const [fishing, setFishing] = useState(false);
+    const frameAlpha = useRef(0);
     const meter = useRef<HTMLDivElement>(null);
     const button = useRef<HTMLButtonElement>(null);
     const result = useRef<HTMLDivElement>(null);
@@ -84,7 +87,7 @@ export function Hud({
             // Space always goes to the action once play resumes. Enter still activates
             // the focused menu button after a keyboard user dismisses the dialog.
             event.preventDefault();
-            if (!event.repeat) act(game);
+            if (!event.repeat) act(game, frameAlpha.current);
         };
         window.addEventListener("keydown", press);
         return () => window.removeEventListener("keydown", press);
@@ -95,20 +98,19 @@ export function Hud({
         ref,
         () => ({
             update(alpha) {
+                frameAlpha.current = alpha;
                 rush.current?.update();
+                rewards.current?.update();
                 const active = !!getPlayerFishingSpot(game);
                 if (active !== fishing) setFishing(active);
                 const el = button.current;
                 if (!el) return;
                 const substep = alpha * STEP_SECONDS;
                 if (active) {
-                    const progress = getPlayerCatchProgress(game);
+                    const progress = getPlayerCatchProgress(game, alpha);
                     const attempted = game.world.gathering.reelAttempted;
                     const start = getPlayerReelStart(game);
-                    meter.current?.style.setProperty(
-                        "--catch",
-                        100 * (progress + substep / BALANCE.player.fishingInterval) + "%",
-                    );
+                    meter.current?.style.setProperty("--catch", 100 * progress + "%");
                     meter.current?.style.setProperty("--zone", start * 100 + "%");
                     meter.current?.classList.toggle("missed", attempted);
                     el.classList.toggle(
@@ -130,6 +132,7 @@ export function Hud({
     return (
         <>
             <Joystick game={game} />
+            <VillageRewards game={game} paused={paused} ref={rewards} />
             <div className="hud">
                 <div className="hud__row">
                     <div className="hud__stack">
@@ -153,10 +156,12 @@ export function Hud({
             </div>
             {fishing && (
                 <div ref={meter} className={level === 2 ? "reel-meter forest-reel" : "reel-meter"}>
-                    <span>{t("hud.timing")}</span>
+                    <span>{t("hud.timing", { bonus: BALANCE.skill.bullseyeBonus })}</span>
                     <span>{t("hud.wait")}</span>
                     <div className="reel-track">
-                        <i style={{ width: width * 100 + "%" }} />
+                        <i style={{ width: width * 100 + "%" }}>
+                            <em style={{ width: BALANCE.skill.bullseyeShare * 100 + "%" }} />
+                        </i>
                     </div>
                 </div>
             )}
@@ -166,11 +171,11 @@ export function Hud({
                 className="action"
                 disabled={paused}
                 onPointerDown={(event) => {
-                    if (event.button === 0 && !paused) act(game);
+                    if (event.button === 0 && !paused) act(game, frameAlpha.current);
                 }}
                 onClick={(event) => {
                     // Keyboard and assistive activation have no preceding pointer press.
-                    if (event.detail === 0) act(game);
+                    if (event.detail === 0) act(game, frameAlpha.current);
                 }}
                 aria-label={t(fishing ? "hud.reel" : "hud.dash")}
                 aria-keyshortcuts="Space"

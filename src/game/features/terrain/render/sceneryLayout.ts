@@ -230,11 +230,10 @@ export const BOUNDARY_WALLS: { readonly [L in MapLevel]: readonly (readonly Prop
 };
 
 /**
- * Hand-placed decoration inside the settlement at every map level (never on paths or pads; not
- * solid): small scenes rather than scattered props, so the snow never looks empty. Lanterns
- * light the paths; the east side has a campfire with benches, a sled and a snowman.
+ * Decoration only the first settlement has: where the bigger one's market and village square
+ * stand, and north of the pond, where its cannery's hiring plates lie.
  */
-export const DECOR: readonly PropPiece[] = [
+const DECOR_LEVEL_1: readonly PropPiece[] = [
     { id: "snow-pile", x: 7.6, z: 3.4, rotation: 1.9 },
     { id: "snow-pile", x: 8.2, z: -6.6, rotation: 0.9 },
     { id: "snowman", x: 6.4, z: -2.9, rotation: -0.5 },
@@ -249,14 +248,7 @@ export const DECOR: readonly PropPiece[] = [
     { id: "barrel-open", x: 11.8, z: -5.6 },
     { id: "bucket", x: 11.2, z: -1.8, scale: 1.4 },
     { id: "box", x: 13.9, z: -3, rotation: 0.6 },
-    // South-east: a snowman in a hat.
-];
 
-/**
- * Decoration only the first settlement has: where the bigger one's market and village square
- * stand, and north of the pond, where its cannery's hiring plates lie.
- */
-const DECOR_LEVEL_1: readonly PropPiece[] = [
     // A windbreak of firs, clear of the walk from the cabin to the docks.
     { id: "tree-snow-a", x: -24, z: -3.6, scale: 1.15 },
     { id: "tree-snow-b", x: -21.4, z: -6.3, scale: 1.34 },
@@ -293,49 +285,107 @@ const DECOR_LEVEL_1: readonly PropPiece[] = [
     { id: "chest", x: 9.9, z: 7.4, rotation: -0.4 },
 ];
 
-/**
- * Decoration only the bigger settlement has room for (map level 2), in the ground it adds:
- * lanterns at each side gate and at the bends of the paths to them, a signpost at each gate, a
- * sled camp in the east, odds and ends by the pond and a snowman where the first market stood.
- * The grill stands in the north-east; the rocks are ore rocks (mining's), not decoration.
- */
+/** Keep tall trees behind roofs and frame each approach with pines of different ages. */
+const groves = [
+    [-29.1, -9.25, 1.04],
+    [-27.8, -10.7, 0.77],
+    [-26.3, -11.8, 1.17],
+    [-25, -14.3, 0.8],
+    [-9.3, -15.7, 0.83],
+    [-8.7, -13.6, 0.55],
+    [-10.3, -7.4, 1.02],
+    [-9.1, -8.6, 0.71],
+    [-8.48, -6.64, 0.5],
+    [-18.1, -1.4, 0.67],
+    [-17, -1.8, 0.49],
+    [-7.48, -1.05, 0.59],
+    [-1.62, -9.24, 0.77],
+    [4.8, -7.35, 0.88],
+    [4.7, -5.66, 0.57],
+    [3.25, -15.45, 0.68],
+    [9.95, -15.45, 1.01],
+    [10.1, -13.74, 0.53],
+    [17.75, -14.7, 1.23],
+    [19.2, -13.85, 0.79],
+    [20.9, -12.42, 0.94],
+    [21.15, -10.6, 0.58],
+    [23.96, -6.42, 0.86],
+    [14.36, -2.89, 0.55],
+    [-9.47, 9.56, 0.72],
+    [-8.58, 10.82, 0.49],
+    [-3.41, 13.7, 0.84],
+    [-3.13, 15.35, 0.47],
+    [4.7, 10.76, 0.72],
+    [5.9, 11.77, 0.5],
+    [22.82, 9.36, 0.95],
+    [23.72, 7.4, 0.6],
+    [3.84, 16.85, 0.87],
+    [5.31, 16.42, 0.57],
+    [-29.46, 11.53, 0.69],
+    [-30.1, 10, 0.55],
+] as const;
+
 const DECOR_LEVEL_2: readonly PropPiece[] = [
-    // North gate.
+    ...groves.map(([x, z, scale], i) => ({
+        id: i % 3 === 0 ? "tree-snow-b" : i % 3 === 1 ? "tree-snow-a" : "tree-snow-c",
+        x,
+        z,
+        scale,
+        rotation: i * 2.4,
+    })),
     { id: "lantern", x: -7.2, z: -17.4 },
     { id: "lantern", x: -2.6, z: -17.4 },
-    { id: "signpost", x: -2.2, z: -14.2, rotation: -0.4, scale: 1.6 },
-    { id: "snowman-hat", x: -10.4, z: -17.2, rotation: 0.4 },
-    { id: "snow-pile", x: 7.4, z: -17.6, rotation: 2.4 },
-    // A lantern on the way to the grill.
-    { id: "lantern", x: 9.8, z: -9.8 },
-    // East gate and the east side.
+    { id: "signpost", x: -2.25, z: -12, rotation: -0.35, scale: 1.45 },
+    { id: "lantern", x: -2.12, z: -8.2 },
+    { id: "lantern", x: 5.7, z: -9.5 },
+    { id: "lantern", x: 9.2, z: -7.8 },
+    { id: "lantern", x: 18.1, z: -2 },
     { id: "lantern", x: 24.6, z: -2.8 },
     { id: "lantern", x: 24.6, z: 1.8 },
-    { id: "signpost", x: 22.4, z: -3.2, rotation: 2.6, scale: 1.6 },
-    { id: "lantern", x: 15.6, z: -2 },
-    { id: "snow-bunker", x: 18.4, z: -6.4, rotation: 1.3 },
-    { id: "sled-long", x: 19.8, z: -3.6, rotation: -0.4 },
-    { id: "box", x: 12.4, z: -1.6, rotation: 0.3 },
-    { id: "barrel", x: 10.2, z: -1.6 },
-    { id: "snow-pile", x: 6.4, z: 14.8, rotation: 0.7 },
-    // Where the first market stood, west of the customers' road.
-    { id: "snowman", x: -5.4, z: 11.4, rotation: 0.4 },
-    { id: "snow-pile", x: -7.2, z: 13.4, rotation: 1.2 },
-    { id: "lantern", x: -4.6, z: 9.4 },
-    { id: "lantern", x: 5.8, z: 0.9 },
-    { id: "bench", x: 9.4, z: 1.5, rotation: 0 },
-    // West gate, the road to the storage and the pond's west shore.
+    { id: "signpost", x: 23, z: -2.25, rotation: 2.6, scale: 1.45 },
+    { id: "snowman-hat", x: 7.84, z: -13.1, rotation: -0.32 },
+    { id: "campfire-pit", x: 11.45, z: -3.54, scale: 1.45 },
+    { id: "bench", x: 10.3, z: -1.66, rotation: Math.PI },
+    { id: "bench", x: 13.48, z: -3.34, rotation: -Math.PI / 2 },
+    { id: "barrel", x: 12.48, z: -1.94 },
+    { id: "bucket", x: 12.92, z: -1.16 },
+    { id: "lantern", x: 8.95, z: -2.18 },
+    { id: "sled-long", x: 21.2, z: 11.16, rotation: -0.36 },
+    { id: "chest", x: 19.55, z: 11.1 },
+    { id: "snowman-hat", x: 18.56, z: 10.34, rotation: -0.6 },
+    { id: "bench", x: 22.71, z: 4.17, rotation: -Math.PI / 2 },
+    { id: "lantern", x: 22.65, z: 5.95 },
+    { id: "barrel", x: 21.6, z: -2.53 },
+    { id: "box", x: 22.51, z: -2.48, rotation: 0.32 },
+    { id: "lantern", x: 5.31, z: 1.05 },
+    { id: "snowman", x: 4.72, z: -2.12, rotation: -0.52 },
+    { id: "lantern", x: -4.6, z: 9.6 },
+    { id: "bench", x: -3.58, z: 11.6, rotation: -0.9 },
+    { id: "sled", x: -7.8, z: 15.85, rotation: 0.5 },
+    { id: "box", x: -8.8, z: 15.65, rotation: 0.4 },
     { id: "lantern", x: -31.6, z: -2.6 },
     { id: "lantern", x: -31.6, z: 1.6 },
     { id: "signpost", x: -29.4, z: 1.2, rotation: 0.6, scale: 1.6 },
-    { id: "lantern", x: -23.9, z: -1.9 },
-    { id: "lantern", x: -15, z: -7.8 },
-    { id: "snow-pile", x: -26, z: -0.6, rotation: 0.3 },
     { id: "box", x: -30.4, z: 4.4, rotation: 0.2 },
     { id: "bucket", x: -29.6, z: 5.1, scale: 1.4 },
+    { id: "lantern", x: -19.4, z: -2.35 },
+    { id: "lantern", x: -13.4, z: -2.36 },
+    { id: "lantern", x: -6.25, z: -5.88 },
+    { id: "lantern", x: -5.77, z: 1.16 },
+    { id: "barrel", x: -12.96, z: -0.69 },
+    { id: "box", x: -12.96, z: 0.22, rotation: -0.3 },
+    { id: "sled-long", x: -9.17, z: -10.55, rotation: -0.33 },
+    { id: "lantern", x: 3.4, z: 12.35 },
+    { id: "lantern", x: -2.24, z: 16.8 },
 ];
 
 export const DECOR_BY_LEVEL: { readonly [L in MapLevel]: readonly PropPiece[] } = {
     1: DECOR_LEVEL_1,
     2: DECOR_LEVEL_2,
+};
+
+// Keep the reveal in one batch, then let the camera cull the four quarters independently.
+export const DECOR_CHUNKS = {
+    1: [DECOR_LEVEL_1],
+    2: chunkPieces(DECOR_LEVEL_2, 32),
 };

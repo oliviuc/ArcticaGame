@@ -1,3 +1,4 @@
+import { COTTAGES } from "@/game/content/neighborhood";
 import {
     BOOTH_IDS,
     boothPosition,
@@ -16,7 +17,7 @@ export interface PathDef {
 }
 
 const { customerRoad, gate, lumberCamp, market, storage, woodYard } = MAP;
-const WIDTH = 1.9;
+const WIDTH = 2.3;
 
 /**
  * The lumber camp's paved yard (map level 2): round the fire, wide enough for the seats, the
@@ -114,8 +115,66 @@ function gatePaths(level: MapLevel): PathDef[] {
                     width: WIDTH - 0.3,
                 },
                 ...campYard(),
+                // The factory apron connects straight to the quarry road.
+                { points: [MAP.cannery.dropPad, MAP.cannery.takePad, yardFork], width: 3.1 },
             );
         }
+    }
+    if (level === 2) {
+        const crossroads = { x: 7.2, z: 0.35 };
+        const fork = { x: 7.25, z: -6.15 };
+        paths.push(
+            {
+                points: [
+                    { x: -4.25, z: -11.8 },
+                    { x: 2.1, z: -10.95 },
+                    { x: 9, z: -11.1 },
+                    { x: 17.9, z: -11.3 },
+                    { x: 18.6, z: -6.35 },
+                    { x: 18.25, z: -0.25 },
+                ],
+                width: 2,
+            },
+            {
+                points: [
+                    { x: 6.9, z: -11 },
+                    fork,
+                    crossroads,
+                    { x: 6.65, z: 3.2 },
+                    { x: 6, z: 6.2 },
+                    { x: 3.4, z: 6.4 },
+                ],
+                width: WIDTH,
+            },
+            {
+                points: [fork, MAP.grill.takePad, MAP.grill.dropPad, { x: 18.45, z: -6.35 }],
+                width: 2.8,
+            },
+            {
+                points: [
+                    { x: -7, z: 16.5 },
+                    { x: -3.8, z: 16.4 },
+                    { x: 0, z: 14.7 },
+                ],
+                width: 1.8,
+            },
+            {
+                points: [
+                    { x: -15.8, z: -4.1 },
+                    { x: -15.1, z: -1.4 },
+                    { x: -14.3, z: 1.7 },
+                    { x: -12.4, z: 3.8 },
+                ],
+                width: 1.8,
+            },
+            ...COTTAGES.map(({ x, z, depth, lane }) => ({
+                points: [
+                    { x, z: z + depth / 2 },
+                    { x, z: lane },
+                ],
+                width: 1.55,
+            })),
+        );
     }
     return paths;
 }
@@ -234,8 +293,7 @@ function marketWalk(level: MapLevel): PathDef[] {
  * path joining it, and the customers' road in through the gate to their lanes, with a short
  * stretch up to each counter where its queue forms. Everything else stays snow. Visual only:
  * nothing blocks or slows anyone on them. The paths follow the market to where it stands at the
- * map level (at level 2 it moves to the south-east corner, and the village square takes the
- * middle).
+ * map level (at level 2 it moves east of the village square).
  */
 export function pathsFor(level: MapLevel): readonly PathDef[] {
     const booths = BOOTH_IDS.map((booth) => boothPosition(level, booth));
