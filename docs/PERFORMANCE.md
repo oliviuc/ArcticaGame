@@ -23,10 +23,10 @@ Do this before and after any change to rendering, materials, lighting, the frame
 The game runs its own `requestAnimationFrame` loop (`root/scene/FrameDriver.tsx`); the canvas's built-in loop is off. Each display refresh, the frame governor (`core/loop/frameGovernor.ts`) decides whether to draw and how much time the frame covers.
 
 - **Frame time is display time.** A frame covers the time between the refreshes it is shown on (from `requestAnimationFrame`'s timestamp). The canvas's own loop measures when its code happened to run, which wobbles by milliseconds; walking then scrolls by uneven amounts each frame (measured: ±5% frame to frame on an idle desktop, more on a busy phone; now under 0.1%).
+- **Never much above 60.** A 120 Hz display draws every second refresh, 144 Hz every second (72), 240 Hz every fourth; 90 Hz draws every refresh (45 would be too few). The game looks no different at 120 frames a second and costs twice the power and heat, which was most of what a fast desktop spent on it.
 - **Late frames are counted every second.** A frame is late when it arrives more than half a refresh after its turn. One bad second is ignored (the game building a map level, a first shader); after two in a row with over 10% late frames, the governor gives something up, cheapest first:
-    1. On displays faster than 75 Hz, the frame rate drops to about 60 (every second refresh on 120 Hz). Full quality at an even 60 beats a rate that flips between 60 and 120.
-    2. The quality tier goes down one step (table below).
-    3. On the lowest tier, the frame rate drops to an even 30.
+    1. The quality tier goes down one step (table below).
+    2. On the lowest tier, the frame rate drops to an even 30.
 - **It climbs back.** After 10 calm seconds it gives back the last thing it gave up. If frames are late again within three seconds, it steps back down and waits twice as long before the next try (up to 5 minutes), so a device at its limit is not disturbed often.
 - **A slow display is not a slow device.** When no frame at all is on time, the governor stops drawing for six refreshes to see how fast the display runs by itself. A phone in power-saving mode refreshes 30 times a second; that is taken as the display's rate and costs no quality.
 - Nothing is judged for 2.5 s after starting or resuming and 1 s after a change. A gap over 250 ms is a stall, not a frame rate.
@@ -34,12 +34,13 @@ The game runs its own `requestAnimationFrame` loop (`root/scene/FrameDriver.tsx`
 
 ## Quality tiers
 
-`root/scene/qualityTiers.ts`. The steps before `low` only change how many pixels are drawn (the HUD and the labels are DOM, so they stay sharp); `low` also drops the shadows.
+`root/scene/qualityTiers.ts`. The steps before `low` only change how many pixels are drawn (the HUD and the labels are DOM, so they stay sharp); `low` also drops the shadows. The canvas's pixel ratio is the screen's own, capped by the tier's ratio and pixel budget (`pixelRatioFor`), never below 0.75. The top tier has no budget, so a device that keeps up draws at full sharpness; the lower tiers' budgets only matter on big windows (a phone stays under them), so a large desktop window that cannot keep up gives up enough pixels to.
 
-| Setting                     | High | Medium | Reduced | Low |
-| --------------------------- | ---- | ------ | ------- | --- |
-| Max device pixel ratio      | 2    | 1.5    | 1.25    | 1   |
-| Shadow map texels per metre | 42   | 42     | 21      | off |
+| Setting                     | High | Medium | Reduced | Low  |
+| --------------------------- | ---- | ------ | ------- | ---- |
+| Max device pixel ratio      | 2    | 1.5    | 1.25    | 1    |
+| Max canvas pixels           | any  | 2.4M   | 1.6M    | 1.0M |
+| Shadow map texels per metre | 42   | 42     | 21      | off  |
 
 The frame rate is separate from the tier: every refresh, about 60, or about 30, as the governor finds necessary. Changing tier rebuilds the canvas buffers (a short stall); switching shadows off or on recompiles every material (a longer one), which is why it is the last step.
 
@@ -47,14 +48,14 @@ The frame rate is separate from the tier: every refresh, about 60, or about 30, 
 
 Checked by `npm run perf` in five scenes (level 1 start and busy market; level 2 lumber camp, busy market and forest), in a 390 × 844 viewport at pixel ratio 2. Raise one only with a measurement showing phones still hold their frame rate, and note it under Measurements.
 
-| What                                              | Budget     | Worst scene now |
-| ------------------------------------------------- | ---------- | --------------- |
-| Draw calls per frame, shadow pass included        | ≤ 190      | 180 (camp)      |
-| Triangles per frame, shadow pass included         | ≤ 450k     | 431k (camp)     |
-| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 3.0 ms (forest) |
-| Memory allocated per frame                        | ≤ 150 KB   | 117 KB (camp)   |
-| Walking: frames that miss their refresh           | ≤ 2 of 380 | 0               |
-| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.05%           |
+| What                                              | Budget     | Worst scene now   |
+| ------------------------------------------------- | ---------- | ----------------- |
+| Draw calls per frame, shadow pass included        | ≤ 190      | 181 (camp)        |
+| Triangles per frame, shadow pass included         | ≤ 450k     | 438k (market 2)   |
+| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.7 ms (camp)     |
+| Memory allocated per frame                        | ≤ 150 KB   | 106 KB (market 1) |
+| Walking: frames that miss their refresh           | ≤ 2 of 380 | 0                 |
+| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.05%             |
 
 Not checked automatically: GPU texture memory (≤ 128 MB), and the initial download (as small as possible; heavy assets load on demand).
 
@@ -62,15 +63,16 @@ The draw-call budget was 150 and the triangle budget 300k of "visible" triangles
 
 ## What costs what
 
-Measured on an Apple M4 Pro (level 2 busy market, 780 × 1688 canvas, 3.4 ms of graphics time per frame). Use it to decide where a saving is worth looking for.
+Measured on an Apple M4 Pro (level 2 busy market; graphics time per frame). Use it to decide where a saving is worth looking for.
 
-- **Shadows are about 45% of the graphics time**: 0.7 ms to draw the shadow map (everything inside the shadow box is drawn a second time: it was more triangles than the picture itself) and 0.8 ms to use it. The map's resolution makes no difference; what is inside its box does.
-- **Pixels are about 35%**: pixel ratio 1.5 instead of 2 saves 25%, pixel ratio 1 saves 37%. This is the lever the quality tiers pull.
-- **Antialiasing (4× MSAA) is about 25%**. It stays on at every tier: flat-coloured low-poly edges need it.
-- Lit materials (`MeshStandardMaterial`) cost about 1.1 ms more than unlit ones. `MeshLambertMaterial` would save 0.4 ms but darkens dark colours (it has no specular term), so it is not used.
-- The shadow filter (five taps) costs nothing measurable; a cheaper one was tried and dropped.
-- Script: the whole frame is 2–3 ms at 4× slowdown; the simulation is under 0.1 ms of it.
-- Memory: 45–100 KB is allocated per frame, most of it inside three.js (its uniform cache boxes numbers) and three-mesh-bvh's ray casts. Our own per-frame code should allocate nothing.
+- **Blending.** Transparent meshes are drawn back to front with no early depth rejection. When every see-through building was blended all the time they cost about a third of the graphics time (measured at pixel ratio 1 in a desktop window: 4.1 → 2.9 ms); they are opaque now while their cut is shut. The cobbled paths (one blended mesh over much of the ground) are the biggest blended thing left, about 0.4 ms.
+- **Lighting model.** `MeshStandardMaterial` costs 20–25% more than `MeshLambertMaterial` across the scene (3.1 → 2.4 ms at the camp, 3.8 → 2.9 ms in the market, swapped in a test). Lambert loses the faint sheen on every surface, so it is not used: the look comes first while devices keep up.
+- **Pixels.** Pixel ratio 1 instead of 1.5 saves about a quarter; this is what the lower tiers pull.
+- **Front-to-back sorting** of opaque meshes (`setOpaqueSort` by depth) made no difference: Apple's graphics chips already skip hidden pixels.
+- **Shadows.** Drawing the shadow map is about 0.3–0.4 ms; using it is spread over every lit pixel. What sits inside its box matters, not its resolution.
+- **Antialiasing (4× MSAA)** is about a quarter of the pixel cost. It stays on at every tier: flat-coloured low-poly edges need it.
+- Script: the whole frame is 2–3 ms at 4× slowdown; the simulation is under 0.1 ms of it. The renderer's own draw-call work and the scene graph's matrix updates are most of the rest.
+- Memory: 45–115 KB is allocated per frame, most of it inside three.js (its uniform cache boxes numbers). Our own per-frame code should allocate nothing.
 
 ## Rules that keep it fast
 
@@ -84,6 +86,10 @@ Each of these was a measured problem once.
 - **No DOM element per frame per label.** World labels go through `WorldLabel`; one pass places them all and skips hidden ones.
 - **A full-screen CSS effect over the canvas is paid every frame.** `backdrop-filter`, big `filter`s and blend modes must be `visibility: hidden` (not just transparent) while not shown.
 - **New shaders stall the first time they are drawn** (tens of milliseconds on a phone). Prefer reusing materials to creating new variants for effects that appear mid-game.
+- **Don't leave big things blended.** A transparent material is drawn back to front with no early depth rejection; switch it to opaque while it is fully solid (see-through buildings do, `setBlended`).
+- **A transparent double-sided material needs `forceSinglePass`.** Otherwise three draws it twice (back faces, then front) and rebuilds its shader lookup twice a frame.
+- **Change a merged mesh's pieces without merging again.** `MergedProps`' `shown` blanks pieces in the index; re-merging also rebuilt the see-through ray-test tree and materials, a hitch at every tree chopped.
+- **The far plane ends where the fog does** (`CameraRig`): anything beyond is drawn in the sky's colour over the sky.
 
 ## Implementation notes
 
@@ -91,7 +97,7 @@ Each of these was a measured problem once.
 - The lumber camp is four merged meshes (flat-shaded parts, smooth logs, plaid blankets, unlit glow), its Kenney props merged per material, the axe, and the fire: the flames and the sparks are one instanced mesh each, moved per frame without allocating, plus the ground glow and a halo sprite (additive). The log crib is one merged see-through mesh (the shed), its instanced log stack (at most 156 logs, ~180 triangles each), its stock sign (board and painted face), and its lanterns' unlit glass and additive halos (one mesh each).
 - Cash piles: one instanced mesh each (at most 48 bundles, however much money), no shadow casting; flying bills share one pooled instanced mesh (40). Empty piles draw nothing.
 - Customers (a pool of 70; one draw call and ~920 triangles each while shown, no shadow pass) use one instanced blob shadow instead of shadow-map shadows. The goods they carry away are one instanced batch per good for the whole crowd (no shadow pass; hidden while nobody carries that good), not a stack per customer.
-- See-through buildings (`core/render/seeThrough/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building per frame: about 5-15 µs per building on a desktop CPU.
+- See-through buildings (`core/render/seeThrough/seeThrough.ts`) add a few shader instructions per building fragment, plus one depth-only draw call per building while its cut is open (measured: 65 at start, 64 behind the cabin, 138 in a busy market behind a booth). Checking how much of the player each building hides is 12 BVH rays per building, 20 times a second (the cut eases every frame): about 5-15 µs per building on a desktop CPU. Only a building whose cut is open is blended.
 - The fence is two merged static meshes built when its level is first drawn (~12 ms): wood with vertex colours (level 1: 315 stakes, 22 posts, rails in 105 short pieces to follow the curve: ~9.4k triangles, casts shadows; level 2 has about 1.3 times as much and four gates) and the lanterns' unlit glass. 3 draw calls including its shadow. Both levels' layouts are computed at load (a few hundred stakes each).
 - The ground's textures are painted per pixel on canvases at load (snow and cobbles, each a 512 px colour map and normal map: ~6 MB of GPU memory with mipmaps; ~40 ms for all four on a desktop CPU, so expect a few hundred ms on a phone). Ground is the snow sheet, one merged transparent mesh of all cobbled paths and, at level 2, one of the side-gate paths: 2–3 draw calls, no shadows cast.
 - The map reveal (a few seconds after the house upgrade) draws the whole bigger map at once with the trees and cliffs as instanced props that cast no shadows: measured at most ~90 draw calls and ~340k triangles in a mobile viewport (602k with shadows), against 44 and 110k afterwards. The camera's pull-back pushes the fog and far plane out with it.
@@ -228,3 +234,23 @@ All six checks passed in Chromium with the existing budgets. The market's sale e
 | Level 2 forest      |        102 |      284k |                3.0 ms |                78 KB |
 
 The walking run recorded 385 frames, zero late frames and 0.05% speed jitter. Allocation per frame rose by 13–20 KB in the market and camp scenes (budget 150 KB); it was not traced to a source. None of the scenes holds a rush hour, a VIP, a bear fight or the grill and cannery, so those are unmeasured. Growing the map still links about 31 shader programs in one go (62 in all, the same as before this change): about 8 s with software WebGL, unmeasured on a phone.
+
+### Lighter frames, same look (2026-12-17)
+
+Nothing that changes the picture: the frame rate capped near 60, see-through buildings opaque while their cut is shut (both programs compiled at load), single-pass double-sided transparent materials, see-through ray tests 20 times a second with ray casts that allocate only on a hit, off-screen characters not animated, felled trees hidden in their merged square instead of merging it again (a hitch at every chop), the far plane at the end of the fog, and pixel budgets on the lower tiers. Same Apple M4 Pro, `npm run perf`, 390 × 844 at 2× (780 × 1688 canvas); graphics time is per frame:
+
+| Scene               | Graphics ms | Script ms at 4× | Allocated per frame |
+| ------------------- | ----------: | --------------: | ------------------: |
+| Level 1 start       |   3.2 → 2.6 |       1.9 → 1.9 |          56 → 49 KB |
+| Level 1 busy market |   3.7 → 3.0 |       2.2 → 2.1 |        109 → 106 KB |
+| Level 2 lumber camp |   4.1 → 3.6 |       2.9 → 2.7 |         129 → 79 KB |
+| Level 2 busy market |   5.1 → 3.3 |       2.5 → 2.5 |         152 → 99 KB |
+| Level 2 forest      |   4.0 → 2.8 |       2.6 → 2.2 |          70 → 47 KB |
+
+The level 2 busy market was at 152 KB per frame before, over the 150 KB budget. Draw calls and triangles did not change (108–181 calls, 248k–438k triangles). The six checks passed; walking recorded 384 frames, none late, 0.05% speed jitter. Graphics times vary by about ±0.5 ms between runs.
+
+On a 120 Hz display (most desktop monitors sold as gaming or ProMotion, many phones) the game now draws 60 frames a second instead of 120: half the work per second, before the savings above. A desktop window at 2× (3024 × 1964) measured 5.7–8.2 ms of graphics per frame, both before and after, noise too large to compare.
+
+A test that used Lambert for every matte surface and drew phones at 1.5× (desktops within 1.6M pixels) halved graphics time again (1.6–2.3 ms per frame on the phone scenes, 2.2–2.8 ms in a desktop window at 1×), but softened the picture and lost the surfaces' faint sheen, so it was not kept.
+
+Still unmeasured: a real phone.

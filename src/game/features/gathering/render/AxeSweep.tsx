@@ -58,6 +58,7 @@ export function AxeSweep({ game }: { game: Game }) {
                 depthWrite: false,
                 toneMapped: false,
                 side: DoubleSide,
+                forceSinglePass: true,
             }),
         }),
         [],

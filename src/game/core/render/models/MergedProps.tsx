@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import {
     BufferAttribute,
     BufferGeometry,
@@ -31,6 +31,10 @@ export interface PropPiece {
 interface MergedGroup {
     readonly geometry: BufferGeometry;
     readonly material: Material;
+    /** Where each piece's triangles are in the merged index, by piece number. */
+    readonly ranges: readonly { piece: number; start: number; count: number }[];
+    /** The merged index as built, to bring a hidden piece back. */
+    readonly indices: Uint32Array;
 }
 
 const scratch = {
@@ -101,26 +105,56 @@ function bakePiece(source: BufferGeometry, matrix: Matrix4): BufferGeometry {
 }
 
 function mergePieces(nodes: Record<string, Object3D>, pieces: readonly PropPiece[]): MergedGroup[] {
-    const byMaterial = new Map<Material, BufferGeometry[]>();
-    for (const piece of pieces) {
+    const byMaterial = new Map<Material, { parts: BufferGeometry[]; pieces: number[] }>();
+    pieces.forEach((piece, index) => {
         const { geometry, material, matrix } = getPropMesh(nodes, piece.id);
-        const list = byMaterial.get(material) ?? [];
-        list.push(bakePiece(geometry, pieceMatrix(piece, matrix)));
-        byMaterial.set(material, list);
-    }
+        const entry = byMaterial.get(material) ?? { parts: [], pieces: [] };
+        entry.parts.push(bakePiece(geometry, pieceMatrix(piece, matrix)));
+        entry.pieces.push(index);
+        byMaterial.set(material, entry);
+    });
     const groups: MergedGroup[] = [];
-    for (const [material, parts] of byMaterial) {
+    for (const [material, { parts, pieces: owners }] of byMaterial) {
+        const ranges: { piece: number; start: number; count: number }[] = [];
+        let start = 0;
+        parts.forEach((part, i) => {
+            const count = part.index?.count ?? 0;
+            ranges.push({ piece: owners[i] ?? 0, start, count });
+            start += count;
+        });
         const geometry = mergeGeometries(parts);
         for (const part of parts) part.dispose();
-        if (!geometry) throw new Error("Static props could not be merged");
+        if (!geometry?.index) throw new Error("Static props could not be merged");
         geometry.computeBoundingSphere();
-        groups.push({ geometry, material });
+        const indices = Uint32Array.from(geometry.index.array);
+        groups.push({ geometry, material, ranges, indices });
     }
     return groups;
 }
 
+/**
+ * Draws only the pieces `shown` marks (all of them when it is left out) by blanking the others'
+ * triangles in the merged index: no merging again, and the see-through ray tests, which read the
+ * same index, skip them too.
+ */
+function showPieces(group: MergedGroup, shown: readonly boolean[] | undefined): void {
+    const index = group.geometry.index;
+    if (!index) return;
+    const array = index.array as Uint32Array;
+    for (const { piece, start, count } of group.ranges) {
+        if (shown && shown[piece] === false) array.fill(0, start, start + count);
+        else array.set(group.indices.subarray(start, start + count), start);
+    }
+    index.needsUpdate = true;
+}
+
 interface MergedPropsProps {
     readonly pieces: readonly PropPiece[];
+    /**
+     * Which pieces are drawn, by piece number (all when left out). Changing it is cheap; changing
+     * `pieces` merges everything again.
+     */
+    readonly shown?: readonly boolean[];
     /** Buildings: a see-through cut opens around the player while it hides them (seeThrough.ts). */
     readonly seeThrough?: boolean;
 }
@@ -129,9 +163,13 @@ interface MergedPropsProps {
  * Static scenery built from many props, drawn with one mesh per material instead of one per
  * prop. Measured: the cabin alone was 21 meshes (42 draw calls with shadows).
  */
-export function MergedProps({ pieces, seeThrough = false }: MergedPropsProps) {
+export function MergedProps({ pieces, shown, seeThrough = false }: MergedPropsProps) {
     const { nodes } = useProps();
     const groups = useMemo(() => mergePieces(nodes, pieces), [nodes, pieces]);
+    useLayoutEffect(() => {
+        if (!shown) return;
+        for (const group of groups) showPieces(group, shown);
+    }, [groups, shown]);
     useEffect(
         () => () => {
             for (const group of groups) group.geometry.dispose();

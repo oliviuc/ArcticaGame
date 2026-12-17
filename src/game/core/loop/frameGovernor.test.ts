@@ -74,18 +74,26 @@ describe("frame governor", () => {
         for (const gap of lastSecond(r)) expect(gap).toBeCloseTo(HZ60, 5);
     });
 
-    it("keeps the quality and halves the rate on a fast display that is sometimes late", () => {
+    it("draws every second refresh of a 120 Hz display, at full quality", () => {
         const governor = start();
-        // 7 or 10 ms a frame: in and out of time at 120 Hz, easy for 60.
-        let frame = 0;
-        const device = { refreshMs: HZ120, frameMs: () => (frame++ % 2 === 0 ? 7 : 10) };
-        const r = run(governor, device, 12);
+        const r = run(governor, { refreshMs: HZ120, frameMs: () => 3 }, 12);
         expect(governor.level).toBe(TOP);
         expect(governor.stats.refreshesPerFrame).toBe(2);
         for (const gap of lastSecond(r)) expect(gap).toBeCloseTo(HZ60, 5);
     });
 
-    it("runs evenly at half a fast display's rate when every frame takes two refreshes", () => {
+    it("holds about 60 on other fast displays", () => {
+        const at = (hz: number) => {
+            const governor = start();
+            run(governor, { refreshMs: 1000 / hz, frameMs: () => 3 }, 6);
+            return governor.stats.refreshesPerFrame;
+        };
+        expect(at(90)).toBe(1);
+        expect(at(144)).toBe(2);
+        expect(at(240)).toBe(4);
+    });
+
+    it("runs evenly at 60 on a fast display when every frame takes two refreshes", () => {
         const governor = start();
         const r = run(governor, { refreshMs: HZ120, frameMs: () => 10 }, 12);
         expect(governor.level).toBe(TOP);

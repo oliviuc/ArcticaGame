@@ -39,7 +39,6 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
     const view = useMemo(() => new Vector3(), []);
     const zoom = useRef(1);
     const shake = useMemo(() => new Vector3(), []);
-    const farPlane = useRef<number | null>(null);
 
     useFrame(({ camera, scene, size }, delta) => {
         interpolateMover(game.world.player, clock.alpha, pose.current);
@@ -62,8 +61,7 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
             const wide = Math.max(distanceToFitDepth(shot.depth), follow);
             distance = lerp(distance, wide, shotWeight);
         }
-        farPlane.current ??= camera.far;
-        pushBackDepth(scene.fog, camera as PerspectiveCamera, distance, farPlane.current);
+        pushBackDepth(scene.fog, camera as PerspectiveCamera, distance);
         offset.set(0, Math.sin(CAMERA_PITCH) * distance, Math.cos(CAMERA_PITCH) * distance);
         camera.position.copy(view).add(offset);
         camera.lookAt(view);
@@ -76,20 +74,19 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
     return null;
 }
 
+/** Fog thickens from just behind the focus to fully sky-coloured this far behind it. */
+const FOG_DEPTH = 25;
+
 /**
- * Keeps the fog relative to the focus distance and extends the far plane so
- * a camera pulled back for a shot sees as clearly as it does following the player.
+ * Keeps the fog relative to the focus distance, and ends the view where the fog is complete:
+ * anything further is drawn in the sky's colour over the sky, so it is not drawn at all (the
+ * far plane culls it, from the hills behind the map to the far end of the forest).
  */
-function pushBackDepth(
-    fog: unknown,
-    camera: PerspectiveCamera,
-    distance: number,
-    cameraFar: number,
-): void {
+function pushBackDepth(fog: unknown, camera: PerspectiveCamera, distance: number): void {
     if (!(fog instanceof Fog)) return;
     fog.near = distance + 1;
-    fog.far = distance + 25;
-    const wantedFar = Math.max(cameraFar, distance + 75);
+    fog.far = distance + FOG_DEPTH;
+    const wantedFar = fog.far + 1;
     if (camera.far !== wantedFar) {
         camera.far = wantedFar;
         camera.updateProjectionMatrix();

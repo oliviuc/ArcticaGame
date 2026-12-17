@@ -198,6 +198,7 @@ export function VipCrown({ game, clock, hauls }: SceneProps & { hauls: CustomerH
                     blending={AdditiveBlending}
                     depthWrite={false}
                     side={DoubleSide}
+                    forceSinglePass
                     toneMapped={false}
                 />
             </mesh>

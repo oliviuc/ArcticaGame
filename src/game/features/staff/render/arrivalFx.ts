@@ -114,6 +114,7 @@ function createBeam(tint: string) {
             transparent: true,
             depthWrite: false,
             side: DoubleSide,
+            forceSinglePass: true,
             toneMapped: false,
         }),
     );

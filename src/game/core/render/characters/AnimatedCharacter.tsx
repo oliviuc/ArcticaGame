@@ -11,6 +11,7 @@ import {
     type SkinnedMesh,
 } from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { createViewCuller } from "@/game/core/render/instancing/viewCulling";
 import { skipMatricesWhileHidden } from "./hiddenSubtree";
 import { squashScale } from "@/game/core/render/motion/squash";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
@@ -57,6 +58,12 @@ interface AnimatedCharacterProps {
 }
 
 const FADE_SECONDS = 0.18;
+
+/**
+ * Metres around a character's middle that its pose can be seen in: its body, what it holds and
+ * its shadow falling into the view. Outside the view by more, it is not animated.
+ */
+const ANIMATED_REACH = 3;
 
 /** How fast a character's height follows its pose (1/s): a quick hop onto a seat. */
 const LIFT_RATE = 14;
@@ -106,6 +113,8 @@ export function AnimatedCharacter({
         },
         [mixer, scene],
     );
+    const view = useMemo(() => createViewCuller(), []);
+    const unplayed = useRef(0);
     const current = useRef<AnimationAction | null>(null);
     const currentName = useRef<CharacterAnimation | null>(null);
     const state = useRef<CharacterPose>({
@@ -132,7 +141,7 @@ export function AnimatedCharacter({
         return true;
     };
 
-    useFrame((_, delta) => {
+    useFrame(({ camera }, delta) => {
         const g = group.current;
         if (!g) return;
         const p = state.current;
@@ -147,6 +156,7 @@ export function AnimatedCharacter({
                 mixer.stopAllAction();
                 current.current = null;
                 currentName.current = null;
+                unplayed.current = 0;
             }
             return;
         }
@@ -159,7 +169,13 @@ export function AnimatedCharacter({
             g.scale.set(g.scale.x * narrow, g.scale.y * p.stretch, g.scale.z * narrow);
         }
         if (p.animation !== currentName.current) play(p.animation);
-        mixer.update(delta);
+        // Off screen, the pose is not seen: the time is kept and played on its return.
+        unplayed.current += delta;
+        view.update(camera);
+        if (view.sees(g.position.x, g.position.y + 1, g.position.z, ANIMATED_REACH)) {
+            mixer.update(unplayed.current);
+            unplayed.current = 0;
+        }
     });
 
     const bind = (object: Group | null) => {

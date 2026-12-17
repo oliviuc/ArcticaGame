@@ -12,7 +12,7 @@ import {
     type IUniform,
     type Material,
 } from "three";
-import { MeshBVH, type ExtendedTriangle } from "three-mesh-bvh";
+import { MeshBVH } from "three-mesh-bvh";
 import { damp } from "@/game/core/render/motion/interpolate";
 
 /**
@@ -26,12 +26,14 @@ import { damp } from "@/game/core/render/motion/interpolate";
  * the cut: nothing while the player is still mostly visible (standing in front of a building,
  * however close), then it fades in as they disappear behind it.
  *
- * How: a see-through building is drawn after the opaque scene, in two passes. A depth-only
- * pass records its front-most surface, then the colour pass draws only that surface (deeper
- * ones fail the depth test) and blends it over the scene. Alpha drops only inside the circle
- * and in front of the player (nearer the camera); everywhere else it is 1 and the building
- * looks exactly as before. Only a building with an open cut gets the depth pass, so it costs
- * one extra draw call per building, only then.
+ * How: while its cut is open, a see-through building is drawn after the opaque scene, in two
+ * passes. A depth-only pass records its front-most surface, then the colour pass draws only
+ * that surface (deeper ones fail the depth test) and blends it over the scene. Alpha drops only
+ * inside the circle and in front of the player (nearer the camera); everywhere else it is 1 and
+ * the building looks exactly as before. Only a building with an open cut gets the depth pass,
+ * so it costs one extra draw call per building, only then. While the cut is shut, the building
+ * is drawn as an ordinary opaque mesh: blended, depth-sorted drawing of every building cost
+ * about a third of the graphics time (docs/PERFORMANCE.md).
  *
  * Things inside a building that must stay hidden (the storage's fish pile) use
  * `getSeeThroughContentsMaterial`: they are drawn after the buildings, so the front-most
@@ -57,6 +59,12 @@ const SEE_THROUGH = {
     hidden: { start: 0.45, full: 0.8 },
     /** How fast the cut follows (exponential smoothing rate per second). */
     sharpness: 8,
+    /**
+     * Seconds between sight tests (12 ray casts each). The cut eases towards the last result
+     * every frame, so testing 20 times a second looks the same as every frame, at a third of
+     * the cost.
+     */
+    checkSeconds: 0.05,
 } as const;
 
 /**
@@ -137,6 +145,12 @@ export interface SeeThroughBuilding {
     readonly occluders: readonly MeshBVH[];
     /** A sphere around all of it (local space): sight lines that miss it are never cast. */
     readonly bounds: Sphere;
+    /** Where the cut is heading (from the last sight test), and seconds since that test. */
+    readonly check: { goal: number; age: number };
+    /** Whether its materials are drawn blended (only while the cut is open). */
+    blended: boolean;
+    /** Frames left of its first blended frames, which compile the blended program. */
+    warmUp: number;
     dispose(): void;
 }
 
@@ -145,6 +159,9 @@ export function createSeeThroughBuilding(parts: readonly SeeThroughPart[]): SeeT
     const open: IUniform<number> = { value: 0 };
     const seeThroughParts = parts.map(({ geometry, material: source }) => {
         const material = source.clone();
+        // Blended for its first frames, then opaque until the cut opens (`setBlended`): both
+        // programs are compiled while the scene loads, not when the player first walks behind
+        // a building.
         material.transparent = true;
         // Drawn in one pass: three otherwise splits double-sided transparent meshes in two.
         material.forceSinglePass = true;
@@ -162,6 +179,9 @@ export function createSeeThroughBuilding(parts: readonly SeeThroughPart[]): SeeT
         open,
         parts: seeThroughParts,
         bounds: box.getBoundingSphere(new Sphere()),
+        check: { goal: 0, age: Infinity },
+        blended: true,
+        warmUp: 2,
         // Indirect: the BVH leaves the geometry's index (already on the GPU) untouched.
         occluders: parts.map(({ geometry }) => new MeshBVH(geometry, { indirect: true })),
         dispose() {
@@ -210,27 +230,11 @@ export function getSeeThroughContentsMaterial(source: Material): Material {
 const sight = {
     ray: new Ray(),
     length: 0,
-    hit: new Vector3(),
     origin: new Vector3(),
     toLocal: new Matrix4(),
     centre: new Vector3(),
     chestLine: new Line3(),
     nearest: new Vector3(),
-};
-
-/** BVH query: does any triangle cross the sight line before it reaches the body point? */
-const blocksSight = {
-    intersectsBounds: (box: Box3) => sight.ray.intersectsBox(box),
-    intersectsTriangle: (triangle: ExtendedTriangle) => {
-        const hit = sight.ray.intersectTriangle(
-            triangle.a,
-            triangle.b,
-            triangle.c,
-            false,
-            sight.hit,
-        );
-        return hit !== null && hit.distanceTo(sight.ray.origin) < sight.length;
-    },
 };
 
 /** The furthest a body point is from the chest (`targetHeight`), in metres. */
@@ -282,7 +286,8 @@ export function hiddenShare(
             sight.length = ray.direction.length();
             ray.direction.divideScalar(sight.length);
             for (const occluder of building.occluders) {
-                if (occluder.shapecast(blocksSight)) {
+                // A ray cast allocates only when it hits (`shapecast` allocates every call).
+                if (occluder.raycastFirst(ray, DoubleSide, 0, sight.length)) {
                     hidden++;
                     break;
                 }
@@ -303,11 +308,32 @@ export function updateSeeThrough(
     delta: number,
 ): boolean {
     const { start, full } = SEE_THROUGH.hidden;
-    const goal = MathUtils.smoothstep(hiddenShare(building, toWorld, camera), start, full);
+    const { check } = building;
+    check.age += delta;
+    if (check.age >= SEE_THROUGH.checkSeconds) {
+        check.age = 0;
+        check.goal = MathUtils.smoothstep(hiddenShare(building, toWorld, camera), start, full);
+    }
+    const goal = check.goal;
     const open = building.open;
     open.value += (goal - open.value) * damp(SEE_THROUGH.sharpness, delta);
     if (goal === 0 && open.value < 0.005) open.value = 0;
-    return open.value > 0;
+    const cut = open.value > 0;
+    if (building.warmUp > 0) building.warmUp--;
+    else if (cut !== building.blended) setBlended(building, cut);
+    return cut;
+}
+
+/**
+ * Moves a building's materials into the blended pass (cut open) or back to the opaque one. Each
+ * is a different compiled program, shared by every building and reused after the first time.
+ */
+function setBlended(building: SeeThroughBuilding, blended: boolean): void {
+    building.blended = blended;
+    for (const { material } of building.parts) {
+        material.transparent = blended;
+        material.needsUpdate = true;
+    }
 }
 
 /** Moves the cut to the player (world position of their feet). Every frame. */

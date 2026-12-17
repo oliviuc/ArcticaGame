@@ -15,7 +15,7 @@ Targets, quality tiers, budgets, what costs what and the rules that keep it fast
 
 ## Frame loop
 
-- The game has one `requestAnimationFrame` loop (`root/scene/FrameDriver.tsx`) and a frame governor that paces frames and picks the quality tier. Don't add another loop, don't turn the canvas's own loop back on, and don't add drei's `PerformanceMonitor`.
+- The game has one `requestAnimationFrame` loop (`root/scene/FrameDriver.tsx`) and a frame governor that paces frames (never much above 60 a second) and picks the quality tier. Don't add another loop, don't turn the canvas's own loop back on, and don't add drei's `PerformanceMonitor`.
 - Per-frame work goes in `useFrame` and uses its `delta` or the canvas clock's `elapsedTime`, not `performance.now()` or `Date.now()`: those make motion uneven and keep running while paused.
 
 ## Rendering
@@ -25,6 +25,8 @@ Targets, quality tiers, budgets, what costs what and the rules that keep it fast
 - Models are compressed **GLB**, textures **KTX2** (sourcing and pipeline: `assets` skill). Load async and on demand; reuse loaded assets, materials and geometries.
 - Instance repeated objects. Keep draw calls, lights and shadow casters low: everything that casts a shadow inside the shadow box is drawn twice. Post-processing is per quality tier.
 - A material is used by one kind of mesh (plain, instanced or skinned): `instancedMaterial`, `SHADOW_MATERIALS`.
+- Big surfaces stay opaque while they look solid (blending skips early depth rejection), and a transparent double-sided material sets `forceSinglePass`.
+- To show or hide pieces of merged scenery, use `MergedProps`' `shown` instead of merging again.
 - Full-screen CSS effects over the canvas (`backdrop-filter`, filters, blend modes) are `visibility: hidden` while not shown.
 - Dispose of anything created imperatively, and clean up listeners.
 

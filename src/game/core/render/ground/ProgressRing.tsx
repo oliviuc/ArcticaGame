@@ -86,6 +86,7 @@ export function ProgressRing({
                 <meshBasicMaterial
                     color={color}
                     side={DoubleSide}
+                    forceSinglePass
                     transparent
                     depthWrite={false}
                     toneMapped={false}

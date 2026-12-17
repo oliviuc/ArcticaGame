@@ -2,9 +2,9 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { CylinderGeometry, type Group, type InstancedMesh, MeshStandardMaterial } from "three";
+import { CylinderGeometry, MeshStandardMaterial, type Group, type InstancedMesh } from "three";
 import type { MapLevel } from "@/game/content/mapLevels";
-import { MergedProps, type PropPiece } from "@/game/core/render/models/MergedProps";
+import { MergedProps } from "@/game/core/render/models/MergedProps";
 import { Prop } from "@/game/core/render/models/Prop";
 import { createTransformScratch } from "@/game/core/render/instancing/transformScratch";
 import type { Game } from "@/game/state/game";
@@ -24,8 +24,9 @@ import { Saplings } from "./Saplings";
 
 /**
  * Trees are merged in squares this big: each square is culled off screen on its own, and has
- * its own see-through cut, so only the trees hiding the player open up. Felling a tree re-merges
- * only its square.
+ * its own see-through cut, so only the trees hiding the player open up. Felling a tree only
+ * blanks its triangles in its square, instead of merging the square again and rebuilding its
+ * ray-test tree and see-through materials at every chop.
  */
 const CHUNK_SIZE = 16;
 
@@ -67,7 +68,7 @@ interface ForestChunkProps {
     readonly loose: LooseTrees;
 }
 
-/** A square of standing trees, re-merged when one of its trees falls, regrows or moves. */
+/** A square of standing trees; one that falls, regrows or moves is hidden or shown in it. */
 function ForestChunk({ game, level, chunk, loose }: ForestChunkProps) {
     const [standing, setStanding] = useState(() => standingKey(game, loose, chunk));
     useEffect(() => {
@@ -84,17 +85,20 @@ function ForestChunk({ game, level, chunk, loose }: ForestChunkProps) {
             loose.listeners.delete(update);
         };
     }, [game, chunk, loose]);
+    // Merged once with all its trees; a felled or moving one is only hidden (no re-merge).
     const pieces = useMemo(() => {
         const trees = FOREST_TREES[level];
-        const kept: PropPiece[] = [];
-        chunk.forEach((tree, i) => {
-            const piece = trees[tree];
-            if (piece && standing[i] === "1") kept.push(piece);
-        });
-        return kept;
-    }, [level, chunk, standing]);
-    if (pieces.length === 0) return null;
-    return <MergedProps pieces={pieces} seeThrough />;
+        return chunk.flatMap((tree) => trees[tree] ?? []);
+    }, [level, chunk]);
+    const shown = useMemo(
+        () => chunk.flatMap((tree, i) => (FOREST_TREES[level][tree] ? [standing[i] === "1"] : [])),
+        [level, chunk, standing],
+    );
+    return (
+        <group visible={shown.includes(true)}>
+            <MergedProps pieces={pieces} shown={shown} seeThrough />
+        </group>
+    );
 }
 
 /** Most stumps drawn at once (the oldest beyond this are left out until they regrow). */

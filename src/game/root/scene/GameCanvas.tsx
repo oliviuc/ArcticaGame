@@ -16,7 +16,13 @@ import { loadQualityLevel, writeQualityLevel } from "@/game/root/storage/deviceS
 import { FrameDriver } from "./FrameDriver";
 import { GameScene } from "./GameScene";
 import { isPerfReadoutRequested, PerfReadout } from "./PerfReadout";
-import { TIER_COUNT, TOP_TIER_INDEX, tierAt } from "./qualityTiers";
+import {
+    pixelRatioFor,
+    TIER_COUNT,
+    TOP_TIER_INDEX,
+    tierAt,
+    type QualityTier,
+} from "./qualityTiers";
 import { SceneLighting } from "./SceneLighting";
 
 const SKY = "#888ed1";
@@ -49,6 +55,25 @@ function ContextLossWatcher({ onChange }: { onChange: (lost: boolean) => void })
     return null;
 }
 
+/**
+ * The canvas's pixel ratio for `tier`, following the window's size and the screen's own ratio
+ * (zooming and moving to another display both fire `resize`). The canvas fills the window.
+ */
+function usePixelRatio(tier: QualityTier): number {
+    const measure = useCallback(
+        () => pixelRatioFor(tier, window.innerWidth, window.innerHeight, window.devicePixelRatio),
+        [tier],
+    );
+    const [ratio, setRatio] = useState(measure);
+    useEffect(() => {
+        const update = () => setRatio(measure());
+        update();
+        window.addEventListener("resize", update);
+        return () => window.removeEventListener("resize", update);
+    }, [measure]);
+    return ratio;
+}
+
 interface GameCanvasProps {
     readonly runtime: GameRuntime;
     readonly hud: RefObject<HudFrame | null>;
@@ -69,6 +94,7 @@ export function GameCanvas({ runtime, hud, paused, onContextLost }: GameCanvasPr
     );
     const [showPerf] = useState(isPerfReadoutRequested);
     const tier = tierAt(tierIndex);
+    const pixelRatio = usePixelRatio(tier);
     const changeTier = useCallback((level: number) => {
         setTierIndex(level);
         writeQualityLevel(level);
@@ -79,7 +105,7 @@ export function GameCanvas({ runtime, hud, paused, onContextLost }: GameCanvasPr
             <Canvas
                 className="game-canvas"
                 shadows
-                dpr={[1, tier.maxDpr]}
+                dpr={pixelRatio}
                 frameloop="never"
                 camera={{ fov: CAMERA_FOV, near: 1, far: 200, position: [0, 50, 35] }}
                 gl={{ antialias: true, powerPreference: "high-performance" }}

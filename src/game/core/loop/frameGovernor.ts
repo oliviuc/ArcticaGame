@@ -1,7 +1,9 @@
 /**
  * Decides, once per display refresh, whether to draw a frame and how much time it covers, and
  * keeps the frame rate even by lowering the quality level or the frame rate when the device
- * cannot keep up.
+ * cannot keep up. It never draws much faster than 60 frames a second: on a 120 or 144 Hz
+ * display it draws every second refresh, since the game looks no different at twice the cost
+ * in power and heat.
  *
  * Why it exists: frames that sometimes take one refresh and sometimes two look far worse than
  * a steady lower rate (uneven motion reads as stutter), and a frame's time has to be the time
@@ -45,8 +47,15 @@ export interface FrameGovernor {
     readonly stats: Readonly<FrameStats>;
 }
 
-/** Frame rates the governor may hold: every refresh, about 60 a second, about 30 a second. */
-const PACE_FRAME_MS = [0, 1000 / 60, 1000 / 30] as const;
+/** Frame rates the governor may hold: about 60 a second, about 30 a second. */
+const PACE_FRAME_MS = [1000 / 60, 1000 / 30] as const;
+/**
+ * A pace draws every this many refreshes: the frame time over the refresh time, rounded down
+ * unless it is within this much of the next whole number. A 90 Hz display (1.5) draws every
+ * refresh rather than at 45; 120 Hz (2) every second one; a display measured at 59 Hz still
+ * draws every refresh for "about 60".
+ */
+const PACE_ROUND_UP = 0.25;
 const SLOWEST_PACE = PACE_FRAME_MS.length - 1;
 
 /** Before the first refreshes are measured. */
@@ -86,8 +95,6 @@ const FASTER_RATE_SHARE = 0.2;
 const IDLE_PROBE_TICKS = 6;
 /** A display proven fast is not probed again for this long. */
 const IDLE_PROBE_REST_MS = 30_000;
-/** Displays faster than this (75 Hz) drop to about 60 frames before any quality is given up. */
-const HIGH_REFRESH_MS = 1000 / 75;
 /** Calm time before trying one step back up; doubled after each try that fails. */
 const RETRY_MS = 10_000;
 const LONGEST_RETRY_MS = 300_000;
@@ -133,7 +140,8 @@ export function createFrameGovernor({ levels, startLevel }: FrameGovernorOptions
         version: 0,
     };
 
-    const refreshesPerFrame = () => Math.max(1, Math.round((PACE_FRAME_MS[pace] ?? 0) / refreshMs));
+    const refreshesPerFrame = () =>
+        Math.max(1, Math.floor((PACE_FRAME_MS[pace] ?? 0) / refreshMs + PACE_ROUND_UP));
 
     function startWindow(now: number): void {
         windowStart = now;
@@ -158,12 +166,9 @@ export function createFrameGovernor({ levels, startLevel }: FrameGovernorOptions
         quietUntil = now + SETTLE_MS;
     }
 
-    /** Gives up the cheapest thing left: frame rate above 60 first, then quality, then 30. */
+    /** Gives up the cheapest thing left: quality first, then 60 frames a second for 30. */
     function stepDown(now: number): void {
-        if (pace === 0 && refreshMs < HIGH_REFRESH_MS) {
-            pace = 1;
-            given.push("pace");
-        } else if (level > 0) {
+        if (level > 0) {
             level--;
             given.push("level");
         } else if (pace < SLOWEST_PACE) {

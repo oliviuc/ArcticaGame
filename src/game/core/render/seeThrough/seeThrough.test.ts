@@ -45,14 +45,29 @@ describe("see-through buildings", () => {
         expect(shader.uniforms).toHaveProperty("seeThroughTarget");
     });
 
-    it("gives a building single-pass transparent copies and leaves the source alone", () => {
+    it("gives a building single-pass copies, blended only while its cut is open", () => {
         const source = new MeshStandardMaterial();
         const cut = createSeeThroughBuilding([{ geometry: new BoxGeometry(), material: source }]);
         const material = cut.parts[0]?.material;
         expect(material).not.toBe(source);
-        expect(material?.transparent).toBe(true);
         expect(material?.forceSinglePass).toBe(true);
+        setSeeThroughTarget(0, 2.5); // in front: the cut stays shut
+        updateSeeThrough(cut, toWorld, camera, 1 / 60);
+        expect(material?.transparent).toBe(true); // its first frames compile the blended program
+        for (let i = 0; i < 3; i++) updateSeeThrough(cut, toWorld, camera, 1 / 60);
+        expect(material?.transparent).toBe(false);
         expect(source.transparent).toBe(false);
+
+        const house = building(4, 4, 4);
+        const wall = house.parts[0]?.material;
+        for (let i = 0; i < 3; i++) updateSeeThrough(house, toWorld, camera, 1 / 60);
+        expect(wall?.transparent).toBe(false);
+        setSeeThroughTarget(0, -2.5); // behind the house
+        updateSeeThrough(house, toWorld, camera, 0.05);
+        expect(wall?.transparent).toBe(true);
+        setSeeThroughTarget(0, 2.5);
+        for (let i = 0; i < 120; i++) updateSeeThrough(house, toWorld, camera, 1 / 60);
+        expect(wall?.transparent).toBe(false);
     });
 
     it("draws the depth pass first, then buildings, then what is hidden inside them", () => {
@@ -89,14 +104,14 @@ describe("see-through buildings", () => {
         const house = building(4, 4, 4);
         const occluder = house.occluders[0];
         if (!occluder) throw new Error("the building has no occluder");
-        const shapecast = vi.spyOn(occluder, "shapecast");
+        const raycast = vi.spyOn(occluder, "raycastFirst");
         setSeeThroughTarget(20, 6); // well off to the side
         expect(hiddenShare(house, toWorld, camera)).toBe(0);
-        expect(shapecast).not.toHaveBeenCalled();
+        expect(raycast).not.toHaveBeenCalled();
         // Moved over the player, the same building is tested again.
         const moved = new Matrix4().makeTranslation(20, 0, 8.5);
         expect(hiddenShare(house, moved, camera)).toBe(1);
-        expect(shapecast).toHaveBeenCalled();
+        expect(raycast).toHaveBeenCalled();
     });
 
     it("opens only once the player is mostly hidden, gradually, and closes fully after", () => {
