@@ -1,3 +1,6 @@
+import { cupCredit } from "@/game/features/freight/cup";
+import { FREIGHT } from "@/game/content/freight";
+import { activePerk } from "@/game/features/freight";
 import { BALANCE } from "@/game/content/balance";
 import {
     BOOTH_IDS,
@@ -632,13 +635,18 @@ function stepServing(game: Game, dt: number): void {
         const stock = getCount(game.store.getState(), MARKET_INVENTORY, resource);
         const quantity = Math.min(front.remaining[resource], stock);
         if (!removeResource(game, MARKET_INVENTORY, resource, quantity).ok) continue;
-        const price = quantity * RESOURCES[resource].sellPrice;
+        const price = Math.round(
+            quantity *
+                RESOURCES[resource].sellPrice *
+                (activePerk(state) === "trade" ? FREIGHT.saleMultiplier : 1),
+        );
         // Every sale counts towards the market's streak and tips, cashier's or player's.
         const tip = extendStreak(game);
         const money = price * (front.vip ? BALANCE.customers.vip.payMultiplier : 1) + tip;
         // The payment lands on the booth's cash pile; the player collects it from there.
         depositCash(game, BOOTHS[booth].cashPile, money);
         front.remaining[resource] -= quantity;
+        cupCredit(game, "orders", quantity);
         front.servedAt = game.world.time;
         game.events.emit("saleCompleted", {
             booth,

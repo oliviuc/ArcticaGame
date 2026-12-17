@@ -79,7 +79,10 @@ const STREAKS = /* glsl */ `
     float froth = 1.0 - smoothstep(${POND_SHIMMER.foam.near.toFixed(3)}, ${POND_SHIMMER.foam.near.toFixed(3)} + 0.25, d + (waterNoise(p * 2.2 + t * 0.15) - 0.5) * 0.25);
 
     float swell = sin(p.x * 0.35 + p.y * 0.25 + t * 0.4);
-    diffuseColor.rgb *= 1.0 + swell * 0.04;
+    // Refract a second set of broad waves under the wind streaks.
+    float caustic = abs(sin(p.x * 2.5 + swell + t * 0.6) + sin(p.y * 3.3 + delay * 3.0 - t * 0.9));
+    diffuseColor.rgb += vec3(0.0, 0.056, 0.065) * (1.0 - smoothstep(0.0, 0.32, caustic));
+    diffuseColor.rgb *= 1.0 + swell * 0.07;
     float white = max(streak * ${POND_SHIMMER.streak.toFixed(3)}, max(waves, froth * 0.5) * ${POND_SHIMMER.foam.strength.toFixed(3)});
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), white);
 }

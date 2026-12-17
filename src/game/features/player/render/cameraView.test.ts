@@ -22,14 +22,15 @@ function cornerSeenByCamera(aspect: number, sx: number, sy: number, height: numb
 }
 
 describe("camera view", () => {
-    it("keeps 18 m of ground across the screen on phones", () => {
+    it("keeps 16 m of ground across the screen on phones", () => {
         const aspect = 390 / 844;
-        expect(followDistance(aspect)).toBeCloseTo(61.8, 0);
-        // The view is 18 m wide through the point looked at: between its narrower near
+        const width = 2 * followDistance(aspect) * Math.tan((CAMERA_FOV * Math.PI) / 360) * aspect;
+        expect(width).toBeCloseTo(16, 5);
+        // The view is 16 m wide through the point looked at: between its narrower near
         // edge and its wider far edge.
         const [nearLeft, , , nearRight, , , farLeft, , , farRight] = visibleVolume(aspect, 0);
-        expect((nearRight ?? 0) - (nearLeft ?? 0)).toBeLessThan(18);
-        expect((farRight ?? 0) - (farLeft ?? 0)).toBeGreaterThan(18);
+        expect((nearRight ?? 0) - (nearLeft ?? 0)).toBeLessThan(16);
+        expect((farRight ?? 0) - (farLeft ?? 0)).toBeGreaterThan(16);
     });
 
     it("fits a depth of ground between the screen's centre and its bottom edge, at any aspect", () => {

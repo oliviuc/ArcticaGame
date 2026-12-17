@@ -14,7 +14,7 @@ const MOTION = {
     /** It sizzles, then leaps up spinning and comes down the other side up: a steak. */
     flipFrom: 0.28,
     flipTo: 0.7,
-    hop: 1.15,
+    hop: 1.47,
     turns: 1.5,
     sizzle: 0.08,
     /** Landing back on the grate it squashes flat and springs back. */
@@ -36,7 +36,7 @@ const FIRE = {
 const GLOW = { idle: 0.45, working: 1.15, flicker: 0.25 } as const;
 
 /** Steam off the meat while it cooks. */
-const STEAM = { every: 0.16, lifetime: 1.2, rise: 1.8, drift: 0.7, size: 0.34 } as const;
+const STEAM = { every: 0.16, lifetime: 1.2, rise: 1.8, drift: 0.7, size: 0.42 } as const;
 
 /**
  * The stove at work: raw meat hops from the basket on to the grate, sizzles over the fire,
@@ -79,7 +79,15 @@ export function GrillWorks({ game, clock }: SceneProps) {
             const cooked = flip >= 0.5;
             raw.visible = !cooked;
             steak.visible = cooked;
-            unit.position.set(cook.x, cookY + Math.sin(Math.PI * flip) * hop, cook.z);
+            const lift = Math.sin(Math.PI * flip);
+            unit.position.set(
+                cook.x + 0.21 * Math.sin(Math.PI * 2 * flip),
+                cookY + lift * hop,
+                cook.z + 0.48 * lift,
+            );
+            unit.rotation.y = 0.18 + lift * 0.82;
+            const perfect = game.store.getState().batches.grill === "hit";
+            unit.scale.setScalar(1.19 + lift * 0.29 + (perfect ? 0.14 : 0));
             const spin = Math.PI * 2 * turns * flip;
             raw.rotation.x = spin;
             steak.rotation.x = spin - Math.PI * 2 * turns;

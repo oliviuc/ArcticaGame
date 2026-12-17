@@ -3,5 +3,8 @@ export {
     getTutorialTarget,
     viaGate,
     guideTarget,
+    nextProject,
+    toggleProject,
+    trailTarget,
     tutorialSystem,
 } from "./tutorial";

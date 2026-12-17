@@ -1,3 +1,4 @@
+import { cupCredit } from "@/game/features/freight/cup";
 import { BALANCE } from "@/game/content/balance";
 import { earnMoney } from "@/game/features/economy";
 import type { Game } from "@/game/state/game";
@@ -7,8 +8,9 @@ export function createSkillChainWorld(): SkillChainWorld {
     return { chain: 0, chainUntil: 0 };
 }
 
-/** Only perfect reels extend a chain. Ordinary automatic gathering keeps its full yield. */
+/** Perfect reels and batches extend a chain. Ordinary automatic gathering keeps its full yield. */
 export function skillHit(game: Game) {
+    cupCredit(game, "perfect");
     const { time, skillChain: s } = game.world;
     const rules = BALANCE.skill;
     s.chain = time < s.chainUntil ? s.chain + 1 : 1;

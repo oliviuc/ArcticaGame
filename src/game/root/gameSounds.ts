@@ -315,6 +315,14 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             player.play("pop");
             vibrate(15);
         }),
+        game.events.on("batchTapped", ({ hit }) => {
+            if (!hit) {
+                player.play("pop", { rate: 0.72 });
+                return;
+            }
+            player.play("chime", { rate: 1 + Math.min(5, game.world.skillChain.chain) * 0.12 });
+            vibrate([16, 28, 24]);
+        }),
         game.events.on("reelResult", ({ streak }) => {
             if (!streak) {
                 player.play("pop", { rate: 0.72 });
@@ -493,6 +501,17 @@ export function connectGameSounds(game: Game, options: { muted: boolean }): Game
             player.play("purchase");
             // Every hire has its own fanfare (`hireCall`, `hireLand`).
             if (PURCHASES[purchase].effect.kind !== "hire") player.play("unlock");
+        }),
+        game.events.on("cupWon", () => {
+            player.play("levelComplete");
+            vibrate([25, 45, 25, 45, 65]);
+        }),
+        game.events.on("dispatched", ({ complete, streak }) => {
+            player.play(complete ? "levelComplete" : "unlock", {
+                rate: 1 + Math.min(5, streak - 1) * 0.045,
+            });
+            player.play("powder", { volume: 0.25 });
+            vibrate([18, 40, 28]);
         }),
         game.events.on("workerArriving", () => player.play("hireCall")),
         game.events.on("workerLanded", () => {

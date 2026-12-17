@@ -20,7 +20,7 @@ export const smooth = (value: number) => value * value * (3 - 2 * value);
  */
 export function unitProgress(game: Game, building: ProductionId, alpha: number): number {
     const runtime = getProductionRuntime(game, building);
-    if (!runtime.loaded) return -1;
+    if (game.store.getState().batches[building] === "idle") return -1;
     const { seconds } = PRODUCTIONS[building];
     const landed = runtime.timer + alpha * STEP_SECONDS - TRANSFER_SECONDS;
     return landed < 0 ? -1 : clamp01(landed / (seconds - TRANSFER_SECONDS));

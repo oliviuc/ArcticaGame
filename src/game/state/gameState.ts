@@ -11,6 +11,10 @@ import type { WorkerId } from "@/game/content/workers";
  * Each slice is written only by the feature with the same name.
  */
 export interface GameState {
+    /** Each non-idle machine holds the ingredients already deducted from its hopper. */
+    readonly batches: Readonly<Record<ProductionId, "idle" | "waiting" | "hit" | "miss">>;
+    readonly freight: FreightState;
+    readonly cup: CupState;
     readonly economy: EconomyState;
     readonly inventories: InventoriesState;
     readonly purchases: PurchasesState;
@@ -19,6 +23,26 @@ export interface GameState {
     readonly tutorial: TutorialState;
     readonly progression: ProgressionState;
     readonly terrain: TerrainState;
+}
+
+export type CupEventId = "perfect" | "timber" | "orders" | "flights" | "batches";
+export interface CupState {
+    readonly seed: number;
+    readonly rounds: number;
+    readonly best: number | null;
+    readonly last: number | null;
+    /** Null between runs. The upcoming course is visible before committing. */
+    readonly seconds: number | null;
+    readonly goals: readonly { id: CupEventId; target: number; done: number }[];
+}
+
+export interface FreightState {
+    readonly seed: number;
+    readonly visited: readonly number[];
+    readonly tours: number;
+    readonly seconds: number;
+    readonly streak: number;
+    readonly best: number;
 }
 
 export interface EconomyState {
@@ -76,6 +100,8 @@ export interface StaffState {
 
 export interface TutorialState {
     readonly step: TutorialStepId;
+    /** A manual waypoint, cleared when the project is built or play resumes from a save. */
+    readonly pin?: PurchaseId | null;
 }
 
 export interface ProgressionState {

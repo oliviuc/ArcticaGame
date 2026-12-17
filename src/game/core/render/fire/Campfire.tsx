@@ -35,9 +35,9 @@ const FIRE = {
     flicker: { amount: 0.18, speedA: 11, speedB: 17 },
     sparks: { count: 14, rise: 2.1, seconds: 1.6, size: 0.07, spread: 0.3, color: "#ffc24a" },
     /** The warm light the fire throws on the cobbles: a soft disc, pulsing with the flames. */
-    glow: { radius: 2.8, opacity: 0.55, pulse: 0.12 },
+    glow: { radius: 2.55, opacity: 0.2, pulse: 0.12 },
     /** A soft halo round the flames. */
-    halo: { y: 0.6, size: 2, opacity: 0.4 },
+    halo: { y: 0.6, size: 2, opacity: 0.25 },
 } as const;
 
 /** The fire's materials and glow texture, built once per fire. */

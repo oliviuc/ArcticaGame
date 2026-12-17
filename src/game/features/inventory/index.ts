@@ -9,6 +9,7 @@ export {
     getInventory,
     getLimit,
     getTotal,
+    removeCargo,
     removeEach,
     removeResource,
     setLimits,

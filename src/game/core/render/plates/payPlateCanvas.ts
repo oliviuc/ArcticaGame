@@ -30,9 +30,9 @@ export const CANVAS_FONT =
 
 /** Look of every pay plate: see-through dark slab (soft on the snow), white corner marks, white icon, price. */
 export const PLATE_STYLE = {
-    background: "rgba(40, 48, 60, 0.34)",
+    background: "rgba(21, 62, 102, 0.61)",
     paidFill: "rgba(108, 193, 91, 0.38)",
-    border: "rgba(255, 255, 255, 0.7)",
+    border: "rgba(255, 255, 255, 0.94)",
     hold: "rgba(255, 255, 255, 0.95)",
     text: "rgba(255, 255, 255, 0.95)",
     priceAffordable: "#a8f597",

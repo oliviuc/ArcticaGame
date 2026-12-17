@@ -1,8 +1,9 @@
 "use client";
 
 import { VillageRewards, type RewardFrame } from "./VillageRewards";
-import { useStore } from "zustand";
-import { getMapLevel } from "@/game/features/terrain";
+
+import { type ProductionId } from "@/game/content/buildings";
+import { getProductionProgress, nearbyBatch, tapBatch } from "@/game/features/production";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { BALANCE } from "@/game/content/balance";
 import { useTranslation } from "@/game/core/i18n/i18n";
@@ -29,8 +30,9 @@ export interface HudFrame {
 }
 
 /** A tap anywhere (or Space) while fishing is a pull; otherwise taps only steer. */
-function reelIfFishing(game: Game, alpha: number) {
+function timingTap(game: Game, alpha: number) {
     if (getPlayerFishingSpot(game)) reel(game, alpha);
+    else tapBatch(game, alpha);
 }
 
 const { width } = BALANCE.player.reel;
@@ -46,36 +48,41 @@ export function Hud({
     ref: Ref<HudFrame>;
     paused: boolean;
 }) {
-    const level = useStore(game.store, getMapLevel);
     const rewards = useRef<RewardFrame>(null);
     useKeyboardMovement(game, paused);
     const { t } = useTranslation();
-    const [fishing, setFishing] = useState(false);
+    const [station, setStation] = useState<"fish" | ProductionId | null>(null);
     const frameAlpha = useRef(0);
     const meter = useRef<HTMLDivElement>(null);
     const result = useRef<HTMLDivElement>(null);
     const [pull, setPull] = useState({ streak: 0, caught: 0 });
 
-    useEffect(
-        () =>
-            game.events.on("reelResult", (data) => {
-                setPull(data);
-                result.current?.animate(
-                    [
-                        { opacity: 0, transform: "translate(-50%,8px) scale(.6)" },
-                        {
-                            opacity: 1,
-                            transform: "translate(-50%,-16px) scale(1.12)",
-                            offset: 0.22,
-                        },
-                        { opacity: 1, transform: "translate(-50%,-27px) scale(1)", offset: 0.66 },
-                        { opacity: 0, transform: "translate(-50%,-50px)" },
-                    ],
-                    { duration: 860, easing: "ease-out" },
-                );
-            }),
-        [game],
-    );
+    useEffect(() => {
+        const feedback = (data: { caught: number; streak: number }) => {
+            setPull(data);
+            result.current?.animate(
+                [
+                    { opacity: 0, transform: "translate(-50%,8px) scale(.6)" },
+                    {
+                        opacity: 1,
+                        transform: "translate(-50%,-16px) scale(1.12)",
+                        offset: 0.22,
+                    },
+                    { opacity: 1, transform: "translate(-50%,-27px) scale(1)", offset: 0.66 },
+                    { opacity: 0, transform: "translate(-50%,-50px)" },
+                ],
+                { duration: 860, easing: "ease-out" },
+            );
+        };
+        const offReel = game.events.on("reelResult", feedback);
+        const offBatch = game.events.on("batchTapped", ({ hit }) =>
+            feedback({ caught: Number(hit), streak: 0 }),
+        );
+        return () => {
+            offReel();
+            offBatch();
+        };
+    }, [game]);
 
     useEffect(() => {
         if (paused) return;
@@ -84,7 +91,7 @@ export function Hud({
             // Space reels once play resumes, like a tap anywhere. Enter still activates the focused menu button
             // after a keyboard user dismisses the dialog.
             event.preventDefault();
-            if (!event.repeat) reelIfFishing(game, frameAlpha.current);
+            if (!event.repeat) timingTap(game, frameAlpha.current);
         };
         window.addEventListener("keydown", press);
         return () => window.removeEventListener("keydown", press);
@@ -97,32 +104,40 @@ export function Hud({
             update(alpha) {
                 frameAlpha.current = alpha;
                 rewards.current?.update();
-                const active = !!getPlayerFishingSpot(game);
-                if (active !== fishing) setFishing(active);
+                const active = getPlayerFishingSpot(game) ? "fish" : nearbyBatch(game);
+                if (active !== station) setStation(active);
                 const el = meter.current;
                 if (!el || !active) return;
-                const progress = getPlayerCatchProgress(game, alpha);
-                const attempted = game.world.gathering.reelAttempted;
-                const start = getPlayerReelStart(game);
+                const crafting = active !== "fish";
+                const progress = crafting
+                    ? getProductionProgress(game, active, alpha)
+                    : getPlayerCatchProgress(game, alpha);
+                const attempted = crafting
+                    ? game.store.getState().batches[active] !== "waiting"
+                    : game.world.gathering.reelAttempted;
+                const start = crafting ? BALANCE.craft.start[active] : getPlayerReelStart(game);
+                const windowWidth = crafting ? BALANCE.craft.width : width;
                 el.style.setProperty("--catch", 100 * progress + "%");
                 el.style.setProperty("--zone", start * 100 + "%");
-                el.classList.toggle("missed", attempted);
+                const perfect = crafting && game.store.getState().batches[active] === "hit";
+                el.classList.toggle("missed", attempted && !perfect);
+                el.classList.toggle("perfect", perfect);
                 el.classList.toggle(
                     "ready",
-                    !attempted && progress >= start && progress < start + width,
+                    !attempted && progress >= start && progress < start + windowWidth,
                 );
             },
         }),
-        [fishing, game],
+        [station, game],
     );
 
     return (
         <>
             <Joystick
                 game={game}
-                hideAtRest={fishing}
+                hideAtRest={!!station}
                 onPress={() => {
-                    if (!paused) reelIfFishing(game, frameAlpha.current);
+                    if (!paused) timingTap(game, frameAlpha.current);
                 }}
             />
             <VillageRewards game={game} ref={rewards} />
@@ -136,7 +151,7 @@ export function Hud({
                     </div>
                     <MoneyCounter game={game} />
                 </div>
-                {!fishing && <Quest game={game} />}
+                {!station && <Quest game={game} />}
             </div>
             <div className="catch-feedback" ref={result}>
                 {pull.caught ? (
@@ -148,10 +163,20 @@ export function Hud({
                     t("hud.miss")
                 )}
             </div>
-            {fishing && (
-                <div ref={meter} className={level === 2 ? "reel-meter forest-reel" : "reel-meter"}>
+            {station && (
+                <div ref={meter} className="reel-meter" data-station={station}>
+                    <div className="timing-call">
+                        <span>{t(`hud.tap_${station}`)}</span>
+                        <kbd>{t("hud.space")}</kbd>
+                        <kbd>{t("hud.tap")}</kbd>
+                    </div>
                     <div className="reel-track">
-                        <i style={{ width: width * 100 + "%" }} />
+                        <i
+                            style={{
+                                width:
+                                    (station === "fish" ? width : BALANCE.craft.width) * 100 + "%",
+                            }}
+                        />
                     </div>
                 </div>
             )}

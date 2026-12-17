@@ -5,7 +5,7 @@ export const CAMERA_PITCH = (53 * Math.PI) / 180;
 /** Vertical field of view, in degrees; the game root creates the camera with it. */
 export const CAMERA_FOV = 35;
 /** Ground width kept visible around the player, so portrait phones see enough. */
-const VISIBLE_WIDTH = 18;
+const VISIBLE_WIDTH = 16;
 const MIN_DISTANCE = 20;
 // Ease out to show both shore and village in landscape. On ultra-wide displays
 // cap the width instead so the view stays inside the surrounding cliffs.

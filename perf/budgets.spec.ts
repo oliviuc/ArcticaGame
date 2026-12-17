@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { countDraws, measureFrameCost, measureWalk, type FrameCost } from "./measure";
-import { busyMarket, busyMarketLevel2, forest, lumberCamp, startNewGame } from "./scenes";
+import {
+    busyMarket,
+    busyMarketLevel2,
+    forest,
+    lumberCamp,
+    startNewGame,
+    workshops,
+} from "./scenes";
 
 /**
  * The budgets of docs/PERFORMANCE.md, checked scene by scene. A change that pushes a scene
@@ -26,6 +33,7 @@ const SCENES: readonly { name: string; setup: (page: Page) => Promise<void> }[] 
     { name: "level 2 lumber camp", setup: lumberCamp },
     { name: "level 2 busy market", setup: busyMarketLevel2 },
     { name: "level 2 forest", setup: forest },
+    { name: "level 2 workshops", setup: workshops },
 ];
 
 function report(name: string, cost: FrameCost): string {

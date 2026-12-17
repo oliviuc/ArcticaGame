@@ -1,5 +1,11 @@
 "use client";
 
+import { useTranslation } from "@/game/core/i18n/i18n";
+import { WorldLabel } from "@/game/core/render/labels/WorldLabel";
+import { useLiveText } from "@/game/core/render/labels/useLiveText";
+import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
+import { isPlayerWithin } from "@/game/features/player";
+
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { MeshStandardMaterial, type Group, type MeshBasicMaterial } from "three";
@@ -24,6 +30,44 @@ import { CanneryWorks } from "./CanneryWorks";
 import { GrillWorks } from "./GrillWorks";
 import { createBuildingGeometry, createFootprintGeometry } from "./productionGeometry";
 import { hopperPile, SITE_PILES } from "./productionLayout";
+
+function Recipe({
+    game,
+    building,
+    built,
+}: Pick<SceneProps, "game"> & { building: ProductionId; built: boolean }) {
+    const { input, extra, output } = PRODUCTIONS[building];
+    const { t } = useTranslation();
+    const hopper = hopperInventoryId(building);
+    const primary = useLiveText(() => getCount(game.store.getState(), hopper, input), String);
+    const secondary = useLiveText(
+        () => (extra ? getCount(game.store.getState(), hopper, extra) : 0),
+        String,
+    );
+    const center = MAP[building].center;
+    return (
+        <group position={[center.x, 0, center.z - 0.88]}>
+            <WorldLabel
+                y={building === "grill" ? 3.17 : 3.67}
+                isVisible={() => isPlayerWithin(game, center, 11)}
+            >
+                <div className="recipe">
+                    {t(`world.${building}`)}
+                    <ResourceIcon resource={input} />
+                    {built && <span ref={primary} />}
+                    {extra && (
+                        <>
+                            +<ResourceIcon resource={extra} />
+                            {built && <span ref={secondary} />}
+                        </>
+                    )}
+                    <b>→</b>
+                    <ResourceIcon resource={output} />
+                </div>
+            </WorldLabel>
+        </group>
+    );
+}
 
 const PLATE_SIZE = 1.9;
 /** The side of its drop plate each building stands on. */
@@ -112,7 +156,7 @@ function Building({ game, clock, building }: SceneProps & { building: Production
 }
 
 /** The plot's blueprint: faint, firming up as the materials come in; its outline pulses. */
-const SITE_LOOK = { color: "#8fd8ff", opacity: 0.12, filled: 0.24, pulse: 0.05 } as const;
+const SITE_LOOK = { color: "#3cb7fc", opacity: 0.21, filled: 0.24, pulse: 0.05 } as const;
 
 /**
  * The plot of a building that can be bought: its outline pulsing on the snow, a see-through
@@ -177,9 +221,17 @@ function Site({ game, building }: Pick<SceneProps, "game"> & { building: Product
 function ProductionPlace({ game, clock, building }: SceneProps & { building: ProductionId }) {
     const built = useStore(game.store, (s) => isProductionBuilt(s, building));
     const available = useStore(game.store, (s) => isPurchaseAvailable(s, building));
-    if (built) return <Building game={game} clock={clock} building={building} />;
-    if (available) return <Site game={game} building={building} />;
-    return null;
+    if (!built && !available) return null;
+    return (
+        <>
+            {built ? (
+                <Building game={game} clock={clock} building={building} />
+            ) : (
+                <Site game={game} building={building} />
+            )}
+            <Recipe key={String(built)} game={game} building={building} built={built} />
+        </>
+    );
 }
 
 /**

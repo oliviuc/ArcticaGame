@@ -230,15 +230,57 @@ export function viaGate(player: Point, target: Point): Point {
     return waypoint;
 }
 
-/**
- * The village map's "next stop": the tutorial's target, and between its two parts the next thing
- * worth buying. Only the map shows this; the arrows on the ground are the tutorial's alone.
- */
+/** Suggestions leave all other purchases available. Expand production before
+ * filling the remaining jobs. Only a deliberate pin turns on the ground trail. */
+const PROJECTS = [
+    ["salesperson_1", "seller"],
+    ["market_2", "market"],
+    ["house_level_2", "cabin"],
+    ["lumberjack_1", "logger"],
+    ["grill", "fire"],
+    ["hunter_1", "hunter"],
+    ["cannery", "factory"],
+    ["miner_1", "miner"],
+    ["backpack_1", "bag"],
+    ["salesperson_2", "seller"],
+    ["fisherman_2", "angler"],
+    ["market_3", "market"],
+    ["backpack_2", "bag"],
+    ["lumberjack_2", "logger"],
+    ["hunter_2", "hunter"],
+    ["miner_2", "miner"],
+    ["market_4", "market"],
+    ["backpack_3", "bag"],
+    ["fisherman_3", "angler"],
+    ["lumberjack_3", "logger"],
+    ["hunter_3", "hunter"],
+    ["miner_3", "miner"],
+] as const satisfies readonly (readonly [PurchaseId, string])[];
+
+export function nextProject(s: GameState) {
+    if (s.tutorial.step !== "done" && s.tutorial.step !== "finished") return null;
+    return PROJECTS.find(([id]) => isPurchaseAvailable(s, id)) ?? null;
+}
+
+export function toggleProject(game: Game) {
+    const state = game.store.getState();
+    const project = nextProject(state);
+    if (!project) return;
+    const { tutorial } = state;
+    const pin = tutorial.pin === project[0] ? null : project[0];
+    game.store.setState({ tutorial: { ...tutorial, pin } });
+}
+
+export function trailTarget(game: Game): Point | null {
+    const state = game.store.getState();
+    const pin = state.tutorial.pin;
+    return pin && isPurchaseAvailable(state, pin)
+        ? purchasePosition(getMapLevel(state), pin)
+        : getTutorialTarget(game);
+}
+
 export function guideTarget(game: Game): Point | null {
     const state = game.store.getState();
-    if (state.tutorial.step === "done" && state.terrain.level === 1) {
-        for (const id of ["salesperson_1", "market_2", "house_level_2"] as const)
-            if (isPurchaseAvailable(state, id)) return purchaseTarget(state, id);
-    }
-    return getTutorialTarget(game);
+    const project = nextProject(state);
+    return project ? purchasePosition(getMapLevel(state), project[0]) : getTutorialTarget(game);
 }

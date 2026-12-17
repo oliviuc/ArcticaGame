@@ -6,7 +6,8 @@ import type { InventoryId } from "@/game/state/gameState";
 export const leapSeconds = (index: number) => 0.74 + 0.12 * index;
 export const TRANSFER_SECONDS = 0.3;
 /** A unit a building made hops from its machine onto its pile. */
-export const MADE_SECONDS = 0.42;
+export const MADE_SECONDS = 0.52;
+export const BATCH_GAP = 0.104;
 
 /**
  * Goods a customer buys leave the market's shelves together, sail high over the counter and land
@@ -45,11 +46,12 @@ export function useStackCount(
         // What a building makes hops from its machine onto its pile.
         const made = game.events.on("productionFinished", (event) => {
             if (event.inventory === inventory)
-                pending.push({
-                    at: game.world.time + MADE_SECONDS,
-                    resource: event.resource,
-                    amount: event.amount,
-                });
+                for (let i = 0; i < event.amount; i++)
+                    pending.push({
+                        at: game.world.time + MADE_SECONDS + i * BATCH_GAP,
+                        resource: event.resource,
+                        amount: 1,
+                    });
         });
         return () => {
             caught();

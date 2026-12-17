@@ -8,7 +8,7 @@ import * as z from "zod/mini";
  * Uses `zod/mini` (same schemas as `zod`, functional API, a fraction of the bundle size).
  * Zod numbers reject NaN and Infinity, so `z.number()` is a finite count.
  */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 const Count = z.number();
 
@@ -109,7 +109,31 @@ export const SaveV9Schema = z.object({
 });
 
 export type SaveV9 = z.infer<typeof SaveV9Schema>;
-export type CurrentSave = SaveV9;
+/** V10 adds the freight passport, Polar Cup and batches already deducted from their hoppers. */
+export const SaveV10Schema = z.object({
+    ...SaveV9Schema.shape,
+    version: z.literal(10),
+    cup: z.optional(
+        z.object({
+            seed: Count,
+            rounds: Count,
+            last: z.nullable(Count),
+            best: z.nullable(Count),
+            seconds: z.nullable(Count),
+            counts: z.array(Count),
+        }),
+    ),
+    batches: z.optional(z.record(z.string(), z.enum(["idle", "waiting", "hit", "miss"]))),
+    freight: z.object({
+        seed: Count,
+        visited: z.array(Count),
+        tours: Count,
+        seconds: Count,
+        streak: Count,
+        best: Count,
+    }),
+});
+export type CurrentSave = z.infer<typeof SaveV10Schema>;
 
 /** The fisherman upgrade purchases V5 saves could hold (`fisherman_2_level_3`). */
 const RETIRED_UPGRADE_PURCHASE = /^fisherman_\d+_level_\d+$/;
@@ -313,6 +337,22 @@ const MIGRATIONS: Readonly<Record<number, (save: unknown) => unknown>> = {
         if (!old.success) return save;
         return marketFromBooths(old.data);
     },
+    9: (save) => {
+        const old = SaveV9Schema.safeParse(save);
+        if (!old.success) return save;
+        return {
+            ...old.data,
+            version: 10,
+            freight: {
+                seed: old.data.economy.totalEarned,
+                visited: [],
+                tours: 0,
+                seconds: 0,
+                streak: 0,
+                best: 0,
+            },
+        };
+    },
 };
 
 export type ParseSaveFailure = "not_a_save" | "unsupported_version" | "invalid";
@@ -330,6 +370,6 @@ export function parseSave(
         if (!migrate) return { ok: false, reason: "unsupported_version" };
         data = migrate(data);
     }
-    const parsed = SaveV9Schema.safeParse(data);
+    const parsed = SaveV10Schema.safeParse(data);
     return parsed.success ? { ok: true, save: parsed.data } : { ok: false, reason: "invalid" };
 }

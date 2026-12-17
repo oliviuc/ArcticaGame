@@ -10,6 +10,12 @@ export const BALANCE = {
         chainSeconds: 3.25,
         maxBonus: 5,
     },
+    craft: {
+        reach: 4.25,
+        // As a fraction of the entire batch, including the inbound hop.
+        start: { grill: 0.54, cannery: 0.45 },
+        width: 0.25,
+    },
     simulation: {
         stepsPerSecond: 20,
         /** Frame deltas above this are clamped (tab switches, hitches). */

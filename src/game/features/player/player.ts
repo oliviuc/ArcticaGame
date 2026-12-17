@@ -1,3 +1,5 @@
+import { FREIGHT } from "@/game/content/freight";
+import { activePerk } from "@/game/features/freight";
 import { breakChain } from "@/game/features/skillChain";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
@@ -168,7 +170,8 @@ export function playerMovementSystem(game: Game, dt: number): void {
         if (pushed) constrainToTerrain(game, player, BALANCE.player.radius);
         return;
     }
-    const distance = BALANCE.player.walkSpeed * magnitude * dt;
+    const wind = activePerk(game.store.getState()) === "wind";
+    const distance = BALANCE.player.walkSpeed * magnitude * dt * (wind ? FREIGHT.speed : 1);
     player.x += (intentX / magnitude) * distance;
     player.z += (intentZ / magnitude) * distance;
     player.heading = Math.atan2(intentX, intentZ);

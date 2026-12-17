@@ -1,3 +1,4 @@
+import { activePerk } from "@/game/features/freight";
 import { breakChain, skillHit } from "@/game/features/skillChain";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOT_IDS, GATHER_SPOTS, type GatherSpotId } from "@/game/content/gatherSpots";
@@ -141,7 +142,9 @@ export function reel(game: Game, alpha = 0): void {
         return;
     }
     const streak = state.perfectStreak + 1;
-    const size = streak >= rule.streakForTriple ? rule.triple : rule.double;
+    const size =
+        (streak >= rule.streakForTriple ? rule.triple : rule.double) +
+        Number(activePerk(game.store.getState()) === "harvest");
     const caught = Math.min(size, getFreeSpaceFor(game.store.getState(), PLAYER_INVENTORY, "fish"));
     if (caught <= 0 || !addResource(game, PLAYER_INVENTORY, "fish", caught).ok) return;
     skillHit(game);
@@ -177,7 +180,7 @@ export function playerGatheringSystem(game: Game, dt: number): void {
         state.playerProgress,
         dt,
         BALANCE.player.fishingInterval,
-        BALANCE.player.catchAmount,
+        BALANCE.player.catchAmount + Number(activePerk(game.store.getState()) === "harvest"),
     );
     state.playerProgress = result.progress;
     if (result.gathered || result.full) {

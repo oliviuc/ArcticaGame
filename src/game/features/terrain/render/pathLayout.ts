@@ -17,7 +17,7 @@ export interface PathDef {
 }
 
 const { customerRoad, gate, lumberCamp, market, storage, woodYard } = MAP;
-const WIDTH = 2.3;
+const WIDTH = 2.55;
 
 /**
  * The lumber camp's paved yard (map level 2): round the fire, wide enough for the seats, the
@@ -305,6 +305,18 @@ export function pathsFor(level: MapLevel): readonly PathDef[] {
     const lastX = Math.max(...booths.map((booth) => booth.x));
     return [
         ...marketWalk(level),
+        // The three piers share a waterfront walk from the hiring hut to the basket.
+        {
+            points: [
+                MAP.fisherStop.pad,
+                { x: -19.8, z: -0.78 },
+                { x: -16.35, z: 0.39 },
+                { x: -13.45, z: 2 },
+                { x: -11.1, z: 1.14 },
+                storage.dropPad,
+            ],
+            width: 2.05,
+        },
         ...gatePaths(level),
         ...(plaza ? plazaPaths(plaza, plaza.passBasket.z, lanesZ) : []),
         // The customers' road in through the gate, and their lanes along the queues.

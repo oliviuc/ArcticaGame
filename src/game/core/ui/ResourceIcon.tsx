@@ -1,3 +1,4 @@
+import { RESOURCE_ART } from "./resourceArt";
 import { useId } from "react";
 import type { ResourceId } from "@/game/content/resources";
 
@@ -47,65 +48,9 @@ export function ResourceIcon({ resource }: { resource: ResourceId }) {
                     strokeLinejoin="round"
                     strokeLinecap="round"
                 >
-                    {resource === "log" && (
-                        <g stroke="#793628" transform="rotate(-32 32 32)">
-                            <path fill="#c76228" d="M16 12H49A12 20 0 0 1 49 52H16Z" />
-                            <path fill="#934021" stroke="none" d="M16 41L60 38Q58 50 49 50H16Z" />
-                            <path d="M23 19H52M36 26H46" stroke="#ffa637" strokeWidth="5" />
-                            <ellipse fill="#ffe3a0" cx="16" cy="32" rx="13" ry="20" />
-                            <ellipse stroke="#de7b34" cx="16" cy="32" rx="7" ry="13" />
-                            <path d="M15 29V35M22 19L26 15" />
-                        </g>
-                    )}
-                    {resource === "metal" && (
-                        <g stroke="#393878">
-                            <path fill="#7654f7" d="M5 28L12 17L26 28L34 53L16 51Z" />
-                            <path fill="#17d7fe" d="M19 42L23 13L39 3L50 20L40 51L29 56Z" />
-                            <path stroke="none" fill="#4283fd" d="M39 6L48 20L39 50L29 55L36 22Z" />
-                            <path stroke="#defeff" strokeWidth="4" d="M31 14L27 17L25 33" />
-                            <path fill="#ffd42b" d="M32 55L42 34L57 29L60 45L48 58Z" />
-                            <path stroke="#fffabc" d="M44 41L53 36" />
-                        </g>
-                    )}
-                    {resource === "meat" && (
-                        <g stroke="#a22e29">
-                            <path
-                                fill="#fff7d8"
-                                d="M27 44L17 54C16 66 2 60 6 52C-1 45 6 37 12 42L21 32Z"
-                            />
-                            <path
-                                fill="#f84642"
-                                d="M14 34Q30 1 49 8C68 15 61 46 32 50Q14 53 14 34Z"
-                            />
-                            <path stroke="#ffab81" strokeWidth="6" d="M26 28Q35 13 45 16" />
-                            <path stroke="#c42632" strokeWidth="7" d="M31 43Q45 41 52 31" />
-                        </g>
-                    )}
-                    {resource === "steak" && (
-                        <g stroke="#712840">
-                            <path
-                                fill="#ffdd9a"
-                                d="M4 40Q4 30 22 22Q35 1 52 13C69 26 55 55 28 56Q4 58 4 40Z"
-                            />
-                            <path
-                                fill="#e97237"
-                                d="M10 40Q12 34 26 26Q40 7 51 20C61 33 43 49 29 49Q9 51 10 40Z"
-                            />
-                            <path d="M22 35L30 43M30 27L41 39M40 21L49 30" strokeWidth="5" />
-                        </g>
-                    )}
-                    {resource === "can" && (
-                        <g stroke="#2c467f">
-                            <path fill="#30cafa" d="M10 15H54V50C48 62 16 62 10 50Z" />
-                            <ellipse cx="32" cy="15" rx="23" ry="9" fill="#ecfdff" />
-                            <path
-                                fill="#ff9920"
-                                strokeWidth="2"
-                                d="M16 32L24 35Q37 23 49 37Q39 51 24 40L16 44Z"
-                            />
-                            <path d="M15 49Q30 57 49 49M27 15H36" stroke="#c6faff" />
-                        </g>
-                    )}
+                    {RESOURCE_ART[resource].map(([d, fill, stroke, width]) => (
+                        <path key={d} d={d} fill={fill} stroke={stroke} strokeWidth={width} />
+                    ))}
                 </svg>
             )}
         </span>

@@ -34,7 +34,7 @@ function paint(level: MapLevel) {
             g.addColorStop(0.61, "#ff955750");
             g.addColorStop(1, "#ff805400");
         }
-        ctx.globalAlpha = strength;
+        ctx.globalAlpha = strength * (shadow ? 0.78 : 0.18);
         ctx.fillStyle = g;
         ctx.fillRect(-1, -1, 2, 2);
         ctx.restore();
@@ -46,6 +46,7 @@ function paint(level: MapLevel) {
             pool(piece.x, piece.z, 2 * scale, 1.8 * scale, 0.66, true);
         }
     }
+    if (level === 1) pool(-18.65, -2.12, 1.75, 1.45, 0.54, true);
     const hall = atMarket(level, { x: -2.7, z: 8 });
     pool(hall.x, hall.z, 5, 4.25, 0.72, true);
     pool(hall.x, hall.z + 2.55, 4.9, 2.65, 0.6);

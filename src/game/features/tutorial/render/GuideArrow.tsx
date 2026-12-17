@@ -21,7 +21,7 @@ import { marketLaneEntrance } from "@/game/content/buildings";
 import { getBoothPoints } from "@/game/features/marketplace";
 import { getMapLevel } from "@/game/features/terrain";
 import { getPlayerFishingSpot } from "@/game/features/gathering";
-import { getTutorialTarget, viaGate } from "@/game/features/tutorial";
+import { trailTarget, viaGate } from "@/game/features/tutorial";
 import { isMapTransitionPlaying } from "@/game/features/terrain";
 import { SHADOW_MATERIALS } from "@/game/core/render/instancing/shadowMaterials";
 import type { SceneProps } from "@/game/state/game";
@@ -255,8 +255,7 @@ function updateGuide(guide: Guide, target: Point | null, px: number, pz: number,
 /**
  * The tutorial's trail of chunky chevrons flowing from the player's
  * feet towards where to go next, with a shine running along it, and a bouncing, rocking arrow
- * over the spot with rings pulsing out under it. Gone once the tutorial is done, and while the
- * map grows.
+ * over the spot with rings pulsing out under it. After the tutorial this leads to a pinned project.
  */
 export function GuideArrow({ game, clock }: SceneProps) {
     const player = useMemo<GroundPose>(() => ({ x: 0, z: 0, heading: 0 }), []);
@@ -268,7 +267,7 @@ export function GuideArrow({ game, clock }: SceneProps) {
         const target =
             getPlayerFishingSpot(game) || isMapTransitionPlaying(game, clock.alpha)
                 ? null
-                : getTutorialTarget(game);
+                : trailTarget(game);
         const { x, z } = interpolateMover(game.world.player, clock.alpha, player);
         const level = getMapLevel(game.store.getState());
         const entry = ENTRANCES[level];

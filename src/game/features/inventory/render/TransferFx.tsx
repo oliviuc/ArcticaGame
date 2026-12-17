@@ -6,6 +6,7 @@ import type { InstancedMesh, Matrix4, Vector3 } from "three";
 import {
     leapSeconds,
     MADE_SECONDS,
+    BATCH_GAP,
     SALE_FLIGHT,
     saleFlightSeconds,
     TRANSFER_SECONDS,
@@ -308,11 +309,13 @@ function ResourceFlights({
         const offMade = game.events.on("productionFinished", (event) => {
             if (event.resource !== resource) return;
             const { seconds, arc } = TRANSFER_FX.made;
-            const flight = launchFlight(flights, seconds, arc);
-            if (!flight) return;
-            const state = game.store.getState();
-            aimAtInventory(flight, event.inventory, getCount(state, event.inventory, resource));
-            machines.point(event.building, "out", flight.from);
+            const total = getCount(game.store.getState(), event.inventory, resource);
+            for (let i = 0; i < event.amount; i++) {
+                const flight = launchFlight(flights, seconds, arc + i * 0.47, i * BATCH_GAP);
+                if (!flight) return;
+                aimAtInventory(flight, event.inventory, total - event.amount + i + 1);
+                machines.point(event.building, "out", flight.from);
+            }
         });
         return () => {
             offBear();

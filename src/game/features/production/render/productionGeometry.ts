@@ -31,8 +31,8 @@ export function createFootprintGeometry(building: ProductionId): BufferGeometry 
 /** Open timber stalls. The shallow canopy leaves the cooking and pressing animations in view. */
 function stall(building: ProductionId) {
     const grill = building === "grill";
-    const height = grill ? 2.43 : 3.16;
-    const paint = grill ? "#b9302b" : "#1d7880";
+    const height = grill ? 2.82 : 3.32;
+    const paint = grill ? "#f04123" : "#087cc6";
     const trim = "#ffebc8";
     const wood = "#6a3b2d";
     const width = MAP[building].halfWidth * 2;
@@ -51,6 +51,19 @@ function stall(building: ProductionId) {
         pieces.push(part);
         return part;
     }
+    // The stalls sit on a continuous wood deck, with a painted front rail.
+    for (let i = 0; i < 15; i++) {
+        plank(
+            width / 15 - 0.018,
+            0.09,
+            2.12,
+            i % 2 ? "#af6332" : "#c07846",
+            ((i - 7) * width) / 15,
+            -0.019,
+            0,
+        );
+    }
+    plank(width, 0.105, 0.12, paint, 0, 0.009, 1.02);
     plank(width, 0.28, 0.16, wood, 0, height - 0.07, -0.97);
     for (const side of [-1, 1]) {
         const x = (width / 2 - 0.18) * side;

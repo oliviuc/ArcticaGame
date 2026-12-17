@@ -1,4 +1,7 @@
-import { BALANCE } from "@/game/content/balance";
+import { cupCredit } from "@/game/features/freight/cup";
+import { skillHit, breakChain } from "@/game/features/skillChain";
+import { activePerk } from "@/game/features/freight";
+import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { PRODUCTION_IDS, PRODUCTIONS, type ProductionId } from "@/game/content/buildings";
 import { MAP } from "@/game/content/map";
 import type { ResourceId } from "@/game/content/resources";
@@ -19,6 +22,7 @@ import {
 } from "@/game/features/inventory";
 import {
     facePlayerTowards,
+    isPlayerWalking,
     isPlayerWithin,
     markPlayerBusy,
     PLAYER_INVENTORY,
@@ -67,7 +71,6 @@ function hopperLimits(building: ProductionId): { [R in ResourceId]?: number } {
 
 function createRuntime(): ProductionRuntime {
     return {
-        loaded: false,
         timer: 0,
         playerOnPlate: false,
         dwell: 0,
@@ -173,31 +176,41 @@ function stepWorkPlate(game: Game, building: ProductionId, runtime: ProductionRu
     facePlayerTowards(game, place.center);
 }
 
+function setBatch(game: Game, building: ProductionId, status: GameState["batches"][ProductionId]) {
+    game.store.setState((s) => ({ batches: { ...s.batches, [building]: status } }));
+}
+
 /** Finishes the unit on the machine once its time is up, if the storage has room for it. */
 function finishUnit(game: Game, building: ProductionId, runtime: ProductionRuntime): void {
     const { output, seconds } = PRODUCTIONS[building];
-    if (!runtime.loaded || runtime.timer < seconds) return;
-    if (!addResource(game, STORAGE_INVENTORY, output, 1).ok) return;
-    runtime.loaded = false;
+    if (runtime.timer < seconds) return;
+    const state = game.store.getState();
+    const amount = Math.min(
+        1 + Number(activePerk(state) === "harvest") + Number(state.batches[building] === "hit"),
+        getFreeSpaceFor(state, STORAGE_INVENTORY, output),
+    );
+    if (!amount || !addResource(game, STORAGE_INVENTORY, output, amount).ok) return;
+    setBatch(game, building, "idle");
     runtime.timer -= seconds;
+    cupCredit(game, "batches");
     game.events.emit("productionFinished", {
         building,
         resource: output,
-        amount: 1,
+        amount,
         inventory: STORAGE_INVENTORY,
     });
 }
 
 /** Takes the next unit's ingredients onto the machine, once all are there. */
 function startUnit(game: Game, building: ProductionId, runtime: ProductionRuntime): void {
-    if (runtime.loaded) return;
+    if (game.store.getState().batches[building] !== "idle") return;
     if (!canStartUnit(game.store.getState(), building)) {
         runtime.timer = 0;
         return;
     }
     const { inventories, resources } = INGREDIENTS[building];
     if (!removeEach(game, inventories, resources).ok) return;
-    runtime.loaded = true;
+    setBatch(game, building, "waiting");
     game.events.emit("productionStarted", { building });
 }
 
@@ -213,15 +226,46 @@ export function productionSystem(game: Game, dt: number): void {
         const runtime = game.world.production[building];
         if (!isProductionBuilt(state, building)) continue;
         stepWorkPlate(game, building, runtime, dt);
-        if (runtime.loaded) runtime.timer += dt;
-        finishUnit(game, building, runtime);
+        if (state.batches[building] !== "idle") {
+            runtime.timer = Math.min(runtime.timer + dt, PRODUCTIONS[building].seconds);
+            finishUnit(game, building, runtime);
+        }
         startUnit(game, building, runtime);
     }
 }
 
 /** 0..1 through making the unit on the machine, or -1 with none on it. */
-export function getProductionProgress(game: Game, building: ProductionId): number {
+export function getProductionProgress(game: Game, building: ProductionId, alpha = 0): number {
     const runtime = game.world.production[building];
-    if (!runtime.loaded) return -1;
-    return Math.min(runtime.timer / PRODUCTIONS[building].seconds, 1);
+    if (game.store.getState().batches[building] === "idle") return -1;
+    return Math.min((runtime.timer + alpha * STEP_SECONDS) / PRODUCTIONS[building].seconds, 1);
+}
+
+/** Players can join a running machine anywhere along its front, leaving the
+ * transfer pads free. Automation also runs unattended and on missed taps. */
+export function nearbyBatch(game: Game): ProductionId | null {
+    if (isPlayerWalking(game)) return null;
+    const state = game.store.getState();
+    for (const building of PRODUCTION_IDS) {
+        if (state.batches[building] === "idle") continue;
+        const free = getFreeSpaceFor(state, STORAGE_INVENTORY, PRODUCTIONS[building].output);
+        if (free <= 1 + Number(activePerk(state) === "harvest")) continue;
+        const { center } = PLACES[building];
+        if (game.world.player.z > center.z && isPlayerWithin(game, center, BALANCE.craft.reach))
+            return building;
+    }
+    return null;
+}
+
+export function tapBatch(game: Game, alpha = 0) {
+    const building = nearbyBatch(game);
+    if (!building) return;
+    if (game.store.getState().batches[building] !== "waiting") return;
+    const start = BALANCE.craft.start[building];
+    const progress = getProductionProgress(game, building, alpha);
+    const hit = progress >= start && progress < start + BALANCE.craft.width;
+    setBatch(game, building, hit ? "hit" : "miss");
+    if (hit) skillHit(game);
+    else breakChain(game);
+    game.events.emit("batchTapped", { building, hit });
 }

@@ -19,7 +19,7 @@ interface SceneLightingProps {
 }
 
 /**
- * Cool sky fill plus one warm low sun. The camera rig moves the sun with the view; the shadow
+ * Cool sky fill plus one late morning sun. The camera rig moves the sun with the view; the shadow
  * map covers what a screen of this shape shows around the camera's focus, and no more.
  */
 export function SceneLighting({ sun, tier }: SceneLightingProps) {
@@ -35,12 +35,12 @@ export function SceneLighting({ sun, tier }: SceneLightingProps) {
 
     return (
         <>
-            <hemisphereLight args={["#779efa", "#ecafba", 1.34]} />
-            <directionalLight position={[-5, 3, -8]} intensity={1.06} color="#94bfff" />
+            <hemisphereLight args={["#bcdfff", "#ffddd4", 2.04]} />
+            <directionalLight position={[-6, 3, -8]} intensity={0.94} color="#bbe7ff" />
             <directionalLight
                 ref={sun}
-                color="#ffdec8"
-                intensity={1.52}
+                color="#fff0d8"
+                intensity={2.04}
                 position={SUN_OFFSET}
                 castShadow={castShadow}
                 shadow-bias={-0.0006}

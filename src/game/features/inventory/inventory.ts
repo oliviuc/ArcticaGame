@@ -305,3 +305,27 @@ function stepStream(
     streamResult.timer = t;
     return streamResult;
 }
+
+/** Load a manifest from the bag, then surplus in storage, then the shop. Work on
+ * a private snapshot so even a short final line cannot consume a partial order. */
+export function removeCargo(
+    game: Game,
+    cargo: readonly { resource: ResourceId; amount: number }[],
+): Result<RemoveFailure> {
+    const inventories = { ...game.store.getState().inventories };
+    for (const { resource, amount } of cargo) {
+        if (!isWholeAmount(amount)) return fail("invalid_amount");
+        let left = amount;
+        for (const id of ["player", "storage", "market"] as const) {
+            const inventory = inventories[id];
+            const have = countOf(inventory, resource);
+            const take = Math.min(left, have);
+            if (take) inventories[id] = withCount(inventory, resource, have - take);
+            left -= take;
+            if (!left) break;
+        }
+        if (left) return fail("insufficient");
+    }
+    game.store.setState({ inventories });
+    return OK;
+}

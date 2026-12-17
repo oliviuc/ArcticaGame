@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Object3D, Vector3, type InstancedMesh } from "three";
+import { MAP } from "@/game/content/map";
 import { STEP_SECONDS } from "@/game/content/balance";
 import { GATHER_SPOTS } from "@/game/content/gatherSpots";
 import { showInstances } from "@/game/core/render/instancing/instances";
@@ -10,6 +11,7 @@ import { createGlint } from "@/game/core/render/models/glint";
 import {
     leapSeconds,
     MADE_SECONDS,
+    BATCH_GAP,
     saleFlightSeconds,
     TRANSFER_SECONDS,
 } from "@/game/core/render/stacks/useStackCount";
@@ -84,11 +86,17 @@ export function RewardSparks({
         const knocked = game.events.on("bearKnockedOut", ({ x, z }) => {
             claim(0, 1.2)?.position.set(x, 0.7, z);
         });
-        const made = game.events.on("productionFinished", ({ inventory, resource }) => {
-            const burst = claim(MADE_SECONDS, 0.6);
+        const tapped = game.events.on("batchTapped", ({ building, hit }) => {
+            if (!hit) return;
+            const { x, z } = MAP[building].center;
+            claim(0, 1.3)?.position.set(x, 1.6, z);
+        });
+        const made = game.events.on("productionFinished", ({ inventory, resource, amount }) => {
+            const burst = claim(MADE_SECONDS + BATCH_GAP * (amount - 1), amount > 1 ? 1.24 : 0.8);
             if (burst && !resolveAnchor(inventory, resource, burst.position)) burst.at = -Infinity;
         });
         return () => {
+            tapped();
             knocked();
             made();
             pickup();

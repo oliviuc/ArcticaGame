@@ -14,6 +14,13 @@ import type { LootResource } from "./gameWorld";
  * Gameplay outcomes never depend on who listens.
  */
 export interface GameEvents {
+    cupWon: { seconds: number; money: number };
+    dispatched: {
+        money: number;
+        complete: boolean;
+        port: import("@/game/content/freight").Port;
+        streak: number;
+    };
     resourceGathered: {
         spot: GatherSpotId;
         inventory: InventoryId;
@@ -28,7 +35,7 @@ export interface GameEvents {
     };
     /** The player's foot lands while walking (sound and snow effects). */
     playerStepped: { foot: Foot };
-    /** A perfect reel extends the player's chain; `bonus` money was paid for it. */
+    /** A perfect reel or batch tap extends the player's chain; `bonus` money was paid for it. */
     skillHit: { chain: number; bonus: number };
     reelResult: { streak: number; caught: number };
     /** An employee's or customer's foot lands while walking (a much quieter step sound, heard only nearby). */
@@ -167,6 +174,7 @@ export interface GameEvents {
      * A production building took a unit of its input from its hopper (and its extra ingredient
      * from the storage) onto the machine.
      */
+    batchTapped: { building: ProductionId; hit: boolean };
     productionStarted: { building: ProductionId };
     /** It made `amount` of `resource`, which went into `inventory` (the storage, beside it). */
     productionFinished: {

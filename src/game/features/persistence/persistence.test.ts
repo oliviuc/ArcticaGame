@@ -41,6 +41,36 @@ function oldSave(version: number) {
 }
 
 describe("persistence", () => {
+    it("migrates v9 with no flying cargo, then restores the flight book, race and occupied machines", () => {
+        const game = createGame({ seed: 35 });
+        reachCannery(game);
+        const old = restoreStateOf({ ...createSave(game.store.getState()), version: 9 });
+        expect(old.freight.visited).toEqual([]);
+        expect(old.cup.seconds).toBeNull();
+        expect(old.batches).toEqual({ grill: "idle", cannery: "idle" });
+        const village = createSave(old);
+        const restored = restoreStateOf({
+            ...village,
+            freight: { seed: 111, streak: 2, best: 3, tours: 2, visited: [1, 3], seconds: 21 },
+            batches: { grill: "hit", cannery: "waiting", sawmill: "waiting" },
+            cup: { seed: 75, seconds: 16, counts: [2, 0, 1], rounds: 3, last: 97, best: 51 },
+        });
+        expect(restored.cup).toMatchObject({
+            seed: 75,
+            rounds: 3,
+            seconds: 16,
+            best: 51,
+            last: 97,
+        });
+        expect(restored.cup.goals.map((g) => g.done)).toEqual([2, 0, 1]);
+        expect(restored.batches).toEqual({ grill: "hit", cannery: "waiting" });
+        expect(restoreStateOf(createSave(restored))).toEqual(restored);
+        expect(
+            restoreStateOf({ ...createSave(createNewGameState()), batches: { grill: "hit" } })
+                .batches.grill,
+        ).toBe("idle");
+    });
+
     it("derives forest unlocks and the private pier from completed buildings on reload", () => {
         for (const [reach, bears, ore, pier] of [
             [reachLevel2, false, false, false],

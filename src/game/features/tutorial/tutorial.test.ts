@@ -8,7 +8,14 @@ import { addResource, getCount } from "@/game/features/inventory";
 import { createGame } from "@/game/root/createGame";
 import { getForestTrees } from "@/game/features/terrain";
 import { advanceSeconds, AWAY, placePlayer, reachLevel2 } from "@/game/root/simulate";
-import { getTutorialTarget, viaGate } from "@/game/features/tutorial";
+import {
+    getTutorialTarget,
+    viaGate,
+    guideTarget,
+    trailTarget,
+    toggleProject,
+    nextProject,
+} from "@/game/features/tutorial";
 
 describe("tutorial", () => {
     it("routes both ways through the north gate and releases the target after crossing", () => {
@@ -62,6 +69,26 @@ describe("tutorial", () => {
         advanceSeconds(game, 3);
         expect(game.store.getState().tutorial.step).toBe("done");
         expect(getTutorialTarget(game)).toBeNull();
+    });
+
+    it("offers projects without forcing the trail and retires the pin after purchase", () => {
+        const game = createGame();
+        game.store.setState({ tutorial: { step: "hire_fisherman" } });
+        earnMoney(game, 200);
+        placePlayer(game, PURCHASES.fisherman_1.position);
+        advanceSeconds(game, 3);
+        expect(nextProject(game.store.getState())?.[0]).toBe("salesperson_1");
+        expect(trailTarget(game)).toBeNull();
+        toggleProject(game);
+        const seller = guideTarget(game);
+        expect(seller).not.toBeNull();
+        expect(trailTarget(game)).toEqual(seller);
+        if (!seller) throw new Error("expected the seller's plate");
+        placePlayer(game, seller);
+        advanceSeconds(game, 3);
+        expect(nextProject(game.store.getState())?.[0]).toBe("market_2");
+        expect(trailTarget(game)).toBeNull();
+        expect(guideTarget(game)).not.toEqual(seller);
     });
 
     it("points somewhere at every step until the tutorial is done", () => {

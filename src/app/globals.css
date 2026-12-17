@@ -1848,11 +1848,6 @@ body {
     }
 }
 
-@media (min-width: 851px) and (min-height: 531px) {
-    .forest-reel {
-        bottom: calc(98px + env(safe-area-inset-bottom));
-    }
-}
 @media (max-width: 430px) {
 }
 @media (max-width: 365px) {
@@ -2424,5 +2419,145 @@ body {
         opacity: 0;
         scale: 0.9;
         translate: -50% -30px;
+    }
+}
+
+/* One consistent timing gesture for hooking, flipping and stamping. */
+.reel-meter {
+    width: min(348px, 88vw);
+    padding: 9px 15px 13px;
+}
+.timing-call {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    line-height: 1.2;
+    gap: 5px;
+    font-size: clamp(12px, 3.25vw, 15px);
+    margin-bottom: 9px;
+}
+.timing-call kbd {
+    display: block;
+    color: #fff4b4;
+    font: inherit;
+    font-size: 0.8em;
+    border: 1px solid #fff4b4;
+    padding: 2px 6px;
+    border-radius: 6px;
+    text-transform: uppercase;
+}
+.timing-call kbd:last-child {
+    display: none;
+}
+@media (pointer: coarse) {
+    .timing-call kbd:first-of-type {
+        display: none;
+    }
+    .timing-call kbd:last-child {
+        display: block;
+    }
+}
+.reel-meter.ready .timing-call {
+    color: #adff64;
+}
+.reel-meter.missed .timing-call {
+    opacity: 0.63;
+}
+@media (min-width: 851px) and (min-height: 531px) {
+    .reel-meter {
+        bottom: calc(var(--controls-bottom) - 38px);
+    }
+}
+
+.recipe {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    color: white;
+    background: #142f55ed;
+    box-shadow: 0 3px #16243c60;
+    border: 2px solid #fff;
+    border-radius: 13px;
+    font-weight: 900;
+    font-size: 14px;
+    white-space: nowrap;
+}
+.recipe .resource-icon,
+.next-stop .resource-icon {
+    width: 24px;
+    height: 24px;
+}
+.recipe b {
+    color: #9bf575;
+    font-size: 19px;
+}
+.next-stop {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: var(--hud-top);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--panel);
+    box-shadow: var(--bevel);
+    border: 2px solid #e2f7ff;
+    border-radius: 20px;
+    white-space: nowrap;
+    text-align: left;
+    font-weight: 900;
+    color: white;
+    font-size: 16px;
+    line-height: 1.15;
+    padding: 7px 17px 8px 12px;
+}
+.next-stop span small {
+    display: block;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.095em;
+    color: #83e5ff;
+}
+.next-stop > svg {
+    width: 27px;
+    color: #7ee6ff;
+}
+.next-stop[aria-pressed="true"] {
+    border-color: #ffdb4f;
+}
+.next-stop[aria-pressed="true"] > svg,
+.next-stop[aria-pressed="true"] small,
+.next-stop b {
+    color: #ffdb4f;
+}
+.next-stop b {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+@media (max-width: 850px) {
+    .next-stop {
+        top: calc(var(--hud-top) + 65px);
+        font-size: 14px;
+        gap: 7px;
+        padding: 6px 12px 7px 9px;
+    }
+    .recipe {
+        font-size: 12px;
+        padding: 2px 6px;
+        gap: 3px;
+    }
+    .recipe .resource-icon {
+        width: 20px;
+        height: 20px;
+    }
+}
+@media (max-height: 530px) {
+    .next-stop {
+        scale: 0.85;
+        transform-origin: left top;
     }
 }

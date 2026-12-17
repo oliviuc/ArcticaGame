@@ -22,6 +22,7 @@ import {
     writeMutedSetting,
 } from "@/game/root/storage/deviceSettings";
 import { connectGameSounds, type GameSounds, type UiFeedbackId } from "./gameSounds";
+import { SkyButton, SkyRoutes } from "@/game/features/freight/ui/SkyRoutes";
 import { VillageMap } from "./VillageMap";
 import { Hud, type HudFrame } from "./Hud";
 import { LoadingOverlay, LoadingScreen } from "./LoadingOverlay";
@@ -57,6 +58,7 @@ export function Game() {
     const language = useLanguage();
     const [hidden, setHidden] = useState(isPageHidden);
     const [muted, setMuted] = useState(loadMutedSetting);
+    const [skyOpen, setSkyOpen] = useState(false);
     const [mapOpen, setMapOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [restarting, setRestarting] = useState(false);
@@ -118,7 +120,7 @@ export function Game() {
             <GameCanvas
                 runtime={runtime}
                 hud={hud}
-                paused={hidden || menuOpen || mapOpen || restarting}
+                paused={hidden || menuOpen || skyOpen || mapOpen || restarting}
                 onContextLost={setContextLost}
             />
             <LabelLayer />
@@ -129,8 +131,25 @@ export function Game() {
                     playUiFeedback("open");
                     setMapOpen(true);
                 }}
-                paused={hidden || menuOpen || mapOpen || restarting || contextLost}
+                paused={hidden || menuOpen || skyOpen || mapOpen || restarting || contextLost}
             />
+            <SkyButton
+                game={runtime.game}
+                open={() => {
+                    playUiFeedback("open");
+                    setSkyOpen(true);
+                }}
+            />
+            {skyOpen && (
+                <SkyRoutes
+                    game={runtime.game}
+                    close={() => {
+                        setSkyOpen(false);
+                        playUiFeedback("close");
+                        runtime.save();
+                    }}
+                />
+            )}
             {mapOpen && (
                 <VillageMap
                     game={runtime.game}

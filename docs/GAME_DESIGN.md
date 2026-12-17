@@ -71,7 +71,7 @@ Walk in through the gate and queue at the counter with the shortest line (max 5 
 
 ### Tutorial
 
-A short quest name accompanies a trail of chunky golden chevrons flowing from the player towards where to go, with a shine running along it, and a bouncing, rocking arrow over the spot with rings pulsing out under it. Catch fish → sell fish → collect the cash → hire the first fisherman. While saving up, the arrow points at the cash pile once collecting it would pay for the hire. That is the whole of it: once the first fisherman is hired the arrows and the quest chip are gone, and nothing else on the first map is guided. Progress is saved.
+A short quest name accompanies a trail of chunky golden chevrons flowing from the player towards where to go, with a shine running along it, and a bouncing, rocking arrow over the spot with rings pulsing out under it. Catch fish → sell fish → collect the cash → hire the first fisherman. While saving up, the arrow points at the cash pile once collecting it would pay for the hire. After that hire, tap **Show way** to pin the suggested upgrade. Tap again to hide the trail. All other unlocked projects remain available. Progress is saved.
 
 ### Completion
 
@@ -79,11 +79,11 @@ When the market is at level 2 (both counters) and all employees are hired, a "Fi
 
 ### Saving
 
-Automatic: wallet, uncollected cash on every pile, inventories, the market's level, hires, partial payments, the map level, tutorial step and level completion. Felled trees are not saved: a reload starts with every tree standing. No offline earnings.
+Automatic: wallet, uncollected cash on every pile, inventories, the market's level, hires, partial payments, the map level, tutorial step, level completion, freight passport, Cup progress and loaded batches. A machine replays its short cycle with the original ingredients and tap result. Felled trees are not saved: a reload starts with every tree standing. No offline earnings.
 
 ### Presentation
 
-The camera looks down at 53° and follows smoothly. It shows about 18 m across a phone, opens wider in landscape and eases closer at a dock. Snow drifts across both maps. The star shows the current map level. Its bar tracks fishing business progress on the first map and the share of paid purchases on the expanded map. The wallet, inventory, quest and menu sit above the play area. The joystick and action button sit in the lower corners.
+The camera looks down at 53° and follows smoothly. It shows about 16 m across a portrait phone, opens wider in landscape and eases closer at a dock or working machine. Snow drifts across both maps. The star shows the current map level. Its bar tracks fishing business progress on the first map and the share of completed purchases on the expanded map. The wallet, inventory, quest and menu sit above the play area. The joystick and Sky routes button sit in the lower corners.
 
 **See-through buildings**: when the player walks behind a building (the house, the fish storage, the market hall) or trees in the forest and it hides most of them, a soft round cut opens in it around the player. Inside the cut the building is seen as is but 80% transparent, like glass: its outside surface only, over the player and the ground behind. Its insides (inner walls, floors, stored fish) never show. Nothing happens while the player is still mostly visible, however close they stand in front of or beside a building. The cut has a soft edge, grows and fades in as the player disappears behind a building and out again as they come back into view, follows them, and never touches what is behind them.
 
@@ -173,13 +173,17 @@ Building the can factory reveals blue-violet boulders with glowing crystals outs
 
 Once the lumber yard stands, a plot in the north-east of the settlement can be built into a grill: 12 logs and $200 on its build plate, like the lumber yard. It is a fat red enamel stove with gold knobs and a fire under its grate, a wicker basket on one side and a checkered table on the other.
 
-It runs by itself: nobody stands at it. Raw meat dropped on its drop plate goes into the basket (up to 40). One piece after another hops onto the grate, sizzles over the fire (which roars up each time, the oven window flickering with it, steam rising), then leaps up in a spin and lands seared side up as a steak, squashing flat and springing back, before it hops onto the table: the steak store (80), with its own board counting it and a take plate for the player. It stops while the table is full, and starts again as soon as there is room.
+It runs automatically. Raw meat dropped on its drop plate goes into the basket (up to 40). One piece after another hops onto the grate, sizzles over the fire (which roars up each time, the oven window flickering with it, steam rising), then leaps up in a spin and lands seared side up as a steak, squashing flat and springing back, before it hops onto the table: the steak store (80), with its own board counting it and a take plate for the player. It stops while the table is full, and starts again as soon as there is room.
 
 ### The can factory
 
 Once the grill stands, build a can factory beside the west gate for 16 logs and $300. A striped yellow-and-black machine with a conveyor belt, a big stamping press on an arm, a turning gear and a warning lamp, with a metal bin at one end, a pallet at the other and a wooden crate of fish on ice against its front.
 
 It runs by itself too, on what is brought to it: it takes both metal and fish, and never touches the fish basket. Its drop plate (a metal and a fish badge) unloads all the metal and fish the player carries, the metal into the bin and the fish into the crate (up to 40 of each). While it has both, one ingot after another rides the belt to the press with a fish hopping on from the crate, the press slams down (the lamp flashing red, steam bursting out, a heavy stamp), and a fresh can springs up wobbling and rolls on to the pallet: the can store (80), with its board and take plate. Each can uses one metal and one fish.
+
+### Helping at a machine
+
+A sign above each stall shows the recipe and ingredient counts. Stand near the front while a batch is running. Tap or press Space in the green zone to flip a steak or stamp a tin. A hit produces one extra item and extends the fishing combo. A missed or skipped tap still delivers the automatic output. The meter hides when there is no room for a bonus.
 
 ### Hunters and miners
 
@@ -193,14 +197,26 @@ Salespeople take steaks and cans to the market like fish and logs. With all of t
 
 ### Tutorial, level 2
 
-After the house upgrade the arrows guide construction of the lumber yard: chop logs (the arrow stands beside the trunk of the nearest tree, or points at the yard's build plate once the bag holds all the logs it can), bring them to the plate, back to the trees for the second bag-load, then, with all 20 logs in, pay the $250 (the arrow shows the plate once the player can afford it, else where to get the money). The lumber yard going up is the end of the tutorial, for good: the grill, the bears, the can factory and the ore are never guided, by arrows or by the quest chip. A short banner still announces what each new building opens.
+After the house upgrade the arrows guide construction of the lumber yard: chop logs (the arrow stands beside the trunk of the nearest tree, or points at the yard's build plate once the bag holds all the logs it can), bring them to the plate, back to the trees for the second bag-load, then, with all 20 logs in, pay the $250 (the arrow shows the plate once the player can afford it, else where to get the money). The yard completes the tutorial. Optional directions to the next available project then return. A short banner still announces what each new building opens.
 
 ### Village map
 
 Tap the level badge to pause and see your position, next goal, woodland trails, live bears and available ore. The building list shows remaining costs and rewards. During the tutorial, gold arrows lead through the gates on the way out and back.
 
-The cannery opens a personal fishing pier on the west bank. There is no gathering meter, speed boost or repeating objective: gathering by hand pays through the goods it brings in, and the reel combo below.
+The cannery opens a personal fishing pier on the west bank. The pier stays available even after all three fishermen are hired.
 
 ### Reel combo
 
 The fishing meter has one zone, the green one: a pull inside it lands double fish. There is no gold band. Perfect pulls within 3.25 seconds of the last one build a combo. The second hit pays $1 extra, the third $2, up to $5 per hit. A missed pull, fainting or letting the timer run out ends the combo. The automatic catch still works. The combo timer pauses with the map.
+
+### Sky routes
+
+Hire the first fisherman to open two balloon offers. The smaller shipment fits a starter bag. The larger one showcases the newest industry and can ask for three kinds of goods. Loading draws from the player's bag first, then storage, then the market. The market still needs stock for its customers.
+
+The next flight replaces the current destination's perk. Tailwind increases walking speed by 35%. Bounty adds a fish to a personal catch or one product to a finished batch, within capacity. Market day raises customer prices by 50%. Flying within 60 seconds adds 10% per consecutive flight, up to 50%. Missing the window clears the express bonus and keeps the perk and stamps.
+
+Each tour visits six different ports. The last flight includes a $150 prize, growing by $150 per tour up to $900. The first tour builds a lighthouse on the lake. Later tours ask for larger loads. The last two offers can share one remaining destination and differ in cargo and pay.
+
+### Polar Cup
+
+Complete a tour and build the cannery to enter from the route book. Each $250 round combines a hands-on skill, a business goal and a third challenge. Players can prepare supplies before entry, complete goals in any order and let workers contribute to sales and production. The clock runs only during play. Finishing within 60 seconds pays $950 and permanently turns the balloon blue and gold. Finishing within 120 seconds pays $600. Every other finish pays $350. The next course appears immediately, alongside the last and best times.

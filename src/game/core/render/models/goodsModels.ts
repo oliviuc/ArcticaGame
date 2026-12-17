@@ -8,8 +8,7 @@ import {
     PlaneGeometry,
     Shape,
     ShapeGeometry,
-    SphereGeometry,
-    TorusGeometry,
+    RingGeometry,
     type BufferGeometry,
 } from "three";
 import type { PropMesh } from "./models";
@@ -26,9 +25,9 @@ import { mergeParts, placePart } from "./paintGeometry";
 export const GOODS_MODELS = {
     scale: 1.3,
     /** A thick slab of meat with a rim of fat: raw it is pink, grilled it is seared brown. */
-    slab: { length: 0.78, width: 0.54, thickness: 0.2, corner: 0.2, bevel: 0.05 },
-    meat: { flesh: "#e24d4a", marbling: "#ff9a8c", fat: "#ffe2d2", bone: "#fff7ea" },
-    steak: { seared: "#7c331a", crust: "#a8472a", marks: "#2e1208", fat: "#c8692f" },
+    slab: { length: 0.78, width: 0.54, thickness: 0.2, bevel: 0.05 },
+    meat: { flesh: "#f23945", marbling: "#ffaf95", fat: "#ffe2d2", bone: "#fff7ea" },
+    steak: { seared: "#ed6723", crust: "#a23218", marks: "#622019", fat: "#ffb259" },
     /** A bar of smelted metal, narrower on top, like an ingot. */
     ingot: {
         bottom: [0.7, 0.34],
@@ -40,41 +39,39 @@ export const GOODS_MODELS = {
     },
     /** A tin of fish: a short, fat can with a bright label round it. */
     can: {
-        radius: 0.21,
-        height: 0.34,
-        tin: "#cfd6dd",
-        rim: "#eef2f5",
-        label: "#2a7fd8",
+        radius: 0.238,
+        height: 0.365,
+        tin: "#8cb6ca",
+        rim: "#f3fcff",
+        label: "#008fcb",
         stripe: "#ffd23f",
-        fish: "#ff7a2a",
+        fish: "#ff7b1c",
     },
 } as const;
 
-/**
- * The slab's outline: a rounded oblong with one corner rounder, as cut. `side` -1 mirrors it,
- * for a flat patch laid face up (turned the other way about x than the extruded slab).
- */
-function slabShape(length: number, width: number, corner: number, side = 1): Shape {
-    const x = length / 2;
-    const z = (width / 2) * side;
-    const c = corner * side;
-    const shape = new Shape();
-    shape.moveTo(-x + corner, -z);
-    shape.lineTo(x - corner, -z);
-    shape.quadraticCurveTo(x, -z, x, -z + c);
-    shape.lineTo(x, z - c);
-    shape.quadraticCurveTo(x, z, x - corner * 1.6, z);
-    shape.lineTo(-x + corner, z);
-    shape.quadraticCurveTo(-x, z, -x, z - c);
-    shape.lineTo(-x, -z + c);
-    shape.quadraticCurveTo(-x, -z, -x + corner, -z);
-    return shape;
+/** An asymmetric cut with a round eye and a little tail. */
+function slabShape(length: number, width: number, side = 1): Shape {
+    const z = width * side;
+    return new Shape()
+        .moveTo(-0.49 * length, 0.06 * z)
+        .bezierCurveTo(
+            -0.44 * length,
+            -0.2 * z,
+            -0.22 * length,
+            -0.13 * z,
+            -0.09 * length,
+            -0.35 * z,
+        )
+        .bezierCurveTo(0.12 * length, -0.67 * z, 0.51 * length, -0.45 * z, 0.51 * length, -0.08 * z)
+        .bezierCurveTo(0.51 * length, 0.32 * z, 0.25 * length, 0.5 * z, -0.09 * length, 0.5 * z)
+        .bezierCurveTo(-0.42 * length, 0.5 * z, -0.55 * length, 0.32 * z, -0.49 * length, 0.06 * z)
+        .closePath();
 }
 
 /** The slab itself, lying flat (bottom at y = 0), painted `color`. */
 function slab(color: string): BufferGeometry {
-    const { length, width, thickness, corner, bevel } = GOODS_MODELS.slab;
-    const geometry = new ExtrudeGeometry(slabShape(length, width, corner), {
+    const { length, width, thickness, bevel } = GOODS_MODELS.slab;
+    const geometry = new ExtrudeGeometry(slabShape(length, width), {
         depth: thickness - bevel * 2,
         bevelEnabled: true,
         bevelThickness: bevel,
@@ -90,8 +87,8 @@ function slab(color: string): BufferGeometry {
 
 /** A flat patch of the slab's outline, `shrink` smaller, lying `lift` over its top face. */
 function slabTop(color: string, shrink: number, lift: number): BufferGeometry {
-    const { length, width, thickness, corner } = GOODS_MODELS.slab;
-    const shape = slabShape(length - shrink, width - shrink, corner - shrink / 2, -1);
+    const { length, width, thickness } = GOODS_MODELS.slab;
+    const shape = slabShape(length - shrink, width - shrink, -1);
     return placePart(new ShapeGeometry(shape, 3), color, 0, thickness + lift, 0, -Math.PI / 2);
 }
 
@@ -104,12 +101,12 @@ function fleck(color: string, x: number, z: number, radius: number, lift: number
 /** Raw: pink flesh inside a rim of fat, flecked with marbling, the round marrow bone in it. */
 function createMeatGeometry(): BufferGeometry {
     const { flesh, marbling, fat, bone } = GOODS_MODELS.meat;
-    const parts = [slab(fat), slabTop(flesh, 0.09, 0.004)];
+    const parts = [slab(marbling), slabTop(fat, 0, 0.002), slabTop(flesh, 0.07, 0.005)];
     for (const [x, z, r] of [
-        [-0.18, -0.08, 0.05],
+        [-0.13, -0.037, 0.042],
         [0.06, 0.1, 0.04],
         [0.2, -0.06, 0.035],
-        [-0.05, -0.12, 0.03],
+        [0.085, -0.12, 0.035],
     ] as const) {
         parts.push(fleck(marbling, x, z, r, 0.008));
     }
@@ -117,15 +114,51 @@ function createMeatGeometry(): BufferGeometry {
     return mergeParts(parts);
 }
 
-/** Grilled: a seared crust inside the browned fat, dark grill marks across it on the slant. */
+/** Caramelised edge, dark sear, herb butter and two tiny chive leaves. */
 function createSteakGeometry(): BufferGeometry {
     const { seared, crust, marks, fat } = GOODS_MODELS.steak;
-    const parts = [slab(fat), slabTop(crust, 0.07, 0.004), slabTop(seared, 0.17, 0.008)];
-    const { thickness } = GOODS_MODELS.slab;
-    for (const offset of [-0.2, -0.07, 0.06, 0.19]) {
-        const mark = new PlaneGeometry(0.05, 0.46).rotateX(-Math.PI / 2).rotateY(0.55);
-        parts.push(placePart(mark, marks, offset, thickness + 0.012, 0));
+    const parts = [slab(crust), slabTop(fat, 0, 0.003), slabTop(seared, 0.066, 0.007)];
+    const y = GOODS_MODELS.slab.thickness;
+    for (const [x, z, len] of [
+        [-0.22, 0.077, 0.19],
+        [-0.073, 0.043, 0.305],
+        [0.08, -0.01, 0.33],
+        [0.216, -0.045, 0.255],
+    ] as const) {
+        const mark = new PlaneGeometry(0.051, len).rotateX(-Math.PI / 2).rotateY(-0.54);
+        parts.push(placePart(mark, marks, x, y + 0.012, z));
     }
+    parts.push(
+        placePart(
+            new BoxGeometry(0.154, 0.031, 0.136),
+            "#fff095",
+            0.123,
+            y + 0.028,
+            -0.055,
+            0,
+            0.48,
+        ),
+        placePart(
+            new CircleGeometry(0.05, 5).scale(1.65, 0.72, 1),
+            "#3a951b",
+            0.19,
+            y + 0.047,
+            0.041,
+            -Math.PI / 2,
+            0,
+            0.65,
+        ),
+        placePart(
+            new CircleGeometry(0.049, 5).scale(1.47, 0.69, 1),
+            "#9add2d",
+            0.102,
+            y + 0.049,
+            0.045,
+            -Math.PI / 2,
+            0,
+            -0.43,
+        ),
+    );
     return mergeParts(parts);
 }
 
@@ -148,37 +181,57 @@ function createIngotGeometry(): BufferGeometry {
     return mergeParts(parts);
 }
 
+/** Upright enamel tins. A salmon badge on both lid and front keeps the product
+ * readable from the high follow camera even when stacked several rows deep. */
 function createCanGeometry(): BufferGeometry {
-    const { radius, height, tin, rim, label, stripe, fish } = GOODS_MODELS.can;
+    const { radius: r, height: h, tin, rim, label, stripe, fish } = GOODS_MODELS.can;
     const sides = 12;
-    /** An open band round the can, `grow` times its radius. */
-    const band = (grow: number, tall: number) =>
-        new CylinderGeometry(radius * grow, radius * grow, tall, sides, 1, true);
+    const band = (color: string, y: number, height: number, radius: number = r) =>
+        placePart(new CylinderGeometry(radius, radius, height, sides, 1, true), color, 0, y, 0);
     const parts = [
-        placePart(new CylinderGeometry(radius, radius, height, sides), tin, 0, height / 2, 0),
-        // The label round the middle, a stripe round it, and a little orange fish on the front.
-        placePart(band(1.02, height * 0.66), label, 0, height / 2, 0),
-        placePart(band(1.03, height * 0.1), stripe, 0, height * 0.36, 0),
-        placePart(new SphereGeometry(0.07, 6, 4), fish, 0, height * 0.56, radius * 0.97),
-        // The rolled rims, the lid and its ring pull.
-        placePart(band(1.04, 0.04), rim, 0, height - 0.02, 0),
-        placePart(band(1.04, 0.04), rim, 0, 0.02, 0),
-        placePart(
-            new CircleGeometry(radius * 0.94, sides),
-            rim,
-            0,
-            height + 0.004,
-            0,
-            -Math.PI / 2,
-        ),
-        placePart(new TorusGeometry(0.06, 0.016, 3, 8), tin, 0.06, height + 0.016, 0, Math.PI / 2),
+        band(label, h / 2, h),
+        band(rim, 0.02, 0.04, r * 1.045),
+        band(rim, h - 0.02, 0.04, r * 1.045),
+        band(stripe, 0.063, 0.04, r * 1.01),
+        band("#62ebff", h - 0.058, 0.032, r * 1.01),
+        placePart(new RingGeometry(0.198, r * 1.045, sides), rim, 0, h, 0, -Math.PI / 2),
+        placePart(new CircleGeometry(0.204, sides), tin, 0, h - 0.005, 0, -Math.PI / 2),
+        placePart(new CircleGeometry(0.178, sides), label, 0, h, 0, -Math.PI / 2),
+        placePart(new CircleGeometry(r, sides), tin, 0, 0, 0, Math.PI / 2),
     ];
-    // Lie the can on its side, like the fish and the log, so cans stack in rows.
-    const geometry = mergeParts(parts);
-    geometry.translate(0, -height / 2, 0);
-    geometry.rotateZ(Math.PI / 2);
-    geometry.translate(0, radius, 0);
-    return geometry;
+    const salmon = new Shape()
+        .moveTo(-0.132, 0.068)
+        .lineTo(-0.065, 0.025)
+        .quadraticCurveTo(0.043, 0.125, 0.147, 0)
+        .quadraticCurveTo(0.043, -0.122, -0.065, -0.025)
+        .lineTo(-0.132, -0.068)
+        .closePath();
+    for (const top of [true, false]) {
+        const logo = new ShapeGeometry(salmon, 4);
+        if (!top) {
+            const pos = logo.getAttribute("position");
+            for (let i = 0; i < pos.count; i++) pos.setZ(i, -(pos.getX(i) ** 2) * 1.65);
+        }
+        parts.push(
+            placePart(
+                logo,
+                top ? fish : stripe,
+                0,
+                top ? h + 0.006 : h * 0.54,
+                top ? 0 : r + 0.012,
+                top ? -Math.PI / 2 : 0,
+            ),
+            placePart(
+                new CircleGeometry(0.017, 5),
+                "#112f53",
+                0.081,
+                top ? h + 0.01 : h * 0.54 + 0.013,
+                top ? -0.013 : r + 0.008,
+                top ? -Math.PI / 2 : 0,
+            ),
+        );
+    }
+    return mergeParts(parts);
 }
 
 function built(create: () => BufferGeometry, roughness: number, metalness = 0): () => PropMesh {
@@ -196,5 +249,5 @@ function built(create: () => BufferGeometry, roughness: number, metalness = 0): 
 /** Geometry and material of one unit of each good, built once on first use. */
 export const getMeatMesh = built(createMeatGeometry, 0.62);
 export const getSteakMesh = built(createSteakGeometry, 0.7);
-export const getIngotMesh = built(createIngotGeometry, 0.35, 0.55);
-export const getCanMesh = built(createCanGeometry, 0.38, 0.35);
+export const getIngotMesh = built(createIngotGeometry, 0.35, 0.18);
+export const getCanMesh = built(createCanGeometry, 0.44, 0.05);

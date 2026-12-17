@@ -11,5 +11,7 @@ export {
     getSupplierSlot,
     isProductionBuilt,
     productionSystem,
+    nearbyBatch,
+    tapBatch,
 } from "./production";
 export type { ProductionPlace } from "./production";

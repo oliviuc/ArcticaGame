@@ -4,8 +4,6 @@ import type { BuiltModelId } from "./resourceMesh";
 import type { StackLayout } from "./UnitStack";
 
 export interface ResourceVisual {
-    /** Emoji shown in the HUD, on world labels and on canvases. */
-    readonly icon: string;
     /** A node in props.glb, or a model built in code (`resourceMesh.ts`). */
     readonly model: { readonly prop: string } | { readonly built: BuiltModelId };
     /** Rotation (radians, XYZ) that lays one unit flat for stacking. */
@@ -24,7 +22,6 @@ export interface ResourceVisual {
 
 export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
     fish: {
-        icon: "🐟",
         model: { built: "fish" },
         flat: [0, 0, 0],
         thickness: FISH_THICKNESS,
@@ -35,40 +32,35 @@ export const RESOURCE_VISUALS: Readonly<Record<ResourceId, ResourceVisual>> = {
      * than its thickness so stacked logs nestle.
      */
     log: {
-        icon: "🪵",
         model: { built: "log" },
         flat: [0, Math.PI / 2, 0],
         thickness: 0.35,
         scale: 1,
         towerShown: 20,
     },
-    /** The built goods (`goodsModels.ts`): slabs, ingots and cans lying flat, long side across. */
+    /** The built goods (`goodsModels.ts`): flat slabs and ingots, upright tins. */
     meat: {
-        icon: "🥩",
         model: { built: "meat" },
         flat: [0, Math.PI / 2, 0],
         thickness: 0.27,
         scale: 1,
     },
     steak: {
-        icon: "🍖",
         model: { built: "steak" },
         flat: [0, Math.PI / 2, 0],
         thickness: 0.27,
         scale: 1,
     },
     metal: {
-        icon: "🔩",
         model: { built: "ingot" },
         flat: [0, Math.PI / 2, 0],
         thickness: 0.26,
         scale: 1,
     },
     can: {
-        icon: "🥫",
         model: { built: "can" },
-        flat: [0, Math.PI / 2, 0],
-        thickness: 0.52,
+        flat: [0, 0, 0],
+        thickness: 0.48,
         scale: 1,
     },
 };

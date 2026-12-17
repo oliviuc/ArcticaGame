@@ -1,7 +1,8 @@
 import type { ResourceId } from "@/game/content/resources";
-import { RESOURCE_VISUALS } from "./resourceVisuals";
+import { RESOURCE_ART } from "@/game/core/ui/resourceArt";
 
-/** Draws the resource's emoji centred on (x, y), `size` pixels across. */
+const paths = new Map<string, Path2D>();
+
 export function drawResourceIcon(
     ctx: CanvasRenderingContext2D,
     resource: ResourceId,
@@ -10,9 +11,24 @@ export function drawResourceIcon(
     size: number,
 ): void {
     ctx.save();
-    ctx.font = `${Math.round(size * 0.85)}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(RESOURCE_VISUALS[resource].icon, x, y + size * 0.05);
+    ctx.translate(x - size / 2, y - size / 2);
+    ctx.scale(size / 64, size / 64);
+    ctx.lineCap = ctx.lineJoin = "round";
+    for (const [d, fill, stroke, width = 3.2] of RESOURCE_ART[resource]) {
+        let path = paths.get(d);
+        if (!path) {
+            path = new Path2D(d);
+            paths.set(d, path);
+        }
+        if (fill !== "none") {
+            ctx.fillStyle = fill;
+            ctx.fill(path);
+        }
+        if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = width;
+            ctx.stroke(path);
+        }
+    }
     ctx.restore();
 }

@@ -25,7 +25,7 @@ const GOOD = { grill: "steak", cannery: "can" } as const;
 /**
  * Where the made goods pile up, round each section's middle (`MAP.grill.output`,
  * `MAP.cannery.output`): steaks lying lengthwise in two by two layers on the grill's table,
- * cans lying in rows of three on the cannery's pallet, each layer nestled in the one below. A
+ * tins upright on the cannery's pallet. A
  * bigger store is shown in proportion. Shared with the transfer effects (the game root's
  * anchors).
  */
@@ -34,8 +34,8 @@ export const PRODUCED_PILES = {
         layout: {
             columns: 2,
             rows: 2,
-            spacingX: 0.62,
-            spacingZ: 0.8,
+            spacingX: 0.89,
+            spacingZ: 0.66,
             size: 0.78,
             yaw: Math.PI / 2,
             origin: [0, MAP.grill.outputTop, 0],
@@ -45,16 +45,15 @@ export const PRODUCED_PILES = {
     },
     cannery: {
         layout: {
-            columns: 3,
-            rows: 3,
-            spacingX: 0.47,
-            spacingZ: 0.5,
-            size: 0.95,
+            columns: 2,
+            rows: 2,
+            spacingX: 0.73,
+            spacingZ: 0.73,
+            size: 1.06,
             origin: [0, MAP.cannery.outputTop, 0],
-            stagger: "x",
             yawJitter: 0.03,
         },
-        shown: 27,
+        shown: 20,
     },
 } as const satisfies Record<ProducedSection, { layout: StackLayout; shown: number }>;
 

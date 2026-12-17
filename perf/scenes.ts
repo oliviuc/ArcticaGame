@@ -140,3 +140,29 @@ export async function forest(page: Page): Promise<void> {
     });
     await page.waitForTimeout(9000);
 }
+
+/** The press and grill run together during a Cup, with room for every output.
+ * Focus on the busier western end, where the pond and freight beacon are also in view. */
+export async function workshops(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const game = window.__arcticGame!;
+        game.reach("cannery");
+        game.advance(25);
+        const { store } = game.game;
+        const { freight, cup } = store.getState();
+        store.setState({
+            freight: { ...freight, tours: 1, visited: [2, 0], streak: 2, best: 2, seconds: 50 },
+            cup: { ...cup, seconds: 0 },
+        });
+        game.give("meat", 40, "building:grill");
+        game.give("metal", 40, "building:cannery");
+        game.give("fish", 40, "building:cannery");
+        game.give("steak", 25, "storage");
+        game.give("can", 25, "storage");
+        game.give("fish", 30, "market");
+        game.give("log", 20, "market");
+        game.placePlayer(-26, -3.3);
+    });
+    await page.waitForTimeout(9000);
+    await page.locator('[data-station="cannery"]').waitFor({ state: "visible" });
+}

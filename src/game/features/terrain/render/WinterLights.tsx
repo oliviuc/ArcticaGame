@@ -24,6 +24,7 @@ import { DECOR_BY_LEVEL } from "./sceneryLayout";
 
 import { cottagePoint, COTTAGES } from "@/game/content/neighborhood";
 import { FENCE_LAYOUTS } from "./fence/fenceLayout";
+const FLAGS = ["#ff5349", "#ffc535", "#10b7b3", "#ff8240"];
 const COLORS = ["#fff1b0", "#ffab4b", "#fff5c9", "#ffce62"];
 
 /** Festoon lighting and lanterns. The stakes, cords and bulbs share one unlit mesh. */
@@ -196,7 +197,22 @@ function makeLamps(level: MapLevel, leaving: boolean) {
                         Math.atan2(-dx, dy),
                     ),
                 );
-                if (k < count) {
+                if (k < count && k % 2 === 1) {
+                    // Folded pennants face the camera. All share the existing string-light batch.
+                    const flag = new ConeGeometry(0.335, 0.67, 4).scale(1, 1, 0.38);
+                    parts.push(
+                        placePart(
+                            flag,
+                            FLAGS[(i + (k - 1) / 2) % FLAGS.length]!,
+                            x + k * dx,
+                            nextY - 0.32,
+                            z + 0.14,
+                            -0.55,
+                            0,
+                            Math.PI + dy * 0.65,
+                        ),
+                    );
+                } else if (k < count) {
                     parts.push(
                         placePart(
                             new CylinderGeometry(0.052, 0.052, 0.14, 6),
@@ -238,7 +254,7 @@ function makeLamps(level: MapLevel, leaving: boolean) {
         bulbs,
         aura,
         twinkle(time: number) {
-            aura.opacity = 0.44 + 0.042 * Math.sin(2.3 * time);
+            aura.opacity = 0.135 + 0.024 * Math.sin(2.3 * time);
         },
         dispose() {
             solid.dispose();
@@ -266,7 +282,7 @@ export function WinterLights({ level, leaving }: { level: MapLevel; leaving: boo
 
 // A camera-following volume, with a fresh layer entering at the top as flakes settle.
 const volume = 48;
-const flakes = Array.from({ length: 390 }, (_, i) => ({
+const flakes = Array.from({ length: 148 }, (_, i) => ({
     x: volume * hashNoise(i, 52, 4),
     z: volume * hashNoise(i, 79, 53),
     phase: hashNoise(i, 11, 98),

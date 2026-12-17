@@ -1,3 +1,4 @@
+import { AirMail } from "@/game/features/freight/render/AirMail";
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { MAP_LEVELS } from "@/game/content/mapLevels";
@@ -76,6 +77,7 @@ export function GameScene({ game, clock }: GameSceneProps) {
     return (
         <>
             <Terrain game={game} clock={clock} />
+            <AirMail game={game} clock={clock} />
             <FishingSpots game={game} clock={clock} />
             <ForestGathering game={game} clock={clock} />
             <StorageYard game={game} clock={clock} />

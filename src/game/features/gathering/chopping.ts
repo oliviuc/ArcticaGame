@@ -1,3 +1,4 @@
+import { cupCredit } from "@/game/features/freight/cup";
 import { BALANCE, STEP_SECONDS } from "@/game/content/balance";
 import { MAP } from "@/game/content/map";
 import { distanceSq, type Point } from "@/game/core/math/vec2";
@@ -123,6 +124,7 @@ function fellOntoSnow(game: Game, tree: number, from: Point): void {
     if (!fellTree(game, tree).ok) return;
     dropLogs(game, tree, from, jackpot ? golden.logs : logsPerTree);
     if (jackpot) earnMoney(game, golden.cash);
+    cupCredit(game, "timber");
     game.events.emit("treeFelled", {
         tree,
         inventory: PLAYER_INVENTORY,

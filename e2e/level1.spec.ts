@@ -674,3 +674,86 @@ test("a bear rears up and bites a player who stays put, and five blows knock it 
     await expect(page.getByTestId("hurt-flash")).toHaveCount(1);
     expect(errors).toEqual([]);
 });
+
+test("a pinned project and a paid flight after the first hire", async ({ page }) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => window.__arcticGame!.grantMoney(50));
+    await standAt(page, ...FISHER_STOP, 4);
+    await standAt(page, 0, 0, 0.2);
+    await page.evaluate(() => window.__arcticGame!.give("fish", 10));
+    const suggestion = page.locator(".next-stop");
+    await suggestion.tap();
+    await expect(suggestion).toHaveAttribute("aria-pressed", "true");
+    await page.locator(".sky-button").tap();
+    const board = page.getByRole("dialog", { name: "Sky routes" });
+    await expect(board).toBeVisible();
+    const flight = board.locator("article button").first();
+    await expect(flight).toBeEnabled();
+    const price = Number((await flight.innerText()).split("$")[1]);
+    const before = await page.evaluate(() => window.__arcticGame!.game.world.time);
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+    );
+    expect(await page.evaluate(() => window.__arcticGame!.game.world.time)).toBe(before);
+    await flight.tap();
+    await expect(board).toHaveCount(0);
+    expect((await economy(page)).money).toBe(price);
+    await page.reload();
+    await page.waitForFunction(() => window.__arcticGame !== undefined);
+    expect(
+        await page.evaluate(() => window.__arcticGame!.game.store.getState().freight.visited),
+    ).toHaveLength(1);
+    expect((await economy(page)).money).toBe(price);
+    expect(errors).toEqual([]);
+});
+
+test("Polar Cup tracks the first timed grill bonus and pauses for route planning", async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    await startNewGame(page, errors);
+    await page.evaluate(() => {
+        const g = window.__arcticGame!;
+        g.reach("cannery");
+        g.advance(20);
+        g.grantMoney(400);
+        const s = g.game.store.getState();
+        g.game.store.setState({ freight: { ...s.freight, tours: 1 } });
+        g.placePlayer(13.6, -6.5);
+    });
+    await page.locator(".sky-button").tap();
+    await page.locator(".sky-tabs button").last().tap();
+    await expect(page.locator(".cup-goals>div")).toHaveCount(3);
+    await page.locator(".cup-go").tap();
+    await expect(page.locator(".cup-tracker")).toBeVisible();
+    expect((await economy(page)).money).toBe(150);
+    await page.evaluate(() => window.__arcticGame!.give("meat", 15, "building:grill"));
+    await page.waitForFunction(() => {
+        if (!document.querySelector('[data-station="grill"].ready')) return false;
+        window.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, code: "Space" }));
+        return true;
+    });
+    await expect
+        .poll(() => page.evaluate(() => window.__arcticGame!.game.world.skillChain.chain))
+        .toBe(1);
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    window.__arcticGame!.game.store.getState().inventories.storage.items.steak ?? 0,
+            ),
+        )
+        .toBeGreaterThanOrEqual(2);
+    await page.locator(".sky-button").tap();
+    const readTime = () =>
+        page.evaluate(() => window.__arcticGame!.game.store.getState().cup.seconds);
+    const elapsed = await readTime();
+    expect(elapsed).not.toBeNull();
+    await page.locator(".sky-tabs button").last().tap();
+    expect(await readTime()).toBe(elapsed);
+    expect(errors).toEqual([]);
+});

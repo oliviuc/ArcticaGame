@@ -1,3 +1,5 @@
+import { CupTracker } from "@/game/features/freight/ui/PolarCup";
+import { nextProject, toggleProject } from "@/game/features/tutorial";
 import { ResourceIcon } from "@/game/core/ui/ResourceIcon";
 import { useStore } from "zustand";
 import { useTranslation } from "@/game/core/i18n/i18n";
@@ -17,7 +19,9 @@ import { Fish, Star } from "./HudIcons";
 function progress(state: GameState) {
     if (getMapLevel(state) === 1) return getFishingBusinessProgress(state);
     return (
-        PURCHASE_IDS.filter((id) => getRemainingCost(state, id) === 0).length / PURCHASE_IDS.length
+        PURCHASE_IDS.filter(
+            (id) => getRemainingCost(state, id) === 0 && getRemainingMaterials(state, id) === 0,
+        ).length / PURCHASE_IDS.length
     );
 }
 
@@ -90,7 +94,9 @@ export function Quest({ game }: { game: Game }) {
         (s) => !!purchase && getMoney(s) < price && getMoney(s) + getUncollectedCash(s) >= price,
     );
     const { t } = useTranslation();
-    if (!goal) return null;
+    const racing = useStore(game.store, (s) => s.cup.seconds !== null);
+    if (racing) return <CupTracker game={game} />;
+    if (!goal) return <Project game={game} />;
     const delivered = YARD_LOGS - missing;
     const gathered = Math.min(YARD_LOGS, delivered + carried);
     const drop = carried >= Math.min(missing, bag) || (goal === "deliver_logs" && carried > 0);
@@ -128,5 +134,39 @@ export function Quest({ game }: { game: Game }) {
                 )}
             </div>
         </div>
+    );
+}
+
+function Project({ game }: { game: Game }) {
+    const project = useStore(game.store, nextProject);
+    const id = project?.[0];
+    const pinned = useStore(game.store, (s) => s.tutorial.pin === id);
+    const cost = useStore(game.store, (s) => (id ? getRemainingCost(s, id) : 0));
+    const logs = useStore(game.store, (s) => (id ? getRemainingMaterials(s, id) : 0));
+    const { t } = useTranslation();
+    if (!project) return null;
+    return (
+        <button
+            type="button"
+            className="next-stop"
+            aria-pressed={pinned}
+            onClick={() => toggleProject(game)}
+        >
+            <svg viewBox="0 0 32 32" aria-hidden>
+                <path d="M16 30Q3 16 5 11A11 11 0 0 1 27 11Q29 16 16 30Z" fill="currentColor" />
+                <circle cx="16" cy="11" r="5" fill="#173d6b" />
+            </svg>
+            <span>
+                <small>{t(pinned ? "hud.tracking" : "hud.locate")}</small>
+                {t(`hud.${project[1]}`)}
+            </span>
+            {logs > 0 && (
+                <b>
+                    <ResourceIcon resource="log" />
+                    {logs}
+                </b>
+            )}
+            {cost > 0 && <b>${cost}</b>}
+        </button>
     );
 }

@@ -17,6 +17,8 @@ import type { Rng } from "@/game/core/random/rng";
 export interface GameWorld {
     /** Simulation clock in seconds. Stops while the page is hidden. */
     time: number;
+    flightTime: number;
+    cupTime: number;
     skillChain: SkillChainWorld;
     groundLoot: GroundLootWorld;
     terrain: TerrainWorld;
@@ -436,8 +438,6 @@ export interface MiningWorld {
 
 /** One production building's work in progress. */
 export interface ProductionRuntime {
-    /** A unit of its input is on the machine, being made into its output. */
-    loaded: boolean;
     /** Seconds into making it. */
     timer: number;
     /** The player is on its drop plate (past the pad's start delay). */

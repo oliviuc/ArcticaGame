@@ -1,5 +1,6 @@
 "use client";
 
+import { PCFShadowMap } from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -25,7 +26,7 @@ import {
 } from "./qualityTiers";
 import { SceneLighting } from "./SceneLighting";
 
-const SKY = "#888ed1";
+const SKY = "#b7e8ff";
 
 /** The one per-frame hook that advances the simulation. Runs before every renderer. */
 function SimulationDriver({ runtime, hud }: Pick<GameCanvasProps, "runtime" | "hud">) {
@@ -104,7 +105,8 @@ export function GameCanvas({ runtime, hud, paused, onContextLost }: GameCanvasPr
         <>
             <Canvas
                 className="game-canvas"
-                shadows
+                flat
+                shadows={{ type: PCFShadowMap }}
                 dpr={pixelRatio}
                 frameloop="never"
                 camera={{ fov: CAMERA_FOV, near: 1, far: 200, position: [0, 50, 35] }}

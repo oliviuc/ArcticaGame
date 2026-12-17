@@ -1,3 +1,5 @@
+import { createCup } from "@/game/features/freight/cup";
+import { PORTS, FREIGHT } from "@/game/content/freight";
 import {
     CONSTRUCTION_IDS,
     isMarketLevel,
@@ -29,13 +31,17 @@ import type {
 } from "@/game/state/gameState";
 import { SAVE_VERSION, type CurrentSave } from "./saveFormat";
 
-/** Snapshot of the persistent game state. Transient world data is not saved. */
+/** A loaded batch owns ingredients that have already left the inventory. */
 export function createSave(state: GameState): CurrentSave {
+    const { seed, rounds, last, best, seconds, goals } = state.cup;
     const inventories: Record<string, Record<string, number>> = {};
     for (const id of keysOf(state.inventories))
         inventories[id] = { ...state.inventories[id].items };
     return {
         version: SAVE_VERSION,
+        batches: { ...state.batches },
+        cup: { seed, rounds, last, best, seconds, counts: goals.map((g) => g.done) },
+        freight: { ...state.freight, visited: [...state.freight.visited] },
         economy: {
             money: state.economy.money,
             totalEarned: state.economy.totalEarned,
@@ -197,7 +203,31 @@ export function restoreState(save: CurrentSave, fresh: GameState): GameState {
         return restoreInventory(sized.get(id) ?? fresh.inventories[id], save.inventories[id]);
     });
 
+    const f = save.freight;
+    const visited = [
+        ...new Set(f.visited.slice(0, PORTS.length).filter((n) => Number.isInteger(n) && PORTS[n])),
+    ];
+    const seconds = wholeNumber(f.seconds, FREIGHT.expressSeconds);
+    const streak = seconds ? wholeNumber(f.streak) : 0;
     return {
+        batches: recordFrom(PRODUCTION_IDS, (id) =>
+            built.includes(id) ? (save.batches?.[id] ?? "idle") : "idle",
+        ),
+        cup:
+            save.cup && mapLevel === 2 && inventories.storage.limits?.can && f.tours > 0
+                ? createCup(save.cup.seed, save.cup)
+                : createCup(save.cup?.seed ?? f.seed),
+        freight:
+            mapLevel === 2 || hired.has("fisherman_1")
+                ? {
+                      seed: f.seed >>> 0,
+                      visited,
+                      seconds,
+                      streak,
+                      best: Math.max(streak, wholeNumber(f.best)),
+                      tours: wholeNumber(f.tours),
+                  }
+                : fresh.freight,
         economy: {
             money: wholeNumber(save.economy.money),
             totalEarned: wholeNumber(save.economy.totalEarned),

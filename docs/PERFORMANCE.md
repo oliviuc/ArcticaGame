@@ -13,7 +13,7 @@ Coding practices are in `.claude/skills/performance/SKILL.md`. This file holds t
 
 Do this before and after any change to rendering, materials, lighting, the frame loop or anything that runs per frame.
 
-- **`npm run perf`** (needs `npm run dev`; about two minutes). Playwright checks in `perf/` that open five fixed scenes on the machine's real graphics chip and fail when a budget below is exceeded. Each prints one line: draw calls, triangles, script time per frame with the CPU slowed 4×, graphics time per frame and memory allocated per frame. A sixth check walks the player and fails if frames are dropped or the scrolling is uneven. The budgets are in `perf/budgets.spec.ts`.
+- **`npm run perf`** (needs `npm run dev`; about two minutes). Playwright checks in `perf/` that open six fixed scenes on the machine's real graphics chip and fail when a budget below is exceeded. Each prints one line: draw calls, triangles, script time per frame with the CPU slowed 4×, graphics time per frame and memory allocated per frame. A seventh check walks the player and fails if frames are dropped or the scrolling is uneven. The budgets are in `perf/budgets.spec.ts`.
 - **`?perf` in the address** (any build, any device, e.g. `http://<host>:3001/?perf`) shows a one-line read-out at the bottom of the screen: frames per second, the display's refresh rate and how many refreshes each frame is held for, the share of late frames, the quality tier and the canvas size in pixels. Use it on a real phone: if it reads 60 fps on `high`, the device has room; if it sits on `low` at 30, the scene is too heavy for it.
 - **Judge speed on a production build** (`npm run build && npm run preview`, port 3001), not on `npm run dev`: the dev server runs React and three.js unoptimised and is far slower on a phone. `npm run preview` serves the last build, so rebuild after changes.
 - Numbers from a desktop only compare changes with each other. A mid-range phone's graphics chip is roughly 10–20× slower than a laptop's, so 3 ms of graphics time here is a full 60 Hz frame there.
@@ -46,16 +46,16 @@ The frame rate is separate from the tier: every refresh, about 60, or about 30, 
 
 ## Budgets
 
-Checked by `npm run perf` in five scenes (level 1 start and busy market; level 2 lumber camp, busy market and forest), in a 390 × 844 viewport at pixel ratio 2. Raise one only with a measurement showing phones still hold their frame rate, and note it under Measurements.
+Checked by `npm run perf` in six scenes (level 1 start and busy market, level 2 lumber camp, busy market, forest and workshops), in a 390 × 844 viewport at pixel ratio 2. Raise one only with a measurement showing phones still hold their frame rate, and note it under Measurements.
 
-| What                                              | Budget     | Worst scene now   |
-| ------------------------------------------------- | ---------- | ----------------- |
-| Draw calls per frame, shadow pass included        | ≤ 190      | 181 (camp)        |
-| Triangles per frame, shadow pass included         | ≤ 450k     | 438k (market 2)   |
-| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.7 ms (camp)     |
-| Memory allocated per frame                        | ≤ 150 KB   | 106 KB (market 1) |
-| Walking: frames that miss their refresh           | ≤ 2 of 380 | 0                 |
-| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.05%             |
+| What                                              | Budget     | Worst scene now  |
+| ------------------------------------------------- | ---------- | ---------------- |
+| Draw calls per frame, shadow pass included        | ≤ 190      | 181 (camp)       |
+| Triangles per frame, shadow pass included         | ≤ 450k     | 423k (camp)      |
+| Script per frame with the CPU slowed 4×           | ≤ 6 ms     | 2.7 ms (forest)  |
+| Memory allocated per frame                        | ≤ 150 KB   | 96 KB (market 1) |
+| Walking: frames that miss their refresh           | ≤ 2 of 380 | 0                |
+| Walking: frame-to-frame change in scrolling speed | ≤ 1%       | 0.05%            |
 
 Not checked automatically: GPU texture memory (≤ 128 MB), and the initial download (as small as possible; heavy assets load on demand).
 
@@ -254,3 +254,20 @@ On a 120 Hz display (most desktop monitors sold as gaming or ProMotion, many pho
 A test that used Lambert for every matte surface and drew phones at 1.5× (desktops within 1.6M pixels) halved graphics time again (1.6–2.3 ms per frame on the phone scenes, 2.2–2.8 ms in a desktop window at 1×), but softened the picture and lost the surfaces' faint sheen, so it was not kept.
 
 Still unmeasured: a real phone.
+
+### Daylight, freight and production (2026-12-17)
+
+The workshop scene focuses on the cannery with both machines running, a timed input available, the lighthouse built, an express bonus and a Polar Cup in progress. It uses the same budgets and viewport as the other five scenes. These are local Chromium measurements with hardware rendering and a simulated phone viewport.
+
+| Scene               | Draw calls | Triangles | Script at 4× | Graphics | Allocated per frame |
+| ------------------- | ---------: | --------: | -----------: | -------: | ------------------: |
+| Level 1 start       |        107 |      245k |       2.1 ms |   2.5 ms |               49 KB |
+| Level 1 busy market |        134 |      326k |       2.3 ms |   2.7 ms |               96 KB |
+| Level 2 lumber camp |        181 |      423k |       2.6 ms |   3.4 ms |               84 KB |
+| Level 2 busy market |        148 |      412k |       2.6 ms |   3.1 ms |               82 KB |
+| Level 2 forest      |         96 |      280k |       2.7 ms |   2.5 ms |               47 KB |
+| Level 2 workshops   |        143 |      299k |       2.3 ms |   2.9 ms |               58 KB |
+
+Walking recorded 384 frames, 0 late frames and 0.05% speed jitter. The test suite leaves the original thresholds in place.
+
+A separate stress run sent 66 shipments through the board with supplies replenished between flights. After tours 1, 6 and 11, Three.js reported 163 geometries, 51 textures and 61 programs at each sample. After requested garbage collection the development page reported 92.69, 93.40 and 93.78 MiB of JavaScript heap. This measures a short run in a desktop browser. It excludes GPU memory and does not establish sustained frame rates on physical phones.

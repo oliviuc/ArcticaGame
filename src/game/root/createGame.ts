@@ -1,3 +1,5 @@
+import { createCup, cupSystem } from "@/game/features/freight/cup";
+import { createFreightState, freightSystem } from "@/game/features/freight";
 import { createSkillChainWorld } from "@/game/features/skillChain";
 import { createGroundLootWorld, groundLootSystem } from "@/game/features/groundLoot";
 import { createStore } from "zustand/vanilla";
@@ -96,6 +98,8 @@ export const SYSTEMS: readonly GameSystem[] = [
     forestSystem,
     tutorialSystem,
     progressionSystem,
+    freightSystem,
+    cupSystem,
 ];
 
 export function stepGame(game: Game, dt: number): void {
@@ -124,8 +128,11 @@ function createInventories(): InventoriesState {
 }
 
 /** State for a brand-new game: no money, the market at its first level, nobody hired. */
-export function createNewGameState(): GameState {
+export function createNewGameState(seed = 1): GameState {
     return {
+        batches: { grill: "idle", cannery: "idle" },
+        freight: createFreightState(seed),
+        cup: createCup(seed),
         economy: createEconomyState(),
         inventories: createInventories(),
         purchases: createPurchasesState(),
@@ -140,6 +147,8 @@ export function createNewGameState(): GameState {
 function createWorld(atDocks: boolean): GameWorld {
     return {
         time: 0,
+        flightTime: 0,
+        cupTime: 0,
         skillChain: createSkillChainWorld(),
         groundLoot: createGroundLootWorld(),
         terrain: createTerrainWorld(),
@@ -164,7 +173,7 @@ export interface CreateGameOptions {
 }
 
 export function createGame(options: CreateGameOptions = {}): Game {
-    const fresh = createNewGameState();
+    const fresh = createNewGameState(options.seed);
     const state = options.save ? restoreState(options.save, fresh) : fresh;
     const game: Game = {
         store: createStore<GameState>()(() => state),

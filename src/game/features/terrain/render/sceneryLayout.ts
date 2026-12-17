@@ -265,14 +265,14 @@ const DECOR_LEVEL_1: readonly PropPiece[] = [
     { id: "tree-snow-b", x: -9.4, z: 9.1, scale: 0.74 },
     { id: "tree-snow-c", x: -9, z: 11.4, scale: 0.52 },
     { id: "snowman-hat", x: -6.6, z: -3.5, rotation: -0.4, scale: 1.1 },
-    { id: "snow-pile", x: -17.5, z: -3.4, scale: 1.12 },
-    { id: "signpost-single", x: -13.5, z: -1, rotation: -0.15, scale: 1.5 },
-    { id: "lantern", x: -12.7, z: -2.7 },
+    { id: "snow-pile", x: -20, z: -3.9, scale: 1.12 },
+    { id: "signpost-single", x: -15.25, z: -1.38, rotation: -0.15, scale: 1.5 },
+    { id: "lantern", x: -13.1, z: -2.55 },
     { id: "lantern", x: -4.6, z: -2.6 },
     // A rock: on the bigger map, rocks are ore rocks (mining's), so it stays in the village.
     { id: "rocks-small", x: -7.2, z: -9.8, rotation: 2.8 },
     // A sled with a crate and a bucket north of the pond, off the paths.
-    { id: "sled-long", x: -9.4, z: -6.6, rotation: 0.15 },
+    { id: "sled-long", x: -9.4, z: -6.6, rotation: 0.9 },
     { id: "box", x: -8, z: -6.2, rotation: 0.4 },
     { id: "bucket", x: -11.6, z: -6.4, scale: 1.4 },
     { id: "snow-bunker", x: 12.5, z: 9.5, rotation: -0.4 },

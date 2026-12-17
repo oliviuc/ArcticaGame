@@ -105,9 +105,7 @@ const EXTRA_ROWS: Readonly<Record<ShelfGood, Omit<StackLayout, "trays" | "origin
         rows: 1,
         spacingX: 0.37,
         spacingZ: 0,
-        size: 0.66,
-        yaw: -Math.PI / 2,
-        stagger: "x",
+        size: 0.55,
     },
 };
 

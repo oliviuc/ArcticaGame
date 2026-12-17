@@ -1,0 +1,828 @@
+/* The route book shares the game's ice-blue enamel, with a cream paper manifest. */
+.sky-button {
+    position: absolute;
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    bottom: calc(32px + env(safe-area-inset-bottom));
+    z-index: 61;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-width: 138px;
+    min-height: 70px;
+    padding: 8px 14px 9px 42px;
+    background: var(--panel);
+    border: 2px solid #e5fbff;
+    border-radius: 20px;
+    box-shadow: var(--bevel);
+    color: white;
+    font-weight: 950;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px #073164;
+    cursor: pointer;
+    line-height: 1.2;
+}
+.sky-button > svg {
+    position: absolute;
+    width: 61px;
+    left: -19px;
+    top: -13px;
+    filter: drop-shadow(0 4px 2px #1c32504d);
+    transform: rotate(-9deg);
+}
+.sky-button > span {
+    color: #ffde57;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.sky-button strong {
+    display: flex;
+    align-items: center;
+    font-size: 17px;
+    gap: 5px;
+    min-height: 26px;
+}
+.sky-button .resource-icon {
+    width: 29px;
+    height: 25px;
+}
+.sky-button small {
+    font-size: 11px;
+    color: #bcf5ff;
+}
+.sky-button.ready {
+    background: linear-gradient(#169c95, #075575);
+    border-color: #fff69a;
+}
+.sky-button.ready::after {
+    content: "!";
+    display: grid;
+    place-items: center;
+    position: absolute;
+    right: -6px;
+    top: -9px;
+    background: #ff4931;
+    border-radius: 50%;
+    width: 23px;
+    height: 23px;
+    color: white;
+    border: 2px solid white;
+}
+.sky-button:active {
+    translate: 0 3px;
+}
+.sky-board {
+    color: #17385a;
+    margin: auto;
+    max-height: calc(100dvh - 28px);
+    width: min(482px, 94vw);
+    border-radius: 27px;
+    border: 3px solid #eefaff;
+    background: #effaff;
+    box-shadow:
+        0 0 0 3px #153665,
+        0 7px 0 2px #163e73,
+        0 20px 55px #0d294a70;
+    font-weight: 750;
+    text-align: center;
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+}
+.sky-board::backdrop {
+    background: #0b254c94;
+}
+.sky-board header {
+    display: flex;
+    text-align: left;
+    padding: 11px 16px;
+    align-items: center;
+    gap: 11px;
+    background: linear-gradient(125deg, #0c83c9, #155197);
+    color: white;
+    text-shadow: 0 2px #104479;
+}
+.sky-board header > svg {
+    width: 57px;
+    transform: rotate(-10deg);
+}
+.sky-board h2 {
+    font-size: 29px;
+    font-weight: 1000;
+    line-height: 1.15;
+}
+.sky-board header small {
+    font-size: 13px;
+    color: #ffe379;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    font-weight: 950;
+}
+.sky-board header button {
+    margin-left: auto;
+    cursor: pointer;
+    font-size: 29px;
+    border-radius: 14px;
+    width: 40px;
+    height: 40px;
+    line-height: 1;
+    background: #133d73;
+    border: 2px solid #95daf7;
+}
+.sky-board section {
+    padding: 16px;
+}
+.passport {
+    display: flex;
+    justify-content: center;
+    gap: 7px;
+}
+.passport span {
+    width: min(11vw, 46px);
+    border: 2px dashed #96bbd1;
+    border-radius: 50%;
+    background: white;
+}
+.passport span svg {
+    opacity: 0.17;
+    filter: grayscale(1);
+}
+.passport .stamped {
+    border: 2px solid white;
+    box-shadow: 0 2px #afcfdf;
+    transform: rotate(-8deg);
+}
+.passport .stamped svg {
+    filter: none;
+    opacity: 1;
+}
+.sky-board p {
+    color: #45637a;
+    font-size: 14px;
+    line-height: 1.35;
+    margin: 11px auto 0;
+}
+.sky-current {
+    margin-top: 7px;
+    color: #146491;
+    font-size: 14px;
+}
+.air-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0 13px;
+}
+.air-cards article {
+    background: #fffdf4;
+    border-radius: 19px;
+    border: 2px solid #ffd391;
+    box-shadow: 0 3px #e1a76b;
+    padding: 12px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+.air-cards article > svg {
+    width: 57px;
+    filter: drop-shadow(0 2px 0 #dec197);
+}
+.air-cards h3 {
+    font-size: 18px;
+    font-weight: 950;
+    line-height: 1.15;
+}
+.manifest {
+    display: flex;
+    justify-content: center;
+    align-content: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin: auto 0;
+    padding: 6px 0;
+}
+.manifest span:not(.resource-icon) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 9px 1px 6px;
+    border-radius: 10px;
+    background: #f1e8d7;
+    color: #8e512a;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 950;
+}
+.manifest span.stocked {
+    background: #d9f6df;
+    color: #08754a;
+}
+.manifest .resource-icon {
+    width: 32px;
+    height: 32px;
+}
+.air-cards article > b {
+    color: #195a83;
+    font-size: 13px;
+    line-height: 1.22;
+}
+.air-cards button {
+    font-size: 17px;
+    font-weight: 950;
+    cursor: pointer;
+    padding: 9px 3px;
+    border-radius: 12px;
+    background: linear-gradient(#66df69, #20ac6c);
+    border: 2px solid #0b975c;
+    box-shadow:
+        0 3px #106547,
+        inset 0 2px #ffffff66;
+    color: white;
+    text-shadow: 0 2px #0b734f;
+    width: 100%;
+    margin: 5px auto;
+}
+.air-cards button:disabled {
+    cursor: default;
+    background: #dce9ee;
+    border-color: #bfd1da;
+    box-shadow: 0 3px #a7c2cd;
+    color: #53708a;
+    text-shadow: none;
+}
+.sky-board footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 6px;
+    background: #153960;
+    color: #ffdf6e;
+    margin-top: 12px;
+    padding: 9px;
+    border-radius: 13px;
+    font-size: 13px;
+}
+.sky-board footer strong {
+    color: white;
+    white-space: nowrap;
+}
+@media (max-width: 620px), (max-height: 530px) {
+    .sky-button {
+        bottom: calc(env(safe-area-inset-bottom) + 18px);
+        min-width: 109px;
+        min-height: 55px;
+        padding: 7px 10px 7px 30px;
+        border-radius: 15px;
+    }
+    .sky-button > svg {
+        width: 46px;
+        top: -4px;
+    }
+    .sky-button > span,
+    .sky-button small {
+        font-size: 10px;
+    }
+    .sky-button strong {
+        font-size: 14px;
+    }
+    .sky-board section {
+        padding: 11px;
+    }
+    .sky-board header {
+        padding: 6px 12px;
+    }
+    .sky-board header > svg {
+        width: 45px;
+    }
+    .sky-board h2 {
+        font-size: 23px;
+    }
+    .sky-board p,
+    .sky-current,
+    .sky-board footer {
+        font-size: 12px;
+    }
+    .air-cards {
+        gap: 7px;
+        margin: 10px 0;
+    }
+    .air-cards article {
+        padding: 8px 5px;
+    }
+    .air-cards article > svg {
+        width: 41px;
+    }
+    .air-cards h3,
+    .air-cards button {
+        font-size: 15px;
+    }
+    .air-cards article > b {
+        font-size: 12px;
+    }
+    .manifest {
+        gap: 3px;
+    }
+    .manifest .resource-icon {
+        width: 24px;
+        height: 24px;
+    }
+    .manifest span:not(.resource-icon) {
+        font-size: 13px;
+        padding: 1px 5px;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .sky-button.ready > svg {
+        animation: bob 2.2s ease-in-out infinite alternate;
+    }
+    .sky-board[open] {
+        animation: chain-in 0.24s var(--spring);
+    }
+}
+@keyframes bob {
+    to {
+        translate: 0 -6px;
+        rotate: 9deg;
+    }
+}
+.sky-toast {
+    position: absolute;
+    z-index: 65;
+    bottom: 24%;
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    gap: 3px;
+    text-align: center;
+    font-weight: 900;
+    background: var(--panel);
+    color: #f2fbff;
+    padding: 12px 22px;
+    border: 2px solid #fff29d;
+    border-radius: 20px;
+    box-shadow: var(--bevel);
+    pointer-events: none;
+    animation: sky-toast 2.2s ease both;
+    white-space: nowrap;
+    font-size: clamp(14px, 3.5vw, 18px);
+}
+.sky-toast strong {
+    color: #ffdf50;
+    font-size: 1.16em;
+}
+.sky-board .sky-prize {
+    color: #00768c;
+    margin-top: 2px;
+}
+@keyframes sky-toast {
+    0% {
+        scale: 0.45;
+        opacity: 0;
+    }
+    12% {
+        scale: 1.1;
+        opacity: 1;
+    }
+    25%,
+    80% {
+        scale: 1;
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        translate: -50% -30px;
+    }
+}
+.sky-tabs {
+    display: flex;
+    margin: 13px 13px 0;
+    padding: 4px;
+    border-radius: 15px;
+    background: #cde4f6;
+}
+.sky-tabs button {
+    flex: 1;
+    border-radius: 11px;
+    font-size: 14px;
+    padding: 7px 2px;
+    color: #244f78;
+    font-weight: 900;
+    cursor: pointer;
+}
+.sky-tabs button[aria-pressed="true"] {
+    color: white;
+    background: #156fb2;
+    box-shadow: 0 2px #12487e;
+}
+.cup > svg {
+    width: 64px;
+    margin: 0 auto 6px;
+    filter: drop-shadow(0 4px #c5792525);
+}
+.cup h3 {
+    font-weight: 950;
+    font-size: 20px;
+}
+.cup small {
+    color: #20769c;
+}
+.cup-goals {
+    margin: 14px 0;
+}
+.cup-goals div {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-weight: 900;
+    background: white;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 13px;
+    margin-bottom: 7px;
+    border: 2px solid #cee2f2;
+    font-size: 15px;
+}
+.cup-goals b {
+    color: #137350;
+}
+.cup-goals i {
+    position: absolute;
+    height: 4px;
+    bottom: 0;
+    left: 0;
+    background: #1ac58b;
+}
+.cup-medals {
+    display: flex;
+    gap: 6px;
+    font-size: 13px;
+}
+.cup-medals span {
+    flex: 1;
+    background: #ffe489;
+    border: 2px solid #ffbf35;
+    border-radius: 16px;
+    padding: 6px 1px;
+}
+.cup-medals span:nth-child(2) {
+    background: #dceef9;
+    border-color: #bad3ee;
+}
+.cup-medals span:last-child {
+    background: #fdcead;
+    border-color: #f1ac8d;
+}
+.cup-medals b {
+    display: block;
+    font-size: 19px;
+}
+.cup-go {
+    cursor: pointer;
+    display: block;
+    margin: 14px auto 5px;
+    background: linear-gradient(#65e88c, #15ac61);
+    box-shadow: 0 4px #0e7737;
+    color: white;
+    font-weight: 950;
+    font-size: 18px;
+    text-shadow: 0 2px #148043;
+    padding: 10px 24px;
+    border: 2px solid #1a9a5a;
+    border-radius: 17px;
+}
+.cup-go:disabled {
+    filter: grayscale(1);
+    cursor: default;
+}
+.cup-tracker {
+    position: absolute;
+    top: var(--hud-top);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--panel);
+    box-shadow: var(--bevel);
+    border: 2px solid white;
+    border-radius: 18px;
+    padding: 7px 15px 9px;
+    white-space: nowrap;
+    text-align: center;
+    color: white;
+    font-size: 14px;
+    font-weight: 900;
+}
+.cup-tracker > div {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    color: #ffdf52;
+}
+.cup-tracker svg {
+    width: 24px;
+}
+.cup-tracker span + span {
+    margin-left: 12px;
+}
+.cup-tracker .done {
+    color: #9dfd8d;
+}
+@media (max-width: 850px) {
+    .cup-tracker {
+        top: calc(var(--hud-top) + 65px);
+        font-size: 12px;
+        padding: 6px 10px;
+    }
+    .cup-tracker span + span {
+        margin-left: 8px;
+    }
+}
+
+/* The combo stays under the player. Leave it room during a delivery or cup win. */
+.skill-chain ~ .sky-toast {
+    bottom: 16%;
+}
+@media (max-height: 680px) {
+    .sky-toast,
+    .skill-chain ~ .sky-toast {
+        bottom: auto;
+        top: 26%;
+        padding: 6px 13px;
+        font-size: 13px;
+    }
+    .cup-tracker {
+        top: calc(var(--hud-top) + 56px);
+    }
+}
+@media (min-width: 851px) {
+    .sky-toast,
+    .skill-chain ~ .sky-toast {
+        bottom: auto;
+        top: 16%;
+    }
+}
+.reel-meter.perfect {
+    border-color: #ffdf5c;
+    box-shadow:
+        var(--bevel),
+        0 0 18px #ffb924;
+}
+.reel-meter.perfect .timing-call {
+    color: #ffdf5c;
+}
+
+/* Small phones keep a visible entry button even with a three-line manifest. */
+@media (max-width: 620px) and (max-height: 710px) {
+    .sky-board {
+        width: 96vw;
+        max-height: calc(100dvh - 18px);
+        border-radius: 20px;
+    }
+    .sky-board header {
+        padding: 4px 10px;
+    }
+    .sky-board header > svg {
+        width: 34px;
+    }
+    .sky-board header small {
+        font-size: 10px;
+    }
+    .sky-board h2 {
+        font-size: 19px;
+    }
+    .sky-tabs {
+        margin: 7px 7px 0;
+        padding: 3px;
+    }
+    .sky-tabs button {
+        font-size: 12px;
+        padding: 6px 1px;
+    }
+    .sky-board section {
+        padding: 8px;
+    }
+    .sky-board p,
+    .sky-board footer {
+        margin-top: 7px;
+    }
+    .sky-board footer {
+        padding: 6px;
+    }
+    .passport span {
+        width: min(9vw, 36px);
+    }
+    .air-cards article {
+        gap: 4px;
+        padding: 6px 4px;
+    }
+    .air-cards article > svg {
+        width: 32px;
+    }
+    .air-cards article > b {
+        font-size: 11.5px;
+    }
+    .air-cards .manifest {
+        padding: 2px;
+        gap: 3px;
+    }
+    .air-cards .manifest span:not(.resource-icon) {
+        padding: 1px 4px;
+        gap: 3px;
+        font-size: 12px;
+    }
+    .air-cards .manifest .resource-icon {
+        width: 20px;
+        height: 20px;
+    }
+    .cup > svg {
+        width: 36px;
+        margin-bottom: 3px;
+    }
+    .cup h3 {
+        font-size: 17px;
+    }
+    .cup-goals {
+        margin: 9px 0;
+    }
+    .cup-goals div {
+        font-size: 13px;
+        padding: 7px 9px;
+        margin-bottom: 5px;
+    }
+    .cup-medals span {
+        padding: 3px 1px;
+    }
+    .cup-medals b {
+        font-size: 16px;
+    }
+    .cup-go {
+        font-size: 16px;
+        padding: 8px 22px;
+        margin-top: 9px;
+    }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    .sky-board {
+        width: min(680px, 96vw);
+    }
+    .sky-board header {
+        padding: 5px 14px;
+    }
+    .sky-board header > svg,
+    .cup > svg {
+        display: none;
+    }
+    .sky-board header h2 {
+        display: inline-block;
+        font-size: 19px;
+    }
+    .sky-board header small {
+        margin-right: 10px;
+    }
+    .sky-board header button {
+        height: 32px;
+        line-height: 1;
+    }
+    .sky-tabs {
+        margin: 6px 10px 0;
+    }
+    .sky-tabs button {
+        padding: 4px;
+    }
+    .passport span {
+        width: 29px;
+    }
+    .sky-board section {
+        padding: 7px 10px;
+    }
+    .air-cards article {
+        display: grid;
+        grid-template-columns: 38px 1fr;
+        gap: 4px;
+    }
+    .air-cards article > svg {
+        width: 33px;
+    }
+    .air-cards .manifest,
+    .air-cards article > b,
+    .air-cards article > button {
+        grid-column: 1 / -1;
+    }
+    .air-cards .manifest {
+        padding: 0;
+    }
+    .cup-goals {
+        display: flex;
+        gap: 6px;
+        margin: 8px 0;
+    }
+    .cup-goals div {
+        flex: 1;
+        display: grid;
+        padding: 7px;
+        margin: 0;
+        font-size: 13px;
+    }
+    .cup-medals span {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 9px;
+        padding: 4px;
+    }
+    .cup h3 {
+        font-size: 17px;
+    }
+    .cup-go {
+        margin-top: 7px;
+        padding: 5px 22px;
+    }
+}
+@media (max-height: 500px) and (min-width: 550px) {
+    .sky-board {
+        max-height: calc(100dvh - 18px);
+    }
+    .sky-board header {
+        padding: 4px 10px;
+    }
+    .sky-board .sky-tabs {
+        position: absolute;
+        top: 3px;
+        right: 65px;
+        width: 48%;
+        margin: 0;
+    }
+    .sky-board .sky-tabs button {
+        font-size: 12px;
+        line-height: 18px;
+    }
+    .sky-board section {
+        padding: 5px 10px;
+    }
+    .sky-board p,
+    .sky-current,
+    .sky-board footer {
+        margin-top: 4px;
+    }
+    .sky-board footer {
+        padding: 4px;
+    }
+    .sky-board section:has(.passport) {
+        display: grid;
+        grid-template-columns: auto auto;
+        align-items: center;
+        column-gap: 6px;
+    }
+    .sky-board section:has(.passport) > :nth-child(n + 3) {
+        grid-column: 1 / -1;
+    }
+    .air-cards {
+        margin: 6px 0;
+    }
+    .air-cards article {
+        padding: 4px 7px;
+        gap: 3px;
+    }
+    .air-cards article > svg {
+        width: 26px;
+    }
+    .air-cards article > button {
+        padding: 6px;
+    }
+    .cup-goals div {
+        line-height: 1.2;
+    }
+}
+@media (max-height: 350px) and (min-width: 550px) {
+    .sky-board p,
+    .sky-current,
+    .sky-board footer {
+        font-size: 11.5px;
+        line-height: 1.2;
+    }
+    .passport {
+        gap: 3px;
+    }
+    .passport span {
+        width: 24px;
+    }
+    .cup-goals div {
+        padding: 4px 6px;
+        gap: 4px;
+    }
+    .cup-goals {
+        margin: 4px 0;
+    }
+    .air-cards {
+        margin: 4px 0;
+    }
+    .air-cards article {
+        gap: 2px;
+    }
+    .cup-medals span {
+        padding: 1px;
+    }
+}

@@ -121,15 +121,15 @@ export function createSnowTextures(): SurfaceTextures {
             const t = smoothstep(0.28, 0.72, height[p] ?? 0);
             const glint = hash(x, y, 3) > 0.9965 ? 1 : 0;
             const i = p * 4;
-            image.data[i] = 173 + 72 * t + glint * 6;
-            image.data[i + 1] = 216 + 35 * t + glint * 4;
-            image.data[i + 2] = 252 + 3 * t;
+            image.data[i] = 196 + 53 * t + glint * 6;
+            image.data[i + 1] = 219 + 26 * t + glint * 4;
+            image.data[i + 2] = 242 + 13 * t;
             image.data[i + 3] = 255;
         }
     }
     return {
         map: makeTexture(image, SNOW_TILE, SRGBColorSpace),
-        normalMap: normalMapFrom(height, 13, SNOW_TILE),
+        normalMap: normalMapFrom(height, 9, SNOW_TILE),
     };
 }
 
@@ -166,14 +166,14 @@ export function createDirtTextures(): SurfaceTextures {
 
 /** Pale, cool stone shades with a touch of warmth, picked per stone, so paths sit in the snow. */
 const STONES: readonly (readonly [number, number, number])[] = [
-    [216, 196, 186],
-    [206, 188, 182],
-    [224, 206, 194],
-    [198, 182, 178],
-    [218, 200, 188],
-    [210, 194, 190],
+    [212, 183, 150],
+    [207, 173, 151],
+    [224, 197, 171],
+    [197, 164, 134],
+    [217, 187, 159],
+    [210, 182, 162],
 ];
-const GROUT: readonly [number, number, number] = [164, 150, 158];
+const GROUT: readonly [number, number, number] = [153, 127, 115];
 const SNOW: readonly [number, number, number] = [234, 239, 246];
 const ROWS = 7;
 /** Gap between stones and how far in from their edge they round up to full height, in pixels. */

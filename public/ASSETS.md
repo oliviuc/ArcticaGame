@@ -11,6 +11,8 @@
 
 The HUD glyphs, village chart and resource illustrations in `HudIcons.tsx`, `VillageMap.tsx` and `core/ui/ResourceIcon.tsx` are original inline SVG. The winter hat, Aurora particles, snow trail, falling snow, snowberry bushes, lanterns and strings of lights use procedural Three.js geometry. They use the existing Kenney character rig and scenery. The dash, reel and collection cues reuse the audio credited below.
 
+The balloon, lighthouse, pennants, dock details, raw and seared steaks and enamel tins use original procedural geometry. The cargo stamps, cup, waypoint and goods on signs use original SVG and Canvas paths in `features/freight/ui`, `root/Quest.tsx` and `core/ui/resourceArt.ts`. The ice and water effects use procedural textures and shaders. All new sounds reuse the credited clips below with pitch and timing changes.
+
 ## Models
 
 | File                                                                                                                                                        | Source pack                                                       | Author | Licence |

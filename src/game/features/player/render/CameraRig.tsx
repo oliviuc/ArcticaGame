@@ -15,6 +15,7 @@ import { aimSun } from "@/game/core/render/lighting/sunShadow";
 import { setSeeThroughTarget } from "@/game/core/render/seeThrough/seeThrough";
 import type { SceneProps } from "@/game/state/game";
 import { isPlayerWalking } from "@/game/features/player/player";
+import { nearbyBatch } from "@/game/features/production";
 import { CAMERA_PITCH, distanceToFitDepth, followDistance } from "./cameraView";
 
 /** Leave enough foreground for the landing spot and the fishing holes. */
@@ -51,7 +52,8 @@ export function CameraRig({ game, clock, sun }: CameraRigProps) {
         const aspect = size.width / Math.max(size.height, 1);
         const follow = followDistance(aspect);
         const fishing = game.world.player.activity === "fishing";
-        zoom.current += ((fishing ? 0.84 : 1) - zoom.current) * damp(4, delta);
+        const crafting = nearbyBatch(game);
+        zoom.current += ((fishing ? 0.81 : crafting ? 0.73 : 1) - zoom.current) * damp(3.2, delta);
         let distance = follow * zoom.current;
         view.copy(target);
         const shotWeight = stepCameraShot(delta, isPlayerWalking(game));
@@ -84,7 +86,7 @@ const FOG_DEPTH = 25;
  */
 function pushBackDepth(fog: unknown, camera: PerspectiveCamera, distance: number): void {
     if (!(fog instanceof Fog)) return;
-    fog.near = distance + 1;
+    fog.near = distance + 2.5;
     fog.far = distance + FOG_DEPTH;
     const wantedFar = fog.far + 1;
     if (camera.far !== wantedFar) {

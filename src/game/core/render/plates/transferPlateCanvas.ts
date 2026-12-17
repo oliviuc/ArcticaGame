@@ -39,7 +39,7 @@ export function drawTransferPlate(
 
     const outer = 4 * s;
     roundedRectPath(ctx, outer, outer, w - 2 * outer, h - 2 * outer, 30 * s);
-    ctx.fillStyle = PLATE_STYLE.background;
+    ctx.fillStyle = direction === "in" ? "rgba(12, 91, 150, 0.73)" : "rgba(153, 77, 25, 0.68)";
     ctx.fill();
     if (active) {
         ctx.save();
@@ -63,7 +63,7 @@ export function drawTransferPlate(
     ctx.translate(w / 2, h / 2);
     ctx.rotate(SIDE_ANGLE[buildingSide] + (direction === "in" ? 0 : Math.PI));
     ctx.translate(-w / 2, -h / 2);
-    ctx.fillStyle = color;
+    ctx.fillStyle = direction === "in" ? "#8efaff" : "#ffe071";
     drawIcon(ctx, UPGRADE_ARROW_ICON, w / 2, h / 2, 130 * s);
     ctx.restore();
 

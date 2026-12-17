@@ -27,7 +27,7 @@ const MOTION = {
 
 /** The belt's ribs slide at this speed while it runs; the gear turns at `gearSpeed`. */
 const BELT_SPEED = 1.7;
-const GEAR_SPEED = 4.5;
+const GEAR_SPEED = 5.6;
 
 /** The lamp: a slow amber glow while idle, flashing red as the press comes down. */
 const LAMP = {
@@ -126,8 +126,12 @@ export function CanneryWorks({ game, clock }: SceneProps) {
                 const bulge = 1 + (1 - spring) * 0.6;
                 can.scale.set(bulge, spring, bulge);
                 can.position.y = madeHalf * spring;
-                // It rolls along the belt.
-                can.rotation.z = -x / madeHalf;
+                // The label spins towards us, then the tin rocks onto its base.
+                const roll = Math.max(0, rolled);
+                can.rotation.y = -Math.PI * 2 * (1 - smooth(roll));
+                can.rotation.z = 0.32 * Math.sin(roll * Math.PI * 4) * (1 - roll);
+                const hop = game.store.getState().batches.cannery === "hit" ? 0.72 : 0.4;
+                can.position.y += Math.sin(roll * Math.PI) * hop;
             }
         }
         if (press.current) press.current.position.y = pressY;
@@ -146,13 +150,7 @@ export function CanneryWorks({ game, clock }: SceneProps) {
     const { gear: gearAt } = CANNERY_SHAPE;
     return (
         <>
-            <MachineGoods
-                building="cannery"
-                holder={holder}
-                before={before}
-                after={after}
-                madeYaw={Math.PI / 2}
-            />
+            <MachineGoods building="cannery" holder={holder} before={before} after={after} />
             <group ref={press} position-y={upY}>
                 <mesh geometry={look.press} material={look.material} castShadow />
             </group>
